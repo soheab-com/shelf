@@ -551,8 +551,8 @@ if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonE
     backdrop,
     labelledBy: "catalog-filter-title",
     initialFocus: close,
-    snapPoints: [0.66, 0.92, 1],
-    initialSnap: 0.92
+    snapPoints: [0.42, 0.66, 0.92, 1],
+    initialSnap: 0.42
   });
   const updateLayout = () => {
     opener.hidden = !media.matches;
@@ -566,6 +566,7 @@ if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonE
   updateLayout();
   media.addEventListener("change", updateLayout);
   opener.addEventListener("click", () => {
+    sheet.setSnap(0.42, { notify: false });
     sheet.open();
     sheet.animateEntrance();
   });
@@ -585,8 +586,8 @@ if (detailsPanel && detailsBody && detailsClose && detailsHandle && detailsBackd
     backdrop: detailsBackdrop,
     labelledBy: detailsTitle.id,
     initialFocus: detailsClose,
-    snapPoints: [0.55, 0.88, 1],
-    initialSnap: 0.88,
+    snapPoints: [0.42, 0.64, 0.88, 1],
+    initialSnap: 0.42,
     onDismiss: () => {
       pending?.abort();
       if (history.state?.catalogDetail) history.back();
@@ -604,6 +605,7 @@ if (detailsPanel && detailsBody && detailsClose && detailsHandle && detailsBackd
     detailsBody.setAttribute("aria-busy", "true");
     detailsTitle.textContent = "Library details";
     if (!sheet.active) {
+      sheet.setSnap(0.42, { notify: false });
       sheet.open();
       sheet.animateEntrance();
     }
