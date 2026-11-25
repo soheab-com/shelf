@@ -3975,7 +3975,7 @@ document.addEventListener("submit", (event) => {
   for (const [key, value] of new FormData(form, event.submitter)) {
     if (typeof value === "string") fields.append(key, value);
   }
-  const url = new URL(form.action);
+  const url = new URL(form.getAttribute("action") || location.href, location.href);
   if (!scan) url.search = fields.toString();
   void visit(url, "push", scan ? fields : void 0);
 });
