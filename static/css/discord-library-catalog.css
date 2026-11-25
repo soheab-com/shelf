@@ -214,8 +214,14 @@ button > [data-icon], .language-label > [data-language-icon] { margin-right: .38
 .card-header:focus-within { outline: 2px solid var(--link); outline-offset: -3px; }
 .card-identity { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .55rem; }
 .card-meta { display: grid; gap: .16rem; text-align: right; font-size: .825rem; color: var(--text); }
-.card-meta span:first-child { font-weight: 700; }
-.card-meta span + span { color: var(--muted); }
+.card-meta > span + span { color: var(--muted); }
+.language-pill {
+    display: inline-flex; align-items: center; justify-self: end; gap: .35rem;
+    padding: .2rem .6rem; border-radius: 999px; font-weight: 700;
+    border: 1px solid color-mix(in srgb, var(--tone) 35%, var(--border));
+    background: color-mix(in srgb, var(--surface) 90%, var(--tone));
+}
+.language-pill [data-language-icon] { font-size: .9rem; }
 .language-tile {
     width: 3.65rem; height: 3.65rem; border-radius: .9rem; color: var(--tone);
     background: color-mix(in srgb, var(--surface) 78%, var(--tone)); font-size: 1.8rem;

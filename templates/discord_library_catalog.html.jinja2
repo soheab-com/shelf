@@ -199,7 +199,7 @@
                     <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
                 </span>
                 <div class="card-meta">
-                    <span>{{ row.language }}</span>
+                    <span class="language-pill"><span data-language-icon="{{ row.language }}"></span>{{ row.language }}</span>
                     {% if row.parents or row.archived or row.fork %}
                     <span>{% if row.parents %}Add-on{% endif %}{% if row.archived %}{% if row.parents %} · {% endif %}Archived{% endif %}{% if row.fork %}{% if row.parents or row.archived %} · {% endif %}Fork{% endif %}</span>
                     {% endif %}
