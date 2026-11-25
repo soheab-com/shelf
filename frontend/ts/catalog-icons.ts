@@ -17,7 +17,16 @@ import calendar from 'lucide-static/icons/calendar.svg';
 import boxes from 'lucide-static/icons/boxes.svg';
 import code from 'lucide-static/icons/code-xml.svg';
 
+import bookOpen from 'lucide-static/icons/book-open.svg';
+import packageIcon from 'lucide-static/icons/package.svg';
+import blocks from 'lucide-static/icons/blocks.svg';
+import circleDot from 'lucide-static/icons/circle-dot.svg';
+import pullRequest from 'lucide-static/icons/git-pull-request.svg';
+import pencil from 'lucide-static/icons/pencil.svg';
+
 const icons: Record<string, string> = {
+  'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
+  'git-pull-request': pullRequest, pencil,
   search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, 'list-filter': filter,
 };
 const languages: Record<string, SimpleIcon> = {

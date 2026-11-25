@@ -1,7 +1,24 @@
+import { mountLiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
+import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css' with { type: 'text' };
 import { BottomSheet } from './components/bottom-sheet.js';
 import { renderIcons } from "./catalog-icons.js";
 
 renderIcons();
+
+const detailTabs = document.querySelector<HTMLElement>('.detail-tabs');
+if (detailTabs) {
+  const stylesheet = document.createElement('style');
+  stylesheet.dataset.liquidGlassNavbar = '';
+  stylesheet.textContent = `@layer liquid-glass-navbar {
+${navbarCss}
+}`;
+  document.head.append(stylesheet);
+  mountLiquidGlassNavbar(detailTabs, {
+    layout: 'wrap',
+    transparency: 0.26,
+    animations: { tap: true },
+  });
+}
 
 const panel = document.getElementById('catalog-filters');
 const opener = document.getElementById('open-catalog-filters');

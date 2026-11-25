@@ -27,8 +27,12 @@ VIEWS = {
     "catalog": "Catalog", "fork": "Upstream fork", "push": "Push month",
     "language": "Language", "maintainer": "Maintainer", "owner": "GitHub owner",
 }
-DETAIL_TABS = {"overview": "Overview", "packages": "Packages", "ecosystem": "Add-ons & forks",
-               "issues": "Issues", "pulls": "Pull requests"}
+DETAIL_TABS = {
+    "overview": ("Overview", "book-open"), "packages": ("Packages", "package"),
+    "addons": ("Add-ons", "blocks"), "forks": ("Forks", "git-fork"),
+    "issues": ("Issues", "circle-dot"), "pulls": ("Pull requests", "git-pull-request"),
+    "edit": ("Editing", "pencil"),
+}
 HEADERS = {
     "Cache-Control": "private, no-store",
     "Vary": "Cookie",
@@ -36,8 +40,10 @@ HEADERS = {
 }
 
 
-def redirect(library_id: int = 0, *, background: BackgroundTask | None = None) -> Redirect:
+def redirect(library_id: int = 0, *, tab: str = "", background: BackgroundTask | None = None) -> Redirect:
     target = f"{PAGE}?library={library_id}" if library_id else PAGE
+    if library_id and tab:
+        target += "&" + urlencode({"tab": tab})
     return Redirect(target, status_code=303, headers=HEADERS, background=background)
 
 
@@ -224,7 +230,7 @@ class DiscordLibrariesController(Controller):
                         addons.setdefault(repository.casefold(), []).append(row)
             else:
                 wrappers.append(row)
-        tab = tab if tab in DETAIL_TABS else "overview"
+        tab = "addons" if tab == "ecosystem" else tab if tab in DETAIL_TABS else "overview"
         activity_state = activity_state if activity_state in ("open", "closed") else ""
         items = selected.get("recent_issues" if tab == "issues" else "recent_pulls") if selected and tab in ("issues", "pulls") else None
         activity_rows = [
@@ -301,9 +307,9 @@ class DiscordLibrariesController(Controller):
             except ValueError as exc:
                 raise ValidationException(str(exc)) from exc
         except ValidationException as exc:
-            query = urlencode({"suggestion_error": exc.detail, **({"library": library_id} if library_id else {})})
+            query = urlencode({"suggestion_error": exc.detail, **({"library": library_id, "tab": "edit"} if library_id else {})})
             return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
-        query = urlencode({"submitted": "true", **({"library": library_id} if library_id else {})})
+        query = urlencode({"submitted": "true", **({"library": library_id, "tab": "edit"} if library_id else {})})
         return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
 
     @staticmethod
@@ -342,7 +348,7 @@ class DiscordLibrariesController(Controller):
 
         handle = acquire()
         if handle is None:
-            return redirect(library_id)
+            return redirect(library_id, tab="edit" if action in ("edit", "reset", "exclude", "restore") else "")
         background = None
         try:
             catalog = load()
@@ -400,4 +406,4 @@ class DiscordLibrariesController(Controller):
         finally:
             if background is None:
                 handle.close()
-        return redirect(library_id)
+        return redirect(library_id, tab="edit" if action in ("edit", "reset", "exclude", "restore") else "")

@@ -35,9 +35,9 @@
             <p class="repo">{{ selected.repository }} · {{ selected.language }}</p>
         </div>
     </header>
-    <nav class="browse detail-tabs" aria-label="Library sections">
-        {% for key, title in detail_tabs.items() %}
-        <a class="button" href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}"{% if key == detail_tab %} aria-current="page"{% endif %}>{{ title }}</a>
+    <nav class="detail-tabs" aria-label="Library sections">
+        {% for key, (title, icon) in detail_tabs.items() %}
+        <a class="button" href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
         {% endfor %}
     </nav>
     {% else %}
@@ -60,14 +60,14 @@
 
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
     {% if submitted %}<p class="status" role="status">Suggestion sent for review.</p>{% endif %}
-    {% if owner and (busy or (selected and catalog.message)) %}
+    {% if owner and (busy or (selected and detail_tab == 'overview' and catalog.message)) %}
     <p class="status" role="status">{{ "GitHub scan in progress…" if busy else catalog.message }}</p>
     {% endif %}
 
     {% if selected %}
     {% if detail_tab == 'overview' %}
-    <details class="surface detail" open>
-        <summary>Overview</summary>
+    <section class="surface detail">
+        <h2>Overview</h2>
         <p class="library-description">{{ selected.description or selected.repository }}</p>
         <div class="links">
             {% if owner %}<form method="post" action="{{ page }}/manage">
@@ -105,9 +105,11 @@
             {% endif %}
             {% if selected.topics %}<div><dt>GitHub topics</dt><dd>{{ selected.topics | join(', ') }}</dd></div>{% endif %}
         </dl>
-    </details>
-    <details class="surface detail editor">
-        <summary>Suggest an edit</summary>
+    </section>
+    {% endif %}
+    {% if detail_tab == 'edit' %}
+    <section class="surface detail editor">
+        <h2>Suggest an edit</h2>
         <form method="post" action="{{ page }}/suggest" class="editor-form">
             <input type="hidden" name="kind" value="edit">
             <input type="hidden" name="library" value="{{ selected.id }}">
@@ -116,9 +118,9 @@
             <label>Why change it? <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="2"></textarea></label>
             <div><button class="primary">Send suggestion</button></div>
         </form>
-    </details>
-    {% if owner %}<details class="surface detail editor" id="edit">
-        <summary>Edit library</summary>
+    </section>
+    {% if owner %}<section class="surface detail editor" id="edit">
+        <h2>Edit library</h2>
         <form method="post" action="{{ page }}/manage" class="editor-form">
             <input type="hidden" name="library" value="{{ selected.id }}">
             {% set labels = {'name': 'Display name', 'description': 'Description', 'documentation': 'Documentation URL', 'changelog': 'Changelog URL', 'maintainers': 'Maintainers (comma-separated)', 'features': 'Features (comma-separated)', 'parents': 'Parent libraries (GitHub owner/repo, comma-separated)'} %}
@@ -137,15 +139,15 @@
                 <button name="action" value="{{ 'restore' if is_excluded else 'exclude' }}" formnovalidate{% if busy %} disabled{% endif %}>{{ 'Include in catalog' if is_excluded else 'Exclude from catalog' }}</button>
             </div>
         </form>
-    </details>{% endif %}
+    </section>{% endif %}
     {% endif %}
     {% if detail_tab == 'packages' %}
     {% if selected.packages %}
     <section class="surface detail packages">
         <h2>Packages and dependencies</h2>
         {% for package in selected.packages %}
-        <details{% if loop.first %} open{% endif %}>
-            <summary>{{ package.name or package.file }}{% if package.version %} {{ package.version }}{% endif %}</summary>
+        <div class="package-entry">
+            <h3>{{ package.name or package.file }}{% if package.version %} {{ package.version }}{% endif %}</h3>
             <p class="repo"><a class="button" href="https://github.com/{{ selected.repository }}/blob/{{ selected.default_branch | urlencode }}/{{ package.file | urlencode }}">{{ package.file }}</a>{% if package.license %} · {{ package.license }}{% endif %}</p>
             {% if package.authors %}<p>Authors · {{ package.authors | join(', ') }}</p>{% endif %}
             {% if package.maintainers %}<p>Maintainers · {{ package.maintainers | join(', ') }}</p>{% endif %}
@@ -154,12 +156,12 @@
                 {% if entries %}<div><h3>{{ label }}</h3><ul>{% for item in entries %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
                 {% endfor %}
             </div>
-        </details>
+        </div>
         {% endfor %}
     </section>
     {% else %}<p class="surface empty">No package metadata is available yet.</p>{% endif %}
     {% endif %}
-    {% if detail_tab == 'ecosystem' %}
+    {% if detail_tab == 'addons' %}
     {% if selected.parents %}
     <section class="surface detail">
         <h2>Works with</h2>
@@ -167,27 +169,30 @@
     </section>
     {% endif %}
     {% if related %}
-    <details class="surface detail addons">
-        <summary>Add-ons and extensions ({{ related | length }})</summary>
+    <section class="surface detail addons">
+        <h2>Add-ons and extensions ({{ related | length }})</h2>
         <ul class="addon-list">
             {% for addon in related %}
             <li><a class="button" href="{{ url(library=addon.id) }}">{{ addon.name }}</a><p>{{ addon.description }}</p></li>
             {% endfor %}
         </ul>
-    </details>
+    </section>
+    {% elif not selected.parents %}
+    <p class="surface empty">No add-ons are catalogued for this library yet.</p>
     {% endif %}
+    {% endif %}
+    {% if detail_tab == 'forks' %}
     {% if related_forks %}
-    <details class="surface detail">
-        <summary>Forks in the catalog ({{ related_forks | length }})</summary>
+    <section class="surface detail">
+        <h2>Forks in the catalog ({{ related_forks | length }})</h2>
         <ul class="addon-list">
             {% for fork in related_forks %}
             <li><a class="button" href="{{ url(library=fork.id) }}">{{ fork.repository }}</a><p>{{ fork.description }}</p></li>
             {% endfor %}
         </ul>
-    </details>
-    {% endif %}
-    {% if not related and not related_forks and not selected.parents %}
-    <p class="surface empty">No add-ons or forks are catalogued for this library yet.</p>
+    </section>
+    {% else %}
+    <p class="surface empty">No forks are catalogued for this library yet.</p>
     {% endif %}
     {% endif %}
     {% if detail_tab in ('issues', 'pulls') %}
@@ -206,7 +211,7 @@
         <ul class="activity-list">
             {% for item in activity_rows %}
             <li>
-                <a class="button activity-title" href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}"><span>#{{ item.number }}</span> {{ item.title }}</a>
+                <a class="button activity-title" href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}"><span class="activity-number">#{{ item.number }}</span><span class="activity-text">{{ item.title }}</span></a>
                 <div class="activity-meta">
                     <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
                     {% if item.author %}<span>{{ item.author }}</span>{% endif %}
@@ -217,7 +222,7 @@
             {% endfor %}
         </ul>
         {% else %}
-        <p>No {{ activity_state ~ ' ' if activity_state else '' }}{{ detail_tabs[detail_tab] | lower }} in the recent activity.</p>
+        <p>No {{ activity_state ~ ' ' if activity_state else '' }}{{ detail_tabs[detail_tab][0] | lower }} in the recent activity.</p>
         {% endif %}
         {% else %}
         <p>GitHub activity is unavailable in the catalog. View the full list on GitHub.</p>

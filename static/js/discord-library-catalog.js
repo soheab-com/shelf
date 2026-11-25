@@ -1,18 +1,67 @@
-// frontend/ts/motion.ts
-var RUBBER_BAND_COEFFICIENT = 0.55;
-function rubberBand(pull, dimension, coefficient = RUBBER_BAND_COEFFICIENT) {
-  if (dimension <= 0 || pull === 0) return 0;
-  const offset = (1 - 1 / (coefficient * Math.abs(pull) / dimension + 1)) * dimension;
-  return pull < 0 ? -offset : offset;
+// node_modules/@soheab-com/liquid-glass-navbar/src/compact.ts
+function watchScrollDirection(options, onChange) {
+  const resolve = typeof options.source === "function" ? options.source : () => options.source;
+  const source = resolve() ?? window;
+  const threshold = Math.max(1, options.threshold ?? 16);
+  const listeners = new AbortController();
+  const read = () => {
+    if (source instanceof HTMLElement) {
+      return Math.max(0, Math.min(source.scrollTop, source.scrollHeight - source.clientHeight));
+    }
+    const root = document.scrollingElement ?? document.documentElement;
+    return Math.max(0, Math.min(scrollY, root.scrollHeight - innerHeight));
+  };
+  let compact = false;
+  let turn = read();
+  let frame = 0;
+  source.addEventListener("scroll", () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const top = read();
+      if (!compact) {
+        turn = Math.min(turn, top);
+        if (top - turn < threshold) return;
+        compact = true;
+      } else {
+        turn = Math.max(turn, top);
+        if (turn - top < threshold && top > 0) return;
+        compact = false;
+      }
+      turn = top;
+      onChange(compact);
+    });
+  }, { passive: true, signal: listeners.signal });
+  return () => {
+    listeners.abort();
+    cancelAnimationFrame(frame);
+  };
 }
-function rubberBanded(value, min, max, dimension) {
-  if (value > max) return max + rubberBand(value - max, dimension);
-  if (value < min) return min - rubberBand(min - value, dimension);
-  return value;
+
+// node_modules/@soheab-com/liquid-glass-navbar/src/contrast.ts
+function readBackdrop(nav, regions) {
+  const box = nav.getBoundingClientRect();
+  const area = box.width * box.height;
+  let dark = 0;
+  let light = 0;
+  let busy = false;
+  if (!area) return { tone: "light", busy: false };
+  for (const region of regions) {
+    const traits = (region.getAttribute("data-navbar-backdrop") ?? "").split(/\s+/);
+    const rect = region.getBoundingClientRect();
+    const width = Math.min(rect.right, box.right) - Math.max(rect.left, box.left);
+    const height = Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top);
+    if (width <= 0 || height <= 0) continue;
+    const share = width * height / area;
+    if (traits.includes("dark")) dark += share;
+    if (traits.includes("light")) light += share;
+    if (traits.includes("busy") && share > 0.18) busy = true;
+  }
+  return { tone: dark >= 0.5 && dark > light ? "dark" : "light", busy };
 }
-function reducedMotion() {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
-}
+
+// node_modules/@soheab-com/liquid-glass-navbar/src/spring.ts
+var reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function createSpring(initial, onUpdate, { response = 0.35, dampingRatio = 1, precision = 0.1, onRest } = {}) {
   const stiffness = (2 * Math.PI / response) ** 2;
   const damping = 4 * Math.PI * dampingRatio / response;
@@ -44,6 +93,2964 @@ function createSpring(initial, onUpdate, { response = 0.35, dampingRatio = 1, pr
     to(next, releaseVelocity) {
       target = next;
       if (reducedMotion()) {
+        cancelAnimationFrame(frame);
+        rest();
+        return;
+      }
+      if (releaseVelocity !== void 0) velocity = releaseVelocity;
+      if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(step);
+      }
+    },
+    set(next) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      value = target = next;
+      velocity = 0;
+      onUpdate(value);
+    },
+    stop() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      velocity = 0;
+    },
+    get value() {
+      return value;
+    },
+    get target() {
+      return target;
+    },
+    get moving() {
+      return frame !== 0;
+    }
+  };
+}
+var RUBBER_BAND_COEFFICIENT = 0.55;
+function rubberBand(pull, dimension, coefficient = RUBBER_BAND_COEFFICIENT) {
+  if (dimension <= 0 || pull === 0) return 0;
+  const offset = (1 - 1 / (coefficient * Math.abs(pull) / dimension + 1)) * dimension;
+  return pull < 0 ? -offset : offset;
+}
+function rubberBanded(value, min, max, dimension) {
+  if (value > max) return max + rubberBand(value - max, dimension);
+  if (value < min) return min - rubberBand(min - value, dimension);
+  return value;
+}
+
+// node_modules/@soheab-com/liquid-glass-navbar/src/popover.ts
+var popoverSequence = 0;
+var reducedMotion2 = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+var focusable = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function createAnchoredPopover(trigger, content, options = {}) {
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const container = options.container ?? trigger.closest(".lg-navbar") ?? document.body;
+  const fixed = container === document.body;
+  const element = document.createElement("div");
+  element.className = `lg-popover${options.className ? ` ${options.className}` : ""}`;
+  element.id = `lg-popover-${++popoverSequence}`;
+  element.hidden = true;
+  element.setAttribute("role", "group");
+  const label = options.label ?? trigger.getAttribute("aria-label") ?? trigger.textContent?.trim();
+  if (label) element.setAttribute("aria-label", label);
+  if (fixed) element.style.position = "fixed";
+  const body = document.createElement("div");
+  body.className = "lg-popover__body";
+  element.append(body);
+  if (options.pointer !== false) {
+    const pointer = document.createElement("span");
+    pointer.className = "lg-popover__pointer";
+    pointer.setAttribute("aria-hidden", "true");
+    element.append(pointer);
+  }
+  container.append(element);
+  const original = {
+    controls: trigger.getAttribute("aria-controls"),
+    expanded: trigger.getAttribute("aria-expanded"),
+    popup: trigger.getAttribute("aria-haspopup")
+  };
+  trigger.setAttribute("aria-controls", element.id);
+  trigger.setAttribute("aria-expanded", "false");
+  let open = false;
+  let motion;
+  let frame = 0;
+  function setContent(next) {
+    body.replaceChildren(...next instanceof Node ? [next] : next);
+    if (open) position();
+  }
+  setContent(content);
+  function boundsOf() {
+    if (options.boundary) return options.boundary.getBoundingClientRect();
+    const view = window.visualViewport;
+    let left = view?.offsetLeft ?? 0;
+    let top = view?.offsetTop ?? 0;
+    let right = left + (view?.width ?? document.documentElement.clientWidth);
+    let bottom = top + (view?.height ?? innerHeight);
+    for (let node = container.parentElement; node && node !== document.body; node = node.parentElement) {
+      if (getComputedStyle(node).overflow === "visible") continue;
+      const box = node.getBoundingClientRect();
+      left = Math.max(left, box.left);
+      top = Math.max(top, box.top);
+      right = Math.min(right, box.right);
+      bottom = Math.min(bottom, box.bottom);
+    }
+    return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+  }
+  function position() {
+    if (!open) return;
+    const bounds = boundsOf();
+    const triggerBox = trigger.getBoundingClientRect();
+    const anchor = typeof options.anchor === "function" ? options.anchor() : options.anchor;
+    const anchorBox = (anchor ?? trigger).getBoundingClientRect();
+    const gap = options.gap ?? 10;
+    const margin = 8;
+    const roomAbove = anchorBox.top - bounds.top - margin;
+    const roomBelow = bounds.bottom - anchorBox.bottom - margin;
+    body.style.maxHeight = `${Math.max(120, Math.max(roomAbove, roomBelow) - gap - 10)}px`;
+    element.style.setProperty("--_lg-popover-room", `${Math.max(120, bounds.width - 2 * margin)}px`);
+    const width = element.offsetWidth;
+    const height = element.offsetHeight;
+    let side = options.placement === "below" ? "below" : options.placement === "above" ? "above" : triggerBox.top + triggerBox.height / 2 > bounds.top + bounds.height / 2 ? "above" : "below";
+    if (side === "above" && roomAbove < height + gap && roomBelow > roomAbove) side = "below";
+    else if (side === "below" && roomBelow < height + gap && roomAbove > roomBelow) side = "above";
+    const centre = triggerBox.left + triggerBox.width / 2;
+    const left = Math.max(bounds.left + margin, Math.min(centre - width / 2, bounds.right - margin - width));
+    const top = side === "above" ? anchorBox.top - gap - height : anchorBox.bottom + gap;
+    let originX = 0;
+    let originY = 0;
+    if (!fixed) {
+      const box = container.getBoundingClientRect();
+      originX = box.left + container.clientLeft - container.scrollLeft;
+      originY = box.top + container.clientTop - container.scrollTop;
+    }
+    element.style.left = `${Math.round(left - originX)}px`;
+    element.style.top = `${Math.round(top - originY)}px`;
+    element.dataset.side = side;
+    const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius) || 12;
+    const inset = Math.min(width / 2, Math.max(10, Math.min(radius, height / 2)));
+    element.style.setProperty("--lg-popover-pointer-x", `${Math.max(inset, Math.min(width - inset, centre - left))}px`);
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      position();
+    });
+  }
+  let openness;
+  let bouncy;
+  const springy = () => typeof options.spring === "function" ? options.spring() : Boolean(options.spring);
+  function animateSpring(show2) {
+    const bounce = springy();
+    if (!openness || bouncy !== bounce) {
+      const from = openness?.value ?? 0;
+      openness?.stop();
+      bouncy = bounce;
+      openness = createSpring(from, (value) => {
+        if (!open && value < 0.04) return finishClosing();
+        const shift = element.dataset.side === "below" ? -6 : 6;
+        element.style.opacity = String(Math.max(0, Math.min(1, value)));
+        element.style.transform = `translateY(${(shift * (1 - value)).toFixed(2)}px) scale(${(0.9 + 0.1 * value).toFixed(4)})`;
+      }, {
+        response: bounce ? 0.34 : 0.26,
+        dampingRatio: bounce ? 0.72 : 1,
+        precision: 2e-3,
+        onRest: (value) => {
+          if (value < 0.5) return finishClosing();
+          element.style.removeProperty("opacity");
+          element.style.removeProperty("transform");
+        }
+      });
+    }
+    element.hidden = false;
+    element.style.pointerEvents = show2 ? "" : "none";
+    if (show2) element.removeAttribute("inert");
+    else element.setAttribute("inert", "");
+    openness.to(show2 ? 1 : 0);
+  }
+  function finishClosing() {
+    openness?.stop();
+    for (const property of ["opacity", "transform", "pointer-events"]) element.style.removeProperty(property);
+    element.removeAttribute("inert");
+    element.hidden = true;
+  }
+  function animate(show2) {
+    motion?.cancel();
+    motion = void 0;
+    if (reducedMotion2() || typeof element.animate !== "function") {
+      openness?.set(show2 ? 1 : 0);
+      element.hidden = !show2;
+      return;
+    }
+    animateSpring(show2);
+  }
+  function show({ focus = false } = {}) {
+    if (signal.aborted) return;
+    if (!open) {
+      open = true;
+      trigger.setAttribute("aria-expanded", "true");
+      element.hidden = false;
+      position();
+      animate(true);
+      options.onOpen?.();
+    }
+    if (focus) element.querySelector(focusable)?.focus({ preventScroll: true });
+  }
+  function hide({ restoreFocus, reason = "api" } = {}) {
+    if (!open) return;
+    const focusInside = element.contains(document.activeElement);
+    open = false;
+    trigger.setAttribute("aria-expanded", "false");
+    animate(false);
+    if (restoreFocus ?? focusInside) trigger.focus({ preventScroll: true });
+    options.onClose?.(reason);
+  }
+  function toggle(opts) {
+    if (open) hide({ reason: "trigger" });
+    else show(opts);
+  }
+  if (options.bindTrigger !== false) {
+    trigger.addEventListener("click", (event) => toggle({ focus: event.detail === 0 }), { signal });
+  }
+  let outsidePress;
+  document.addEventListener("pointerdown", (event) => {
+    if (!open || !(event.target instanceof Node)) return;
+    if (element.contains(event.target) || trigger.contains(event.target)) return;
+    if (options.closeOnScroll || event.pointerType === "mouse") hide({ reason: "outside" });
+    else outsidePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  }, { capture: true, signal });
+  document.addEventListener("pointermove", (event) => {
+    if (outsidePress?.id === event.pointerId && Math.hypot(event.clientX - outsidePress.x, event.clientY - outsidePress.y) > 10) outsidePress = void 0;
+  }, { capture: true, passive: true, signal });
+  document.addEventListener("pointercancel", () => {
+    outsidePress = void 0;
+  }, { capture: true, signal });
+  document.addEventListener("pointerup", (event) => {
+    if (outsidePress?.id !== event.pointerId) return;
+    outsidePress = void 0;
+    if (open) hide({ reason: "outside" });
+  }, { capture: true, signal });
+  addEventListener("scroll", (event) => {
+    if (outsidePress) outsidePress = void 0;
+    if (options.closeOnScroll && open && !(event.target instanceof Node && element.contains(event.target))) hide({ reason: "scroll" });
+  }, { passive: true, capture: true, signal });
+  document.addEventListener("keydown", (event) => {
+    if (!open || event.key !== "Escape") return;
+    const inside = element.contains(document.activeElement) || trigger === document.activeElement;
+    hide({ reason: "escape", restoreFocus: inside });
+  }, { signal });
+  element.addEventListener("focusout", (event) => {
+    const next = event.relatedTarget;
+    if (open && next instanceof Node && !element.contains(next) && !trigger.contains(next)) hide({ reason: "outside", restoreFocus: false });
+  }, { signal });
+  element.addEventListener("click", (event) => {
+    if (options.closeOnSelect === false || !(event.target instanceof Element)) return;
+    const control = event.target.closest("button, a[href]");
+    if (control && element.contains(control)) hide({ reason: "selection", restoreFocus: event.detail === 0 });
+  }, { signal });
+  addEventListener("resize", schedule, { passive: true, signal });
+  addEventListener("scroll", schedule, { passive: true, capture: true, signal });
+  const observer = new ResizeObserver(schedule);
+  observer.observe(element);
+  observer.observe(trigger);
+  return {
+    element,
+    body,
+    trigger,
+    get open() {
+      return open;
+    },
+    show,
+    hide,
+    toggle,
+    position,
+    setContent,
+    destroy() {
+      listeners.abort();
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      motion?.cancel();
+      openness?.stop();
+      element.remove();
+      for (const [name, value] of [["aria-controls", original.controls], ["aria-expanded", original.expanded], ["aria-haspopup", original.popup]]) {
+        if (value === null) trigger.removeAttribute(name);
+        else trigger.setAttribute(name, value);
+      }
+    }
+  };
+}
+
+// node_modules/@soheab-com/liquid-glass-navbar/src/refraction.ts
+var svgNamespace = "http://www.w3.org/2000/svg";
+var filterSequence = 0;
+function svgElement(name, attributes) {
+  const element = document.createElementNS(svgNamespace, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
+  return element;
+}
+function rimShape(radius, clear) {
+  if (clear) {
+    const rim = Math.max(6, Math.min(48, radius * 0.95));
+    return { rim, scale: Math.ceil(rim * 1.05), bevel: true };
+  }
+  return { rim: Math.max(6, radius * 0.7), scale: Math.round(radius * 3), bevel: false };
+}
+function rimMap(width, height, corner, clear) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const image = context.createImageData(width, height);
+  const radius = Math.max(4, Math.min(corner, width / 2, height / 2));
+  const { rim, scale, bevel } = rimShape(radius, clear);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = x + 0.5 - width / 2;
+      const dy = y + 0.5 - height / 2;
+      const nx = Math.sign(dx) * Math.max(0, Math.abs(dx) - (width / 2 - radius));
+      const ny = Math.sign(dy) * Math.max(0, Math.abs(dy) - (height / 2 - radius));
+      const length = Math.hypot(nx, ny);
+      let outward;
+      if (bevel) {
+        const depth = Math.min(rim, Math.max(0, radius - length));
+        outward = depth - rim * (depth / rim) ** 4;
+      } else {
+        const edge = Math.min(1, Math.max(0, (length - radius + rim) / rim));
+        outward = -(1 - Math.sqrt(1 - edge * edge)) * scale / 2;
+      }
+      const unit = outward * 255 / scale / (length || 1);
+      const index2 = (y * width + x) * 4;
+      image.data[index2] = Math.min(255, Math.max(0, 128 + nx * unit));
+      image.data[index2 + 1] = Math.min(255, Math.max(0, 128 + ny * unit));
+      image.data[index2 + 2] = 128;
+      image.data[index2 + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL();
+}
+var filterProperty = "--lg-nav-refraction-filter";
+var blurProperty = "--lg-nav-blur";
+function refractionMode() {
+  if (/Chrome\//.test(navigator.userAgent) && CSS.supports("backdrop-filter", "url(#lg-navbar-test)")) return "backdrop";
+  if (/^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent) && CSS.supports("filter", "url(#lg-navbar-test)")) return "copy";
+  return void 0;
+}
+function mountRefraction(nav, mode, chosen) {
+  const sources = chosen ?? "[data-navbar-refract]";
+  const assets = svgElement("svg", { "aria-hidden": "true", class: "lg-navbar__refraction-assets" });
+  const layers = /* @__PURE__ */ new Map();
+  const reduced = matchMedia("(prefers-reduced-transparency: reduce)");
+  const listeners = new AbortController();
+  let transparency;
+  let pending = 0;
+  function createLayer(target) {
+    const id = `lg-navbar-refraction-${++filterSequence}`;
+    const units = mode === "copy" ? "objectBoundingBox" : "userSpaceOnUse";
+    const filter = svgElement("filter", { id, filterUnits: units, primitiveUnits: units, "color-interpolation-filters": "sRGB" });
+    assets.append(filter);
+    observer.observe(target);
+    const layer = { filter, version: 0, width: 0, height: 0, radius: 0, clear: false };
+    if (mode === "copy") {
+      layer.copy = document.createElement("span");
+      layer.copy.className = "lg-navbar__refraction-copy";
+      layer.copy.setAttribute("aria-hidden", "true");
+      const lens = document.createElement("span");
+      lens.className = "lg-navbar__refraction-lens";
+      const frame = document.createElement("span");
+      frame.className = "lg-navbar__refraction-frame";
+      lens.append(frame);
+      layer.copy.append(lens);
+      target.prepend(layer.copy);
+      fillCopy(layer.copy);
+    }
+    return layer;
+  }
+  const opaque = (color) => Boolean(color) && color !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(color);
+  function backgroundBehind(element) {
+    for (let node = element; node; node = node.parentElement) {
+      const color = getComputedStyle(node).backgroundColor;
+      if (opaque(color)) return color;
+    }
+    return "canvas";
+  }
+  function pinnedToViewport(element) {
+    for (let node = element; node; node = node.parentElement) {
+      const position = getComputedStyle(node).position;
+      if (position === "fixed") return true;
+      if (position === "sticky") return false;
+    }
+    return false;
+  }
+  function sourceElements() {
+    const found = typeof sources === "string" ? document.querySelectorAll(sources) : sources();
+    return [...found].filter((element) => !nav.contains(element) && (chosen !== void 0 || element.getAttribute("data-navbar-refract") === "scroll" || pinnedToViewport(element)));
+  }
+  const lensOf = (copy) => copy.firstElementChild;
+  const frameOf = (copy) => lensOf(copy).firstElementChild;
+  function pointLens(layer) {
+    if (!layer.copy || !layer.version) return;
+    const filter = layer.flipped && layer.twin ? layer.twin : layer.filter;
+    lensOf(layer.copy).style.filter = `url(#${filter.id})`;
+  }
+  const clones = /* @__PURE__ */ new Map();
+  function fillCopy(copy) {
+    const pairs = [];
+    for (const source of sourceElements()) {
+      const clone = source.cloneNode(true);
+      clone.removeAttribute("id");
+      for (const element of clone.querySelectorAll("[id]")) element.removeAttribute("id");
+      clone.inert = true;
+      if (!opaque(getComputedStyle(source).backgroundColor)) clone.style.backgroundColor = backgroundBehind(source);
+      pairs.push([source, clone]);
+    }
+    frameOf(copy).replaceChildren(...pairs.map(([, clone]) => clone));
+    clones.set(copy, pairs);
+  }
+  function align() {
+    aligning = 0;
+    for (const [target, layer] of layers) {
+      if (!layer.copy) continue;
+      const box = target.getBoundingClientRect();
+      layer.flipped = !layer.flipped;
+      pointLens(layer);
+      for (const [source, clone] of clones.get(layer.copy) ?? []) {
+        const rect = source.getBoundingClientRect();
+        const style = clone.style;
+        style.setProperty("position", "absolute", "important");
+        style.setProperty("inset", "auto", "important");
+        style.setProperty("margin", "0", "important");
+        style.setProperty("box-sizing", "border-box", "important");
+        style.left = "0";
+        style.top = "0";
+        style.width = `${rect.width}px`;
+        style.height = `${rect.height}px`;
+        let x = rect.left - box.left;
+        let y = rect.top - box.top;
+        style.translate = `${x}px ${y}px`;
+        const first = source.firstElementChild;
+        const copied = clone.firstElementChild;
+        if (first && copied) {
+          const want = first.getBoundingClientRect();
+          const got = copied.getBoundingClientRect();
+          x += want.left - got.left;
+          y += want.top - got.top;
+          if (x !== rect.left - box.left || y !== rect.top - box.top) style.translate = `${x}px ${y}px`;
+        }
+      }
+    }
+  }
+  let aligning = 0;
+  function scheduleAlign() {
+    if (!aligning) aligning = requestAnimationFrame(align);
+  }
+  function paint() {
+    pending = 0;
+    const active = transparency === void 0 ? !reduced.matches : transparency > 0;
+    const clear = transparency === 100;
+    for (const [target, layer] of layers) {
+      if (!active) {
+        target.style.removeProperty(filterProperty);
+        target.style.removeProperty(blurProperty);
+        if (layer.copy) lensOf(layer.copy).style.removeProperty("filter");
+        continue;
+      }
+      const rect = target.getBoundingClientRect();
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+      if (width < 8 || height < 8) continue;
+      const radius = Math.round(Math.min(parseFloat(getComputedStyle(target).borderTopLeftRadius) || Infinity, width / 2, height / 2));
+      if (width !== layer.width || height !== layer.height || radius !== layer.radius || clear !== layer.clear) {
+        const map = rimMap(width, height, radius, clear);
+        if (!map) continue;
+        layer.width = width;
+        layer.height = height;
+        layer.radius = radius;
+        layer.clear = clear;
+        const scale = rimShape(radius, clear).scale;
+        if (layer.copy) void buildCopyFilter(layer, map, width, height, scale);
+        else {
+          const pad = Math.ceil(radius * 1.7);
+          for (const [name, value] of Object.entries({ x: -pad, y: -pad, width: width + 2 * pad, height: height + 2 * pad })) {
+            layer.filter.setAttribute(name, String(value));
+          }
+          layer.filter.replaceChildren(
+            svgElement("feImage", { href: map, x: 0, y: 0, width, height, preserveAspectRatio: "none", result: "rim" }),
+            svgElement("feDisplacementMap", { in: "SourceGraphic", in2: "rim", xChannelSelector: "R", yChannelSelector: "G", scale })
+          );
+        }
+      }
+      if (!layer.copy) target.style.setProperty(filterProperty, `url(#${layer.filter.id})`);
+      else pointLens(layer);
+      target.style.setProperty(blurProperty, "0px");
+    }
+  }
+  function hasOwnContent(element) {
+    if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLCanvasElement || element instanceof SVGSVGElement || element instanceof HTMLIFrameElement) return true;
+    for (const node of element.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return true;
+    }
+    return getComputedStyle(element).backgroundImage !== "none";
+  }
+  const imageColors = /* @__PURE__ */ new Map();
+  function imageColor(url) {
+    const known = imageColors.get(url);
+    if (known === void 0) {
+      const image = new Image();
+      if (new URL(url, location.href).origin !== location.origin) image.crossOrigin = "anonymous";
+      image.src = url;
+      imageColors.set(url, image.decode().then(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 8;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("no canvas");
+        context.drawImage(image, 0, 0, 8, 8);
+        const data = context.getImageData(0, 0, 8, 8).data;
+        let r = 0, g = 0, b = 0, weight = 0;
+        for (let k = 0; k < data.length; k += 4) {
+          const a2 = data[k + 3] / 255;
+          r += data[k] * a2;
+          g += data[k + 1] * a2;
+          b += data[k + 2] * a2;
+          weight += a2;
+        }
+        imageColors.set(url, weight ? [r / weight, g / weight, b / weight] : null);
+        scheduleCheck();
+      }).catch(() => {
+        imageColors.set(url, null);
+      }));
+      return void 0;
+    }
+    return known instanceof Promise ? void 0 : known;
+  }
+  function imageOf(element) {
+    if (element instanceof HTMLImageElement) return element.currentSrc || element.src || void 0;
+    const match = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(element).backgroundImage);
+    return match?.[1];
+  }
+  function behind(target) {
+    const box = target.getBoundingClientRect();
+    if (!box.width || !box.height) return { busy: false };
+    let busy = false;
+    let r = 0, g = 0, b = 0, hits = 0;
+    for (const fy of [0.2, 0.5, 0.8]) {
+      for (let i = 0; i < 7; i++) {
+        const x = box.left + box.width * (i + 0.5) / 7;
+        const y = box.top + box.height * fy;
+        for (const element of document.elementsFromPoint(x, y)) {
+          if (nav.contains(element) || element === document.documentElement || element === document.body) continue;
+          if (!hasOwnContent(element)) continue;
+          busy = true;
+          const url = imageOf(element);
+          const color = url ? imageColor(url) : void 0;
+          if (color) {
+            r += color[0];
+            g += color[1];
+            b += color[2];
+            hits++;
+          }
+          break;
+        }
+      }
+    }
+    return hits >= 5 ? { busy, color: [r / hits, g / hits, b / hits] } : { busy };
+  }
+  const mix = (color, toward, amount) => color.map((c2) => Math.round(c2 + (toward - c2) * amount)).join(" ");
+  let checking = 0;
+  function checkBehind() {
+    checking = 0;
+    for (const target of layers.keys()) {
+      const { busy, color } = behind(target);
+      target.classList.toggle("lg-navbar__glass--busy", busy);
+      if (color) {
+        target.style.setProperty("--lg-nav-rim", `rgb(${mix(color, 255, 0.45)} / .8)`);
+        target.style.setProperty("--lg-nav-highlight", `rgb(${mix(color, 255, 0.7)} / .95)`);
+        target.style.setProperty("--lg-nav-shadow", `rgb(${mix(color, 0, 0.35)} / .38)`);
+      } else {
+        for (const name of ["--lg-nav-rim", "--lg-nav-highlight", "--lg-nav-shadow"]) target.style.removeProperty(name);
+      }
+    }
+  }
+  function scheduleCheck() {
+    if (!checking) checking = requestAnimationFrame(checkBehind);
+  }
+  function schedule() {
+    if (!pending) pending = requestAnimationFrame(paint);
+    scheduleAlign();
+    scheduleCheck();
+  }
+  async function buildCopyFilter(layer, map, width, height, scale) {
+    const image = new Image();
+    image.src = map;
+    try {
+      await image.decode();
+    } catch {
+      return;
+    }
+    if (layer.width !== width || layer.height !== height || !layer.copy) return;
+    const short = Math.min(width, height);
+    const kx = short / width;
+    const ky = short / height;
+    for (const [name, value] of Object.entries({ x: 0, y: 0, width: 1, height: 1 })) layer.filter.setAttribute(name, String(value));
+    layer.filter.replaceChildren(
+      svgElement("feImage", { href: map, x: 0, y: 0, width: 1, height: 1, preserveAspectRatio: "none", result: "raw" }),
+      svgElement("feColorMatrix", {
+        in: "raw",
+        type: "matrix",
+        result: "rim",
+        values: `${kx} 0 0 0 ${(1 - kx) / 2} 0 ${ky} 0 0 ${(1 - ky) / 2} 0 0 1 0 0 0 0 0 1 0`
+      }),
+      svgElement("feDisplacementMap", { in: "SourceGraphic", in2: "rim", xChannelSelector: "R", yChannelSelector: "G", scale: scale / short })
+    );
+    layer.filter.id = `${layer.filter.id.replace(/-v\d+$/, "")}-v${++layer.version}`;
+    layer.twin?.remove();
+    layer.twin = layer.filter.cloneNode(true);
+    layer.twin.id = `${layer.filter.id}-b`;
+    layer.filter.after(layer.twin);
+    const apply = () => pointLens(layer);
+    apply();
+    setTimeout(apply, 60);
+    setTimeout(apply, 250);
+  }
+  const observer = new ResizeObserver(schedule);
+  reduced.addEventListener("change", schedule, { signal: listeners.signal });
+  addEventListener("scroll", scheduleCheck, { capture: true, passive: true, signal: listeners.signal });
+  if (mode === "copy") {
+    addEventListener("scroll", align, { capture: true, passive: true, signal: listeners.signal });
+    observer.observe(document.documentElement);
+    addEventListener("resize", scheduleAlign, { passive: true, signal: listeners.signal });
+  }
+  nav.after(assets);
+  function removeLayer(target, layer) {
+    observer.unobserve(target);
+    layer.filter.remove();
+    layer.twin?.remove();
+    target.style.removeProperty(filterProperty);
+    target.style.removeProperty(blurProperty);
+    target.classList.remove("lg-navbar__glass--busy");
+    for (const name of ["--lg-nav-rim", "--lg-nav-highlight", "--lg-nav-shadow"]) target.style.removeProperty(name);
+    if (layer.copy) {
+      clones.delete(layer.copy);
+      layer.copy.remove();
+    }
+    layers.delete(target);
+  }
+  return {
+    sync(targets) {
+      for (const [target, layer] of layers) {
+        if (!targets.includes(target)) removeLayer(target, layer);
+      }
+      for (const target of targets) {
+        if (!layers.has(target)) layers.set(target, createLayer(target));
+      }
+      schedule();
+    },
+    /** Copy the source elements again, after their content changed. */
+    refreshSources() {
+      for (const layer of layers.values()) if (layer.copy) fillCopy(layer.copy);
+      scheduleAlign();
+    },
+    setTransparency(value) {
+      transparency = value;
+      schedule();
+    },
+    destroy() {
+      listeners.abort();
+      observer.disconnect();
+      cancelAnimationFrame(pending);
+      cancelAnimationFrame(aligning);
+      cancelAnimationFrame(checking);
+      for (const [target, layer] of layers) removeLayer(target, layer);
+      assets.remove();
+    }
+  };
+}
+
+// node_modules/@soheab-com/liquid-glass-navbar/src/index.ts
+var ITEM_SELECTOR = ":scope > button, :scope > a[href]";
+var CONTEXT = "data-navbar-context";
+var ELLIPSIS = "M5 12h.01M12 12h.01M19 12h.01";
+var VERTICAL_ELLIPSIS = "M12 5h.01M12 12h.01M12 19h.01";
+var sectionSelector = ":scope > [data-navbar-section]";
+var buttonsIn = (section) => [...section.querySelectorAll(ITEM_SELECTOR)];
+var isAction = (button) => button.hasAttribute("data-navbar-action");
+var allowsSwipe = (button) => !button.closest("[data-navbar-no-swipe]");
+var isAvailable = (button) => !button.hidden && !(button instanceof HTMLButtonElement && button.disabled) && button.getClientRects().length > 0 && !(button.hasAttribute("data-navbar-hide-icon") && button.hasAttribute("data-navbar-hide-label"));
+var rowOf = (element) => {
+  const value = Number(element.getAttribute("data-navbar-row"));
+  return Number.isFinite(value) && value > 0 ? value : void 0;
+};
+var px = (value) => parseFloat(value) || 0;
+var badgeSequence = 0;
+function svgIcon(path) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(namespace, "svg");
+  for (const [name, value] of Object.entries({
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2.6",
+    "stroke-linecap": "round",
+    "aria-hidden": "true"
+  })) svg.setAttribute(name, value);
+  svg.setAttribute("data-navbar-icon", "");
+  const line = document.createElementNS(namespace, "path");
+  line.setAttribute("d", path);
+  svg.append(line);
+  return svg;
+}
+function overflowSettings(value) {
+  if (!value) return void 0;
+  if (value === true) return { style: "menu" };
+  if (typeof value === "string") return { style: value };
+  return value;
+}
+function mountLiquidGlassNavbar(nav, options) {
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const lens = document.createElement("span");
+  lens.className = "lg-navbar__lens";
+  lens.setAttribute("aria-hidden", "true");
+  nav.classList.add("lg-navbar");
+  nav.prepend(lens);
+  const mode = refractionMode();
+  const refraction = mode ? mountRefraction(nav, mode, options.refractionSources) : void 0;
+  let placement = options.position;
+  let reorderMode = false;
+  let heldCompact;
+  let gesture;
+  let suppressClick = false;
+  let layout = options.layout ?? "row";
+  let maxRows = options.maxRows;
+  let overflow = overflowSettings(options.overflow);
+  let compact = false;
+  let context;
+  const generatedLabels = /* @__PURE__ */ new Set();
+  const popovers = /* @__PURE__ */ new Map();
+  const badges = /* @__PURE__ */ new Map();
+  const enabled = options.enabled ?? (() => true);
+  const vertical = () => placement === "left" || placement === "right";
+  const inContext = (element) => !context?.replace || Boolean(element.closest(`[${CONTEXT}]`));
+  const sections = () => [nav, ...nav.querySelectorAll(sectionSelector)].filter((section) => section === nav || inContext(section));
+  const items = () => [...sections().flatMap(buttonsIn), ...more ? buttonsIn(more.host) : []].filter(inContext);
+  const tabs = () => items().filter((button) => isAvailable(button) && !isAction(button));
+  let lensSize = 0;
+  const reducedMotion4 = matchMedia("(prefers-reduced-motion: reduce)");
+  const spring = createSpring(0, (offset) => {
+    lens.style.translate = vertical() ? `0 ${offset}px` : `${offset}px 0`;
+    if (ink) paintInk();
+  }, { response: 0.38, dampingRatio: 0.78, onRest: () => {
+    if (!gesture?.dragging) clearInk();
+  } });
+  let ink;
+  const hiddenClip = "inset(0 100% 0 0)";
+  const colourOf = (element) => element ? getComputedStyle(element).color : "";
+  const coloursOf = (item) => ({
+    label: colourOf(item?.querySelector("[data-navbar-label]")),
+    icon: colourOf(item?.querySelector("[data-navbar-icon]"))
+  });
+  const plainTab = (item) => item.getAttribute("aria-current") !== "page" && !item.classList.contains("lg-navbar__preview");
+  function inkable() {
+    const menu = more?.host.classList.contains("lg-navbar__overflow--menu") ? more.host : void 0;
+    return items().filter((item) => isAvailable(item) && !menu?.contains(item));
+  }
+  function placeOf(item, element) {
+    if (!element.getClientRects().length) return void 0;
+    const saved = [element.style.translate, element.style.scale, item.style.scale];
+    element.style.translate = "none";
+    element.style.scale = "none";
+    item.style.scale = "none";
+    const box = element.getBoundingClientRect();
+    const outer = item.getBoundingClientRect();
+    [element.style.translate, element.style.scale, item.style.scale] = saved;
+    for (const node of [element, item]) if (!node.getAttribute("style")) node.removeAttribute("style");
+    const k = item.offsetWidth && Math.abs(outer.width - item.offsetWidth) > 1 ? outer.width / item.offsetWidth : 1;
+    return {
+      left: (box.left - outer.left) / k - item.clientLeft,
+      top: (box.top - outer.top) / k - item.clientTop,
+      width: box.width / k,
+      height: box.height / k
+    };
+  }
+  function inkTabs(tabsToPaint, accent, unselected, haveReference) {
+    const found = tabsToPaint.map((item) => {
+      const label = item.querySelector("[data-navbar-label]") ?? void 0;
+      const icon = item.querySelector("[data-navbar-icon]") ?? void 0;
+      return { item, label, icon, labelPlace: label && placeOf(item, label), iconPlace: icon && placeOf(item, icon) };
+    });
+    const part = (item, element, place, colour) => {
+      if (!element) return void 0;
+      let copy;
+      if (place) {
+        copy = element.cloneNode(true);
+        copy.removeAttribute("id");
+        copy.querySelectorAll("[id]").forEach((child) => child.removeAttribute("id"));
+        copy.setAttribute("aria-hidden", "true");
+        copy.classList.add("lg-navbar__ink");
+        copy.style.left = `${place.left}px`;
+        copy.style.top = `${place.top}px`;
+        copy.style.width = `${place.width}px`;
+        copy.style.height = `${place.height}px`;
+        copy.style.color = colour;
+        copy.style.clipPath = hiddenClip;
+        item.append(copy);
+      }
+      return { element, copy, painted: "" };
+    };
+    return found.map(({ item, label, icon, labelPlace, iconPlace }) => ({
+      item,
+      label: part(item, label, labelPlace, accent.label),
+      icon: part(item, icon, iconPlace, accent.icon),
+      base: haveReference && !plainTab(item) ? unselected : coloursOf(item)
+    }));
+  }
+  function startInk() {
+    if (ink || lens.hidden) return;
+    const tabsToPaint = inkable();
+    const reference = tabsToPaint.find(plainTab);
+    const unselected = coloursOf(reference);
+    let accent = unselected;
+    if (reference) {
+      const hadClass = reference.hasAttribute("class");
+      reference.classList.add("lg-navbar__preview");
+      accent = coloursOf(reference);
+      reference.classList.remove("lg-navbar__preview");
+      if (!hadClass) reference.removeAttribute("class");
+    }
+    ink = { tabs: inkTabs(tabsToPaint, accent, unselected, Boolean(reference)), accent, unselected };
+    nav.classList.add("lg-navbar--inking");
+  }
+  function coverage(lensBox, box, alongY) {
+    const crossOverlap = alongY ? Math.min(lensBox.right, box.right) - Math.max(lensBox.left, box.left) : Math.min(lensBox.bottom, box.bottom) - Math.max(lensBox.top, box.top);
+    if (crossOverlap <= 0) return void 0;
+    const start = alongY ? box.top : box.left;
+    const size = alongY ? box.height : box.width;
+    if (!size) return void 0;
+    const from = ((alongY ? lensBox.top : lensBox.left) - start) / size;
+    const to = ((alongY ? lensBox.bottom : lensBox.right) - start) / size;
+    const a2 = Math.max(0, Math.min(1, from));
+    const b = Math.max(0, Math.min(1, to));
+    return b > a2 ? [a2, b] : void 0;
+  }
+  function paintInk() {
+    if (!ink) return;
+    if (lens.hidden || nav.classList.contains("lg-navbar--lens-away")) {
+      for (const tab of ink.tabs) paintTab(tab, void 0, void 0);
+      return;
+    }
+    const lensBox = lens.getBoundingClientRect();
+    const alongY = vertical();
+    const boxes = ink.tabs.map((tab) => ({
+      label: tab.label?.element.getBoundingClientRect(),
+      icon: tab.icon?.element.getBoundingClientRect()
+    }));
+    ink.tabs.forEach((tab, index2) => {
+      const box = boxes[index2];
+      paintTab(tab, box.label && coverage(lensBox, box.label, alongY), box.icon && coverage(lensBox, box.icon, alongY));
+    });
+  }
+  function paintTab(tab, label, icon) {
+    paintPart(tab.label, tab.base.label, label);
+    paintPart(tab.icon, tab.base.icon, icon);
+  }
+  function paintPart(part, base, covered) {
+    if (!part) return;
+    if (part.element.style.color !== base) part.element.style.setProperty("color", base);
+    if (!part.copy) return;
+    const [a2, b] = covered ?? [0, 0];
+    const percent = (value) => `${(value * 100).toFixed(2)}%`;
+    const clip = b <= a2 ? hiddenClip : vertical() ? `inset(${percent(a2)} 0 ${percent(1 - b)} 0)` : `inset(0 ${percent(1 - b)} 0 ${percent(a2)})`;
+    if (clip === part.painted) return;
+    part.painted = clip;
+    part.copy.style.clipPath = clip;
+  }
+  function unstyle(element, ...properties) {
+    if (!(element instanceof HTMLElement || element instanceof SVGElement)) return;
+    for (const property of properties) element.style.removeProperty(property);
+    if (element.getAttribute("style") === "") element.removeAttribute("style");
+  }
+  function reink() {
+    if (!ink) return;
+    const wanted = inkable();
+    const kept = ink.tabs.filter((tab) => wanted.includes(tab.item));
+    for (const tab of ink.tabs) if (!kept.includes(tab)) dropTab(tab);
+    const added = wanted.filter((item) => !kept.some((tab) => tab.item === item));
+    ink.tabs = [...kept, ...inkTabs(added, ink.accent, ink.unselected, true)];
+    paintInk();
+  }
+  function dropTab(tab) {
+    for (const part of [tab.label, tab.icon]) {
+      if (!part) continue;
+      unstyle(part.element, "color");
+      part.copy?.remove();
+    }
+  }
+  function clearInk() {
+    if (!ink) return;
+    for (const tab of ink.tabs) dropTab(tab);
+    ink = void 0;
+    nav.classList.remove("lg-navbar--inking");
+  }
+  let releaseVelocity;
+  let samples = [];
+  function offsetOf(button) {
+    const outer = nav.getBoundingClientRect();
+    const inner = button.getBoundingClientRect();
+    return { left: inner.left - outer.left - nav.clientLeft, top: inner.top - outer.top - nav.clientTop };
+  }
+  function boxOf(button) {
+    const outer = nav.getBoundingClientRect();
+    const inner = button.getBoundingClientRect();
+    return { left: inner.left - outer.left - nav.clientLeft, top: inner.top - outer.top - nav.clientTop, width: inner.width, height: inner.height };
+  }
+  function measure(button) {
+    const box = boxOf(button);
+    return vertical() ? { start: box.top, size: box.height } : { start: box.left, size: box.width };
+  }
+  function placeLens(button, size) {
+    const box = boxOf(button);
+    const width = vertical() ? box.width : size ?? box.width;
+    const height = vertical() ? size ?? box.height : box.height;
+    lens.style.width = `${width}px`;
+    lens.style.height = `${height}px`;
+    lens.style.left = vertical() ? `${box.left}px` : "0";
+    lens.style.top = vertical() ? "0" : `${box.top}px`;
+    lensSize = vertical() ? height : width;
+    lens.hidden = false;
+  }
+  function labelItems() {
+    for (const button of items()) {
+      if (button.hasAttribute("aria-label") || button.hasAttribute("aria-labelledby")) continue;
+      const label = button.querySelector("[data-navbar-label]")?.textContent?.trim();
+      if (!label) continue;
+      button.setAttribute("aria-label", label);
+      generatedLabels.add(button);
+    }
+  }
+  let more;
+  const homes = /* @__PURE__ */ new Map();
+  let sequence = [];
+  const widths = /* @__PURE__ */ new WeakMap();
+  let lastOverflow = [];
+  function ensureMore() {
+    if (more) return more;
+    const settings = overflow ?? {};
+    const style = settings.style ?? "menu";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lg-navbar__more";
+    button.hidden = true;
+    for (const name of ["data-navbar-action", "data-navbar-generated"]) button.setAttribute(name, "");
+    button.setAttribute("data-navbar-overflow", "never");
+    const dots = settings.trigger === "dots";
+    const icon = settings.icon ? settings.icon.cloneNode(true) : svgIcon(dots ? VERTICAL_ELLIPSIS : ELLIPSIS);
+    if (dots) {
+      button.setAttribute("data-navbar-hide-label", "");
+      button.setAttribute("aria-label", settings.label ?? "More");
+    }
+    icon.setAttribute("data-navbar-icon", "");
+    icon.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.setAttribute("data-navbar-label", "");
+    label.textContent = settings.label ?? "More";
+    const dot = document.createElement("span");
+    dot.className = "lg-navbar__badge";
+    dot.dataset.kind = "dot";
+    dot.setAttribute("aria-hidden", "true");
+    dot.hidden = true;
+    button.append(icon, label, dot);
+    const host = document.createElement("div");
+    host.className = `lg-navbar__overflow lg-navbar__overflow--${style}`;
+    if (style === "expand") host.classList.add(`lg-navbar__overflow--${settings.surface ?? "shared"}`);
+    const popover = createAnchoredPopover(button, host, {
+      container: nav,
+      label: settings.label ?? "More",
+      className: `lg-navbar__popover lg-navbar__popover--${style}`,
+      bindTrigger: false,
+      // Clear the pill around More rather than More itself.
+      anchor: () => button.parentElement,
+      gap: style === "expand" ? 12 : 10,
+      ...settings.boundary ? { boundary: settings.boundary } : {},
+      spring: () => motionOn("popovers"),
+      // Read each time, so setOverflow changes it without rebuilding More.
+      get closeOnScroll() {
+        return overflow?.closeOnScroll ?? false;
+      },
+      onOpen: () => sync(),
+      onClose: () => sync()
+    });
+    more = { button, dot, host, popover };
+    return more;
+  }
+  function removeMore() {
+    if (!more) return;
+    restoreAll();
+    more.popover.destroy();
+    more.button.remove();
+    more = void 0;
+  }
+  function flowItems() {
+    const inBar = sections().flatMap(buttonsIn).filter((button) => button !== more?.button);
+    const away = more ? buttonsIn(more.host) : [];
+    if (!away.length) return inBar;
+    const order = [...sequence.filter((button) => inBar.includes(button) || away.includes(button))];
+    for (const button of [...inBar, ...away]) if (!order.includes(button)) order.push(button);
+    return order;
+  }
+  function restore(button) {
+    const home = homes.get(button) ?? nav;
+    const after = sequence.slice(sequence.indexOf(button) + 1).find((next) => next.parentElement === home);
+    if (after) home.insertBefore(button, after);
+    else if (more?.button.parentElement === home) home.insertBefore(button, more.button);
+    else home.append(button);
+    homes.delete(button);
+  }
+  function restoreAll() {
+    if (!more) return;
+    for (const button of buttonsIn(more.host)) restore(button);
+  }
+  function naturalWidth(button) {
+    const style = getComputedStyle(button);
+    let content = 0;
+    for (const child of button.children) {
+      if (child.classList.contains("lg-navbar__badge") || child.classList.contains("lg-navbar__sr")) continue;
+      const rect = child.getBoundingClientRect();
+      content = Math.max(content, rect.width, child instanceof HTMLElement ? child.scrollWidth : 0);
+    }
+    const width = content + px(style.paddingLeft) + px(style.paddingRight) + px(style.borderLeftWidth) + px(style.borderRightWidth);
+    return Math.ceil(Math.max(px(style.minWidth), width) * 100) / 100;
+  }
+  const widthKey = (button) => [
+    nav.classList.contains("lg-navbar--no-labels"),
+    button.hasAttribute("data-navbar-hide-icon"),
+    button.hasAttribute("data-navbar-hide-label"),
+    button.hidden,
+    button.querySelector("[data-navbar-label]")?.textContent
+  ].join("|");
+  function widthOf(button) {
+    const cached = widths.get(button);
+    const known = cached && cached.key === widthKey(button) ? cached.width : void 0;
+    if (button.parentElement && !more?.host.contains(button)) {
+      if (!isAvailableForLayout(button)) return 0;
+      if (compact) return known ?? naturalWidth(button);
+      const width = naturalWidth(button);
+      widths.set(button, { key: widthKey(button), width });
+      return width;
+    }
+    return known;
+  }
+  function isAvailableForLayout(button) {
+    if (button.hidden) return false;
+    if (button.hasAttribute("data-navbar-hide-icon") && button.hasAttribute("data-navbar-hide-label")) return false;
+    return more?.host.contains(button) || button.getClientRects().length > 0;
+  }
+  function availableWidth() {
+    if (placement === "top" || placement === "bottom") {
+      const style2 = getComputedStyle(nav);
+      const offset = px(style2.getPropertyValue("--lg-nav-offset")) || 12;
+      return containingBlock(style2.position).clientWidth - 2 * offset;
+    }
+    const parent = nav.parentElement;
+    if (!parent) return Infinity;
+    const style = getComputedStyle(parent);
+    return parent.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+  }
+  function containingBlock(position) {
+    if (position !== "fixed") return nav.offsetParent ?? document.documentElement;
+    for (let node = nav.parentElement; node && node !== document.body; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.transform !== "none" || style.filter !== "none" || style.backdropFilter !== "none" || /paint|layout|strict|content/.test(style.contain) || style.containerType !== "normal") return node;
+    }
+    return document.documentElement;
+  }
+  const horizontalSpace = (element) => {
+    const style = getComputedStyle(element);
+    return {
+      pad: px(style.paddingLeft) + px(style.paddingRight) + px(style.borderLeftWidth) + px(style.borderRightWidth),
+      gap: px(style.columnGap)
+    };
+  };
+  function breakLines(units, room, gap, pad, single) {
+    if (single) return units.length ? [units] : [];
+    const lines = [];
+    let line = [];
+    let used = pad;
+    let row = units[0]?.row;
+    for (const unit of units) {
+      const add = (line.length ? gap : 0) + unit.width;
+      const manualBreak = line.length > 0 && unit.row !== void 0 && unit.row !== row;
+      if (line.length && (manualBreak || used + add > room + 0.5)) {
+        lines.push(line);
+        line = [];
+        used = pad;
+      }
+      if (unit.row !== void 0) row = unit.row;
+      used += (line.length ? gap : 0) + unit.width;
+      line.push(unit);
+    }
+    if (line.length) lines.push(line);
+    return lines;
+  }
+  const lineWidth = (line, gap, pad) => pad + line.reduce((sum, unit) => sum + unit.width, 0) + gap * Math.max(0, line.length - 1);
+  const multiRowActive = () => !vertical() && layout !== "row";
+  const overflowActive = () => !vertical() && overflow !== void 0;
+  const sectioned = () => sections().length > 1;
+  let orderedUnits = /* @__PURE__ */ new Set();
+  const breaks = [];
+  const surfaces = [];
+  function clearRows() {
+    for (const unit of orderedUnits) unit.style.removeProperty("order");
+    orderedUnits = /* @__PURE__ */ new Set();
+    breaks.splice(0).forEach((node) => node.remove());
+    for (const surface of surfaces.filter((node) => node.parentElement === nav)) {
+      surface.remove();
+      surfaces.splice(surfaces.indexOf(surface), 1);
+    }
+    nav.style.removeProperty("--_lg-rows-width");
+    nav.style.removeProperty("--_lg-equal-width");
+  }
+  function layoutPass() {
+    if (context) return;
+    const multi = multiRowActive();
+    const split = multi && layout === "rows" && !sectioned();
+    nav.classList.toggle("lg-navbar--multirow", multi);
+    nav.classList.toggle("lg-navbar--wrap", multi && layout === "wrap");
+    nav.classList.toggle("lg-navbar--split", split);
+    if (!overflowActive()) {
+      if (more) removeMore();
+    }
+    if (!multi && !overflowActive()) {
+      clearRows();
+      return;
+    }
+    if (overflowActive()) ensureMore();
+    const room = availableWidth();
+    const isSectioned = sectioned();
+    const equal = nav.classList.contains("lg-navbar--equal") || equalWidth;
+    let flow = flowItems();
+    let measured = flow.map(widthOf);
+    let moreWidth = more ? measureMore() : 0;
+    if (measured.some((width) => width === void 0)) {
+      restoreAll();
+      flow = flowItems();
+      measured = flow.map(widthOf);
+    }
+    let natural = measured.map((width) => width ?? 0);
+    if (equal) {
+      const widest = Math.max(0, ...natural);
+      natural = natural.map((width) => width ? widest : 0);
+      moreWidth = Math.max(moreWidth, widest);
+      nav.style.setProperty("--_lg-equal-width", `${widest}px`);
+    } else nav.style.removeProperty("--_lg-equal-width");
+    const widthFor = new Map(flow.map((button, index2) => [button, natural[index2] ?? 0]));
+    const homeOf = (button) => (more?.host.contains(button) ? homes.get(button) : button.parentElement) ?? nav;
+    const navSpace = horizontalSpace(nav);
+    const rowLimit = overflowActive() ? maxRows ?? (multi ? Infinity : 1) : Infinity;
+    const single = !multi;
+    function unitsFor(kept2, moreHost2) {
+      const visible = flow.filter((button) => kept2.has(button) && (widthFor.get(button) ?? 0) > 0);
+      if (!isSectioned) {
+        const units2 = visible.map((button) => ({ element: button, width: widthFor.get(button) ?? 0, row: rowOf(button) }));
+        if (moreHost2 && more) units2.push({ element: more.button, width: moreWidth, row: units2[units2.length - 1]?.row });
+        return sortByRow(units2);
+      }
+      const units = [];
+      for (const section of sections().slice(1)) {
+        const members = visible.filter((button) => homeOf(button) === section);
+        const hasMore = moreHost2 === section && more !== void 0;
+        if (!members.length && !hasMore) continue;
+        const space = horizontalSpace(section);
+        const memberWidths = members.map((button) => widthFor.get(button) ?? 0);
+        if (hasMore) memberWidths.push(moreWidth);
+        units.push({
+          element: section,
+          width: space.pad + memberWidths.reduce((sum, width) => sum + width, 0) + space.gap * Math.max(0, memberWidths.length - 1),
+          row: rowOf(section)
+        });
+      }
+      return sortByRow(units);
+    }
+    function sortByRow(units) {
+      if (!units.some((unit) => unit.row !== void 0)) return units;
+      let row = 1;
+      const rows = units.map((unit) => row = unit.row ?? row);
+      return units.map((unit, index2) => ({ unit, row: rows[index2] ?? 1, index: index2 })).sort((a2, b) => a2.row - b.row || a2.index - b.index).map(({ unit, row: value }) => ({ ...unit, row: value }));
+    }
+    const fits2 = (units) => {
+      const lines2 = breakLines(units, room, navSpace.gap, navSpace.pad, single);
+      return lines2.length <= rowLimit && lines2.every((line) => lineWidth(line, navSpace.gap, navSpace.pad) <= room + 0.5) ? lines2 : void 0;
+    };
+    let kept = new Set(flow);
+    let moreHost;
+    let lines = fits2(unitsFor(kept, void 0));
+    const limit = overflow?.maxVisible;
+    const fixed = flow.filter((button) => button.getAttribute("data-navbar-overflow") === "never");
+    const movable = flow.filter((button) => !fixed.includes(button) && (widthFor.get(button) ?? 0) > 0);
+    const tooMany = limit !== void 0 && fixed.length + movable.length > limit;
+    if (overflowActive() && (!lines || tooMany)) {
+      lines = void 0;
+      for (let keep = movable.length - 1; keep >= 0; keep--) {
+        if (limit !== void 0 && fixed.length + keep > limit) continue;
+        kept = /* @__PURE__ */ new Set([...fixed, ...movable.slice(0, keep)]);
+        const lastKept = [...flow].reverse().find((button) => kept.has(button) && (widthFor.get(button) ?? 0) > 0);
+        moreHost = isSectioned ? lastKept ? homeOf(lastKept) : sections()[1] : nav;
+        lines = fits2(unitsFor(kept, moreHost));
+        if (lines) break;
+      }
+      if (!lines) {
+        kept = new Set(fixed);
+        moreHost = isSectioned ? sections()[1] ?? nav : nav;
+        lines = breakLines(unitsFor(kept, moreHost), room, navSpace.gap, navSpace.pad, single);
+      }
+    }
+    applyOverflow(flow, kept, moreHost);
+    if (multi) applyRows(lines ?? breakLines(unitsFor(kept, moreHost), room, navSpace.gap, navSpace.pad, false), navSpace, split);
+    else clearRows();
+  }
+  function measureMore() {
+    if (!more) return 0;
+    const { button } = more;
+    const wasHidden = button.hidden;
+    if (!button.parentElement) (sections()[sections().length - 1] ?? nav).append(button);
+    button.hidden = false;
+    const cached = widths.get(button);
+    const key = widthKey(button);
+    const width = compact && cached?.key === key ? cached.width : naturalWidth(button);
+    if (!compact) widths.set(button, { key, width });
+    button.hidden = wasHidden;
+    return width;
+  }
+  function applyOverflow(flow, kept, moreHost) {
+    if (!more) return;
+    const focused = document.activeElement;
+    const leaving = flow.filter((button2) => !kept.has(button2) && !more.host.contains(button2));
+    const returning = flow.filter((button2) => kept.has(button2) && more.host.contains(button2));
+    if (leaving.length || returning.length) sequence = [...flow];
+    for (const button2 of returning) restore(button2);
+    for (const button2 of leaving) homes.set(button2, button2.parentElement);
+    const away = flow.filter((button2) => !kept.has(button2));
+    away.forEach((button2, index2) => {
+      if (more.host.children[index2] !== button2) more.host.insertBefore(button2, more.host.children[index2] ?? null);
+    });
+    const { button } = more;
+    if (moreHost) {
+      if (button.parentElement !== moreHost || button.nextElementSibling) moreHost.append(button);
+      button.hidden = false;
+    } else {
+      button.hidden = true;
+      if (more.popover.open) more.popover.hide();
+    }
+    if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected) {
+      if (more.host.contains(focused) && !more.popover.open) button.focus({ preventScroll: true });
+      else focused.focus({ preventScroll: true });
+    }
+    more.dot.hidden = !away.some((item) => badges.has(item));
+    if (away.length !== lastOverflow.length || away.some((item, index2) => lastOverflow[index2] !== item)) {
+      lastOverflow = away;
+      options.onOverflowChange?.([...away]);
+    }
+  }
+  function applyRows(lines, space, split) {
+    const widest = Math.max(0, ...lines.map((line) => lineWidth(line, space.gap, space.pad)));
+    nav.style.setProperty("--_lg-rows-width", `${Math.ceil(widest + 1)}px`);
+    const nextOrdered = /* @__PURE__ */ new Set();
+    lines.forEach((line, index2) => {
+      for (const unit of line) {
+        nextOrdered.add(unit.element);
+        if (unit.element.style.order !== String(index2 * 2)) unit.element.style.order = String(index2 * 2);
+      }
+    });
+    for (const unit of orderedUnits) if (!nextOrdered.has(unit)) unit.style.removeProperty("order");
+    orderedUnits = nextOrdered;
+    while (breaks.length < lines.length - 1) {
+      const line = document.createElement("span");
+      line.className = "lg-navbar__break";
+      line.setAttribute("aria-hidden", "true");
+      nav.append(line);
+      breaks.push(line);
+    }
+    breaks.splice(Math.max(0, lines.length - 1)).forEach((node) => node.remove());
+    breaks.forEach((node, index2) => {
+      node.style.order = String(index2 * 2 + 1);
+    });
+    paintSurfaces(split ? lines.map((line) => line.map((unit) => unit.element)) : [], nav, space.pad / 2);
+  }
+  function paintSurfaces(groups, host, pad) {
+    const pool = surfaces.filter((surface) => surface.parentElement === host);
+    while (pool.length < groups.length) {
+      const surface = document.createElement("span");
+      surface.className = "lg-navbar__surface";
+      surface.setAttribute("aria-hidden", "true");
+      host.insertBefore(surface, host === nav ? lens.nextSibling : host.firstChild);
+      surfaces.push(surface);
+      pool.push(surface);
+    }
+    for (const surface of pool.splice(groups.length)) {
+      surface.remove();
+      surfaces.splice(surfaces.indexOf(surface), 1);
+    }
+    groups.forEach((group, index2) => {
+      const surface = pool[index2];
+      if (!surface) return;
+      const boxes = group.map((element) => host === nav ? boxOf(element) : { left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight });
+      const left = Math.min(...boxes.map((box) => box.left)) - pad;
+      const top = Math.min(...boxes.map((box) => box.top)) - pad;
+      const right = Math.max(...boxes.map((box) => box.left + box.width)) + pad;
+      const bottom = Math.max(...boxes.map((box) => box.top + box.height)) + pad;
+      Object.assign(surface.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+    });
+  }
+  function paintMixed(sectioned2) {
+    const direct = buttonsIn(nav).filter(isAvailable);
+    const mixed = sectioned2 && direct.length > 0 && !nav.classList.contains("lg-navbar--multirow");
+    nav.classList.toggle("lg-navbar--mixed", mixed);
+    for (const item of buttonsIn(nav)) item.removeAttribute("data-lg-navbar-run");
+    if (!mixed) {
+      if (!nav.classList.contains("lg-navbar--split")) {
+        for (const surface of surfaces.filter((node) => node.parentElement === nav)) {
+          surface.remove();
+          surfaces.splice(surfaces.indexOf(surface), 1);
+        }
+      }
+      return;
+    }
+    direct[0]?.setAttribute("data-lg-navbar-run", direct.length === 1 ? "only" : "start");
+    if (direct.length > 1) direct[direct.length - 1]?.setAttribute("data-lg-navbar-run", "end");
+    paintSurfaces([direct], nav, 4);
+  }
+  function overflowOpen() {
+    return Boolean(more?.popover.open);
+  }
+  function openOverflow({ focus = false } = {}) {
+    if (!more || more.button.hidden) return;
+    more.popover.show({ focus });
+  }
+  let animations = { reflow: false, popovers: false, tap: false, badges: false };
+  let mounted = false;
+  const motionOn = (kind) => animations[kind] && !reducedMotion4.matches;
+  function setAnimations(value) {
+    const all = value === true;
+    const pick = typeof value === "object" ? value : {};
+    animations = {
+      reflow: all || Boolean(pick.reflow),
+      popovers: all || Boolean(pick.popovers),
+      tap: all || Boolean(pick.tap),
+      badges: all || Boolean(pick.badges)
+    };
+    nav.classList.toggle("lg-navbar--anim-tap", animations.tap);
+  }
+  const glides = /* @__PURE__ */ new Map();
+  const reflowing = () => mounted && motionOn("reflow") && !gesture?.dragging && !nav.classList.contains("lg-navbar--compacting") && enabled();
+  function snapshot() {
+    const rects = /* @__PURE__ */ new Map();
+    for (const item of items()) if (!more?.host.contains(item) && isAvailable(item)) rects.set(item, item.getBoundingClientRect());
+    return rects;
+  }
+  function glide(before) {
+    for (const item of items()) {
+      if (more?.host.contains(item) || !isAvailable(item)) continue;
+      const now = item.getBoundingClientRect();
+      const state = glides.get(item);
+      const progress = state?.spring.value ?? 0;
+      const left = now.left - (state ? state.dx * progress : 0);
+      const top = now.top - (state ? state.dy * progress : 0);
+      const old = before.get(item);
+      const dx = old ? old.left - left : 0;
+      const dy = old ? old.top - top : 10;
+      if (old && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+      const entry = state ?? { dx: 0, dy: 0, spring: createSpring(0, (value) => {
+        const glideState = glides.get(item);
+        if (!glideState) return;
+        item.style.translate = `${(glideState.dx * value).toFixed(2)}px ${(glideState.dy * value).toFixed(2)}px`;
+      }, { response: 0.42, dampingRatio: 0.86, precision: 2e-3, onRest: () => {
+        item.style.removeProperty("translate");
+        item.style.removeProperty("opacity");
+        if (item.getAttribute("style") === "") item.removeAttribute("style");
+        glides.delete(item);
+      } }) };
+      entry.dx = dx;
+      entry.dy = dy;
+      glides.set(item, entry);
+      if (!old) item.animate?.({ opacity: [0, 1] }, { duration: 180, easing: "ease-out" });
+      entry.spring.set(1);
+      entry.spring.to(0);
+    }
+  }
+  function sync(immediate = false) {
+    const before = reflowing() ? snapshot() : void 0;
+    syncNow(before ? false : immediate);
+    if (before) glide(before);
+  }
+  function syncNow(immediate) {
+    if (signal.aborted) return;
+    if (ink && !spring.moving && !gesture?.dragging) clearInk();
+    const isEnabled = enabled();
+    nav.classList.toggle("lg-navbar--enabled", isEnabled);
+    labelItems();
+    if (!(compact && nav.classList.contains("lg-navbar--compacting"))) layoutPass();
+    const groups = sections().slice(1);
+    nav.classList.toggle("lg-navbar--sectioned", groups.length > 0);
+    paintMixed(groups.length > 0);
+    const split = nav.classList.contains("lg-navbar--split");
+    const glass = groups.length ? groups : split ? surfaces.filter((surface) => surface.parentElement === nav) : [nav];
+    if (more && overflowOpen()) {
+      if (more.host.classList.contains("lg-navbar__overflow--individual")) {
+        paintSurfaces(buttonsIn(more.host).map((button) => [button]), more.host, 0);
+      }
+      if (more.host.classList.contains("lg-navbar__overflow--shared")) glass.push(more.host);
+      else if (more.host.classList.contains("lg-navbar__overflow--individual")) glass.push(...surfaces.filter((surface) => surface.parentElement === more.host));
+    }
+    refraction?.sync(isEnabled ? glass : []);
+    fitEqualWidth();
+    nav.classList.toggle("lg-navbar--free", freeSwipe());
+    updateContrast();
+    const active = items().find((button) => button.getAttribute("aria-current") === "page");
+    const behindMore = Boolean(active && more?.host.contains(active));
+    more?.button.toggleAttribute("data-navbar-overflow-current", behindMore);
+    const expanded = more?.host.classList.contains("lg-navbar__overflow--expand") && overflowOpen();
+    const target = active && behindMore ? expanded && isAvailable(active) ? active : more?.button : active && isAvailable(active) ? active : void 0;
+    if (!target || target === more?.button && !isAvailable(target)) {
+      lens.hidden = true;
+      spring.stop();
+      clearInk();
+      return;
+    }
+    placeLens(target);
+    const { start } = measure(target);
+    const velocity = releaseVelocity && performance.now() - releaseVelocity.at < 600 ? releaseVelocity.value : void 0;
+    releaseVelocity = void 0;
+    if (immediate || !isEnabled) {
+      if (!gesture?.dragging) clearInk();
+      spring.set(start);
+    } else {
+      if (Math.abs(spring.value - start) > 0.5 || spring.moving) startInk();
+      spring.to(start, velocity);
+    }
+  }
+  function freeSwipe() {
+    if (vertical() || reorderMode) return false;
+    return nav.classList.contains("lg-navbar--multirow") || Boolean(more && !more.button.hidden) || popovers.size > 0;
+  }
+  function buttonAt(event) {
+    const button = event.target instanceof Element ? event.target.closest("button, a[href]") : null;
+    return button && items().includes(button) && isAvailable(button) ? button : null;
+  }
+  function pointOf(event) {
+    const rect = nav.getBoundingClientRect();
+    return { x: event.clientX - rect.left - nav.clientLeft, y: event.clientY - rect.top - nav.clientTop };
+  }
+  function eventPosition(event) {
+    const point = pointOf(event);
+    return vertical() ? point.y : point.x;
+  }
+  function peers(button) {
+    return button.parentElement ? buttonsIn(button.parentElement) : [];
+  }
+  function reorder(order) {
+    if (order.length === 0) return;
+    const section = order[0].parentElement;
+    const original = peers(order[0]).filter((button) => button !== more?.button);
+    if (!section || order.length !== original.length || new Set(order).size !== order.length || order.some((button) => !original.includes(button) || !items().includes(button))) {
+      throw new Error("Pass every button in one navbar section exactly once.");
+    }
+    const focused = document.activeElement;
+    section.append(...order);
+    if (more?.button.parentElement === section) section.append(more.button);
+    sequence = flowItems();
+    if ((focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement) && order.includes(focused)) focused.focus({ preventScroll: true });
+    options.onReorder?.([...order], section);
+    sync(true);
+  }
+  function moveTo(button, target) {
+    if (button === target) return;
+    const order = peers(button).filter((peer) => peer !== more?.button);
+    const index2 = order.indexOf(target);
+    if (index2 < 0) return;
+    order.splice(order.indexOf(button), 1);
+    order.splice(index2, 0, button);
+    reorder(order);
+  }
+  const presses = /* @__PURE__ */ new Map();
+  function pressSpring(item) {
+    let spring2 = presses.get(item);
+    if (!spring2) {
+      spring2 = createSpring(0, (value) => {
+        if (Math.abs(value) < 1e-3) item.style.removeProperty("--_lg-press");
+        else item.style.setProperty("--_lg-press", value.toFixed(4));
+      }, { response: 0.28, dampingRatio: 0.55, precision: 2e-3 });
+      presses.set(item, spring2);
+    }
+    return spring2;
+  }
+  function release() {
+    for (const spring2 of presses.values()) spring2.to(0);
+  }
+  const bounces = /* @__PURE__ */ new Map();
+  function bounce(item) {
+    if (!motionOn("tap")) return;
+    const icon = item.querySelector("[data-navbar-icon]");
+    if (!icon) return;
+    let spring2 = bounces.get(icon);
+    if (!spring2) {
+      spring2 = createSpring(0, (value) => {
+        if (Math.abs(value) < 1e-3) icon.style.removeProperty("--_lg-bounce");
+        else icon.style.setProperty("--_lg-bounce", value.toFixed(4));
+      }, { response: 0.5, dampingRatio: 0.42, precision: 2e-3 });
+      bounces.set(icon, spring2);
+    }
+    spring2.set(1);
+    spring2.to(0);
+  }
+  function markCurrent(button) {
+    if (button.getAttribute("aria-current") !== "page") bounce(button);
+    for (const current of nav.querySelectorAll('[aria-current="page"]')) current.removeAttribute("aria-current");
+    button.setAttribute("aria-current", "page");
+  }
+  function select(button) {
+    if (options.autoSelect !== false) markCurrent(button);
+    options.onSelect?.(button);
+  }
+  function activate(button, { keyboard = false, swipe = false, keepOpen = false } = {}) {
+    if (more && button === more.button) {
+      if (keepOpen) openOverflow();
+      else if (overflowOpen()) more.popover.hide({ reason: "trigger" });
+      else openOverflow({ focus: keyboard });
+      return;
+    }
+    if (context?.back && button === context.back) {
+      const { onBack } = context;
+      hideContextActions(keyboard);
+      onBack?.();
+      return;
+    }
+    const popover = popovers.get(button);
+    if (popover) {
+      if (keepOpen) popover.show();
+      else popover.toggle({ focus: keyboard });
+      return;
+    }
+    const fromOverflow = Boolean(more?.host.contains(button));
+    if (isAction(button)) options.onAction?.(button);
+    else if (swipe && button instanceof HTMLAnchorElement) button.click();
+    else select(button);
+    if (fromOverflow) more?.popover.hide({ reason: "selection", restoreFocus: keyboard });
+  }
+  function blendedSize(spans, position) {
+    const centres = spans.map(({ start, size }) => start + size / 2);
+    if (position <= centres[0]) return spans[0].size;
+    for (let i = 1; i < spans.length; i++) {
+      if (position <= centres[i]) {
+        const t2 = (position - centres[i - 1]) / (centres[i] - centres[i - 1] || 1);
+        return spans[i - 1].size + (spans[i].size - spans[i - 1].size) * t2;
+      }
+    }
+    return spans[spans.length - 1].size;
+  }
+  function velocityOf(points) {
+    if (points.length < 2) return 0;
+    const first = points[0], last = points[points.length - 1];
+    const seconds = (last.time - first.time) / 1e3;
+    return seconds > 0 ? (last.position - first.position) / seconds : 0;
+  }
+  function candidates() {
+    if (gesture?.draggedItem) return peers(gesture.draggedItem).filter((button) => isAvailable(button) && button !== more?.button);
+    return items().filter((button) => isAvailable(button) && allowsSwipe(button));
+  }
+  function closest(buttons, position) {
+    return buttons.reduce((best, next) => {
+      const { start, size } = measure(next);
+      if (!best) return next;
+      const current = measure(best);
+      return Math.abs(start + size / 2 - position) < Math.abs(current.start + current.size / 2 - position) ? next : best;
+    }, void 0);
+  }
+  function closestTo(buttons, point) {
+    let best;
+    let distance = Infinity;
+    for (const button of buttons) {
+      const box = boxOf(button);
+      const dx = Math.max(box.left - point.x, 0, point.x - box.left - box.width);
+      const dy = Math.max(box.top - point.y, 0, point.y - box.top - box.height);
+      const score = dx * dx + dy * dy * 1.4;
+      if (score < distance) {
+        best = button;
+        distance = score;
+      }
+    }
+    return best;
+  }
+  const inColumn = (button, point) => {
+    const box = boxOf(button);
+    return vertical() ? point.y >= box.top && point.y <= box.top + box.height : point.x >= box.left && point.x <= box.left + box.width;
+  };
+  const inRow = (button, point) => {
+    const box = boxOf(button);
+    return vertical() ? point.x >= box.left && point.x <= box.left + box.width : point.y >= box.top && point.y <= box.top + box.height;
+  };
+  const near = (element, point, margin) => {
+    const box = boxOf(element);
+    return point.x >= box.left - margin && point.x <= box.left + box.width + margin && point.y >= box.top - margin && point.y <= box.top + box.height + margin;
+  };
+  function finish(event, cancelled = false) {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const { dragging, draggedItem, free, openedOverflow } = gesture;
+    const target = dragging && !cancelled ? free ? freeTarget(candidates(), pointOf(event)) : closest(candidates(), eventPosition(event)) : void 0;
+    gesture = void 0;
+    if (dragging) releaseVelocity = { value: velocityOf(samples), at: performance.now() };
+    samples = [];
+    nav.classList.remove("lg-navbar--pressed", "lg-navbar--dragging", "lg-navbar--lens-away");
+    items().forEach((button) => button.classList.remove("lg-navbar__preview"));
+    if (nav.hasPointerCapture(event.pointerId)) nav.releasePointerCapture(event.pointerId);
+    if (target) {
+      suppressClick = true;
+      if (draggedItem) moveTo(draggedItem, target);
+      else activate(target, { swipe: true, keepOpen: openedOverflow && target === more?.button });
+    }
+    if (openedOverflow && more && target !== more.button && !(target && more.host.contains(target))) {
+      more.popover.hide({ reason: "selection" });
+    }
+    sync();
+    if (heldCompact !== void 0) setCompact(heldCompact);
+  }
+  nav.addEventListener("dragstart", (event) => {
+    if (enabled() && buttonAt(event)) event.preventDefault();
+  }, { signal });
+  nav.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressClick = false;
+    const button = buttonAt(event);
+    if (!button || !enabled() || !reorderMode && !allowsSwipe(button)) return;
+    gesture = {
+      id: event.pointerId,
+      start: vertical() ? event.clientY : event.clientX,
+      crossStart: vertical() ? event.clientX : event.clientY,
+      origin: { x: event.clientX, y: event.clientY },
+      free: freeSwipe(),
+      dragging: false,
+      draggedItem: reorderMode ? button : null,
+      openedOverflow: false
+    };
+    nav.classList.add("lg-navbar--pressed");
+  }, { signal });
+  window.addEventListener("pointermove", (event) => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    let buttons = candidates();
+    const canReveal = Boolean(more && !more.button.hidden && buttons.includes(more.button));
+    if (buttons.length < 2 && !canReveal) return;
+    if (!gesture.dragging) {
+      if (gesture.free) {
+        if (Math.hypot(event.clientX - gesture.origin.x, event.clientY - gesture.origin.y) < 6) return;
+      } else {
+        const delta = Math.abs((vertical() ? event.clientY : event.clientX) - gesture.start);
+        const crossDelta = Math.abs((vertical() ? event.clientX : event.clientY) - gesture.crossStart);
+        if (delta < 6 || delta < crossDelta) return;
+      }
+      gesture.dragging = true;
+      try {
+        nav.setPointerCapture(event.pointerId);
+      } catch {
+      }
+      startInk();
+      release();
+      nav.classList.add("lg-navbar--dragging");
+    }
+    if (gesture.free) return dragFree(event, buttons);
+    const position = eventPosition(event);
+    const target = closest(buttons, position);
+    if (!target) return;
+    samples = [...samples.filter((sample) => event.timeStamp - sample.time < 100), { position, time: event.timeStamp }];
+    buttons = buttons.filter((button) => !more?.host.contains(button));
+    const spans = buttons.map(measure).sort((a2, b) => a2.start - b.start);
+    const size = blendedSize(spans, position);
+    const offset = position - size / 2;
+    const min = spans[0].start, max = spans[spans.length - 1].start + spans[spans.length - 1].size - size;
+    placeLens(target, size);
+    spring.set(rubberBanded(offset, min, max, size));
+    items().forEach((button) => button.classList.toggle("lg-navbar__preview", button === target));
+  }, { passive: true, signal });
+  function freeTarget(buttons, point) {
+    if (more && overflowOpen() && !near(more.host, point, 12)) {
+      const inBar = buttons.filter((button) => !more.host.contains(button));
+      if (inBar.length) return closestTo(inBar, point);
+    }
+    return closestTo(buttons, point);
+  }
+  function dragFree(event, buttons) {
+    if (!gesture) return;
+    const point = pointOf(event);
+    const target = freeTarget(buttons, point);
+    if (!target) return;
+    if (more && target === more.button && !overflowOpen() && inColumn(target, point)) {
+      openOverflow();
+      gesture.openedOverflow = true;
+      reink();
+    } else if (more && gesture.openedOverflow && overflowOpen() && target !== more.button && !more.host.contains(target) && inColumn(target, point) && (inRow(target, point) || !near(more.host, point, 12))) {
+      more.popover.hide({ reason: "selection" });
+      reink();
+    }
+    samples = [...samples.filter((sample) => event.timeStamp - sample.time < 100), { position: point.x, time: event.timeStamp }];
+    items().forEach((button) => button.classList.toggle("lg-navbar__preview", button === target));
+    const inMenu = Boolean(more?.host.classList.contains("lg-navbar__overflow--menu") && more.host.contains(target));
+    nav.classList.toggle("lg-navbar--lens-away", inMenu);
+    if (inMenu) return;
+    const box = boxOf(target);
+    const row = buttons.filter((button) => {
+      if (more?.host.contains(button) !== more?.host.contains(target)) return false;
+      return Math.abs(boxOf(button).top - box.top) < 4;
+    });
+    const spans = row.map((button) => ({ start: boxOf(button).left, size: boxOf(button).width })).sort((a2, b) => a2.start - b.start);
+    const size = blendedSize(spans, point.x);
+    const min = spans[0].start, max = spans[spans.length - 1].start + spans[spans.length - 1].size - size;
+    placeLens(target, size);
+    spring.set(rubberBanded(point.x - size / 2, min, max, size));
+  }
+  nav.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || !motionOn("tap")) return;
+    const item = buttonAt(event);
+    if (item) pressSpring(item).to(1);
+  }, { signal });
+  window.addEventListener("pointerup", release, { signal });
+  window.addEventListener("pointercancel", release, { signal });
+  window.addEventListener("pointerup", (event) => finish(event), { signal });
+  window.addEventListener("pointercancel", (event) => finish(event, true), { signal });
+  nav.addEventListener("lostpointercapture", (event) => {
+    if (event.target === nav) finish(event, true);
+  }, { signal });
+  nav.addEventListener("click", (event) => {
+    if (suppressClick && event.detail > 0) {
+      suppressClick = false;
+      event.stopPropagation();
+      return;
+    }
+    const button = buttonAt(event);
+    if (!button || reorderMode) return;
+    activate(button, { keyboard: event.detail === 0 });
+    sync();
+  }, { signal });
+  nav.addEventListener("keydown", (event) => {
+    if (!options.reorderable || !event.altKey) return;
+    const button = buttonAt(event);
+    if (!button) return;
+    const direction = event.key === (vertical() ? "ArrowUp" : "ArrowLeft") ? -1 : event.key === (vertical() ? "ArrowDown" : "ArrowRight") ? 1 : 0;
+    const available = peers(button).filter((peer) => isAvailable(peer) && peer !== more?.button);
+    const target = available[available.indexOf(button) + direction];
+    if (!direction || !target) return;
+    event.preventDefault();
+    moveTo(button, target);
+  }, { signal });
+  function setPosition(position) {
+    placement = position;
+    if (position) nav.dataset.lgNavbarPosition = position;
+    else delete nav.dataset.lgNavbarPosition;
+    nav.classList.toggle("lg-navbar--vertical", vertical());
+    sync(true);
+  }
+  let equalWidth = false;
+  let equalOverflow = "natural";
+  function fitEqualWidth() {
+    nav.classList.toggle("lg-navbar--equal", equalWidth);
+    nav.classList.toggle("lg-navbar--equal-truncate", equalWidth && equalOverflow === "truncate");
+    nav.classList.toggle("lg-navbar--equal-grow", equalWidth && equalOverflow === "grow");
+    if (equalWidth && equalOverflow === "natural" && !nav.classList.contains("lg-navbar--multirow") && items().some((button) => isAvailable(button) && !more?.host.contains(button) && !fits(button))) {
+      nav.classList.remove("lg-navbar--equal");
+    }
+  }
+  function fits(button) {
+    const style = getComputedStyle(button);
+    const room = button.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return [...button.children].every((child) => child.classList.contains("lg-navbar__badge") || child.classList.contains("lg-navbar__sr") || child.getBoundingClientRect().width <= room + 1);
+  }
+  function setEqualWidth(equal, overflowMode = equalOverflow) {
+    equalWidth = equal;
+    equalOverflow = overflowMode;
+    sync(true);
+  }
+  function setLabels(visible) {
+    nav.classList.toggle("lg-navbar--no-labels", !visible);
+    sync(true);
+  }
+  function setBackground(background) {
+    if (background !== void 0 && !CSS.supports("background", background)) throw new Error("Invalid navbar background.");
+    if (background === void 0) nav.style.removeProperty("--lg-nav-background");
+    else nav.style.setProperty("--lg-nav-background", background);
+  }
+  const COLOR_VARIABLES = {
+    selected: "--lg-nav-accent",
+    unselected: "--lg-nav-muted",
+    selectedIcon: "--lg-nav-icon-accent",
+    selectedLabel: "--lg-nav-label-accent",
+    unselectedIcon: "--lg-nav-icon-color",
+    unselectedLabel: "--lg-nav-label-color"
+  };
+  const originalColors = new Map(Object.values(COLOR_VARIABLES).map((variable) => [
+    variable,
+    { value: nav.style.getPropertyValue(variable), priority: nav.style.getPropertyPriority(variable) }
+  ]));
+  function setColors(colors = {}) {
+    for (const [key, variable] of Object.entries(COLOR_VARIABLES)) {
+      const value = colors[key];
+      if (value) nav.style.setProperty(variable, value);
+      else {
+        const original = originalColors.get(variable);
+        if (original?.value) nav.style.setProperty(variable, original.value, original.priority);
+        else nav.style.removeProperty(variable);
+      }
+    }
+  }
+  let transparency;
+  let contrast;
+  let backdropSignal;
+  let backdrop2 = { tone: "light", busy: false };
+  let appliedTint = null;
+  let contrastWatch;
+  let contrastFrame = 0;
+  function setTransparency(percentage) {
+    if (percentage !== void 0 && (!Number.isFinite(percentage) || percentage < 0 || percentage > 100)) {
+      throw new RangeError("Navbar transparency must be between 0 and 100.");
+    }
+    transparency = percentage;
+    applyTint();
+  }
+  function applyTint() {
+    const adaptive = contrast?.adaptiveTint;
+    const busyTint = typeof adaptive === "object" ? adaptive.busy ?? 34 : 34;
+    const value = adaptive && backdrop2.busy ? Math.min(transparency ?? 60, busyTint) : transparency;
+    if (value === appliedTint) return;
+    appliedTint = value;
+    nav.classList.toggle("lg-navbar--custom-tint", value !== void 0);
+    nav.classList.toggle("lg-navbar--clear", value === 100);
+    refraction?.setTransparency(value);
+    if (value === void 0) nav.style.removeProperty("--lg-nav-tint");
+    else nav.style.setProperty("--lg-nav-tint", String(1 - value / 100));
+  }
+  function regions() {
+    const source = contrast?.regions ?? "[data-navbar-backdrop]";
+    return typeof source === "string" ? document.querySelectorAll(source) : source();
+  }
+  function updateContrast() {
+    if (!contrast && !backdropSignal) {
+      if (nav.hasAttribute("data-lg-navbar-backdrop")) nav.removeAttribute("data-lg-navbar-backdrop");
+      nav.classList.remove("lg-navbar--busy");
+      backdrop2 = { tone: "light", busy: false };
+      applyTint();
+      return;
+    }
+    const detected = contrast ? readBackdrop(nav, regions()) : { tone: "light", busy: false };
+    backdrop2 = { tone: backdropSignal?.tone ?? detected.tone, busy: backdropSignal?.busy ?? detected.busy };
+    if (nav.getAttribute("data-lg-navbar-backdrop") !== backdrop2.tone) nav.setAttribute("data-lg-navbar-backdrop", backdrop2.tone);
+    nav.classList.toggle("lg-navbar--busy", backdrop2.busy);
+    applyTint();
+  }
+  function scheduleContrast() {
+    if (!contrastFrame) contrastFrame = requestAnimationFrame(() => {
+      contrastFrame = 0;
+      updateContrast();
+    });
+  }
+  function setContrast(value) {
+    contrast = value === true ? {} : value || void 0;
+    contrastWatch?.abort();
+    contrastWatch = void 0;
+    if (contrast) {
+      contrastWatch = new AbortController();
+      const watch = { passive: true, capture: true, signal: contrastWatch.signal };
+      addEventListener("scroll", scheduleContrast, watch);
+      addEventListener("resize", scheduleContrast, watch);
+    }
+    updateContrast();
+  }
+  function popBadge(node, from, to, onRest) {
+    if (!motionOn("badges")) {
+      onRest?.();
+      return;
+    }
+    const spring2 = createSpring(from, (value) => {
+      node.style.scale = String(Math.max(0, value));
+    }, {
+      response: 0.38,
+      dampingRatio: 0.5,
+      precision: 2e-3,
+      onRest: () => {
+        node.style.removeProperty("scale");
+        onRest?.();
+      }
+    });
+    spring2.set(from);
+    spring2.to(to);
+  }
+  function setBadge(item, badge) {
+    if (!items().includes(item) && !item.closest(".lg-navbar__overflow")) throw new Error("The button does not belong to this navbar.");
+    const existing = badges.get(item);
+    const shown = badge && !("count" in badge && badge.count <= 0) ? badge : null;
+    if (existing) {
+      existing.text.remove();
+      if (existing.describedBy === null) item.removeAttribute("aria-describedby");
+      else item.setAttribute("aria-describedby", existing.describedBy);
+      badges.delete(item);
+      if (!shown) {
+        const node = existing.badge;
+        popBadge(node, 1, 0, () => node.remove());
+      }
+    }
+    if (shown) {
+      const node = existing?.badge ?? document.createElement("span");
+      const before = node.textContent + (node.dataset.kind ?? "") + (node.dataset.tone ?? "");
+      node.className = "lg-navbar__badge";
+      node.setAttribute("aria-hidden", "true");
+      delete node.dataset.tone;
+      const text = document.createElement("span");
+      text.className = "lg-navbar__sr";
+      text.id = `lg-navbar-badge-${++badgeSequence}`;
+      if ("count" in shown) {
+        const max = shown.max ?? 99;
+        node.dataset.kind = "count";
+        node.textContent = shown.count > max ? `${max}+` : String(shown.count);
+        text.textContent = shown.label ?? `${shown.count} new`;
+      } else if ("dot" in shown) {
+        node.dataset.kind = "dot";
+        node.textContent = "";
+        text.textContent = shown.label ?? "New";
+      } else {
+        node.dataset.kind = "status";
+        node.dataset.tone = shown.status;
+        node.textContent = "";
+        text.textContent = shown.label;
+      }
+      const describedBy = item.getAttribute("aria-describedby");
+      if (!existing) item.append(node);
+      item.append(text);
+      item.setAttribute("aria-describedby", [describedBy, text.id].filter(Boolean).join(" "));
+      badges.set(item, { badge: node, text, describedBy });
+      if (!existing) popBadge(node, 0, 1);
+      else if (before !== node.textContent + (node.dataset.kind ?? "") + (node.dataset.tone ?? "")) popBadge(node, 1.35, 1);
+    }
+    sync(true);
+  }
+  let stopScroll;
+  const compactLabels = /* @__PURE__ */ new Set();
+  const compactSpring = createSpring(0, (value) => {
+    nav.style.setProperty("--_lg-compact", value.toFixed(4));
+    followActive();
+  }, { response: 0.34, dampingRatio: 1, precision: 2e-3, onRest: (value) => finishCompact(value > 0.5) });
+  function followActive() {
+    const active = items().find((button) => button.getAttribute("aria-current") === "page");
+    const target = active && more?.host.contains(active) && !overflowOpen() ? more.button : active;
+    if (!target || !isAvailable(target) || gesture?.dragging) return;
+    placeLens(target);
+    spring.set(measure(target).start);
+    clearInk();
+  }
+  function finishCompact(value) {
+    nav.classList.toggle("lg-navbar--compact", value);
+    nav.classList.remove("lg-navbar--compacting");
+    nav.style.removeProperty("--_lg-compact");
+    for (const label of compactLabels) {
+      label.style.removeProperty("--_lg-label-w");
+      label.style.removeProperty("--_lg-label-h");
+    }
+    compactLabels.clear();
+    sync(true);
+  }
+  function setCompact(value) {
+    if (gesture?.dragging) {
+      heldCompact = value;
+      return;
+    }
+    heldCompact = void 0;
+    if (value === compact) return;
+    compact = value;
+    options.onCompactChange?.(value);
+    if (reducedMotion4.matches || !enabled()) {
+      compactSpring.set(value ? 1 : 0);
+      finishCompact(value);
+      return;
+    }
+    if (!nav.classList.contains("lg-navbar--compacting")) {
+      compactSpring.set(value ? 0 : 1);
+      nav.style.setProperty("--_lg-compact", value ? "0" : "1");
+    }
+    nav.classList.add("lg-navbar--compacting");
+    nav.classList.remove("lg-navbar--compact");
+    for (const label of nav.querySelectorAll("[data-navbar-label]:not(.lg-navbar__ink)")) {
+      compactLabels.add(label);
+      label.style.setProperty("--_lg-label-w", `${label.scrollWidth + 1}px`);
+      label.style.setProperty("--_lg-label-h", `${label.scrollHeight}px`);
+    }
+    compactSpring.to(value ? 1 : 0);
+    if (!value) sync(true);
+  }
+  function setScrollCompact(value) {
+    stopScroll?.();
+    stopScroll = void 0;
+    nav.classList.toggle("lg-navbar--compactable", Boolean(value));
+    if (!value) return;
+    stopScroll = watchScrollDirection(value === true ? {} : value, setCompact);
+  }
+  function showContextActions(nodes, contextOptions = {}) {
+    if (context) hideContextActions(false);
+    more?.popover.hide();
+    for (const popover of popovers.values()) popover.hide();
+    const focusInside = nav.contains(document.activeElement);
+    const placement2 = contextOptions.placement ?? "replace";
+    const target = placement2 instanceof HTMLElement ? placement2 : void 0;
+    if (target && (!nav.contains(target) || target === nav)) throw new Error("The placement must be a section or item of this navbar.");
+    const loose = target !== void 0 && !target.hasAttribute("data-navbar-section");
+    const restore2 = nodes.map((node) => ({ node, className: node.className, style: node.getAttribute("style") }));
+    let back;
+    if (contextOptions.back) {
+      const settings = contextOptions.back === true ? {} : contextOptions.back;
+      back = document.createElement("button");
+      back.type = "button";
+      back.className = "lg-navbar__back";
+      for (const name of ["data-navbar-action", "data-navbar-generated", "data-navbar-overflow"]) back.setAttribute(name, name === "data-navbar-overflow" ? "never" : "");
+      const icon = settings.icon ? settings.icon.cloneNode(true) : svgIcon("M15 5l-7 7 7 7");
+      icon.setAttribute("data-navbar-icon", "");
+      icon.setAttribute("aria-hidden", "true");
+      const text = document.createElement("span");
+      text.setAttribute("data-navbar-label", "");
+      text.textContent = settings.label ?? "Back";
+      back.append(icon, text);
+    }
+    const inserted = [];
+    const queue = back ? [back, ...nodes] : [...nodes];
+    if (loose) inserted.push(...queue);
+    else {
+      let run;
+      for (const node of queue) {
+        if (node.hasAttribute("data-navbar-section")) {
+          run = void 0;
+          inserted.push(node);
+          continue;
+        }
+        if (!run) {
+          run = document.createElement("div");
+          run.setAttribute("data-navbar-section", "");
+          run.setAttribute("data-navbar-generated", "");
+          inserted.push(run);
+        }
+        run.append(node);
+      }
+    }
+    const look = contextOptions.look;
+    for (const node of inserted) {
+      node.setAttribute(CONTEXT, "");
+      if (contextOptions.className) node.classList.add(...contextOptions.className.split(/\s+/).filter(Boolean));
+      if (!look) continue;
+      for (const [key, variable] of Object.entries(COLOR_VARIABLES)) {
+        const value = look.colors?.[key];
+        if (value) node.style.setProperty(variable, value);
+      }
+      if (look.background !== void 0 && CSS.supports("background", look.background)) node.style.setProperty("--lg-nav-background", look.background);
+      if (look.transparency !== void 0) node.style.setProperty("--lg-nav-tint", String(1 - Math.min(100, Math.max(0, look.transparency)) / 100));
+    }
+    context = {
+      inserted,
+      restore: restore2,
+      back,
+      replace: placement2 === "replace",
+      hidden: target,
+      onBack: contextOptions.onBack,
+      current: items().find((button) => button.getAttribute("aria-current") === "page"),
+      label: nav.getAttribute("aria-label")
+    };
+    if (placement2 === "replace") {
+      nav.append(...inserted);
+      nav.classList.add("lg-navbar--context");
+      nav.classList.remove("lg-navbar--multirow", "lg-navbar--wrap", "lg-navbar--split");
+      nav.style.removeProperty("--_lg-rows-width");
+    } else if (placement2 === "start") {
+      const first = [...nav.children].find((child) => child.matches("[data-navbar-section], button, a[href]"));
+      for (const node of inserted) nav.insertBefore(node, first ?? null);
+    } else if (placement2 === "end") {
+      nav.append(...inserted);
+    } else if (target) {
+      target.after(...inserted);
+      target.setAttribute("data-navbar-context-hidden", "");
+    }
+    if (contextOptions.label) nav.setAttribute("aria-label", contextOptions.label);
+    sync(true);
+    if (focusInside) (back ?? items().find((item) => inserted.some((node) => node.contains(item)) && isAvailable(item)))?.focus({ preventScroll: true });
+  }
+  function hideContextActions(focus = true) {
+    if (!context) return;
+    const { inserted, restore: restore2, current, label, hidden, back } = context;
+    const focusInside = inserted.some((node) => node.contains(document.activeElement));
+    for (const node of inserted) {
+      for (const marked of node.querySelectorAll('[aria-current="page"]')) marked.removeAttribute("aria-current");
+      if (node.getAttribute("aria-current") === "page") node.removeAttribute("aria-current");
+      node.remove();
+    }
+    back?.remove();
+    for (const { node, className, style } of restore2) {
+      node.remove();
+      node.removeAttribute(CONTEXT);
+      node.className = className;
+      if (style === null) node.removeAttribute("style");
+      else node.setAttribute("style", style);
+    }
+    hidden?.removeAttribute("data-navbar-context-hidden");
+    context = void 0;
+    nav.classList.remove("lg-navbar--context");
+    if (label === null) nav.removeAttribute("aria-label");
+    else nav.setAttribute("aria-label", label);
+    if (current?.isConnected) markCurrent(current);
+    sync(true);
+    if (focus && focusInside) (current && isAvailable(current) ? current : more?.button ?? items().find(isAvailable))?.focus({ preventScroll: true });
+  }
+  let magnify;
+  const magnifySprings = /* @__PURE__ */ new Map();
+  let magnifyPoint;
+  let magnifyFrame = 0;
+  function magnifySpring(item) {
+    let spring2 = magnifySprings.get(item);
+    if (!spring2) {
+      spring2 = createSpring(0, (value) => {
+        if (value < 1e-3) item.style.removeProperty("--_lg-magnify");
+        else item.style.setProperty("--_lg-magnify", value.toFixed(4));
+      }, { response: 0.28, dampingRatio: 1, precision: 1e-3 });
+      magnifySprings.set(item, spring2);
+    }
+    return spring2;
+  }
+  function applyMagnify() {
+    magnifyFrame = 0;
+    if (!magnify) return;
+    const point = magnifyPoint;
+    const range = magnify.range;
+    for (const item of items()) {
+      let amount = 0;
+      const inMenu = Boolean(more?.host.contains(item) && more.host.classList.contains("lg-navbar__overflow--menu"));
+      if (point && isAvailable(item) && !inMenu) {
+        const box = boxOf(item);
+        const dx = point.x - (box.left + box.width / 2);
+        const dy = point.y - (box.top + box.height / 2);
+        const along = vertical() ? Math.abs(dy) : Math.abs(dx);
+        const across = Math.max(0, vertical() ? Math.abs(dx) - box.width / 2 : Math.abs(dy) - box.height / 2);
+        const distance = Math.hypot(along, across * 1.5);
+        const otherRow = Boolean(gesture?.dragging) && across > 0;
+        amount = distance < range && !otherRow ? (1 + Math.cos(Math.PI * distance / range)) / 2 : 0;
+      }
+      const spring2 = magnifySprings.get(item);
+      if (amount > 0 || spring2 && spring2.target !== 0) magnifySpring(item).to(amount);
+    }
+  }
+  function magnifyAt(point) {
+    if (!magnify || reducedMotion4.matches) return;
+    magnifyPoint = point;
+    if (!point) {
+      applyMagnify();
+      return;
+    }
+    if (!magnifyFrame) magnifyFrame = requestAnimationFrame(applyMagnify);
+  }
+  function clearMagnify() {
+    cancelAnimationFrame(magnifyFrame);
+    magnifyFrame = 0;
+    for (const [item, spring2] of magnifySprings) {
+      spring2.stop();
+      item.style.removeProperty("--_lg-magnify");
+    }
+    magnifySprings.clear();
+  }
+  function setMagnify(value) {
+    const settings = value === true ? {} : value || void 0;
+    magnify = settings ? { scale: settings.scale ?? 1.4, lift: settings.lift ?? 10, range: settings.range ?? 110 } : void 0;
+    nav.classList.toggle("lg-navbar--magnify", Boolean(magnify));
+    if (magnify) {
+      nav.style.setProperty("--_lg-magnify-scale", String(magnify.scale));
+      nav.style.setProperty("--_lg-magnify-lift", `${magnify.lift}px`);
+    } else {
+      nav.style.removeProperty("--_lg-magnify-scale");
+      nav.style.removeProperty("--_lg-magnify-lift");
+      clearMagnify();
+    }
+  }
+  nav.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse" && !gesture) magnifyAt(pointOf(event));
+  }, { signal, passive: true });
+  nav.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse" && !gesture) magnifyAt(void 0);
+  }, { signal });
+  window.addEventListener("pointermove", (event) => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const point = pointOf(event);
+    if (gesture.dragging && !lens.hidden && !nav.classList.contains("lg-navbar--lens-away")) {
+      const box = boxOf(lens);
+      if (vertical()) point.x = box.left + box.width / 2;
+      else point.y = box.top + box.height / 2;
+    }
+    magnifyAt(point);
+  }, { signal, passive: true });
+  window.addEventListener("pointerup", (event) => {
+    if (event.pointerType !== "mouse") magnifyAt(void 0);
+  }, { signal });
+  window.addEventListener("pointercancel", () => magnifyAt(void 0), { signal });
+  reducedMotion4.addEventListener("change", () => {
+    if (reducedMotion4.matches) clearMagnify();
+  }, { signal });
+  const observer = new ResizeObserver(() => {
+    if (!gesture?.dragging && !nav.classList.contains("lg-navbar--compacting")) sync(true);
+  });
+  observer.observe(nav);
+  if (nav.parentElement) observer.observe(nav.parentElement);
+  addEventListener("resize", () => {
+    if ((equalWidth || overflow || layout !== "row") && !gesture?.dragging) sync(true);
+  }, { signal, passive: true });
+  document.fonts?.addEventListener?.("loadingdone", () => sync(true), { signal });
+  equalWidth = options.equalWidth ?? false;
+  equalOverflow = options.equalWidthOverflow ?? "natural";
+  compact = options.compact ?? false;
+  nav.classList.toggle("lg-navbar--compact", compact);
+  nav.classList.toggle("lg-navbar--no-labels", !(options.labels ?? true));
+  setBackground(options.background);
+  setTransparency(options.transparency);
+  setColors(options.colors);
+  setContrast(options.contrast);
+  setScrollCompact(options.scrollCompact);
+  setMagnify(options.magnify);
+  setAnimations(options.animations);
+  setPosition(placement);
+  mounted = true;
+  return {
+    sync: () => sync(),
+    setPosition,
+    setLabels,
+    setEqualWidth,
+    setBackground,
+    setTransparency,
+    refreshRefraction: () => refraction?.refreshSources(),
+    setColors,
+    setItemVisibility(button, { icon, label }) {
+      if (!items().includes(button)) throw new Error("The button does not belong to this navbar.");
+      if (icon !== void 0) button.toggleAttribute("data-navbar-hide-icon", !icon);
+      if (label !== void 0) button.toggleAttribute("data-navbar-hide-label", !label);
+      sync(true);
+    },
+    setReorderMode(active) {
+      reorderMode = Boolean(options.reorderable && active);
+      nav.classList.toggle("lg-navbar--reordering", reorderMode);
+      sync(true);
+    },
+    reorder,
+    select(item) {
+      if (!items().includes(item)) throw new Error("The button does not belong to this navbar.");
+      markCurrent(item);
+      sync();
+    },
+    setLayout(next, rows) {
+      layout = next;
+      maxRows = rows;
+      sync(true);
+    },
+    setOverflow(next) {
+      removeMore();
+      overflow = overflowSettings(next);
+      sync(true);
+    },
+    get overflowItems() {
+      return more ? buttonsIn(more.host) : [];
+    },
+    openOverflow,
+    closeOverflow() {
+      more?.popover.hide();
+    },
+    setBadge,
+    setCompact,
+    setScrollCompact,
+    get compact() {
+      return compact;
+    },
+    setContrast,
+    setBackdrop(next) {
+      backdropSignal = next && (next.tone !== void 0 || next.busy !== void 0) ? { ...next } : void 0;
+      updateContrast();
+    },
+    showContextActions,
+    hideContextActions: () => hideContextActions(),
+    get contextActive() {
+      return context !== void 0;
+    },
+    setMagnify,
+    setAnimations,
+    createPopover(trigger, content, popoverOptions = {}) {
+      if (!items().includes(trigger)) throw new Error("The button does not belong to this navbar.");
+      popovers.get(trigger)?.destroy();
+      const popover = createAnchoredPopover(trigger, content, {
+        container: nav,
+        anchor: trigger.parentElement ?? nav,
+        spring: () => motionOn("popovers"),
+        ...popoverOptions,
+        bindTrigger: false,
+        className: `lg-navbar__popover${popoverOptions.className ? ` ${popoverOptions.className}` : ""}`
+      });
+      const destroy = popover.destroy;
+      const registered = Object.assign(Object.create(popover), {
+        destroy() {
+          destroy();
+          if (popovers.get(trigger) === registered) popovers.delete(trigger);
+          sync(true);
+        }
+      });
+      popovers.set(trigger, registered);
+      sync(true);
+      return registered;
+    },
+    destroy() {
+      hideContextActions(false);
+      for (const popover of [...popovers.values()]) popover.destroy();
+      for (const item of [...badges.keys()]) {
+        const entry = badges.get(item);
+        if (!entry) continue;
+        entry.badge.remove();
+        entry.text.remove();
+        if (entry.describedBy === null) item.removeAttribute("aria-describedby");
+        else item.setAttribute("aria-describedby", entry.describedBy);
+      }
+      badges.clear();
+      clearInk();
+      for (const [item, { spring: spring2 }] of glides) {
+        spring2.stop();
+        item.style.removeProperty("translate");
+      }
+      glides.clear();
+      for (const [item, spring2] of presses) {
+        spring2.stop();
+        item.style.removeProperty("--_lg-press");
+      }
+      presses.clear();
+      for (const [icon, spring2] of bounces) {
+        spring2.stop();
+        icon.style.removeProperty("--_lg-bounce");
+      }
+      bounces.clear();
+      listeners.abort();
+      contrastWatch?.abort();
+      cancelAnimationFrame(contrastFrame);
+      stopScroll?.();
+      compactSpring.stop();
+      for (const label of compactLabels) {
+        label.style.removeProperty("--_lg-label-w");
+        label.style.removeProperty("--_lg-label-h");
+      }
+      nav.style.removeProperty("--_lg-compact");
+      clearMagnify();
+      nav.style.removeProperty("--_lg-magnify-scale");
+      nav.style.removeProperty("--_lg-magnify-lift");
+      removeMore();
+      clearRows();
+      refraction?.destroy();
+      observer.disconnect();
+      spring.stop();
+      if (gesture && nav.hasPointerCapture(gesture.id)) nav.releasePointerCapture(gesture.id);
+      items().forEach((button) => button.classList.remove("lg-navbar__preview"));
+      generatedLabels.forEach((button) => button.removeAttribute("aria-label"));
+      delete nav.dataset.lgNavbarPosition;
+      nav.removeAttribute("data-lg-navbar-backdrop");
+      nav.style.removeProperty("--lg-nav-background");
+      nav.style.removeProperty("--lg-nav-tint");
+      setColors();
+      for (const name of [...nav.classList]) if (name === "lg-navbar" || name.startsWith("lg-navbar--")) nav.classList.remove(name);
+      lens.remove();
+    }
+  };
+}
+
+// node_modules/@soheab-com/liquid-glass-navbar/src/navbar.css
+var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px;
+  gap: 1px;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.lg-navbar--enabled:not(.lg-navbar--sectioned)::before,
+.lg-navbar--enabled > [data-navbar-section]::before,
+.lg-navbar--enabled .lg-navbar__surface::before,
+.lg-navbar--enabled .lg-navbar__overflow--shared::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 1px solid var(--lg-nav-rim, rgb(255 255 255 / .7));
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 var(--lg-nav-highlight, rgb(255 255 255 / .9)), 0 10px 28px var(--lg-nav-shadow, rgb(22 37 56 / .24));
+  -webkit-backdrop-filter: blur(calc(16px * var(--lg-nav-tint, .4))) saturate(calc(1 + .55 * var(--lg-nav-tint, .4)));
+  backdrop-filter: var(--lg-nav-refraction-filter, blur(0px)) blur(calc(var(--lg-nav-blur, 16px) * var(--lg-nav-tint, .4))) saturate(calc(1 + .55 * var(--lg-nav-tint, .4)));
+  pointer-events: none;
+}
+.lg-navbar--enabled:not(.lg-navbar--sectioned)::after,
+.lg-navbar--enabled > [data-navbar-section]::after,
+.lg-navbar--enabled .lg-navbar__surface::after,
+.lg-navbar--enabled .lg-navbar__overflow--shared::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--lg-nav-background, var(--lg-nav-tint-surface, var(--lg-nav-surface, rgb(245 249 255 / .78))));
+  opacity: var(--lg-nav-tint, 1);
+  pointer-events: none;
+}
+.lg-navbar--custom-tint { --lg-nav-tint-surface: var(--lg-nav-opaque, #f5f9ff); }
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--lg-nav-muted, inherit);
+  min-height: 49px;
+  align-content: center;
+  border-radius: 999px;
+  padding: 5px 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  line-height: 1.15;
+  font-family: inherit;
+  font-size: .67rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lg-navbar--enabled svg { width: 22px; height: 22px; }
+.lg-navbar__lens { display: none; }
+.lg-navbar--enabled { touch-action: pan-y; user-select: none; }
+.lg-navbar.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *)[aria-current="page"]::before { opacity: 0; }
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) { z-index: 2; }
+.lg-navbar--enabled .lg-navbar__lens:not([hidden]) {
+  display: block;
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lg-nav-highlight, white) calc(45% * var(--lg-nav-tint, .4)), transparent);
+  box-shadow: inset 0 1px 0 var(--lg-nav-highlight, rgb(255 255 255 / .9)), inset 0 0 0 1px var(--lg-nav-rim, rgb(255 255 255 / .7)), 0 2px 6px var(--lg-nav-shadow, rgb(22 37 56 / .24));
+  transition: scale .32s var(--lg-nav-spring, cubic-bezier(.2, 1.4, .4, 1)), box-shadow .2s var(--lg-nav-ease, ease);
+}
+.lg-navbar--enabled.lg-navbar--pressed .lg-navbar__lens {
+  scale: 1.08 1.05;
+  box-shadow: inset 0 1px 0 var(--lg-nav-highlight, rgb(255 255 255 / .9)), inset 0 0 0 1px var(--lg-nav-rim, rgb(255 255 255 / .7)), 0 6px 16px var(--lg-nav-shadow, rgb(22 37 56 / .24));
+}
+.lg-navbar--enabled.lg-navbar--dragging .lg-navbar__lens {
+  /* iOS: while dragged, the lens swells past the bar into a clear bubble with a faint rainbow rim. */
+  scale: 1.22 1.38;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / .22), transparent 60%),
+    color-mix(in srgb, var(--lg-nav-surface, rgb(245 249 255 / .78)) 18%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .85),
+    inset 0 0 0 1px rgb(255 255 255 / .45),
+    inset 2px 0 3px -1px rgb(255 60 170 / .45),
+    inset -2px 0 3px -1px rgb(40 200 255 / .5),
+    inset 0 -2px 3px -1px rgb(120 255 190 / .35),
+    0 8px 22px var(--lg-nav-shadow, rgb(22 37 56 / .24));
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.6) brightness(1.08);
+  backdrop-filter: blur(1.5px) saturate(1.6) brightness(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-navbar--enabled .lg-navbar__lens { scale: 1; transition: none; }
+}
+
+:where(.lg-navbar) {
+  position: relative;
+  font-family: var(--lg-nav-font, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+}
+.lg-navbar--sectioned {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.lg-navbar > [data-navbar-section] {
+  position: relative;
+  border-radius: 999px;
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  padding: 4px;
+}
+.lg-navbar > [data-navbar-section] > :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) { min-width: 49px; }
+.lg-navbar--vertical, .lg-navbar--vertical > [data-navbar-section] { flex-direction: column; }
+.lg-navbar--enabled.lg-navbar--vertical { touch-action: pan-x; }
+.lg-navbar[data-lg-navbar-position] {
+  position: fixed;
+  z-index: var(--lg-nav-z, 900);
+  display: flex;
+}
+.lg-navbar[data-lg-navbar-position="top"], .lg-navbar[data-lg-navbar-position="bottom"] {
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  justify-content: center;
+  max-width: calc(100% - 2 * var(--lg-nav-offset, 12px));
+}
+.lg-navbar[data-lg-navbar-position="top"] { top: max(var(--lg-nav-offset, 12px), env(safe-area-inset-top)); }
+.lg-navbar[data-lg-navbar-position="bottom"] { bottom: max(var(--lg-nav-offset, 12px), env(safe-area-inset-bottom)); }
+.lg-navbar[data-lg-navbar-position="left"], .lg-navbar[data-lg-navbar-position="right"] { top: 50%; translate: 0 -50%; }
+.lg-navbar[data-lg-navbar-position="left"] { left: max(var(--lg-nav-offset, 12px), env(safe-area-inset-left)); }
+.lg-navbar[data-lg-navbar-position="right"] { right: max(var(--lg-nav-offset, 12px), env(safe-area-inset-right)); }
+.lg-navbar--no-labels [data-navbar-label],
+.lg-navbar [data-navbar-hide-label] [data-navbar-label],
+.lg-navbar [data-navbar-hide-icon] [data-navbar-icon] { display: none; }
+.lg-navbar :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *)[hidden],
+.lg-navbar :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *)[data-navbar-hide-icon][data-navbar-hide-label] { display: none !important; }
+.lg-navbar--reordering :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) { cursor: grab; }
+.lg-navbar--reordering.lg-navbar--dragging :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) { cursor: grabbing; }
+@media (prefers-reduced-transparency: reduce) {
+  .lg-navbar--enabled:not(.lg-navbar--custom-tint, .lg-navbar--sectioned)::before,
+  .lg-navbar--enabled:not(.lg-navbar--custom-tint) > [data-navbar-section]::before,
+  .lg-navbar--enabled:not(.lg-navbar--custom-tint) :is(.lg-navbar__surface, .lg-navbar__overflow--shared)::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-navbar--enabled:not(.lg-navbar--custom-tint, .lg-navbar--sectioned)::after,
+  .lg-navbar--enabled:not(.lg-navbar--custom-tint) > [data-navbar-section]::after,
+  .lg-navbar--enabled:not(.lg-navbar--custom-tint) :is(.lg-navbar__surface, .lg-navbar__overflow--shared)::after {
+    background: var(--lg-nav-opaque, #f5f9ff);
+    opacity: 1;
+  }
+}
+
+.lg-navbar--clear.lg-navbar--enabled:not(.lg-navbar--sectioned)::before,
+.lg-navbar--clear.lg-navbar--enabled > [data-navbar-section]::before,
+.lg-navbar--clear.lg-navbar--enabled .lg-navbar__surface::before,
+.lg-navbar--clear.lg-navbar--enabled .lg-navbar__overflow--shared::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: var(--lg-nav-refraction-filter, none);
+}
+.lg-navbar--clear.lg-navbar--enabled .lg-navbar__lens:not([hidden]) {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Equal width: every item takes the widest item's size, so the lens is the same everywhere. The script drops the
+   class when a label would no longer fit (setEqualWidth). */
+.lg-navbar--equal:not(.lg-navbar--sectioned),
+.lg-navbar--equal > [data-navbar-section] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.lg-navbar--equal.lg-navbar--vertical:not(.lg-navbar--sectioned),
+.lg-navbar--equal.lg-navbar--vertical > [data-navbar-section] {
+  grid-auto-flow: row;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-columns: auto;
+}
+/* Too long to fit: cut labels off with an ellipsis, or let the bar grow to the widest item times the count. */
+.lg-navbar--equal-truncate :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) { min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 1fr); }
+.lg-navbar--equal-truncate > [data-navbar-section] { min-width: 0; }
+/* Size an unpinned truncate bar to its content as well. */
+.lg-navbar.lg-navbar--equal-truncate { width: max-content; }
+.lg-navbar--equal-truncate [data-navbar-label] { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.lg-navbar.lg-navbar--equal-grow, .lg-navbar.lg-navbar--equal-grow[data-lg-navbar-position], .lg-navbar--equal-grow > [data-navbar-section] { max-width: none; }
+.lg-navbar--equal-grow > [data-navbar-section] { flex-shrink: 0; }
+.lg-navbar--equal-grow:not(.lg-navbar--sectioned), .lg-navbar--equal-grow > [data-navbar-section] { grid-auto-columns: minmax(max-content, 1fr); }
+.lg-navbar--equal-grow.lg-navbar--vertical:not(.lg-navbar--sectioned), .lg-navbar--equal-grow.lg-navbar--vertical > [data-navbar-section] { grid-auto-rows: minmax(max-content, 1fr); }
+
+/* Recolor the actual glyphs so the lens never paints a second icon or label. */
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) {
+  --_lg-item-icon: var(--lg-nav-icon-color, inherit);
+  --_lg-item-label: var(--lg-nav-label-color, inherit);
+}
+.lg-navbar--enabled:not(.lg-navbar--dragging) :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *)[aria-current="page"],
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *).lg-navbar__preview {
+  color: var(--lg-nav-accent, #2152a5);
+  --_lg-item-icon: var(--lg-nav-icon-accent, inherit);
+  --_lg-item-label: var(--lg-nav-label-accent, inherit);
+}
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) [data-navbar-icon] { color: var(--_lg-item-icon); }
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) [data-navbar-label] { color: var(--_lg-item-label); }
+
+/* Keep glyphs legible over a changing backdrop without recoloring them. */
+.lg-navbar--enabled :is([data-navbar-label], [data-navbar-icon]) {
+  --_lg-contrast-edge: white;
+  --_lg-contrast-soft: rgb(0 0 0 / .55);
+}
+@supports (color: oklch(from red clamp(0, calc((.58 - l) * 100), 1) 0 0)) {
+  .lg-navbar--enabled :is([data-navbar-label], [data-navbar-icon]) {
+    --_lg-contrast-edge: oklch(from currentColor clamp(0, calc((.58 - l) * 100), 1) 0 0);
+    --_lg-contrast-soft: color-mix(in srgb, var(--_lg-contrast-edge) 55%, transparent);
+  }
+}
+@supports (color: contrast-color(red)) {
+  .lg-navbar--enabled :is([data-navbar-label], [data-navbar-icon]) {
+    --_lg-contrast-edge: contrast-color(currentColor);
+  }
+}
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) [data-navbar-label] {
+  text-shadow:
+    -.55px 0 var(--_lg-contrast-edge), .55px 0 var(--_lg-contrast-edge),
+    0 -.55px var(--_lg-contrast-edge), 0 .55px var(--_lg-contrast-edge),
+    0 0 2px var(--_lg-contrast-soft);
+}
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) [data-navbar-icon] {
+  filter: drop-shadow(0 0 .6px var(--_lg-contrast-edge))
+    drop-shadow(0 0 .85px var(--_lg-contrast-soft));
+}
+
+/* Link tabs: no native drag ghost while swiping (the script also cancels dragstart). */
+.lg-navbar--enabled a:where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) { -webkit-user-drag: none; }
+
+.lg-navbar__refraction-assets { position: absolute; width: 0; height: 0; pointer-events: none; }
+
+/* ---- 0.6: rows, overflow, popovers, badges, compact, context actions and adaptive contrast ---- */
+
+/* Multi-row layouts. The script sets the width to the widest row and places explicit row breaks. */
+.lg-navbar.lg-navbar--multirow,
+.lg-navbar.lg-navbar--multirow[data-lg-navbar-position] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  box-sizing: border-box;
+  width: var(--_lg-rows-width, max-content);
+  max-width: none;
+}
+.lg-navbar--multirow > .lg-navbar__break { flex-basis: 100%; height: 0; }
+.lg-navbar.lg-navbar--enabled.lg-navbar--wrap:not(.lg-navbar--sectioned) {
+  padding: 6px;
+  row-gap: 2px;
+  border-radius: var(--lg-nav-wrap-radius, 30px);
+}
+.lg-navbar--wrap:not(.lg-navbar--sectioned)::before,
+.lg-navbar--wrap:not(.lg-navbar--sectioned)::after { border-radius: inherit !important; }
+.lg-navbar.lg-navbar--enabled.lg-navbar--split { row-gap: calc(8px + 2 * 4px); }
+.lg-navbar.lg-navbar--split::before, .lg-navbar.lg-navbar--split::after { display: none; }
+.lg-navbar--sectioned.lg-navbar--multirow { row-gap: 8px; }
+.lg-navbar__surface {
+  position: absolute;
+  z-index: 0;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.lg-navbar__surface::before, .lg-navbar__surface::after { border-radius: inherit !important; }
+.lg-navbar--multirow.lg-navbar--equal :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *) {
+  box-sizing: border-box;
+  width: var(--_lg-equal-width, auto);
+}
+.lg-navbar--equal.lg-navbar--multirow > [data-navbar-section] { display: flex; }
+@media (prefers-reduced-motion: no-preference) {
+  .lg-navbar--multirow .lg-navbar__lens:not([hidden]),
+  .lg-navbar--free .lg-navbar__lens:not([hidden]) {
+    transition: scale .32s var(--lg-nav-spring, cubic-bezier(.2, 1.4, .4, 1)), box-shadow .2s var(--lg-nav-ease, ease), top .14s ease-out, height .14s ease-out;
+  }
+}
+/* Gestures that move between rows need vertical movement too. */
+.lg-navbar--enabled.lg-navbar--free { touch-action: none; }
+.lg-navbar--lens-away .lg-navbar__lens { visibility: hidden; }
+
+/* More */
+.lg-navbar--enabled .lg-navbar__more[data-navbar-overflow-current] { color: var(--lg-nav-accent, #2152a5); }
+
+/* Anchored popovers */
+.lg-popover {
+  position: absolute;
+  z-index: var(--lg-popover-z, 20);
+  box-sizing: border-box;
+  min-width: 150px;
+  width: max-content;
+  max-width: min(280px, var(--_lg-popover-room, calc(100vw - 16px)));
+  padding: 4px;
+  border: 1px solid var(--lg-nav-rim, rgb(255 255 255 / .7));
+  border-radius: var(--lg-popover-radius, 16px);
+  background: var(--lg-popover-background, var(--lg-nav-opaque, #f5f9ff));
+  color: var(--lg-popover-color, var(--lg-nav-muted, #1b2a40));
+  box-shadow: 0 10px 28px var(--lg-nav-shadow, rgb(22 37 56 / .24));
+  font-family: var(--lg-nav-font, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  font-size: .9rem;
+  user-select: none;
+  transform-origin: var(--lg-popover-pointer-x, 50%) 100%;
+}
+.lg-popover[data-side="below"] { transform-origin: var(--lg-popover-pointer-x, 50%) 0; }
+.lg-popover[hidden] { display: none; }
+.lg-popover__pointer {
+  position: absolute;
+  left: var(--lg-popover-pointer-x, 50%);
+  top: 100%;
+  width: 11px;
+  height: 11px;
+  margin-top: -6px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: inherit;
+  border: inherit;
+  border-top-color: transparent;
+  border-left-color: transparent;
+  border-radius: 0 0 3px 0;
+  pointer-events: none;
+}
+.lg-popover[data-side="below"] .lg-popover__pointer { top: auto; bottom: 100%; margin: 0 0 -6px; rotate: 225deg; }
+.lg-popover__body { position: relative; overflow-y: auto; overscroll-behavior: contain; border-radius: inherit; }
+.lg-navbar__popover--expand .lg-popover__body { overflow: visible; }
+
+/* The More menu: the real items, laid out as rows. */
+.lg-navbar__overflow--menu { display: grid; gap: 1px; }
+.lg-navbar__overflow--menu > :is(button, a) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 560;
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-drag: none;
+}
+.lg-navbar__overflow--menu svg { width: 19px; height: 19px; flex-shrink: 0; }
+.lg-navbar__overflow--menu [data-navbar-label] { display: inline !important; }
+.lg-navbar__overflow--menu > :is(button, a):is(:hover, :focus-visible, .lg-navbar__preview),
+.lg-navbar__overflow--menu > :is(button, a)[aria-current="page"] {
+  background: color-mix(in srgb, var(--lg-nav-accent, #2152a5) 13%, transparent);
+  color: var(--lg-nav-accent, #2152a5);
+}
+.lg-navbar__overflow--menu > :is(button, a)[hidden],
+.lg-navbar__overflow > :is(button, a)[data-navbar-hide-icon][data-navbar-hide-label] { display: none; }
+.lg-navbar__overflow--menu .lg-navbar__badge { position: static; margin-inline-start: auto; }
+
+/* The expanding row: icons in a shared pill or each in its own glass circle. */
+.lg-navbar__popover--expand {
+  /* No stacking layer of its own: the lens has to travel over this row's glass, as it does over the bar's. */
+  z-index: auto;
+  min-width: 0;
+  /* Size to the icons, not to the narrower bar it's positioned in; wrap only past the room available. */
+  width: max-content;
+  max-width: var(--_lg-popover-room, calc(100vw - 16px));
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
+}
+.lg-navbar__popover--expand .lg-popover__pointer {
+  background: var(--lg-nav-surface, rgb(245 249 255 / .78));
+  border: 1px solid var(--lg-nav-rim, rgb(255 255 255 / .7));
+  border-top-color: transparent;
+  border-left-color: transparent;
+  margin-top: -5px;
+}
+.lg-navbar__overflow--expand { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; }
+/* One row reads as a pill; when the icons wrap, the corners stay round around every row. */
+.lg-navbar__overflow--shared { position: relative; padding: 4px; border-radius: 30px; }
+.lg-navbar__overflow--shared::before, .lg-navbar__overflow--shared::after { border-radius: inherit !important; }
+.lg-navbar__overflow--individual { gap: 8px; }
+.lg-navbar__overflow--expand > :is(button, a):has([data-navbar-icon]) [data-navbar-label] { display: none; }
+.lg-navbar__overflow--expand > :is(button, a) { min-width: 49px; }
+
+/* Badges */
+.lg-navbar__badge {
+  position: absolute;
+  z-index: 3;
+  top: 3px;
+  inset-inline-end: 4px;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--lg-nav-badge, #d92d4c);
+  color: var(--lg-nav-badge-color, #fff);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  text-shadow: none !important;
+  pointer-events: none;
+}
+.lg-navbar__badge[hidden] { display: none; }
+.lg-navbar__badge:is([data-kind="dot"], [data-kind="status"]) { min-width: 0; width: 9px; height: 9px; padding: 0; top: 7px; inset-inline-end: 9px; }
+.lg-navbar__badge[data-tone="info"] { background: var(--lg-nav-badge-info, #2f7bf5); }
+.lg-navbar__badge[data-tone="success"] { background: var(--lg-nav-badge-success, #1f9d55); }
+.lg-navbar__badge[data-tone="warning"] { background: var(--lg-nav-badge-warning, #e8a317); }
+.lg-navbar__sr {
+  position: absolute !important;
+  width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Compact: icons only. Compact-capable bars skip effects that leave a stale copy of the glyph in Safari while
+   the tabs resize. */
+.lg-navbar--compact :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *):has([data-navbar-icon]):not([data-navbar-hide-icon]) [data-navbar-label] { display: none; }
+.lg-navbar--compactable.lg-navbar--enabled :is(button, a) [data-navbar-icon] { filter: none; }
+
+/* Context actions replace the navigation until the app leaves context mode. */
+.lg-navbar--context > :not([data-navbar-context], .lg-navbar__lens, .lg-navbar__refraction-assets) { display: none !important; }
+.lg-navbar [data-navbar-context-hidden] { display: none !important; }
+/* Items straight in a bar that also has sections get a glass pill of their own (painted by the script). */
+.lg-navbar--mixed > :is(button, a) { margin-block: 4px; }
+.lg-navbar--mixed > :is(button, a):not([data-lg-navbar-run="start"], [data-lg-navbar-run="only"]) { margin-inline-start: -7px; }
+.lg-navbar--mixed > :is(button, a):is([data-lg-navbar-run="start"], [data-lg-navbar-run="only"]) { margin-inline-start: 4px; }
+.lg-navbar--mixed > :is(button, a):is([data-lg-navbar-run="end"], [data-lg-navbar-run="only"]) { margin-inline-end: 4px; }
+
+/* Adaptive contrast: a readable foreground over dark content, also with clear glass. */
+.lg-navbar--enabled[data-lg-navbar-backdrop="dark"] :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) {
+  color: var(--lg-nav-on-dark-color, #f3f8ff);
+  --_lg-item-icon: var(--lg-nav-on-dark-color, #f3f8ff);
+  --_lg-item-label: var(--lg-nav-on-dark-color, #f3f8ff);
+}
+.lg-navbar--enabled[data-lg-navbar-backdrop="dark"]:not(.lg-navbar--dragging) :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *)[aria-current="page"],
+.lg-navbar--enabled[data-lg-navbar-backdrop="dark"] :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *).lg-navbar__preview,
+.lg-navbar--enabled[data-lg-navbar-backdrop="dark"] .lg-navbar__more[data-navbar-overflow-current] {
+  color: var(--lg-nav-on-dark-accent, #a9d1ff);
+  --_lg-item-icon: var(--lg-nav-on-dark-accent, #a9d1ff);
+  --_lg-item-label: var(--lg-nav-on-dark-accent, #a9d1ff);
+}
+.lg-navbar--enabled[data-lg-navbar-backdrop="dark"] {
+  --lg-nav-rim: var(--lg-nav-on-dark-rim, rgb(255 255 255 / .4));
+  --lg-nav-highlight: var(--lg-nav-on-dark-highlight, rgb(255 255 255 / .45));
+  --lg-nav-tint-surface: var(--lg-nav-on-dark-surface, #263a52);
+}
+.lg-navbar--enabled[data-lg-navbar-backdrop="light"] :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) {
+  color: var(--lg-nav-on-light-color, var(--lg-nav-muted, inherit));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lg-navbar--enabled:not(.lg-navbar--sectioned)::after,
+  .lg-navbar--enabled > [data-navbar-section]::after,
+  .lg-navbar--enabled .lg-navbar__surface::after { transition: opacity .15s ease, background-color .15s ease; }
+}
+
+/* Magnify: the icon grows and rises away from the bar's edge. The script springs --_lg-magnify per item, so
+   nothing here is a timed transition; layout, the lens and the hit areas stay put. */
+.lg-navbar--magnify { --_lg-magnify-x: 0; --_lg-magnify-y: -1; --_lg-magnify-origin: 50% 100%; }
+.lg-navbar--magnify[data-lg-navbar-position="top"] { --_lg-magnify-y: 1; --_lg-magnify-origin: 50% 0; }
+.lg-navbar--magnify[data-lg-navbar-position="left"] { --_lg-magnify-y: 0; --_lg-magnify-x: 1; --_lg-magnify-origin: 0 50%; }
+.lg-navbar--magnify[data-lg-navbar-position="right"] { --_lg-magnify-y: 0; --_lg-magnify-x: -1; --_lg-magnify-origin: 100% 50%; }
+.lg-navbar--magnify :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) [data-navbar-icon] {
+  transform-origin: var(--_lg-magnify-origin);
+  translate: calc(var(--_lg-magnify, 0) * var(--_lg-magnify-lift, 10px) * var(--_lg-magnify-x))
+    calc(var(--_lg-magnify, 0) * var(--_lg-magnify-lift, 10px) * var(--_lg-magnify-y));
+  scale: calc((1 + var(--_lg-magnify, 0) * (var(--_lg-magnify-scale, 1.4) - 1)) * (1 + var(--_lg-bounce, 0) * .22));
+}
+
+/* Compacting in motion: labels shrink to nothing (or grow back) by the script's spring value. */
+.lg-navbar--compacting :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *):has([data-navbar-icon]):not([data-navbar-hide-icon]) {
+  gap: calc(2px * (1 - var(--_lg-compact, 0)));
+}
+.lg-navbar--compacting :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *):has([data-navbar-icon]):not([data-navbar-hide-icon]) [data-navbar-label] {
+  display: block;
+  overflow: hidden;
+  max-width: calc(var(--_lg-label-w, 6em) * (1 - var(--_lg-compact, 0)));
+  max-height: calc(var(--_lg-label-h, 1.2em) * (1 - var(--_lg-compact, 0)));
+  opacity: calc(1 - var(--_lg-compact, 0) * 1.5);
+}
+
+/* The gradual highlight's copies of a label or icon in the selected colour, clipped to the lens. */
+.lg-navbar .lg-navbar__ink { position: absolute; margin: 0; max-width: none; pointer-events: none; white-space: nowrap; }
+
+/* Tap feedback (animations: { tap }): the pressed tab squishes a little and a newly selected icon bounces.
+   The script springs --_lg-press and --_lg-bounce. */
+.lg-navbar--anim-tap :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) { scale: calc(1 - var(--_lg-press, 0) * .08); }
+.lg-navbar--anim-tap:not(.lg-navbar--magnify) [data-navbar-icon] { scale: calc(1 + var(--_lg-bounce, 0) * .22); }
+
+/* Safari bends a copy of the marked backdrop (see refractionSources), clipped to the glass shape. It stacks above
+   the glass's base layer (::before) and below its tint (::after) and the items, without isolating the glass: that
+   would trap the glass's popovers under later page content. Inset by 1px so the rim stays visible. Neither box gets
+   any other filter: Safari drops the bend's SVG filter when it's chained with CSS filters or sits inside another
+   filtered element. */
+.lg-navbar__refraction-copy {
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.lg-navbar__refraction-lens { position: absolute; inset: 0; }
+/* WebKit sizes a bounding-box filter to everything inside the filtered element, so the copies are clipped one level
+   below it. */
+.lg-navbar__refraction-frame { position: absolute; inset: 0; overflow: hidden; contain: paint; }
+
+/* Readable items on bent glass: the backdrop shows through at full strength, so while text, media or an image sits
+   behind a piece of glass (the script marks it busy), its icons and labels get a soft halo in the glass's surface
+   colour, like iOS does over busy content. Over dark content the halo turns dark. */
+.lg-navbar__glass--busy {
+  --_lg-halo: var(--lg-nav-halo, rgb(250 252 255 / .92));
+}
+[data-lg-navbar-backdrop="dark"] .lg-navbar__glass--busy,
+[data-lg-navbar-backdrop="dark"].lg-navbar__glass--busy {
+  --_lg-halo: var(--lg-nav-on-dark-halo, rgb(14 22 34 / .85));
+}
+.lg-navbar__glass--busy :is(button, a),
+:is(button, a).lg-navbar__glass--busy {
+  text-shadow: 0 0 1px var(--_lg-halo), 0 0 4px var(--_lg-halo), 0 0 10px var(--_lg-halo);
+}
+.lg-navbar__glass--busy :is(button, a) svg,
+:is(button, a).lg-navbar__glass--busy svg {
+  filter: drop-shadow(0 0 1px var(--_lg-halo)) drop-shadow(0 0 4px var(--_lg-halo));
+}
+
+/* The rim, highlight and shadow take the colour of images behind the glass (set by the script); ease between them. */
+@media (prefers-reduced-motion: no-preference) {
+  .lg-navbar--enabled:not(.lg-navbar--sectioned)::before,
+  .lg-navbar--enabled > [data-navbar-section]::before,
+  .lg-navbar--enabled .lg-navbar__surface::before,
+  .lg-navbar--enabled .lg-navbar__overflow--shared::before { transition: border-color .35s ease, box-shadow .35s ease; }
+}
+`;
+
+// frontend/ts/motion.ts
+var RUBBER_BAND_COEFFICIENT2 = 0.55;
+function rubberBand2(pull, dimension, coefficient = RUBBER_BAND_COEFFICIENT2) {
+  if (dimension <= 0 || pull === 0) return 0;
+  const offset = (1 - 1 / (coefficient * Math.abs(pull) / dimension + 1)) * dimension;
+  return pull < 0 ? -offset : offset;
+}
+function rubberBanded2(value, min, max, dimension) {
+  if (value > max) return max + rubberBand2(value - max, dimension);
+  if (value < min) return min - rubberBand2(min - value, dimension);
+  return value;
+}
+function reducedMotion3() {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+}
+function createSpring2(initial, onUpdate, { response = 0.35, dampingRatio = 1, precision = 0.1, onRest } = {}) {
+  const stiffness = (2 * Math.PI / response) ** 2;
+  const damping = 4 * Math.PI * dampingRatio / response;
+  let value = initial, velocity = 0, target = initial, frame = 0, last = 0;
+  const rest = () => {
+    value = target;
+    velocity = 0;
+    frame = 0;
+    onUpdate(value);
+    onRest?.(value);
+  };
+  const step = (now) => {
+    const dt = Math.min((now - last) / 1e3, 0.1);
+    last = now;
+    const substeps = Math.max(4, Math.ceil(dt * 240));
+    for (let i = 0; i < substeps; i++) {
+      const h = dt / substeps;
+      velocity += (-stiffness * (value - target) - damping * velocity) * h;
+      value += velocity * h;
+    }
+    if (Math.abs(velocity) < precision * 10 && Math.abs(value - target) < precision) {
+      rest();
+      return;
+    }
+    onUpdate(value);
+    frame = requestAnimationFrame(step);
+  };
+  return {
+    to(next, releaseVelocity) {
+      target = next;
+      if (reducedMotion3()) {
         cancelAnimationFrame(frame);
         rest();
         return;
@@ -128,10 +3135,10 @@ var BottomSheet = class {
     options.handle.classList.add("bottom-sheet-handle");
     options.backdrop.classList.add("bottom-sheet-backdrop");
     options.backdrop.hidden = true;
-    this.heightSpring = createSpring(0, (height) => element.style.setProperty("--bottom-sheet-height", `${height}px`), {
+    this.heightSpring = createSpring2(0, (height) => element.style.setProperty("--bottom-sheet-height", `${height}px`), {
       onRest: () => element.style.setProperty("--bottom-sheet-height", `${this.ratio * 100}dvh`)
     });
-    this.slide = createSpring(0, (y) => {
+    this.slide = createSpring2(0, (y) => {
       element.style.transform = y ? `translateY(${Math.max(0, y)}px)` : "";
       options.backdrop.style.opacity = y && this.slideDistance ? String(Math.max(0, Math.min(1, 1 - y / this.slideDistance))) : "";
     }, { onRest: (y) => {
@@ -166,7 +3173,7 @@ var BottomSheet = class {
   }
   /** Slide up from below. Interrupting it (a close, a drag) carries on from where it is. */
   animateEntrance() {
-    if (reducedMotion()) return;
+    if (reducedMotion3()) return;
     this.slideDistance = this.element.getBoundingClientRect().height;
     if (!this.slide.moving) this.slide.set(this.slideDistance);
     this.slide.to(0);
@@ -193,7 +3200,7 @@ var BottomSheet = class {
   close({ animate = true, velocity } = {}) {
     if (this.closeTask && animate) return this.closeTask;
     this.cancelDrag(false);
-    if (!animate || !this.active || reducedMotion()) {
+    if (!animate || !this.active || reducedMotion3()) {
       this.finishClose();
       return Promise.resolve();
     }
@@ -293,7 +3300,7 @@ var BottomSheet = class {
     this.drag.velocity = this.drag.velocity * 0.4 + (event.clientY - this.drag.lastY) / Math.max(1, now - this.drag.lastTime) * 0.6;
     this.drag.lastY = event.clientY;
     this.drag.lastTime = now;
-    this.pendingHeight = Math.max(80, rubberBanded(this.drag.height - delta, 0, this.points[this.points.length - 1] * innerHeight, innerHeight));
+    this.pendingHeight = Math.max(80, rubberBanded2(this.drag.height - delta, 0, this.points[this.points.length - 1] * innerHeight, innerHeight));
     if (!this.frame) this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       this.element.style.setProperty("--bottom-sheet-height", `${this.pendingHeight}px`);
@@ -337,8 +3344,8 @@ var BottomSheet = class {
       return;
     }
     if (event.key !== "Tab" || event.defaultPrevented) return;
-    const focusable = [...this.element.querySelectorAll("button, a[href], textarea, input, select, summary, [tabindex]")].filter((element) => !element.matches(":disabled") && element.tabIndex >= 0 && !element.closest("[inert]") && element.getClientRects().length);
-    const first = focusable[0], last = focusable.at(-1);
+    const focusable2 = [...this.element.querySelectorAll("button, a[href], textarea, input, select, summary, [tabindex]")].filter((element) => !element.matches(":disabled") && element.tabIndex >= 0 && !element.closest("[inert]") && element.getClientRects().length);
+    const first = focusable2[0], last = focusable2.at(-1);
     if (!first || !last) {
       event.preventDefault();
       this.options.handle.focus();
@@ -485,8 +3492,32 @@ var boxes_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  clas
 // node_modules/lucide-static/icons/code-xml.svg
 var code_xml_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-code-xml"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m18 16 4-4-4-4" />\n  <path d="m6 8-4 4 4 4" />\n  <path d="m14.5 4-5 16" />\n</svg>\n';
 
+// node_modules/lucide-static/icons/book-open.svg
+var book_open_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-book-open"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 5v16" />\n  <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/package.svg
+var package_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-package"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />\n  <path d="M12 22V12" />\n  <polyline points="3.29 7 12 12 20.71 7" />\n  <path d="m7.5 4.27 9 5.15" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/blocks.svg
+var blocks_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-blocks"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" />\n  <rect x="14" y="2" width="8" height="8" rx="1" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/circle-dot.svg
+var circle_dot_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-circle-dot"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="1" />\n  <circle cx="12" cy="12" r="10" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/git-pull-request.svg
+var git_pull_request_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-git-pull-request"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="18" cy="18" r="3" />\n  <circle cx="6" cy="6" r="3" />\n  <path d="M13 6h3a2 2 0 0 1 2 2v7" />\n  <line x1="6" x2="6" y1="9" y2="21" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/pencil.svg
+var pencil_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-pencil"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />\n  <path d="m15 5 4 4" />\n</svg>\n';
+
 // frontend/ts/catalog-icons.ts
 var icons = {
+  "book-open": book_open_default,
+  package: package_default,
+  blocks: blocks_default,
+  "circle-dot": circle_dot_default,
+  "git-pull-request": git_pull_request_default,
+  pencil: pencil_default,
   search: search_default,
   star: star_default,
   calendar: calendar_default,
@@ -535,6 +3566,20 @@ function renderIcons(root = document) {
 
 // frontend/ts/discord-library-catalog.ts
 renderIcons();
+var detailTabs = document.querySelector(".detail-tabs");
+if (detailTabs) {
+  const stylesheet = document.createElement("style");
+  stylesheet.dataset.liquidGlassNavbar = "";
+  stylesheet.textContent = `@layer liquid-glass-navbar {
+${navbar_default}
+}`;
+  document.head.append(stylesheet);
+  mountLiquidGlassNavbar(detailTabs, {
+    layout: "wrap",
+    transparency: 0.26,
+    animations: { tap: true }
+  });
+}
 var panel = document.getElementById("catalog-filters");
 var opener = document.getElementById("open-catalog-filters");
 var close = document.getElementById("close-catalog-filters");
