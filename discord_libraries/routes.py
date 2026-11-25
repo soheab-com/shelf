@@ -86,7 +86,7 @@ class DiscordLibrariesController(Controller):
         feature: FromQuery[str] = "", resources: FromQuery[str] = "",
         activity: FromQuery[int] = 0, min_stars: FromQuery[str] = "",
         parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
-        view: FromQuery[str] = "catalog", group: FromQuery[str] = "",
+        view: FromQuery[str] = "catalog", group: FromQuery[str] = "", group_view: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False,
         suggestion_error: FromQuery[str] = "",
@@ -125,7 +125,7 @@ class DiscordLibrariesController(Controller):
         features = sorted({item for row in rows for item in row["features"]}, key=str.casefold)
         stars_threshold = int(min_stars) if min_stars.isascii() and min_stars.isdecimal() and len(min_stars) <= 9 else 0
         view = view if view in VIEWS else "catalog"
-        if view == "catalog":
+        if view == "catalog" or (group_view and group_view != view):
             group = ""
         filters = dict(
             q=q, language=language, kind=kind, fork=fork, status=status, license=license,

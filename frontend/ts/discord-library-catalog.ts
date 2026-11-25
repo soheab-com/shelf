@@ -247,3 +247,17 @@ if (fontSelect && artworkToggle) {
   fontSelect.addEventListener('change', apply);
   artworkToggle.addEventListener('change', apply);
 }
+
+for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
+  const useFallback = (): void => {
+    avatar.hidden = true;
+    avatar.parentElement?.classList.remove('has-avatar');
+  };
+  avatar.addEventListener('error', useFallback, { once: true });
+  if (avatar.complete && !avatar.naturalWidth) useFallback();
+}
+
+const additionForm = document.querySelector<HTMLDetailsElement>('#suggest-library');
+document.querySelector('a[href="#suggest-library-repository"]')?.addEventListener('click', () => {
+  if (additionForm) additionForm.open = true;
+});

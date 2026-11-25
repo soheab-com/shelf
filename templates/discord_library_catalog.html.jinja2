@@ -32,18 +32,8 @@
     <header class="hero catalog-header">
         <div>
             <div class="catalog-title"><span class="catalog-mark" data-icon="boxes"></span><h1>Discord libraries</h1></div>
-            <p>Find Discord API wrappers and the extensions that work with them.</p>
+            <p>Automatically discovered from GitHub.</p>
             <div class="hero-totals"><span><strong>{{ wrapper_count }}</strong> wrappers</span><span><strong>{{ addon_count }}</strong> add-ons</span><span><strong>{{ fork_count }}</strong> forks</span></div>
-        </div>
-        <div class="actions">
-            <a class="button" href="#suggest-library-repository">Suggest a library</a>
-            {% if owner %}
-            <a class="button" href="{{ page }}?review=true">Review suggestions</a>
-            <form method="post" action="{{ page }}/manage" class="actions">
-            <button name="action" value="refresh-all"{% if busy or not can_refresh %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh all</button>
-            <button class="primary" name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover more</button>
-            </form>
-            {% endif %}
         </div>
     </header>
     <div class="catalog-search" role="search">
@@ -58,7 +48,7 @@
 
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
     {% if submitted %}<p class="status" role="status">Suggestion sent for review.</p>{% endif %}
-    {% if owner and (busy or catalog.message) %}
+    {% if owner and (busy or (selected and catalog.message)) %}
     <p class="status" role="status">{{ "GitHub scan in progress…" if busy else catalog.message }}</p>
     {% endif %}
 
@@ -193,22 +183,6 @@
         {% else %}<p>No suggestions waiting for review.</p>{% endfor %}
     </section>
     {% endif %}
-    <details class="surface detail editor" id="suggest-library">
-        <summary>Suggest a library or add-on</summary>
-        <form method="post" action="{{ page }}/suggest" class="editor-form">
-            <input type="hidden" name="kind" value="addition">
-            <label>Public GitHub repository<input id="suggest-library-repository" name="repository" placeholder="owner/repository" maxlength="200" required></label>
-            <label>Works with <span class="optional">Optional · GitHub owner/repository</span><input name="parents" maxlength="500"></label>
-            <label>Note for the reviewer <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="2"></textarea></label>
-            <div><button class="primary">Send suggestion</button></div>
-        </form>
-    </details>
-    <details class="surface preferences">
-        <summary>Appearance</summary>
-        <label>Font<select id="catalog-font"><option value="discord">gg sans / fallback</option><option value="system">System sans</option><option value="serif">Serif</option></select></label>
-        <label class="checkbox-label"><input type="checkbox" id="catalog-artwork" checked>Show repository artwork</label>
-        {% if not owner %}<a class="button" href="/discord/oauth2/login?next={{ page | urlencode }}">Owner sign-in</a>{% endif %}
-    </details>
     {% macro choices(key, label, options, default_label='All') %}
         <label>{{ label }}<select name="{{ key }}">
             {% if default_label %}<option value="">{{ default_label }}</option>{% endif %}
@@ -219,8 +193,10 @@
     <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
         {% if row.banner %}<img class="repo-banner artwork" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
         <div class="card-identity">
-            <span class="language-tile" data-language-icon="{{ row.language }}"></span>
-            {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+            <span class="language-tile{% if row.avatar %} has-avatar{% endif %}">
+                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
+            </span>
             <div>
                 <h3><a class="button" data-library-link href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
                 <p class="repo">{{ row.repository }}</p>
@@ -246,6 +222,31 @@
         </div>
     </article>
     {% endmacro %}
+    <div class="catalog-utilities">
+        <a class="button" href="#suggest-library-repository"><span data-icon="plus"></span>Suggest a library</a>
+        <details class="utility-menu">
+            <summary>Appearance</summary>
+            <div class="surface utility-content">
+                <label>Font<select id="catalog-font" aria-label="Font"><option value="discord">gg sans / fallback</option><option value="system">System sans</option><option value="serif">Serif</option></select></label>
+                <label class="checkbox-label"><input type="checkbox" id="catalog-artwork" checked>Show repository artwork</label>
+                {% if not owner %}<a class="button" href="/discord/oauth2/login?next={{ page | urlencode }}">Owner sign-in</a>{% endif %}
+            </div>
+        </details>
+        {% if owner %}
+        <details class="utility-menu">
+            <summary>Owner tools</summary>
+            <div class="surface utility-content">
+                <a class="button" href="{{ page }}?review=true">Review suggestions</a>
+                <form method="post" action="{{ page }}/manage" class="actions">
+                    <button name="action" value="refresh-all"{% if busy or not can_refresh %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh all</button>
+                    <button class="primary" name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover more</button>
+                </form>
+                {% if catalog.message %}<p class="utility-status">{{ catalog.message }}</p>{% endif %}
+            </div>
+        </details>
+        {% endif %}
+    </div>
+    <div class="catalog-toolbar">
     <nav class="browse" aria-label="Catalog views">
         <a class="button" href="{{ url(kind='', parent='', fork='', p=0) }}"{% if not filters.kind and not filters.parent and filters.fork != 'fork' %} aria-current="page"{% endif %}>All</a>
         <a class="button" href="{{ url(kind='wrapper', parent='', fork='', p=0) }}"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}>Wrappers</a>
@@ -254,7 +255,8 @@
         {% if excluded %}<a class="button" href="{{ url(excluded='',p=0) }}">Included</a>
         {% elif owner and catalog.excluded %}<a class="button" href="{{ url(excluded='true',p=0) }}">Excluded</a>{% endif %}
     </nav>
-    <button type="button" class="button" id="open-catalog-filters" hidden><span data-icon="sliders-horizontal"></span>Filters and sort</button>
+    <button type="button" class="button" id="open-catalog-filters" aria-label="Filters and sort" hidden><span data-icon="sliders-horizontal"></span>Filters</button>
+    </div>
     <section class="surface filter-panel" id="catalog-filters">
         <button type="button" id="catalog-filter-handle" aria-label="Resize filters" hidden><span></span></button>
         <div class="panel-heading"><h2 id="catalog-filter-title">Filters</h2><button type="button" id="close-catalog-filters" hidden>Close</button></div>
@@ -262,11 +264,11 @@
             {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
             {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
             {% if filters.parent %}<input type="hidden" name="parent" value="{{ filters.parent }}">{% endif %}
-            {% if view != 'catalog' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
-            {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+            {% if group %}<input type="hidden" name="group" value="{{ group }}"><input type="hidden" name="group_view" value="{{ view }}">{% endif %}
             <div class="filter-grid">
                 {{ choices('language', 'Language', zip_languages, 'All languages') }}
                 {{ choices('sort', 'Sort by', sorts.items(), '') }}
+                <label>Group by<select name="view" aria-label="Group by">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
             </div>
             <details class="advanced-filters"{% if filters.fork or filters.status or filters.license or filters.feature or filters.resources or filters.activity or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>
             <summary>More filters</summary>
@@ -285,11 +287,6 @@
             <div class="actions"><button class="primary"><span data-icon="list-filter"></span>Apply filters</button><a class="button" href="{{ page }}{% if excluded %}?excluded=true{% endif %}">Reset</a></div>
         </form>
     </section>
-    <nav class="browse group-views" aria-label="Group repositories">
-        {% for key, title in views.items() %}
-        <a class="button" href="{{ url(view=key if key != 'catalog' else '', group='', p=0) }}"{% if key == view %} aria-current="page"{% endif %}>{{ title }}</a>
-        {% endfor %}
-    </nav>
     <div class="results" id="results">
         <p>{% if matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent) }}{% endif %}</p>
         <div class="links">
@@ -336,6 +333,16 @@
         {% if page_number < page_count %}<a class="button" href="{{ url(p=page_number+1) }}#results" rel="next">Next</a>{% endif %}
     </nav>
     {% endif %}
+    <details class="surface detail editor" id="suggest-library">
+        <summary>Suggest a library or add-on</summary>
+        <form method="post" action="{{ page }}/suggest" class="editor-form">
+            <input type="hidden" name="kind" value="addition">
+            <label>Public GitHub repository<input id="suggest-library-repository" name="repository" placeholder="owner/repository" maxlength="200" required></label>
+            <label>Works with <span class="optional">Optional · GitHub owner/repository</span><input name="parents" maxlength="500"></label>
+            <label>Note for the reviewer <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="2"></textarea></label>
+            <div><button class="primary">Send suggestion</button></div>
+        </form>
+    </details>
     {% endif %}
 </main>
 <button type="button" class="bottom-sheet-backdrop" id="catalog-filter-backdrop" aria-label="Close filters" tabindex="-1" hidden></button>
