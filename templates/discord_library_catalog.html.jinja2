@@ -112,14 +112,14 @@
     </section>
     {% endif %}
     {% if related %}
-    <section class="surface detail addons">
-        <h2>Add-ons and extensions</h2>
+    <details class="surface detail addons">
+        <summary>Add-ons and extensions ({{ related | length }})</summary>
         <ul class="addon-list">
             {% for addon in related %}
             <li><a data-library-link href="{{ url(library=addon.id) }}">{{ addon.name }}</a><p>{{ addon.description }}</p></li>
             {% endfor %}
         </ul>
-    </section>
+    </details>
     {% endif %}
     {% if related_forks %}
     <section class="surface detail" aria-labelledby="forks-title">
@@ -256,13 +256,13 @@
     </section>
     {% endif %}
     {% if addons %}
-    <section class="addons" id="addons">
-        <h2>Add-ons and extensions</h2>
+    <details class="addons" id="addons"{% if filters.kind == 'addon' or filters.parent %} open{% endif %}>
+        <summary>Add-ons and extensions</summary>
         {% for parent, entries in addons.items() %}
         <div class="group-heading"><h3>{{ parent_link(parent) }}</h3>{% if not filters.parent %}<a href="{{ url(kind='addon',parent=parent,p=0) }}">Filter by parent</a>{% endif %}</div>
         <div class="card-grid">{% for addon in entries %}{{ card(addon) }}{% endfor %}</div>
         {% endfor %}
-    </section>
+    </details>
     {% endif %}
     {% if not matches %}
     <p class="empty surface">{% if total %}No repositories match these filters.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate the catalog.{% else %}Waiting for GitHub results.{% endif %}</p>
