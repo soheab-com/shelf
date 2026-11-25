@@ -426,9 +426,23 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 .library-heading .repo { margin-top: .35rem; overflow-wrap: anywhere; }
 body { padding-bottom: var(--catalog-navigation-space, 7rem); }
 .catalog-floating-navigation {
+    --lg-nav-rim: rgb(115 135 170 / .35);
+    --lg-nav-highlight: rgb(255 255 255 / .43);
+    --lg-nav-halo: transparent;
+    --lg-nav-on-dark-halo: transparent;
     position: fixed; z-index: 30; inset: auto 0 max(.65rem, env(safe-area-inset-bottom));
     display: grid; justify-items: center; gap: .4rem;
     padding-inline: .65rem; pointer-events: none;
+}
+.catalog-floating-navigation .lg-navbar--enabled :is(a, button) [data-navbar-label] { text-shadow: none; }
+.catalog-floating-navigation .lg-navbar--enabled :is(a, button) :is([data-navbar-icon], svg) { filter: none; }
+@media (prefers-color-scheme: dark) {
+    .catalog-floating-navigation {
+        --lg-nav-rim: rgb(175 195 239 / .28);
+        --lg-nav-highlight: rgb(207 221 255 / .29);
+        --lg-nav-on-dark-rim: var(--lg-nav-rim);
+        --lg-nav-on-dark-highlight: var(--lg-nav-highlight);
+    }
 }
 .catalog-floating-navigation nav { pointer-events: auto; max-width: 100%; }
 .catalog-floating-navigation .site-navbar { width: min(100%, 77rem); }
