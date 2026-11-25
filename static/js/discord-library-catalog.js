@@ -3609,7 +3609,8 @@ function mountNavbars(root) {
       maxRows: 2,
       overflow: true,
       magnify: true,
-      animations: true
+      animations: true,
+      scrollCompact: { threshold: 24 }
     });
     navbars.set(element, navbar);
     themeNavbar(navbar);

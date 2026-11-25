@@ -445,7 +445,7 @@ body { padding-bottom: var(--catalog-navigation-space, 7rem); }
     }
 }
 .catalog-floating-navigation nav { pointer-events: auto; max-width: 100%; }
-.catalog-floating-navigation .site-navbar { width: min(100%, 77rem); }
+.catalog-floating-navigation .site-navbar:not(.lg-navbar--compact) { width: min(100%, 77rem); }
 [data-catalog-navbar]:not(.lg-navbar--enabled) {
     display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
     padding: .35rem; background: var(--surface); border-radius: 1rem;

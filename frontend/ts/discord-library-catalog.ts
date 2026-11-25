@@ -23,6 +23,7 @@ function mountNavbars(root: ParentNode): void {
     if (navbars.has(element)) continue;
     const navbar = mountLiquidGlassNavbar(element, {
       layout: 'wrap', maxRows: 2, overflow: true, magnify: true, animations: true,
+      scrollCompact: { threshold: 24 },
     });
     navbars.set(element, navbar);
     themeNavbar(navbar);

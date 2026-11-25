@@ -422,14 +422,14 @@
     {% if selected %}
     <nav class="detail-tabs" data-catalog-navbar aria-label="Library sections">
         {% for key, (title, icon) in detail_tabs.items() %}
-        <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
+        <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
         {% endfor %}
     </nav>
     {% endif %}
     <nav class="site-navbar" data-catalog-navbar aria-label="Discord Libraries">
-        <a href="{{ page }}"{% if not selected and not review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="boxes"></span><span data-navbar-label>Catalog</span></a>
-        <a href="{{ page }}#suggest-library-repository" data-open-suggestion><span data-navbar-icon data-icon="plus"></span><span data-navbar-label>Suggest a library</span></a>
-        {% if owner %}<a href="{{ page }}?review=true"{% if review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="list-filter"></span><span data-navbar-label>Review</span></a>{% endif %}
+        <a href="{{ page }}" aria-label="Catalog"{% if not selected and not review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="boxes"></span><span data-navbar-label>Catalog</span></a>
+        <a href="{{ page }}#suggest-library-repository" data-open-suggestion aria-label="Suggest a library"><span data-navbar-icon data-icon="plus"></span><span data-navbar-label>Suggest a library</span></a>
+        {% if owner %}<a href="{{ page }}?review=true" aria-label="Review"{% if review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="list-filter"></span><span data-navbar-label>Review</span></a>{% endif %}
     </nav>
 </div>
 </body>
