@@ -426,7 +426,25 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 }
 .library-heading h1 { font-size: clamp(1.85rem, 5vw, 3.4rem); }
 .library-heading .repo { margin-top: .35rem; overflow-wrap: anywhere; }
-.detail-tabs { margin-top: .85rem; }
+.detail-tabs {
+    position: sticky; top: .55rem; z-index: 3;
+    margin: .85rem 0; padding: .4rem; gap: .35rem;
+    border: 1px solid var(--border); border-radius: 1rem;
+    background: var(--surface); box-shadow: var(--glass-inset), var(--shadow);
+}
+@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
+    .detail-tabs {
+        background: color-mix(in srgb, var(--surface) 79%, transparent);
+        -webkit-backdrop-filter: blur(18px) saturate(1.35);
+        backdrop-filter: blur(18px) saturate(1.35);
+    }
+}
+.detail-tabs .button { border-color: transparent; background: transparent; }
+.detail-tabs .button[aria-current] {
+    border-color: color-mix(in srgb, var(--link) 42%, var(--border));
+    background: color-mix(in srgb, var(--surface) 77%, var(--accent));
+    box-shadow: var(--glass-inset);
+}
 .library-page > :is(.detail, .empty) { margin-top: .8rem; }
 .activity-heading, .activity-filters, .activity-meta { display: flex; gap: .5rem .8rem; align-items: center; flex-wrap: wrap; }
 .activity-heading { justify-content: space-between; margin-bottom: .85rem; }
@@ -441,6 +459,6 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 .activity-state[data-state="open"] { color: var(--mint); }
 .activity-state[data-state="closed"] { color: var(--link); }
 @media (max-width: 720px) {
-    .detail-tabs { gap: .35rem; }
+    .detail-tabs { flex-wrap: wrap; overflow: visible; gap: .25rem; }
     .detail-tabs .button { padding-inline: .55rem; }
 }
