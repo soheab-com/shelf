@@ -18,6 +18,7 @@ import aiohttp
 import msgspec
 
 from .manifests import KNOWN_FILES, Package, parse_package
+from .versions import badge_sources, badge_version, ref_version, version_key
 
 log = logging.getLogger(__name__)
 CATALOG = Path(os.environ.get("CATALOG_DATABASE", Path(__file__).resolve().parents[1] / "data" / "catalog.sqlite3"))
@@ -134,6 +135,7 @@ class Library(msgspec.Struct):
     homepage: str = ""
     topics: list[str] = msgspec.field(default_factory=list)
     packages: list[Package] = msgspec.field(default_factory=list)
+    release_source: str = ""
 
 
 class Catalog(msgspec.Struct):
@@ -296,6 +298,43 @@ class GitHub:
                         return content.decode("utf-8", errors="replace")
                     return await response.json()
 
+    async def read_badge(self, url: str) -> str:
+        try:
+            async with self.requests, self.session.get(
+                url, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=3),
+            ) as response:
+                if response.status != 200:
+                    return ""
+                content = await response.content.readexactly(16_384)
+        except asyncio.IncompleteReadError as exc:
+            content = exc.partial
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return ""
+        return badge_version(content.decode(errors="replace"))
+
+    async def version_evidence(
+        self, path: str, base: str, project: str, default_branch: str, readme: str,
+    ) -> tuple[str, str, str]:
+        tags = await self.get(path + "/tags", optional=True, per_page="50") or []
+        candidates = [
+            (version, f"{base}/tree/{quote(tag['name'], safe='')}", "Tag")
+            for tag in tags if (version := ref_version(tag["name"], project))
+        ]
+        static_badges, remote_badges = badge_sources(readme)
+        candidates.extend((value, base + "#readme", "Badge") for value in static_badges)
+        if not any(version_key(value)[0] for value, _, _ in candidates):
+            versions = await asyncio.gather(*(self.read_badge(url) for url in remote_badges))
+            candidates.extend((value, base + "#readme", "Badge") for value in versions if value)
+        if candidates:
+            return max(candidates, key=lambda item: version_key(item[0]))
+        branches = await self.get(path + "/branches", optional=True, per_page="50") or []
+        names = dict.fromkeys([default_branch, *(branch["name"] for branch in branches)])
+        branch_candidates = [
+            (version, f"{base}/tree/{quote(name, safe='')}", "Branch")
+            for name in names if (version := ref_version(name, project))
+        ]
+        return max(branch_candidates, key=lambda item: version_key(item[0]), default=("", "", ""))
+
     async def inspect(
         self, repo: dict[str, Any], *, known: bool = False, previous_parents: tuple[str, ...] = (),
     ) -> Library | None:
@@ -383,6 +422,12 @@ class GitHub:
                 re.findall(r"(?:https://github\.com/|(?<![\w/])@)([\w-]+)(?=[\s)\],]|$)", maintainer_section[1][:3000])
             ))[:12]
         release_url = safe_url(release.get("html_url") or "")
+        version = release.get("tag_name") or ""
+        release_source = "Release" if version else ""
+        if not version:
+            version, release_url, release_source = await self.version_evidence(
+                path, base, repo["name"], repo["default_branch"], readme,
+            )
         maintainers = list(dict.fromkeys([*maintainers, *(name for package in packages for name in package.maintainers)]))
         license_id = (repo.get("license") or {}).get("spdx_id") or ""
         if license_id in ("", "NOASSERTION"):
@@ -392,8 +437,8 @@ class GitHub:
             language=repo["language"], stars=repo["stargazers_count"], archived=repo["archived"],
             fork=repo["fork"], pushed=repo.get("pushed_at") or "",
             license=license_id,
-            documentation=docs, changelog=changes or (base + "/releases" if release_url else ""),
-            release=release.get("tag_name", ""), release_url=release_url,
+            documentation=docs, changelog=changes or (base + "/releases" if release_source == "Release" else ""),
+            release=version, release_url=release_url, release_source=release_source,
             released=release.get("published_at") or "", maintainers=maintainers,
             features=[name for name, pattern in FEATURES.items() if re.search(pattern, readme, re.I)],
             evidence=("GitHub description or README" if parents
@@ -452,7 +497,7 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO) -> 
             async with aiohttp.ClientSession(
                 base_url="https://api.github.com", headers=headers,
                 timeout=aiohttp.ClientTimeout(total=15),
-            ) as session, asyncio.timeout(120):
+            ) as session, asyncio.timeout(max(120, len(catalog.libraries) * 2) if action == "refresh-all" else 120):
                 github = GitHub(session, token)
                 if action == "discover":
                     before = len(catalog.libraries)

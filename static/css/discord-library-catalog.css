@@ -288,3 +288,30 @@ button > [data-icon], .language-label > [data-language-icon] { margin-right: .38
 .catalog-header button { background: var(--surface); border-color: var(--border); color: var(--text); }
 .catalog-header button.primary { color: white; background: var(--accent); border-color: var(--accent); }
 .catalog-header button:focus-visible { outline-color: var(--link); }
+
+.library-sheet.bottom-sheet-active .bottom-sheet-handle { flex-basis: 20px; }
+.library-sheet-bar { flex-wrap: nowrap; gap: .4rem; padding: 0 .7rem .32rem; }
+.library-sheet-bar h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#library-sheet-close { flex: none; min-height: 2.25rem; width: 2.3rem; padding: 0; }
+#library-sheet-close [data-icon] { margin: 0; }
+#library-sheet-content { padding: .45rem .65rem .85rem; }
+#library-sheet-content .library-heading, #library-sheet-content .status { display: none; }
+#library-sheet-content .detail { margin-top: .5rem; }
+.library-description { margin: .6rem 0; color: var(--muted); }
+details.detail > summary, details.addons > summary, .packages details > summary {
+    width: fit-content; max-width: 100%; padding: .35rem .62rem;
+    background: var(--surface); border: 1px solid var(--border); border-radius: .55rem;
+    color: var(--text); cursor: pointer;
+}
+details > summary:hover { border-color: var(--link); }
+.library-card .button, .detail a.button, .group-heading a.button, .results a.button {
+    min-height: 2rem; padding: .22rem .55rem; text-decoration: none;
+}
+.library-card h3 .button { padding: .15rem .45rem; text-align: start; overflow-wrap: anywhere; }
+.library-card h3 .button:hover { text-decoration: none; }
+.suggestions a.button { justify-content: flex-start; border-color: transparent; box-shadow: none; }
+.browse .button { min-height: 2.25rem; padding: .28rem .65rem; border: 1px solid var(--border); border-radius: .58rem; }
+.browse .button[aria-current] { border-color: var(--link); background: color-mix(in srgb, var(--surface) 88%, var(--accent)); }
+.browse { border: 0; }
+.version-button, .version-label { overflow-wrap: anywhere; }
+a.version-button { color: var(--link); background: color-mix(in srgb, var(--surface) 89%, var(--accent)); }

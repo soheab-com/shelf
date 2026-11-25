@@ -88,6 +88,7 @@ if (detailsPanel && detailsBody && detailsClose && detailsHandle && detailsBackd
       const fragment = document.querySelector('[data-library-details]');
       if (!fragment) throw new Error('Library details are unavailable.');
       if (controller.signal.aborted) return;
+      detailsTitle.textContent = fragment.querySelector("h1")?.textContent?.trim() || "Library details";
       detailsBody.replaceChildren(fragment);
       detailsBody.scrollTop = 0;
       detailsBody.removeAttribute('aria-busy');
@@ -171,6 +172,7 @@ if (searchInput && suggestions && index) {
       option.setAttribute('aria-selected', 'false');
       const link = document.createElement('a');
       link.href = entry.href;
+      link.className = 'button';
       link.dataset.libraryLink = '';
       link.tabIndex = -1;
       const icon = document.createElement('span');
