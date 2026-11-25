@@ -192,33 +192,37 @@
     {% macro card(row) %}
     <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
         {% if row.banner %}<img class="repo-banner artwork" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
-        <div class="card-identity">
-            <span class="language-tile{% if row.avatar %} has-avatar{% endif %}">
-                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
-                <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
-            </span>
-            <div>
-                <h3><a class="button" data-library-link href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
-                <p class="repo">{{ row.repository }}</p>
+        <header class="card-header">
+            <div class="card-identity">
+                <span class="language-tile{% if row.avatar %} has-avatar{% endif %}">
+                    {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                    <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
+                </span>
+                <div class="card-meta">
+                    <span>{{ row.language }}</span>
+                    {% if row.parents or row.archived or row.fork %}
+                    <span>{% if row.parents %}Add-on{% endif %}{% if row.archived %}{% if row.parents %} · {% endif %}Archived{% endif %}{% if row.fork %}{% if row.parents or row.archived %} · {% endif %}Fork{% endif %}</span>
+                    {% endif %}
+                </div>
             </div>
-        </div>
-        <div class="card-meta">
-            <span>{{ row.language }}</span>
-            <span>{% if row.parents %}Add-on{% endif %}{% if row.archived %}{% if row.parents %} · {% endif %}Archived{% endif %}{% if row.fork %}{% if row.parents or row.archived %} · {% endif %}Fork{% endif %}</span>
-        </div>
-        {% if row.fork_parent %}<p class="lineage">Fork of {{ parent_link(row.fork_parent, true) }}</p>{% endif %}
-        {% if row.parents and view != 'catalog' %}<p class="lineage">Works with {% for parent in row.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-        {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
-        <div class="card-footer">
-            <span title="GitHub stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
-            {% if row.fork_count is not none %}<span><span data-icon="git-fork"></span>{{ row.fork_count }}<span class="sr-only"> forks</span></span>{% endif %}
-            {% if row.pushed %}<time datetime="{{ row.pushed[:10] }}" title="Last push"><span data-icon="calendar"></span>{{ row.pushed[:10] }}</time>{% endif %}
-        </div>
-        <div class="links card-links">
-            {% if row.release %}{{ version_button(row) }}{% endif %}
-            <a class="button" href="https://github.com/{{ row.repository }}" aria-label="{{ row.name }} on GitHub">GitHub</a>
-            {% if row.documentation %}<a class="button" href="{{ row.documentation }}" aria-label="{{ row.name }} documentation">Docs</a>{% endif %}
-            {% if row.changelog %}<a class="button" href="{{ row.changelog }}" aria-label="{{ row.name }} changelog">Changelog</a>{% endif %}
+            <h3><a class="card-title" data-library-link href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
+            <p class="repo">{{ row.repository }}</p>
+        </header>
+        <div class="card-body">
+            {% if row.fork_parent %}<p class="lineage">Fork of {{ parent_link(row.fork_parent, true) }}</p>{% endif %}
+            {% if row.parents and view != 'catalog' %}<p class="lineage">Works with {% for parent in row.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+            {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
+            <div class="card-footer">
+                <span title="GitHub stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
+                {% if row.fork_count is not none %}<span><span data-icon="git-fork"></span>{{ row.fork_count }}<span class="sr-only"> forks</span></span>{% endif %}
+                {% if row.pushed %}<time datetime="{{ row.pushed[:10] }}" title="Last push"><span data-icon="calendar"></span>{{ row.pushed[:10] }}</time>{% endif %}
+            </div>
+            <div class="links card-links">
+                {% if row.release %}{{ version_button(row) }}{% endif %}
+                <a class="button" href="https://github.com/{{ row.repository }}" aria-label="{{ row.name }} on GitHub">GitHub</a>
+                {% if row.documentation %}<a class="button" href="{{ row.documentation }}" aria-label="{{ row.name }} documentation">Docs</a>{% endif %}
+                {% if row.changelog %}<a class="button" href="{{ row.changelog }}" aria-label="{{ row.name }} changelog">Changelog</a>{% endif %}
+            </div>
         </div>
     </article>
     {% endmacro %}

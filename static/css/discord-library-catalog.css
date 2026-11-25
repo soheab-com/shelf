@@ -107,9 +107,9 @@ label :is(input, select, textarea) { font-size: 1rem; font-weight: 400; }
 .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: .75rem; }
 .library-card {
     --tone: var(--accent);
-    display: flex; flex-direction: column; min-width: 0; gap: .25rem;
-    border: 1px solid var(--border); border-top: 3px solid var(--tone); border-radius: 1rem;
-    background: var(--surface); box-shadow: var(--shadow); padding: 1rem 1.15rem; overflow-wrap: anywhere;
+    display: flex; flex-direction: column; min-width: 0;
+    border: 1px solid var(--border); border-radius: 1.15rem;
+    background: var(--surface); box-shadow: var(--shadow); overflow-wrap: anywhere;
     transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 .library-card.extension { --tone: var(--mint); }
@@ -118,16 +118,7 @@ label :is(input, select, textarea) { font-size: 1rem; font-weight: 400; }
 @media (hover: hover) {
     .library-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px color-mix(in srgb, var(--tone) 20%, transparent); }
 }
-.card-meta, .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; }
-.card-meta { justify-content: space-between; font-size: .875rem; color: var(--muted); min-height: 1.4rem; }
-.card-meta span:last-child { color: var(--tone); font-weight: 650; }
-.library-card h3 { margin-top: .15rem; font-size: 1.22rem; }
-.library-card h3 a { color: var(--text); text-decoration: none; }
-.library-card h3 a:hover { color: var(--link); text-decoration: underline; }
 .repo, .lineage, .card-footer, .card-links { font-size: .875rem; color: var(--muted); }
-.description { margin: .3rem 0 .65rem; color: var(--muted); }
-.card-footer { margin-top: auto; padding-top: .65rem; }
-.card-links { padding-top: .65rem; margin-top: .4rem; border-top: 1px solid var(--border); }
 .addons, .detail, .pagination { margin-top: 1.45rem; }
 .group-heading { margin-top: 1.15rem; }
 .group-heading a { font-size: .9rem; }
@@ -212,21 +203,42 @@ button > [data-icon], .language-label > [data-language-icon] { margin-right: .38
 .suggestions strong, .suggestions small { display: block; overflow-wrap: anywhere; }
 .suggestions small { color: var(--muted); }
 .card-grid { gap: .8rem; }
-.library-card { border-top: 1px solid var(--border); gap: .4rem; padding: .9rem; }
-.card-identity { display: flex; gap: .65rem; align-items: center; }
-.card-identity > div { min-width: 0; }
-.language-tile {
-    width: 2.65rem; height: 2.65rem; border-radius: .72rem; color: var(--tone);
-    background: color-mix(in srgb, var(--surface) 87%, var(--tone)); font-size: 1.38rem;
+.card-header {
+    position: relative; display: grid; gap: .22rem; align-content: start;
+    padding: 1rem 1.05rem .95rem;
+    background:
+        radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--tone) 33%, transparent), transparent 75%),
+        linear-gradient(120deg, color-mix(in srgb, var(--surface) 92%, var(--tone)), color-mix(in srgb, var(--surface) 35%, transparent));
+    border-bottom: 1px solid color-mix(in srgb, var(--tone) 25%, var(--border));
 }
-.library-card h3 { font-size: 1.1rem; margin: 0; line-height: 1.2; }
-.card-identity .repo { margin-top: .18rem; line-height: 1.25; }
-.card-meta { min-height: auto; margin-top: .2rem; font-size: .82rem; }
-.library-card .description { margin: 0; font-size: .92rem; line-height: 1.43; }
-.card-footer { padding-top: .6rem; }
+.card-header:focus-within { outline: 2px solid var(--link); outline-offset: -3px; }
+.card-identity { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .55rem; }
+.card-meta { display: grid; gap: .16rem; text-align: right; font-size: .825rem; color: var(--text); }
+.card-meta span:first-child { font-weight: 700; }
+.card-meta span + span { color: var(--muted); }
+.language-tile {
+    width: 3.65rem; height: 3.65rem; border-radius: .9rem; color: var(--tone);
+    background: color-mix(in srgb, var(--surface) 78%, var(--tone)); font-size: 1.8rem;
+    border: 1px solid color-mix(in srgb, var(--tone) 35%, var(--border));
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--tone) 25%, transparent);
+}
+.language-tile.has-avatar { padding: 2px; }
+.library-card h3 { font-size: clamp(1.65rem, 2.35vw, 2.2rem); letter-spacing: -.055em; line-height: 1.04; }
+.card-title { display: inline-block; color: var(--text); text-decoration: none; }
+.card-title::after { content: ""; position: absolute; inset: 0; }
+.card-title:focus-visible { outline: none; }
+.card-title:hover { color: var(--link); }
+.card-header .repo { margin-top: .13rem; line-height: 1.28; }
+.card-body {
+    display: flex; flex: 1; flex-direction: column; gap: .6rem;
+    padding: .85rem 1.05rem .95rem;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+}
+.library-card .description { color: var(--muted); font-size: .92rem; line-height: 1.48; }
+.card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; margin-top: auto; }
 .card-footer > span, .card-footer time { display: inline-flex; gap: .3rem; align-items: center; }
 .card-footer [data-icon] { color: var(--tone); }
-.card-links { padding-top: .48rem; margin-top: .15rem; }
+.card-links { gap: .4rem; padding-top: .6rem; border-top: 1px solid var(--border); }
 .library-sheet {
     --bottom-sheet-width: min(100%, 62rem);
     --bottom-sheet-radius: 1.4rem;
@@ -258,10 +270,9 @@ button > [data-icon], .language-label > [data-language-icon] { margin-right: .38
     .group-views { margin-top: .55rem; }
     .results { margin: .65rem 0; font-size: .875rem; }
     .card-grid { margin-top: .5rem; gap: .55rem; }
-    .library-card { padding: .7rem .75rem; gap: .35rem; }
-    .language-tile { width: 2.25rem; height: 2.25rem; font-size: 1.12rem; }
-    .card-footer { padding-top: .3rem; }
-    .card-links { padding-top: .32rem; }
+    .card-header { padding: .8rem .9rem; }
+    .card-body { padding: .7rem .9rem .8rem; }
+    .language-tile { width: 3.25rem; height: 3.25rem; font-size: 1.65rem; }
     #library-sheet-content dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
     #library-sheet-content dl div { padding: .45rem .5rem; }
 }
@@ -307,8 +318,6 @@ details > summary:hover { border-color: var(--link); }
 .library-card .button, .detail a.button, .group-heading a.button, .results a.button {
     min-height: 2rem; padding: .22rem .55rem; text-decoration: none;
 }
-.library-card h3 .button { padding: .15rem .45rem; text-align: start; overflow-wrap: anywhere; }
-.library-card h3 .button:hover { text-decoration: none; }
 .suggestions a.button { justify-content: flex-start; border-color: transparent; box-shadow: none; }
 .browse .button { min-height: 2.25rem; padding: .28rem .65rem; border: 1px solid var(--border); border-radius: .58rem; }
 .browse .button[aria-current] { border-color: var(--link); background: color-mix(in srgb, var(--surface) 88%, var(--accent)); }
@@ -361,8 +370,6 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 .library-card[data-language="java"] { --tone: #a95b42; }
 .library-card[data-language="kotlin"], .library-card[data-language="c#"] { --tone: #9262c5; }
 .library-card[data-language="ruby"], .library-card[data-language="swift"] { --tone: #be507b; }
-.repo-banner { width: 100%; max-height: 5.15rem; object-fit: contain; background: color-mix(in srgb, var(--surface) 88%, var(--tone)); border-radius: .65rem; }
-.repo-avatar { width: 2rem; height: 2rem; border-radius: .53rem; object-fit: cover; flex: none; }
 .preferences { margin-top: .7rem; padding: .55rem .7rem; }
 .preferences > label { display: flex; align-items: center; gap: .55rem; margin: .45rem 0; flex-wrap: wrap; width: fit-content; }
 .preferences select, .checkbox-label input { width: auto; }
@@ -372,10 +379,6 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 .suggestion-value { white-space: pre-wrap; overflow-wrap: anywhere; margin: .55rem 0; }
 #suggest-library:target { outline: 2px solid var(--link); }
 .filter-panel.bottom-sheet-active .panel-heading, .library-sheet-bar { min-height: 2.5rem; }
-@media (max-width: 490px) {
-    .repo-banner { max-height: 3.4rem; }
-    .repo-avatar { width: 1.6rem; height: 1.6rem; }
-}
 
 .catalog-utilities, .catalog-toolbar { display: flex; align-items: center; gap: .45rem; }
 .catalog-utilities { position: relative; z-index: 2; margin-bottom: .65rem; flex-wrap: wrap; }
