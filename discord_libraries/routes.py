@@ -183,6 +183,11 @@ class DiscordLibrariesController(Controller):
             template_name="discord_library_catalog.html.jinja2", headers=HEADERS,
             context={
                 "page": PAGE, "url": url, "rows": wrappers, "matches": len(visible),
+                "search_index": [
+                    {"name": row["name"], "repo": row["repository"], "lang": row["language"],
+                     "href": url(library=row["id"]), "stars": row["stars"]}
+                    for row in rows
+                ] if not selected else [],
                 "total": len(rows), "result_start": start + 1 if visible else 0,
                 "result_end": min(start + size, len(visible)), "page_number": p,
                 "page_count": page_count, "page_numbers": sorted({1, page_count, *range(max(1, p - 2), min(page_count, p + 2) + 1)}),

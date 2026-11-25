@@ -102,7 +102,6 @@ select {
 .filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem .9rem; margin-top: .8rem; }
 label { display: grid; gap: .3rem; font-size: .875rem; font-weight: 650; }
 label :is(input, select, textarea) { font-size: 1rem; font-weight: 400; }
-.catalog-search { grid-column: span 2; }
 .results { margin: 1.35rem 0; color: var(--muted); scroll-margin-top: 1rem; }
 .results strong { color: var(--text); }
 .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: .75rem; }
@@ -122,7 +121,6 @@ label :is(input, select, textarea) { font-size: 1rem; font-weight: 400; }
 .card-meta, .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; }
 .card-meta { justify-content: space-between; font-size: .875rem; color: var(--muted); min-height: 1.4rem; }
 .card-meta span:last-child { color: var(--tone); font-weight: 650; }
-.language-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .4rem; background: var(--tone); vertical-align: .02em; }
 .library-card h3 { margin-top: .15rem; font-size: 1.22rem; }
 .library-card h3 a { color: var(--text); text-decoration: none; }
 .library-card h3 a:hover { color: var(--link); text-decoration: underline; }
@@ -178,3 +176,115 @@ textarea { resize: vertical; }
 .advanced-filters > summary { color: var(--link); width: fit-content; }
 .group-views { margin-top: 1rem; }
 .listing-group + .listing-group { margin-top: 1.3rem; }
+
+/* Catalog header, repository cards and detail sheet */
+.sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+[data-icon], [data-language-icon] { display: inline-grid; place-items: center; flex: none; }
+[data-icon] svg, [data-language-icon] svg { width: 1em; height: 1em; fill: currentColor; }
+[data-icon] svg, [data-language-icon] svg.lucide { fill: none; }
+button > [data-icon], .language-label > [data-language-icon] { margin-right: .38em; }
+.catalog-header {
+    margin: 0; border-radius: 1.35rem; padding: clamp(1rem, 3vw, 2.25rem);
+}
+.catalog-header h1 { font-size: clamp(2rem, 4vw, 3.35rem); letter-spacing: -.055em; }
+.catalog-header p { margin-top: .5rem; }
+.catalog-header .hero-totals { margin-top: .85rem; gap: .35rem 1rem; font-size: .875rem; }
+.catalog-header .hero-totals strong { font-size: 1rem; }
+.catalog-search {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+    gap: .55rem; position: relative; z-index: 3; margin: .85rem 0 1rem;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+    border-radius: .95rem; padding: .4rem .5rem .4rem .85rem;
+}
+.catalog-search > [data-icon] { color: var(--link); font-size: 1.15rem; }
+.catalog-search input { border: 0; background: transparent; padding: .35rem .15rem; box-shadow: none; }
+.catalog-search input:focus-visible { outline-offset: -1px; }
+.suggestions {
+    list-style: none; margin: .35rem 0 0; padding: .25rem; position: absolute; z-index: 5;
+    inset: 100% 0 auto; max-height: min(60vh, 24rem); overflow: auto;
+}
+.suggestions a { display: flex; gap: .65rem; align-items: center; padding: .55rem .7rem; text-decoration: none; color: var(--text); border-radius: .55rem; }
+.suggestions a:hover, .suggestions [aria-selected="true"] a { background: color-mix(in srgb, var(--surface) 87%, var(--accent)); }
+.suggestions [data-language-icon] { color: var(--link); font-size: 1.25rem; }
+.suggestions strong, .suggestions small { display: block; overflow-wrap: anywhere; }
+.suggestions small { color: var(--muted); }
+.card-grid { gap: .8rem; }
+.library-card { border-top: 1px solid var(--border); gap: .4rem; padding: .9rem; }
+.card-identity { display: flex; gap: .65rem; align-items: center; }
+.card-identity > div { min-width: 0; }
+.language-tile {
+    width: 2.65rem; height: 2.65rem; border-radius: .72rem; color: var(--tone);
+    background: color-mix(in srgb, var(--surface) 87%, var(--tone)); font-size: 1.38rem;
+}
+.library-card h3 { font-size: 1.1rem; margin: 0; line-height: 1.2; }
+.card-identity .repo { margin-top: .18rem; line-height: 1.25; }
+.card-meta { min-height: auto; margin-top: .2rem; font-size: .82rem; }
+.library-card .description { margin: 0; font-size: .92rem; line-height: 1.43; }
+.card-footer { padding-top: .6rem; }
+.card-footer > span, .card-footer time { display: inline-flex; gap: .3rem; align-items: center; }
+.card-footer [data-icon] { color: var(--tone); }
+.card-links { padding-top: .48rem; margin-top: .15rem; }
+.library-sheet {
+    --bottom-sheet-width: min(100%, 62rem);
+    --bottom-sheet-radius: 1.4rem;
+    --bottom-sheet-border: 1px solid var(--border);
+}
+.library-sheet-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    padding: 0 .85rem .55rem; border-bottom: 1px solid var(--border);
+}
+.library-sheet-bar h2 { font-size: 1.05rem; }
+#library-sheet-content { padding: .8rem; }
+#library-sheet-content .hero { padding: 1rem; margin-bottom: .8rem; }
+#library-sheet-content h1 { font-size: clamp(1.65rem, 5vw, 2.6rem); }
+#library-sheet-content .detail { margin-top: .75rem; }
+.language-label { font-size: .875rem; margin-bottom: .4rem; display: inline-flex; align-items: center; }
+[data-library-details] .hero h1 { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+    main { width: min(100% - 1.15rem, 77rem); margin-top: .55rem; }
+    .catalog-header { gap: .65rem; padding: .85rem; border-radius: .95rem; }
+    .catalog-header h1 { font-size: clamp(1.65rem, 6.4vw, 2.15rem); }
+    .catalog-header p { display: none; }
+    .catalog-header .hero-totals { margin-top: .35rem; }
+    .catalog-header button, .pagination .button { min-height: 2.4rem; }
+    .catalog-header .actions { gap: .35rem; }
+    .catalog-search { margin: .6rem 0; gap: .4rem; padding-left: .55rem; }
+    .status { font-size: .85rem; padding: .42rem .65rem; margin: .6rem 0; }
+    .browse { flex-wrap: nowrap; overflow-x: auto; gap: .6rem; margin-bottom: .55rem; scrollbar-width: thin; }
+    .browse a { white-space: nowrap; min-height: 2.3rem; font-size: .875rem; }
+    .group-views { margin-top: .55rem; }
+    .results { margin: .65rem 0; font-size: .875rem; }
+    .card-grid { margin-top: .5rem; gap: .55rem; }
+    .library-card { padding: .7rem .75rem; gap: .35rem; }
+    .language-tile { width: 2.25rem; height: 2.25rem; font-size: 1.12rem; }
+    .card-footer { padding-top: .3rem; }
+    .card-links { padding-top: .32rem; }
+    #library-sheet-content dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+    #library-sheet-content dl div { padding: .45rem .5rem; }
+}
+.catalog-header {
+    background: color-mix(in srgb, var(--surface) 93%, var(--accent));
+    color: var(--text);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    align-items: center;
+}
+.catalog-header::before {
+    background-image: radial-gradient(color-mix(in srgb, var(--accent) 35%, transparent) 1px, transparent 1px);
+    opacity: .52;
+    mask-image: linear-gradient(120deg, transparent 43%, #000);
+}
+.catalog-title { display: flex; gap: .65rem; align-items: center; }
+.catalog-mark {
+    width: clamp(2.4rem, 5vw, 3.4rem); height: clamp(2.4rem, 5vw, 3.4rem);
+    color: white; background: var(--accent); border-radius: .85rem;
+    font-size: clamp(1.35rem, 3vw, 1.95rem);
+}
+.catalog-header p, .catalog-header .hero-totals { color: var(--muted); }
+.catalog-header .hero-totals strong { color: var(--text); }
+.catalog-header button { background: var(--surface); border-color: var(--border); color: var(--text); }
+.catalog-header button.primary { color: white; background: var(--accent); border-color: var(--accent); }
+.catalog-header button:focus-visible { outline-color: var(--link); }

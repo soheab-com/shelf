@@ -1,10 +1,12 @@
 {
   "private": true,
   "scripts": {
-    "build": "tsc --noEmit --strict --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable frontend/ts/discord-library-catalog.ts && esbuild frontend/ts/discord-library-catalog.ts --bundle --format=esm --target=es2024 --outfile=static/js/discord-library-catalog.js"
+    "build": "tsc --noEmit --strict --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable frontend/ts/catalog-svg.d.ts frontend/ts/discord-library-catalog.ts && esbuild frontend/ts/discord-library-catalog.ts --bundle --loader:.svg=text --format=esm --target=es2024 --outfile=static/js/discord-library-catalog.js"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "esbuild": "0.28.1"
+    "esbuild": "0.28.1",
+    "lucide-static": "^1.80.0",
+    "simple-icons": "^16.38.1",
+    "typescript": "5.9.3"
   }
 }

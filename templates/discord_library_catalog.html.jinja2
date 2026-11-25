@@ -14,34 +14,44 @@
 <body>
 {% macro parent_link(repository, full=false) %}
     {% set parent = by_repository.get(repository | lower) %}
-    {% if parent %}<a href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
+    {% if parent %}<a data-library-link href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
     {% else %}<a href="https://github.com/{{ repository }}">{{ repository }}</a>{% endif %}
 {% endmacro %}
 <main>
     {% if selected %}<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url() }}">Browse Discord libraries</a></nav>{% endif %}
     {% if selected %}
+    <div data-library-details>
     <header class="hero">
         <div>
+            <span class="language-label"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>
             <h1>{{ selected.name }}</h1>
             <p>{{ selected.description or selected.repository }}</p>
         </div>
         <form method="post" action="{{ page }}/manage">
             <input type="hidden" name="library" value="{{ selected.id }}">
-            <button name="action" value="refresh"{% if busy %} disabled{% endif %}>Refresh library</button>
+            <button name="action" value="refresh"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh library</button>
         </form>
     </header>
     {% else %}
-    <header class="hero">
+    <header class="hero catalog-header">
         <div>
-            <h1>Discord libraries</h1>
+            <div class="catalog-title"><span class="catalog-mark" data-icon="boxes"></span><h1>Discord libraries</h1></div>
             <p>Find Discord API wrappers and the extensions that work with them.</p>
             <div class="hero-totals"><span><strong>{{ wrapper_count }}</strong> wrappers</span><span><strong>{{ addon_count }}</strong> add-ons</span><span><strong>{{ fork_count }}</strong> forks</span></div>
         </div>
         <form method="post" action="{{ page }}/manage" class="actions">
-            <button name="action" value="refresh-all"{% if busy or not can_refresh %} disabled{% endif %}>Refresh all</button>
-            <button class="primary" name="action" value="discover"{% if busy %} disabled{% endif %}>Discover more</button>
+            <button name="action" value="refresh-all"{% if busy or not can_refresh %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh all</button>
+            <button class="primary" name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover more</button>
         </form>
     </header>
+    <div class="catalog-search" role="search">
+        <span data-icon="search"></span>
+        <label class="sr-only" for="catalog-search-input">Search libraries</label>
+        <input id="catalog-search-input" form="catalog-query" name="q" type="search" value="{{ filters.q }}" placeholder="Search libraries…" autocomplete="off">
+        <button form="catalog-query" class="primary" type="submit">Search</button>
+        <ul id="catalog-suggestions" class="suggestions surface" role="listbox" aria-label="Library suggestions" hidden></ul>
+    </div>
+    <script type="application/json" id="catalog-search-index">{{ search_index | tojson }}</script>
     {% endif %}
 
     {% if busy or catalog.message %}
@@ -106,7 +116,7 @@
         <h2>Add-ons and extensions</h2>
         <ul class="addon-list">
             {% for addon in related %}
-            <li><a href="{{ url(library=addon.id) }}">{{ addon.name }}</a><p>{{ addon.description }}</p></li>
+            <li><a data-library-link href="{{ url(library=addon.id) }}">{{ addon.name }}</a><p>{{ addon.description }}</p></li>
             {% endfor %}
         </ul>
     </section>
@@ -116,7 +126,7 @@
         <h2 id="forks-title">Forks in the catalog</h2>
         <ul class="addon-list">
             {% for fork in related_forks %}
-            <li><a href="{{ url(library=fork.id) }}">{{ fork.repository }}</a><p>{{ fork.description }}</p></li>
+            <li><a data-library-link href="{{ url(library=fork.id) }}">{{ fork.repository }}</a><p>{{ fork.description }}</p></li>
             {% endfor %}
         </ul>
     </section>
@@ -142,6 +152,7 @@
             </div>
         </form>
     </details>
+    </div>
     {% else %}
     {% macro choices(key, label, options, default_label='All') %}
         <label>{{ label }}<select name="{{ key }}">
@@ -151,19 +162,24 @@
     {% endmacro %}
     {% macro card(row) %}
     <article class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
+        <div class="card-identity">
+            <span class="language-tile" data-language-icon="{{ row.language }}"></span>
+            <div>
+                <h3><a data-library-link href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
+                <p class="repo">{{ row.repository }}</p>
+            </div>
+        </div>
         <div class="card-meta">
-            <span><span class="language-dot" aria-hidden="true"></span>{{ row.language }}</span>
+            <span>{{ row.language }}</span>
             <span>{% if row.parents %}Add-on{% endif %}{% if row.archived %}{% if row.parents %} · {% endif %}Archived{% endif %}{% if row.fork %}{% if row.parents or row.archived %} · {% endif %}Fork{% endif %}</span>
         </div>
-        <h3><a href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
-        <p class="repo">{{ row.repository }}</p>
         {% if row.fork_parent %}<p class="lineage">Fork of {{ parent_link(row.fork_parent, true) }}</p>{% endif %}
         {% if row.parents and view != 'catalog' %}<p class="lineage">Works with {% for parent in row.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
         {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
         <div class="card-footer">
-            <span title="GitHub stars">★ {{ "{:,}".format(row.stars) }}</span>
-            {% if row.fork_count is not none %}<span>{{ row.fork_count }} forks</span>{% endif %}
-            {% if row.pushed %}<time datetime="{{ row.pushed[:10] }}" title="Last push">{{ row.pushed[:10] }}</time>{% endif %}
+            <span title="GitHub stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
+            {% if row.fork_count is not none %}<span><span data-icon="git-fork"></span>{{ row.fork_count }}<span class="sr-only"> forks</span></span>{% endif %}
+            {% if row.pushed %}<time datetime="{{ row.pushed[:10] }}" title="Last push"><span data-icon="calendar"></span>{{ row.pushed[:10] }}</time>{% endif %}
         </div>
         <div class="links card-links">
             <a href="https://github.com/{{ row.repository }}" aria-label="{{ row.name }} on GitHub">GitHub</a>
@@ -180,18 +196,17 @@
         {% if excluded %}<a href="{{ url(excluded='',p=0) }}">Included</a>
         {% elif catalog.excluded %}<a href="{{ url(excluded='true',p=0) }}">Excluded</a>{% endif %}
     </nav>
-    <button type="button" class="button" id="open-catalog-filters" hidden>Filters and sort</button>
+    <button type="button" class="button" id="open-catalog-filters" hidden><span data-icon="sliders-horizontal"></span>Filters and sort</button>
     <section class="surface filter-panel" id="catalog-filters">
         <button type="button" id="catalog-filter-handle" aria-label="Resize filters" hidden><span></span></button>
         <div class="panel-heading"><h2 id="catalog-filter-title">Filters</h2><button type="button" id="close-catalog-filters" hidden>Close</button></div>
-        <form class="filter-form bottom-sheet-content" action="{{ page }}" method="get">
+        <form id="catalog-query" class="filter-form bottom-sheet-content" action="{{ page }}" method="get">
             {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
             {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
             {% if filters.parent %}<input type="hidden" name="parent" value="{{ filters.parent }}">{% endif %}
             {% if view != 'catalog' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
             {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
             <div class="filter-grid">
-                <label class="catalog-search">Search<input name="q" type="search" value="{{ filters.q }}" placeholder="Libraries, maintainers or features"></label>
                 {{ choices('language', 'Language', zip_languages, 'All languages') }}
                 {{ choices('sort', 'Sort by', sorts.items(), '') }}
             </div>
@@ -209,7 +224,7 @@
                 <label>Per page<select name="size">{% for option in page_sizes %}<option{% if option == size %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
             </div>
             </details>
-            <div class="actions"><button class="primary">Apply filters</button><a class="button" href="{{ page }}{% if excluded %}?excluded=true{% endif %}">Reset</a></div>
+            <div class="actions"><button class="primary"><span data-icon="list-filter"></span>Apply filters</button><a class="button" href="{{ page }}{% if excluded %}?excluded=true{% endif %}">Reset</a></div>
         </form>
     </section>
     <nav class="browse group-views" aria-label="Group repositories">
@@ -266,5 +281,16 @@
     {% endif %}
 </main>
 <button type="button" class="bottom-sheet-backdrop" id="catalog-filter-backdrop" aria-label="Close filters" tabindex="-1" hidden></button>
+{% if not selected %}
+<section class="library-sheet surface" id="library-sheet" hidden>
+    <button id="library-sheet-handle" type="button" aria-label="Resize library details"><span></span></button>
+    <header class="library-sheet-bar">
+        <h2 id="library-sheet-title">Library details</h2>
+        <button id="library-sheet-close" type="button"><span data-icon="x"></span>Close</button>
+    </header>
+    <div class="bottom-sheet-content" id="library-sheet-content"></div>
+</section>
+<button id="library-sheet-backdrop" class="bottom-sheet-backdrop" type="button" aria-label="Close library details" tabindex="-1" hidden></button>
+{% endif %}
 </body>
 </html>
