@@ -287,6 +287,8 @@ def repository_banner(readme: str, repository: str, branch: str) -> str:
         if not re.search(r"\b(?:banner|hero|header|cover|logo)\b", label + " " + target, re.I):
             continue
         try:
+            if target.startswith("/") and not target.startswith("//"):
+                target = target.lstrip("/")
             url = safe_url(urljoin(raw_root, target))
         except ValueError:
             continue
