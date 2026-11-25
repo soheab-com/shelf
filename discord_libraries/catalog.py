@@ -379,6 +379,61 @@ class GitHub:
         ]
         return max(branch_candidates, key=lambda item: version_key(item[0]), default=("", "", ""))
 
+    async def graphql_activity(
+        self, repository: str, issues_enabled: bool,
+    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None]:
+        if not self.authorization:
+            return None, None
+        owner, name = repository.split("/", 1)
+        query = """
+          query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!) {
+            repository(owner: $owner, name: $name) {
+              issues(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) @include(if: $issues) {
+                nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
+              }
+              pullRequests(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) {
+                nodes { number title state isDraft updatedAt author { login } labels(first: 6) { nodes { name } } }
+              }
+              recentMerged: pullRequests(first: $count, states: [MERGED], orderBy: {field: UPDATED_AT, direction: DESC}) {
+                nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
+              }
+            }
+          }
+        """
+        try:
+            async with self.requests, self.session.post(
+                "/graphql", headers=self.authorization, allow_redirects=False,
+                json={"query": query, "variables": {
+                    "owner": owner, "name": name, "count": ACTIVITY_LIMIT, "issues": issues_enabled,
+                }},
+            ) as response:
+                response.raise_for_status()
+                data = await response.json()
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return None, None
+        repo = (data.get("data") or {}).get("repository") or {}
+
+        def items(connection: str) -> list[ActivityItem] | None:
+            result = (repo.get(connection) or {}).get("nodes")
+            if result is None:
+                return None
+            return [
+                ActivityItem(
+                    number=node["number"], title=node["title"],
+                    state="draft" if node["state"] == "OPEN" and node.get("isDraft") else node["state"].lower(),
+                    author=(node.get("author") or {}).get("login") or "", updated=node["updatedAt"],
+                    labels=[label["name"] for label in ((node.get("labels") or {}).get("nodes") or []) if label],
+                )
+                for node in result if node
+            ]
+
+        pulls = items("pullRequests")
+        merged = items("recentMerged") or []
+        if pulls is not None:
+            by_number = {item.number: item for item in [*pulls, *merged]}
+            pulls = sorted(by_number.values(), key=lambda item: item.updated, reverse=True)
+        return items("issues"), pulls
+
     async def recent_activity(self, path: str, *, pulls: bool) -> list[ActivityItem] | None:
         endpoint = path + ("/pulls" if pulls else "/issues")
         per_page = str(ACTIVITY_LIMIT if pulls else 60)
@@ -503,10 +558,14 @@ class GitHub:
         license_id = (repo.get("license") or {}).get("spdx_id") or ""
         if license_id in ("", "NOASSERTION"):
             license_id = next((package.license for package in packages if package.license), "")
-        issues, pulls = await asyncio.gather(
-            self.recent_activity(path, pulls=False) if repo.get("has_issues") else asyncio.sleep(0, result=[]),
-            self.recent_activity(path, pulls=True),
-        )
+        issues_enabled = bool(repo.get("has_issues"))
+        issues, pulls = await self.graphql_activity(name, issues_enabled)
+        if not issues_enabled:
+            issues = []
+        elif issues is None:
+            issues = await self.recent_activity(path, pulls=False)
+        if pulls is None:
+            pulls = await self.recent_activity(path, pulls=True)
         return Library(
             id=repo["id"], repository=name, name=repo["name"], description=description,
             language=repo["language"], stars=repo["stargazers_count"], archived=repo["archived"],
@@ -570,6 +629,11 @@ class GitHub:
                 refreshed.recent_issues = library.recent_issues
             if refreshed.recent_pulls is None:
                 refreshed.recent_pulls = library.recent_pulls
+            elif library.recent_pulls:
+                merged = {item.number for item in library.recent_pulls if item.state == "merged"}
+                for item in refreshed.recent_pulls:
+                    if item.state == "closed" and item.number in merged:
+                        item.state = "merged"
         return refreshed
 
 

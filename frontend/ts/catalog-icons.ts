@@ -24,7 +24,17 @@ import circleDot from 'lucide-static/icons/circle-dot.svg';
 import pullRequest from 'lucide-static/icons/git-pull-request.svg';
 import pencil from 'lucide-static/icons/pencil.svg';
 
+import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg';
+import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg';
+import pullOpened from '@primer/octicons/build/svg/git-pull-request-16.svg';
+import pullClosed from '@primer/octicons/build/svg/git-pull-request-closed-16.svg';
+import pullMerged from '@primer/octicons/build/svg/git-merge-16.svg';
+import pullDraft from '@primer/octicons/build/svg/git-pull-request-draft-16.svg';
+
 const icons: Record<string, string> = {
+  'issue-open': issueOpened, 'issue-closed': issueClosed,
+  'pull-open': pullOpened, 'pull-closed': pullClosed,
+  'pull-merged': pullMerged, 'pull-draft': pullDraft,
   'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
   'git-pull-request': pullRequest, pencil,
   search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, 'list-filter': filter,

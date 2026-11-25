@@ -5,19 +5,18 @@ import { renderIcons } from "./catalog-icons.js";
 
 renderIcons();
 
-const detailTabs = document.querySelector<HTMLElement>('.detail-tabs');
-if (detailTabs) {
+const navbars = document.querySelectorAll<HTMLElement>('[data-catalog-navbar]');
+if (navbars.length) {
   const stylesheet = document.createElement('style');
   stylesheet.dataset.liquidGlassNavbar = '';
-  stylesheet.textContent = `@layer liquid-glass-navbar {
-${navbarCss}
-}`;
+  stylesheet.textContent = navbarCss;
   document.head.append(stylesheet);
-  mountLiquidGlassNavbar(detailTabs, {
-    layout: 'wrap',
-    transparency: 0.26,
-    animations: { tap: true },
-  });
+  for (const navbar of navbars) {
+    mountLiquidGlassNavbar(navbar, {
+      layout: 'wrap',
+      overflow: true,
+    });
+  }
 }
 
 const panel = document.getElementById('catalog-filters');
@@ -205,6 +204,13 @@ for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')
 }
 
 const additionForm = document.querySelector<HTMLDetailsElement>('#suggest-library');
-document.querySelector('a[href="#suggest-library-repository"]')?.addEventListener('click', () => {
-  if (additionForm) additionForm.open = true;
-});
+if (additionForm) {
+  const revealSuggestion = (): void => {
+    if (location.hash === '#suggest-library-repository') additionForm.open = true;
+  };
+  revealSuggestion();
+  window.addEventListener('hashchange', revealSuggestion);
+  document.querySelector('[data-open-suggestion]')?.addEventListener('click', () => {
+    additionForm.open = true;
+  });
+}

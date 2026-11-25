@@ -14,7 +14,7 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
-from .catalog import EDITABLE, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save
+from .catalog import ACTIVITY_LIMIT, EDITABLE, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save
 from . import suggestions
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
@@ -231,12 +231,14 @@ class DiscordLibrariesController(Controller):
             else:
                 wrappers.append(row)
         tab = "addons" if tab == "ecosystem" else tab if tab in DETAIL_TABS else "overview"
-        activity_state = activity_state if activity_state in ("open", "closed") else ""
+        activity_states = {"": "All", "open": "Open", "closed": "Closed"}
+        if tab == "pulls":
+            activity_states.update(merged="Merged", draft="Draft")
+        activity_state = activity_state if activity_state in activity_states else ""
         items = selected.get("recent_issues" if tab == "issues" else "recent_pulls") if selected and tab in ("issues", "pulls") else None
         activity_rows = [
-            item for item in items or [] if not activity_state
-            or (item["state"] in ("open", "draft") if activity_state == "open" else item["state"] == "closed")
-        ]
+            item for item in items or [] if not activity_state or item["state"] == activity_state
+        ][:ACTIVITY_LIMIT]
         wrapper_count = sum(not row["parents"] for row in rows)
         return Template(
             template_name="discord_library_catalog.html.jinja2", headers=HEADERS,
@@ -262,7 +264,7 @@ class DiscordLibrariesController(Controller):
                 "owner": owner, "submitted": submitted, "review": review, "field_names": FIELD_NAMES,
                 "suggestion_error": suggestion_error[:200],
                 "detail_tab": tab, "detail_tabs": DETAIL_TABS, "activity_state": activity_state,
-                "activity_available": items is not None, "activity_rows": activity_rows,
+                "activity_available": items is not None, "activity_rows": activity_rows, "activity_states": activity_states,
                 "suggestions": suggestions.pending() if review else [],
                 "overrides": catalog.edits.get(library, {}),
                 "excluded": excluded, "is_excluded": library in excluded_ids,

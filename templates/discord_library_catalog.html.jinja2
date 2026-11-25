@@ -21,6 +21,13 @@
     {% if row.release_url %}<a class="button version-button" href="{{ row.release_url }}" title="{{ source }} {{ row.release }}">{{ source }} {{ row.release }}</a>
     {% else %}<span class="version-label">{{ source }} {{ row.release }}</span>{% endif %}
 {% endmacro %}
+<div class="catalog-navbar-row">
+    <nav class="site-navbar" data-catalog-navbar aria-label="Discord Libraries">
+        <a href="{{ page }}"{% if not selected and not review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="boxes"></span><span data-navbar-label>Catalog</span></a>
+        <a href="{{ page }}#suggest-library-repository" data-open-suggestion><span data-navbar-icon data-icon="plus"></span><span data-navbar-label>Suggest a library</span></a>
+        {% if owner %}<a href="{{ page }}?review=true"{% if review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="list-filter"></span><span data-navbar-label>Review</span></a>{% endif %}
+    </nav>
+</div>
 <main>
     {% if selected %}<nav class="breadcrumb" aria-label="Breadcrumb"><a class="button" href="{{ url() }}">Browse Discord libraries</a></nav>{% endif %}
     {% if selected %}
@@ -35,9 +42,9 @@
             <p class="repo">{{ selected.repository }} · {{ selected.language }}</p>
         </div>
     </header>
-    <nav class="detail-tabs" aria-label="Library sections">
+    <nav class="detail-tabs" data-catalog-navbar aria-label="Library sections">
         {% for key, (title, icon) in detail_tabs.items() %}
-        <a class="button" href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
+        <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
         {% endfor %}
     </nav>
     {% else %}
@@ -199,11 +206,11 @@
     <section class="surface detail activity-section">
         <div class="activity-heading">
             <h2>{{ 'Recent issues' if detail_tab == 'issues' else 'Recent pull requests' }}</h2>
-            <a class="button" href="https://github.com/{{ selected.repository }}/{{ detail_tab }}">View all on GitHub</a>
+            <a class="button" href="https://github.com/{{ selected.repository }}/{{ detail_tab }}">GitHub</a>
         </div>
         {% if activity_available %}
         <nav class="activity-filters" aria-label="Activity status">
-            {% for status, title in [('', 'All'), ('open', 'Open'), ('closed', 'Closed')] %}
+            {% for status, title in activity_states.items() %}
             <a class="button" href="{{ url(library=selected.id, tab=detail_tab, activity_state=status) }}"{% if status == activity_state %} aria-current="true"{% endif %}>{{ title }}</a>
             {% endfor %}
         </nav>
@@ -211,13 +218,20 @@
         <ul class="activity-list">
             {% for item in activity_rows %}
             <li>
-                <a class="button activity-title" href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}"><span class="activity-number">#{{ item.number }}</span><span class="activity-text">{{ item.title }}</span></a>
-                <div class="activity-meta">
-                    <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
-                    {% if item.author %}<span>{{ item.author }}</span>{% endif %}
-                    {% if item.updated %}<time datetime="{{ item.updated }}">Updated {{ item.updated[:10] }}</time>{% endif %}
-                    {% if item.labels %}<span>{{ item.labels | join(', ') }}</span>{% endif %}
-                </div>
+                {% set icon = ('pull-' if detail_tab == 'pulls' else 'issue-') ~ item.state %}
+                <a class="activity-row" href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}">
+                    <span class="activity-icon" data-state="{{ item.state }}" data-icon="{{ icon }}"></span>
+                    <span class="activity-copy">
+                        <strong class="activity-text">{{ item.title }}</strong>
+                        <span class="activity-meta">
+                            <span class="activity-number">#{{ item.number }}</span>
+                            <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
+                            {% if item.author %}<span>{{ item.author }}</span>{% endif %}
+                            {% if item.updated %}<time datetime="{{ item.updated }}">Updated {{ item.updated[:10] }}</time>{% endif %}
+                        </span>
+                        {% if item.labels %}<span class="activity-labels">{{ item.labels[:3] | join(' · ') }}</span>{% endif %}
+                    </span>
+                </a>
             </li>
             {% endfor %}
         </ul>
@@ -293,7 +307,6 @@
     </article>
     {% endmacro %}
     <div class="catalog-utilities">
-        <a class="button" href="#suggest-library-repository"><span data-icon="plus"></span>Suggest a library</a>
         <details class="utility-menu">
             <summary>Appearance</summary>
             <div class="surface utility-content">
