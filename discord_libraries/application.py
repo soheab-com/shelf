@@ -2,31 +2,43 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from litestar import Litestar
+from litestar import Litestar, get
 from litestar.contrib.jinja import JinjaTemplateEngine
-from litestar.static_files import StaticFilesConfig
+from litestar.exceptions import NotFoundException
+from litestar.response import File
 from litestar.template.config import TemplateConfig
 
 from .routes import PAGE, DiscordLibrariesController
 
 PROJECT = Path(__file__).resolve().parents[1]
+ASSET_ROUTES = {
+    "/css/discord-library-catalog.css": "style",
+    "/css/bottom-sheet.css": "sheet-style",
+    "/js/discord-library-catalog.js": "script",
+}
+ASSET_FILES = {name: PROJECT / "static" / path.lstrip("/") for path, name in ASSET_ROUTES.items()}
+
+
+@get(PAGE + "/assets/{asset:str}", sync_to_thread=False)
+def serve_asset(asset: str) -> File:
+    if asset not in ASSET_FILES:
+        raise NotFoundException()
+    media_type = "text/javascript" if asset == "script" else "text/css"
+    return File(ASSET_FILES[asset], media_type=media_type, content_disposition_type="inline")
 
 
 def configure_templates(engine: JinjaTemplateEngine) -> None:
     def static_url(path: str) -> str:
         file = PROJECT / "static" / path.lstrip("/")
-        url = PAGE + "/assets" + path
+        url = PAGE + "/assets/" + ASSET_ROUTES[path]
         return f"{url}?v={file.stat().st_mtime_ns}" if file.is_file() else url
 
     engine.engine.globals["static_url"] = static_url
 
 
 application = Litestar(
-    route_handlers=[DiscordLibrariesController],
+    route_handlers=[DiscordLibrariesController, serve_asset],
     openapi_config=None,
-    static_files_config=[
-        StaticFilesConfig(path=PAGE + "/assets", directories=[PROJECT / "static"], name="catalog-assets"),
-    ],
     template_config=TemplateConfig(
         directory=PROJECT / "templates", engine=JinjaTemplateEngine, engine_callback=configure_templates,
     ),

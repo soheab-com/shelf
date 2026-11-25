@@ -150,7 +150,7 @@ class DiscordLibrariesController(Controller):
             visible.sort(key=lambda row: (bool(row["pushed"]), row["pushed"][:7]), reverse=True)
         elif view != "catalog":
             visible.sort(key=lambda row: (
-                group_name(row) in ("No listed maintainers", "Upstream unavailable"),
+                group_name(row) in ("No listed maintainers", "Upstream unavailable", "Original repositories"),
                 group_name(row).casefold(),
             ))
 
