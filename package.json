@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "tsc --strict --noEmitOnError --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable --rootDir frontend/ts --outDir static/js frontend/ts/discord-library-catalog.ts"
+  },
+  "devDependencies": { "typescript": "5.9.3" }
+}

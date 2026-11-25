@@ -1,0 +1,14 @@
+[Unit]
+Description=Discord libraries catalog
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/projects/discord-libraries
+Environment=CATALOG_DATABASE=%h/.local/share/discord-libraries/catalog.sqlite3
+EnvironmentFile=%h/.config/discord-libraries/runtime.env
+ExecStart=%h/.local/bin/uv run --locked uvicorn discord_libraries.application:application --host 127.0.0.1 --port 8096
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=default.target

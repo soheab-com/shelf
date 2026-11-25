@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from urllib.parse import urlencode
+
+from litestar import Controller, Request, get, post
+from litestar.background_tasks import BackgroundTask
+from litestar.exceptions import NotFoundException, ValidationException
+from litestar.params import FromQuery
+from litestar.response import Redirect, Template
+
+from .catalog import EDITABLE, LIST_FIELDS, REPOSITORY_NAME, acquire, display, load, run_scan, safe_url, save
+
+PAGE = os.environ.get("CATALOG_PATH", "/private/discordlibraries").rstrip("/")
+PAGE_SIZES = (12, 24, 48)
+SORTS = {
+    "stars": "Most stars", "updated": "Latest push", "name": "Name A–Z",
+    "forks": "Most forks", "released": "Latest release", "created": "Newest repository",
+}
+HEADERS = {
+    "Cache-Control": "private, no-store",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Vary": "Cookie",
+    "Referrer-Policy": "same-origin",
+}
+
+
+def redirect(library_id: int = 0, *, background: BackgroundTask | None = None) -> Redirect:
+    target = f"{PAGE}?library={library_id}" if library_id else PAGE
+    return Redirect(target, status_code=303, headers=HEADERS, background=background)
+
+
+class DiscordLibrariesController(Controller):
+    path = PAGE
+
+    @get("/", cache=False)
+    async def page(
+        self, q: FromQuery[str] = "", language: FromQuery[str] = "",
+        sort: FromQuery[str] = "stars", library: FromQuery[int] = 0,
+        excluded: FromQuery[bool] = False, kind: FromQuery[str] = "",
+        fork: FromQuery[str] = "", status: FromQuery[str] = "", license: FromQuery[str] = "",
+        feature: FromQuery[str] = "", resources: FromQuery[str] = "",
+        activity: FromQuery[int] = 0, min_stars: FromQuery[str] = "",
+        parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
+        p: FromQuery[int] = 1, size: FromQuery[int] = 12,
+    ) -> Template | Redirect:
+        lock = acquire()
+        if lock:
+            lock.close()
+        catalog = load()
+        rows = [display(lib, catalog.edits.get(lib.id, {})) for lib in catalog.libraries.values()]
+        selected = next((row for row in rows if row["id"] == library), None)
+        if library and selected is None:
+            raise NotFoundException("Library not found.")
+        excluded_ids = set(catalog.excluded)
+        active_rows = [row for row in rows if row["id"] not in excluded_ids]
+        by_repository = {row["repository"].casefold(): row for row in active_rows}
+        related = []
+        related_forks = []
+        if selected:
+            repository = selected["repository"].casefold()
+            related = [
+                row for row in active_rows if repository in (parent.casefold() for parent in row["parents"])
+            ]
+            related.sort(key=lambda row: row["name"].casefold())
+            related_forks = sorted(
+                (row for row in active_rows if row["id"] != library and repository in (
+                    row["fork_parent"].casefold(), row["fork_source"].casefold(),
+                )),
+                key=lambda row: row["stars"], reverse=True,
+            )
+        rows = [row for row in rows if (row["id"] in excluded_ids) == excluded]
+        languages = sorted({row["language"] for row in rows}, key=str.casefold)
+        licenses = sorted({row["license"] for row in rows if row["license"]}, key=str.casefold)
+        features = sorted({item for row in rows for item in row["features"]}, key=str.casefold)
+        stars_threshold = int(min_stars) if min_stars.isascii() and min_stars.isdecimal() and len(min_stars) <= 9 else 0
+        filters = dict(
+            q=q, language=language, kind=kind, fork=fork, status=status, license=license,
+            feature=feature, resources=resources, activity=activity, min_stars=stars_threshold,
+            parent=parent, dependency=dependency,
+        )
+        terms = q.casefold().split()
+        cutoff = (datetime.now(UTC) - timedelta(days=activity)).date().isoformat() if activity in (30, 90, 365) else ""
+        sort = sort if sort in SORTS else "stars"
+        size = size if size in PAGE_SIZES else PAGE_SIZES[0]
+
+        def matches(row: dict[str, Any]) -> bool:
+            searchable = " ".join((
+                row["repository"], row["name"], row["description"], row["language"],
+                row["fork_parent"], row["fork_source"], *row["topics"],
+                *row["features"], *row["maintainers"], *row["parents"],
+            )).casefold()
+            return (
+                all(term in searchable for term in terms)
+                and (not language or row["language"] == language)
+                and (kind not in ("wrapper", "addon") or bool(row["parents"]) == (kind == "addon"))
+                and (fork not in ("original", "fork") or row["fork"] == (fork == "fork"))
+                and (status not in ("active", "archived") or row["archived"] == (status == "archived"))
+                and (not license or row["license"] == license)
+                and (not feature or feature in row["features"])
+                and (resources not in ("documentation", "changelog", "release") or bool(row[resources]))
+                and (not cutoff or row["pushed"][:10] >= cutoff)
+                and row["stars"] >= filters["min_stars"]
+                and (not parent or parent.casefold() in (item.casefold() for item in row["parents"]))
+                and (not dependency or any(
+                    dependency.casefold() in item.casefold() for package in row["packages"]
+                    for item in (*package["dependencies"], *package["development"])
+                ))
+            )
+
+        visible = [row for row in rows if matches(row)]
+        visible.sort(key=lambda row: row["name"].casefold())
+        if sort != "name":
+            if sort in ("stars", "forks"):
+                key = "stars" if sort == "stars" else "fork_count"
+                visible.sort(key=lambda row: row[key] if row[key] is not None else -1, reverse=True)
+            else:
+                key = "pushed" if sort == "updated" else sort
+                visible.sort(key=lambda row: row[key], reverse=True)
+
+        page_count = max(1, (len(visible) + size - 1) // size)
+        p = min(max(p, 1), page_count)
+        start = (p - 1) * size
+
+        def url(**updates: str | int) -> str:
+            query = {**filters, "sort": sort if sort != "stars" else "", "size": size if size != PAGE_SIZES[0] else 0}
+            query.update(excluded="true" if excluded else "", p=p if p > 1 else 0)
+            query.update(updates)
+            encoded = urlencode({key: val for key, val in query.items() if val})
+            return f"{PAGE}?{encoded}" if encoded else PAGE
+
+        addons: dict[str, list[dict[str, Any]]] = {}
+        wrappers = []
+        for row in visible[start:start + size]:
+            if row["parents"]:
+                for repository in row["parents"]:
+                    if not parent or repository.casefold() == parent.casefold():
+                        addons.setdefault(repository.casefold(), []).append(row)
+            else:
+                wrappers.append(row)
+        wrapper_count = sum(not row["parents"] for row in rows)
+        return Template(
+            template_name="discord_library_catalog.html.jinja2", headers=HEADERS,
+            context={
+                "page": PAGE, "url": url, "rows": wrappers, "matches": len(visible),
+                "total": len(rows), "result_start": start + 1 if visible else 0,
+                "result_end": min(start + size, len(visible)), "page_number": p,
+                "page_count": page_count, "page_numbers": sorted({1, page_count, *range(max(1, p - 2), min(page_count, p + 2) + 1)}),
+                "page_sizes": PAGE_SIZES, "size": size, "languages": languages, "licenses": licenses,
+                "features": features, "filters": filters, "sort": sort, "sorts": SORTS, "selected": selected,
+                "zip_languages": [(value, value) for value in languages],
+                "zip_licenses": [(value, value) for value in licenses],
+                "zip_features": [(value, value) for value in features],
+                "wrapper_count": wrapper_count, "addon_count": len(rows) - wrapper_count,
+                "fork_count": sum(row["fork"] for row in rows),
+                "busy": lock is None, "catalog": catalog, "fields": EDITABLE,
+                "overrides": catalog.edits.get(library, {}),
+                "excluded": excluded, "is_excluded": library in excluded_ids,
+                "can_refresh": bool(catalog.libraries),
+                "addons": dict(sorted(addons.items())), "related": related, "related_forks": related_forks,
+                "by_repository": by_repository, "list_fields": LIST_FIELDS,
+            },
+        )
+
+    @post("/manage", status_code=303)
+    async def manage(self, request: Request) -> Redirect:
+        form = await request.form()
+        action = form.get("action")
+        if action not in ("discover", "refresh-all", "refresh", "edit", "reset", "exclude", "restore"):
+            raise ValidationException("Unknown catalog action.")
+        library_id = 0
+        if action in ("refresh", "edit", "reset", "exclude", "restore"):
+            try:
+                library_id = int(str(form.get("library", "")))
+            except ValueError:
+                raise ValidationException("Choose a library.") from None
+            if library_id <= 0:
+                raise ValidationException("Choose a library.")
+
+        handle = acquire()
+        if handle is None:
+            return redirect(library_id)
+        background = None
+        try:
+            catalog = load()
+            if library_id and library_id not in catalog.libraries:
+                raise NotFoundException("Library not found.")
+            if action in ("discover", "refresh-all", "refresh"):
+                task = BackgroundTask(run_scan, os.environ.get("GITHUB_TOKEN", ""), action, library_id, handle)
+                response = redirect(library_id, background=task)
+                background = task
+                return response
+
+            if action == "exclude":
+                if library_id not in catalog.excluded:
+                    catalog.excluded.append(library_id)
+                catalog.message = "Excluded from the catalog."
+            elif action == "restore":
+                if library_id in catalog.excluded:
+                    catalog.excluded.remove(library_id)
+                catalog.message = "Restored to the catalog."
+            elif action == "reset":
+                catalog.edits.pop(library_id, None)
+                catalog.message = "Restored GitHub values."
+            else:
+                original = display(catalog.libraries[library_id], {})
+                overrides: dict[str, str] = {}
+                for field in EDITABLE:
+                    value = form.get(field)
+                    if not isinstance(value, str) or len(value) > 2000:
+                        raise ValidationException("Edit values must be 2,000 characters or fewer.")
+                    value = value.strip()
+                    if field == "name" and not value:
+                        raise ValidationException("A library needs a display name.")
+                    if field in ("documentation", "changelog") and value and not safe_url(value):
+                        raise ValidationException("Links must be HTTP or HTTPS URLs.")
+                    if field == "parents":
+                        parents = [part.strip() for part in value.split(",") if part.strip()]
+                        if any(not REPOSITORY_NAME.fullmatch(parent) or parent.split("/")[1] in (".", "..") for parent in parents):
+                            raise ValidationException("Parent libraries must use GitHub owner/repository names.")
+                        own_repository = original["repository"].casefold()
+                        if any(parent.casefold() == own_repository for parent in parents):
+                            raise ValidationException("A library cannot be its own parent.")
+                        value = ", ".join(dict((parent.casefold(), parent) for parent in parents).values())
+                    baseline = original[field]
+                    if isinstance(baseline, list):
+                        baseline = ", ".join(baseline)
+                    if value != baseline:
+                        overrides[field] = value
+                if overrides:
+                    catalog.edits[library_id] = overrides
+                else:
+                    catalog.edits.pop(library_id, None)
+                catalog.message = "Saved library edits."
+            save(catalog)
+        finally:
+            if background is None:
+                handle.close()
+        return redirect(library_id)
