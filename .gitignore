@@ -5,3 +5,5 @@ node_modules/
 data/*.lock
 data/*.sqlite3-*
 data/*.json
+
+data/suggestions.sqlite3

@@ -216,3 +216,34 @@ if (searchInput && suggestions && index) {
   });
   suggestions.addEventListener('click', hide);
 }
+
+const fontSelect = document.querySelector<HTMLSelectElement>('#catalog-font');
+const artworkToggle = document.querySelector<HTMLInputElement>('#catalog-artwork');
+const fontChoices = new Set(['discord', 'system', 'serif']);
+let savedFont: string | null = null;
+let savedArtwork: string | null = null;
+try {
+  savedFont = localStorage.getItem('catalog-font');
+  savedArtwork = localStorage.getItem('catalog-artwork');
+} catch { /* Preferences still work for this page. */ }
+
+const setAppearance = (font: string, artwork: boolean): void => {
+  document.documentElement.dataset.catalogFont = font;
+  document.documentElement.dataset.catalogArtwork = artwork ? 'on' : 'off';
+};
+const font = savedFont && fontChoices.has(savedFont) ? savedFont : 'discord';
+setAppearance(font, savedArtwork !== 'off');
+
+if (fontSelect && artworkToggle) {
+  fontSelect.value = font;
+  artworkToggle.checked = savedArtwork !== 'off';
+  const apply = (): void => {
+    setAppearance(fontSelect.value, artworkToggle.checked);
+    try {
+      localStorage.setItem('catalog-font', fontSelect.value);
+      localStorage.setItem('catalog-artwork', artworkToggle.checked ? 'on' : 'off');
+    } catch { /* No persistence when storage is unavailable. */ }
+  };
+  fontSelect.addEventListener('change', apply);
+  artworkToggle.addEventListener('change', apply);
+}

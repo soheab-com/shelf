@@ -1,19 +1,23 @@
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
+import aiohttp
+
 from litestar import Controller, Request, get, post
 from litestar.background_tasks import BackgroundTask
-from litestar.exceptions import NotFoundException, ValidationException
+from litestar.exceptions import HTTPException, NotFoundException, PermissionDeniedException, ValidationException
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
-from .catalog import EDITABLE, LIST_FIELDS, REPOSITORY_NAME, acquire, display, load, run_scan, safe_url, save
+from .catalog import EDITABLE, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save
+from . import suggestions
 
-PAGE = os.environ.get("CATALOG_PATH", "/private/discordlibraries").rstrip("/")
+PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
 PAGE_SIZES = (12, 24, 48)
 SORTS = {
     "stars": "Most stars", "updated": "Latest push", "name": "Name A–Z",
@@ -25,7 +29,6 @@ VIEWS = {
 }
 HEADERS = {
     "Cache-Control": "private, no-store",
-    "X-Robots-Tag": "noindex, nofollow",
     "Vary": "Cookie",
     "Referrer-Policy": "same-origin",
 }
@@ -36,12 +39,47 @@ def redirect(library_id: int = 0, *, background: BackgroundTask | None = None) -
     return Redirect(target, status_code=303, headers=HEADERS, background=background)
 
 
+FIELD_NAMES = {
+    "name": "Display name", "description": "Description", "documentation": "Documentation URL",
+    "changelog": "Changelog URL", "maintainers": "Maintainers", "features": "Features",
+    "parents": "Parent libraries",
+}
+
+
+def is_owner(request: Request) -> bool:
+    return bool(request.client and request.client.host in ("127.0.0.1", "::1")
+                and request.headers.get("X-Catalog-Owner") == "1")
+
+
+def repo_name(value: str) -> str:
+    value = value.strip().removeprefix("https://github.com/").rstrip("/")
+    if len(value) > 180 or not REPOSITORY_NAME.fullmatch(value) or value.split("/")[1] in (".", ".."):
+        raise ValidationException("Use a public GitHub repository URL or owner/repository.")
+    return value
+
+
+def edit_value(field: str, value: object, repository: str) -> str:
+    if not isinstance(value, str) or len(value) > 2000:
+        raise ValidationException("Edit values must be 2,000 characters or fewer.")
+    value = value.strip()
+    if field == "name" and not value:
+        raise ValidationException("A library needs a display name.")
+    if field in ("documentation", "changelog") and value and not safe_url(value):
+        raise ValidationException("Links must be HTTP or HTTPS URLs.")
+    if field == "parents":
+        parents = [repo_name(part) for part in value.split(",") if part.strip()]
+        if any(parent.casefold() == repository.casefold() for parent in parents):
+            raise ValidationException("A library cannot be its own parent.")
+        value = ", ".join({parent.casefold(): parent for parent in parents}.values())
+    return value
+
+
 class DiscordLibrariesController(Controller):
     path = PAGE
 
     @get("/", cache=False)
     async def page(
-        self, q: FromQuery[str] = "", language: FromQuery[str] = "",
+        self, request: Request, q: FromQuery[str] = "", language: FromQuery[str] = "",
         sort: FromQuery[str] = "stars", library: FromQuery[int] = 0,
         excluded: FromQuery[bool] = False, kind: FromQuery[str] = "",
         fork: FromQuery[str] = "", status: FromQuery[str] = "", license: FromQuery[str] = "",
@@ -50,14 +88,18 @@ class DiscordLibrariesController(Controller):
         parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
+        submitted: FromQuery[bool] = False, review: FromQuery[bool] = False,
     ) -> Template | Redirect:
+        owner = is_owner(request)
+        if not owner and (review or excluded):
+            raise PermissionDeniedException()
         lock = acquire()
         if lock:
             lock.close()
         catalog = load()
         rows = [display(lib, catalog.edits.get(lib.id, {})) for lib in catalog.libraries.values()]
         selected = next((row for row in rows if row["id"] == library), None)
-        if library and selected is None:
+        if library and (selected is None or (library in catalog.excluded and not owner)):
             raise NotFoundException("Library not found.")
         excluded_ids = set(catalog.excluded)
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
@@ -199,7 +241,9 @@ class DiscordLibrariesController(Controller):
                 "zip_features": [(value, value) for value in features],
                 "wrapper_count": wrapper_count, "addon_count": len(rows) - wrapper_count,
                 "fork_count": sum(row["fork"] for row in rows),
-                "busy": lock is None, "catalog": catalog, "fields": EDITABLE,
+                "busy": owner and lock is None, "catalog": catalog, "fields": EDITABLE,
+                "owner": owner, "submitted": submitted, "review": review, "field_names": FIELD_NAMES,
+                "suggestions": suggestions.pending() if review else [],
                 "overrides": catalog.edits.get(library, {}),
                 "excluded": excluded, "is_excluded": library in excluded_ids,
                 "can_refresh": bool(catalog.libraries),
@@ -208,11 +252,63 @@ class DiscordLibrariesController(Controller):
             },
         )
 
+    @post("/suggest", status_code=303, request_max_body_size=12_288)
+    async def suggest(self, request: Request) -> Redirect:
+        form = await request.form()
+        kind = form.get("kind")
+        catalog = load()
+        library_id = 0
+        note = str(form.get("note", "")).strip()
+        if len(note) > 1000:
+            raise ValidationException("The note must be 1,000 characters or fewer.")
+        if kind == "addition":
+            repository = repo_name(str(form.get("repository", "")))
+            if any(lib.repository.casefold() == repository.casefold() for lib in catalog.libraries.values()):
+                raise ValidationException("This repository is already in the catalog.")
+            field = ""
+            value = edit_value("parents", form.get("parents", ""), repository)
+        elif kind == "edit":
+            identifier = str(form.get("library", ""))
+            library_id = int(identifier) if identifier.isdecimal() and len(identifier) <= 16 else 0
+            library = catalog.libraries.get(library_id)
+            field = str(form.get("field", ""))
+            if not library or library_id in catalog.excluded or field not in EDITABLE:
+                raise ValidationException("Choose a library and a field to correct.")
+            repository = library.repository
+            value = edit_value(field, form.get("value"), repository)
+        else:
+            raise ValidationException("Choose a suggestion type.")
+        try:
+            suggestions.submit(library_id, repository, field, value, note)
+        except ValueError as exc:
+            raise ValidationException(str(exc)) from exc
+        query = urlencode({"submitted": "true", **({"library": library_id} if library_id else {})})
+        return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
+
+    @staticmethod
+    async def approve_addition(item: suggestions.Suggestion) -> Library:
+        headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
+        try:
+            async with aiohttp.ClientSession(
+                base_url="https://api.github.com", headers=headers, timeout=aiohttp.ClientTimeout(total=10),
+            ) as session, asyncio.timeout(20):
+                github = GitHub(session, os.environ.get("GITHUB_TOKEN", ""))
+                repo = await github.get("/repos/" + item.repository, optional=True)
+                parents = tuple(part.strip() for part in item.value.split(",") if part.strip())
+                library = await github.inspect(repo, known=True, previous_parents=parents) if repo else None
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            raise HTTPException(status_code=502, detail="GitHub could not load this repository. The suggestion is still pending.") from exc
+        if library is None:
+            raise ValidationException("GitHub could not find a public repository with a detected language.")
+        return library
+
     @post("/manage", status_code=303)
     async def manage(self, request: Request) -> Redirect:
+        if not is_owner(request):
+            raise PermissionDeniedException()
         form = await request.form()
         action = form.get("action")
-        if action not in ("discover", "refresh-all", "refresh", "edit", "reset", "exclude", "restore"):
+        if action not in ("discover", "refresh-all", "refresh", "edit", "reset", "exclude", "restore", "approve", "reject"):
             raise ValidationException("Unknown catalog action.")
         library_id = 0
         if action in ("refresh", "edit", "reset", "exclude", "restore"):
@@ -229,6 +325,22 @@ class DiscordLibrariesController(Controller):
         background = None
         try:
             catalog = load()
+            if action in ("approve", "reject"):
+                identifier = str(form.get("suggestion", ""))
+                item = suggestions.get_pending(int(identifier)) if identifier.isdecimal() and len(identifier) <= 16 else None
+                if not item:
+                    raise NotFoundException("Suggestion not found.")
+                if action == "approve":
+                    if item.library:
+                        if item.library not in catalog.libraries:
+                            raise NotFoundException("Library not found.")
+                        catalog.edits.setdefault(item.library, {})[item.field] = item.value
+                    else:
+                        library = await self.approve_addition(item)
+                        catalog.libraries.setdefault(library.id, library)
+                    save(catalog)
+                suggestions.finish(item.id, "approved" if action == "approve" else "rejected")
+                return Redirect(PAGE + "?review=true", status_code=303, headers=HEADERS)
             if library_id and library_id not in catalog.libraries:
                 raise NotFoundException("Library not found.")
             if action in ("discover", "refresh-all", "refresh"):
@@ -252,22 +364,7 @@ class DiscordLibrariesController(Controller):
                 original = display(catalog.libraries[library_id], {})
                 overrides: dict[str, str] = {}
                 for field in EDITABLE:
-                    value = form.get(field)
-                    if not isinstance(value, str) or len(value) > 2000:
-                        raise ValidationException("Edit values must be 2,000 characters or fewer.")
-                    value = value.strip()
-                    if field == "name" and not value:
-                        raise ValidationException("A library needs a display name.")
-                    if field in ("documentation", "changelog") and value and not safe_url(value):
-                        raise ValidationException("Links must be HTTP or HTTPS URLs.")
-                    if field == "parents":
-                        parents = [part.strip() for part in value.split(",") if part.strip()]
-                        if any(not REPOSITORY_NAME.fullmatch(parent) or parent.split("/")[1] in (".", "..") for parent in parents):
-                            raise ValidationException("Parent libraries must use GitHub owner/repository names.")
-                        own_repository = original["repository"].casefold()
-                        if any(parent.casefold() == own_repository for parent in parents):
-                            raise ValidationException("A library cannot be its own parent.")
-                        value = ", ".join(dict((parent.casefold(), parent) for parent in parents).values())
+                    value = edit_value(field, form.get(field), original["repository"])
                     baseline = original[field]
                     if isinstance(baseline, list):
                         baseline = ", ".join(baseline)

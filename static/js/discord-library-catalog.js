@@ -727,3 +727,33 @@ if (searchInput && suggestions && index) {
   });
   suggestions.addEventListener("click", hide);
 }
+var fontSelect = document.querySelector("#catalog-font");
+var artworkToggle = document.querySelector("#catalog-artwork");
+var fontChoices = /* @__PURE__ */ new Set(["discord", "system", "serif"]);
+var savedFont = null;
+var savedArtwork = null;
+try {
+  savedFont = localStorage.getItem("catalog-font");
+  savedArtwork = localStorage.getItem("catalog-artwork");
+} catch {
+}
+var setAppearance = (font2, artwork) => {
+  document.documentElement.dataset.catalogFont = font2;
+  document.documentElement.dataset.catalogArtwork = artwork ? "on" : "off";
+};
+var font = savedFont && fontChoices.has(savedFont) ? savedFont : "discord";
+setAppearance(font, savedArtwork !== "off");
+if (fontSelect && artworkToggle) {
+  fontSelect.value = font;
+  artworkToggle.checked = savedArtwork !== "off";
+  const apply = () => {
+    setAppearance(fontSelect.value, artworkToggle.checked);
+    try {
+      localStorage.setItem("catalog-font", fontSelect.value);
+      localStorage.setItem("catalog-artwork", artworkToggle.checked ? "on" : "off");
+    } catch {
+    }
+  };
+  fontSelect.addEventListener("change", apply);
+  artworkToggle.addEventListener("change", apply);
+}

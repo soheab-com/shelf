@@ -136,6 +136,8 @@ class Library(msgspec.Struct):
     topics: list[str] = msgspec.field(default_factory=list)
     packages: list[Package] = msgspec.field(default_factory=list)
     release_source: str = ""
+    avatar: str = ""
+    banner: str = ""
 
 
 class Catalog(msgspec.Struct):
@@ -270,6 +272,32 @@ def addon_parents(description: str, intro: list[str]) -> list[str]:
         if parents:
             return list(dict.fromkeys(parents))
     return []
+
+
+def repository_banner(readme: str, repository: str, branch: str) -> str:
+    raw_root = f"https://raw.githubusercontent.com/{repository}/{quote(branch, safe='')}/"
+    markdown = re.findall(r"!\[([^\]\n]*)\]\(<?([^\s)>]+)", readme[:18_000])
+    html_images = re.findall(r"<img\b[^>]+>", readme[:18_000], re.I)
+    for image in html_images:
+        alt = re.search(r'\balt=["\']([^"\']*)', image, re.I)
+        source = re.search(r'\bsrc=["\']([^"\']*)', image, re.I)
+        if source:
+            markdown.append((alt[1] if alt else "", source[1]))
+    for label, target in markdown:
+        if not re.search(r"\b(?:banner|hero|header|cover|logo)\b", label + " " + target, re.I):
+            continue
+        try:
+            url = safe_url(urljoin(raw_root, target))
+        except ValueError:
+            continue
+        parsed = urlsplit(url)
+        if parsed.scheme == "https" and parsed.hostname in (
+            "raw.githubusercontent.com", "user-images.githubusercontent.com", "images.githubusercontent.com",
+        ):
+            return url
+        if parsed.hostname == "github.com" and parsed.path.startswith("/user-attachments/assets/"):
+            return url
+    return ""
 
 
 class GitHub:
@@ -451,6 +479,8 @@ class GitHub:
             created=repo.get("created_at") or "", default_branch=repo["default_branch"],
             homepage=safe_url(homepage), topics=repo.get("topics") or [],
             packages=packages,
+            avatar=safe_url((repo.get("owner") or {}).get("avatar_url") or ""),
+            banner=repository_banner(readme, name, repo["default_branch"]),
         )
 
     async def discover(self, catalog: Catalog) -> tuple[bool, int]:
