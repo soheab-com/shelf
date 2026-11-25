@@ -105,6 +105,18 @@ LIST_FIELDS = ("features", "maintainers", "parents")
 REPOSITORY_NAME = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 
 
+class ActivityItem(msgspec.Struct):
+    number: int
+    title: str
+    state: str
+    author: str
+    updated: str
+    labels: list[str]
+
+
+ACTIVITY_LIMIT = 15
+
+
 class Library(msgspec.Struct):
     id: int
     repository: str
@@ -138,6 +150,8 @@ class Library(msgspec.Struct):
     release_source: str = ""
     avatar: str = ""
     banner: str = ""
+    recent_issues: list[ActivityItem] | None = None
+    recent_pulls: list[ActivityItem] | None = None
 
 
 class Catalog(msgspec.Struct):
@@ -365,6 +379,33 @@ class GitHub:
         ]
         return max(branch_candidates, key=lambda item: version_key(item[0]), default=("", "", ""))
 
+    async def recent_activity(self, path: str, *, pulls: bool) -> list[ActivityItem] | None:
+        endpoint = path + ("/pulls" if pulls else "/issues")
+        per_page = str(ACTIVITY_LIMIT if pulls else 60)
+        params = dict(state="all", sort="updated", direction="desc", per_page=per_page)
+        try:
+            page = await self.get(endpoint, optional=True, **params)
+            if page is None:
+                return None
+            entries = page if pulls else [item for item in page if "pull_request" not in item]
+            if not pulls and len(page) == int(per_page) and len(entries) < ACTIVITY_LIMIT:
+                extra = await self.get(endpoint, optional=True, **params, page="2") or []
+                entries.extend(item for item in extra if "pull_request" not in item)
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            log.info("Could not refresh repository activity for %s: %s", endpoint, exc)
+            return None
+
+        return [
+            ActivityItem(
+                number=item["number"], title=item["title"],
+                state="draft" if item["state"] == "open" and item.get("draft") else item["state"],
+                author=(item.get("user") or {}).get("login", ""),
+                updated=item.get("updated_at") or "",
+                labels=[label["name"] for label in item.get("labels", []) if isinstance(label, dict)][:6],
+            )
+            for item in entries[:ACTIVITY_LIMIT]
+        ]
+
     async def inspect(
         self, repo: dict[str, Any], *, known: bool = False, previous_parents: tuple[str, ...] = (),
     ) -> Library | None:
@@ -462,6 +503,10 @@ class GitHub:
         license_id = (repo.get("license") or {}).get("spdx_id") or ""
         if license_id in ("", "NOASSERTION"):
             license_id = next((package.license for package in packages if package.license), "")
+        issues, pulls = await asyncio.gather(
+            self.recent_activity(path, pulls=False) if repo.get("has_issues") else asyncio.sleep(0, result=[]),
+            self.recent_activity(path, pulls=True),
+        )
         return Library(
             id=repo["id"], repository=name, name=repo["name"], description=description,
             language=repo["language"], stars=repo["stargazers_count"], archived=repo["archived"],
@@ -483,6 +528,7 @@ class GitHub:
             packages=packages,
             avatar=safe_url((repo.get("owner") or {}).get("avatar_url") or ""),
             banner=repository_banner(readme, name, repo["default_branch"]),
+            recent_issues=issues, recent_pulls=pulls,
         )
 
     async def discover(self, catalog: Catalog) -> tuple[bool, int]:
@@ -516,9 +562,15 @@ class GitHub:
 
     async def refresh(self, library: Library) -> Library | None:
         repo = await self.get("/repositories/" + str(library.id), optional=True)
-        if repo:
-            return await self.inspect(repo, known=True, previous_parents=tuple(library.parents))
-        return None
+        if not repo:
+            return None
+        refreshed = await self.inspect(repo, known=True, previous_parents=tuple(library.parents))
+        if refreshed is not None:
+            if refreshed.recent_issues is None:
+                refreshed.recent_issues = library.recent_issues
+            if refreshed.recent_pulls is None:
+                refreshed.recent_pulls = library.recent_pulls
+        return refreshed
 
 
 async def run_scan(token: str, action: str, library_id: int, handle: TextIO) -> None:

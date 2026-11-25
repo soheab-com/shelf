@@ -27,6 +27,8 @@ VIEWS = {
     "catalog": "Catalog", "fork": "Upstream fork", "push": "Push month",
     "language": "Language", "maintainer": "Maintainer", "owner": "GitHub owner",
 }
+DETAIL_TABS = {"overview": "Overview", "packages": "Packages", "ecosystem": "Add-ons & forks",
+               "issues": "Issues", "pulls": "Pull requests"}
 HEADERS = {
     "Cache-Control": "private, no-store",
     "Vary": "Cookie",
@@ -89,7 +91,8 @@ class DiscordLibrariesController(Controller):
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "", group_view: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False,
-        suggestion_error: FromQuery[str] = "",
+        suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview",
+        activity_state: FromQuery[str] = "",
     ) -> Template | Redirect:
         owner = is_owner(request)
         if not owner and (review or excluded):
@@ -221,6 +224,13 @@ class DiscordLibrariesController(Controller):
                         addons.setdefault(repository.casefold(), []).append(row)
             else:
                 wrappers.append(row)
+        tab = tab if tab in DETAIL_TABS else "overview"
+        activity_state = activity_state if activity_state in ("open", "closed") else ""
+        items = selected.get("recent_issues" if tab == "issues" else "recent_pulls") if selected and tab in ("issues", "pulls") else None
+        activity_rows = [
+            item for item in items or [] if not activity_state
+            or (item["state"] in ("open", "draft") if activity_state == "open" else item["state"] == "closed")
+        ]
         wrapper_count = sum(not row["parents"] for row in rows)
         return Template(
             template_name="discord_library_catalog.html.jinja2", headers=HEADERS,
@@ -245,6 +255,8 @@ class DiscordLibrariesController(Controller):
                 "busy": owner and lock is None, "catalog": catalog, "fields": EDITABLE,
                 "owner": owner, "submitted": submitted, "review": review, "field_names": FIELD_NAMES,
                 "suggestion_error": suggestion_error[:200],
+                "detail_tab": tab, "detail_tabs": DETAIL_TABS, "activity_state": activity_state,
+                "activity_available": items is not None, "activity_rows": activity_rows,
                 "suggestions": suggestions.pending() if review else [],
                 "overrides": catalog.edits.get(library, {}),
                 "excluded": excluded, "is_excluded": library in excluded_ids,

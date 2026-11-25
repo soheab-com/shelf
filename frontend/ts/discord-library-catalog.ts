@@ -44,77 +44,6 @@ if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonE
   close.addEventListener('click', () => void sheet.dismiss());
 }
 
-const detailsPanel = document.getElementById('library-sheet');
-const detailsBody = document.getElementById('library-sheet-content');
-const detailsClose = document.querySelector<HTMLButtonElement>('#library-sheet-close');
-const detailsHandle = document.querySelector<HTMLButtonElement>('#library-sheet-handle');
-const detailsBackdrop = document.querySelector<HTMLButtonElement>('#library-sheet-backdrop');
-const detailsTitle = document.getElementById('library-sheet-title');
-
-if (detailsPanel && detailsBody && detailsClose && detailsHandle && detailsBackdrop && detailsTitle) {
-  let pending: AbortController | undefined;
-  const sheet = new BottomSheet(detailsPanel, {
-    breakpoint: '(min-width: 0px)',
-    handle: detailsHandle,
-    backdrop: detailsBackdrop,
-    labelledBy: detailsTitle.id,
-    initialFocus: detailsClose,
-    snapPoints: [0.42, 0.64, 0.88, 1],
-    initialSnap: 0.42,
-    onDismiss: () => {
-      pending?.abort();
-      if (history.state?.catalogDetail) history.back();
-    },
-  });
-
-  const show = async (href: string, navigate: boolean): Promise<void> => {
-    pending?.abort();
-    const controller = new AbortController();
-    pending = controller;
-    if (navigate) {
-      if (history.state?.catalogDetail) history.replaceState({ catalogDetail: true }, '', href);
-      else history.pushState({ catalogDetail: true }, '', href);
-    }
-    detailsBody.textContent = 'Loading library…';
-    detailsBody.setAttribute('aria-busy', 'true');
-    detailsTitle.textContent = 'Library details';
-    if (!sheet.active) {
-      sheet.setSnap(0.42, { notify: false });
-      sheet.open();
-      sheet.animateEntrance();
-    }
-    try {
-      const response = await fetch(href, { signal: controller.signal });
-      if (!response.ok) throw new Error('Could not load library details.');
-      const document = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const fragment = document.querySelector('[data-library-details]');
-      if (!fragment) throw new Error('Library details are unavailable.');
-      if (controller.signal.aborted) return;
-      detailsTitle.textContent = fragment.querySelector("h1")?.textContent?.trim() || "Library details";
-      detailsBody.replaceChildren(fragment);
-      detailsBody.scrollTop = 0;
-      detailsBody.removeAttribute('aria-busy');
-      renderIcons(detailsBody);
-      detailsClose.focus({ preventScroll: true });
-    } catch {
-      if (!controller.signal.aborted) location.assign(href);
-    }
-  };
-  document.addEventListener('click', event => {
-    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-library-link]') : null;
-    if (!link || link.origin !== location.origin) return;
-    event.preventDefault();
-    void show(link.href, true);
-  });
-  detailsClose.addEventListener('click', () => void sheet.dismiss());
-  window.addEventListener('popstate', () => {
-    pending?.abort();
-    if (history.state?.catalogDetail) void show(location.href, false);
-    else void sheet.close();
-  });
-}
-
 interface CatalogSuggestion {
   name: string;
   repo: string;
@@ -175,7 +104,6 @@ if (searchInput && suggestions && index) {
       const link = document.createElement('a');
       link.href = entry.href;
       link.className = 'button';
-      link.dataset.libraryLink = '';
       link.tabIndex = -1;
       const icon = document.createElement('span');
       icon.dataset.languageIcon = entry.lang;
