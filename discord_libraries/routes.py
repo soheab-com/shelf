@@ -89,6 +89,7 @@ class DiscordLibrariesController(Controller):
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False,
+        suggestion_error: FromQuery[str] = "",
     ) -> Template | Redirect:
         owner = is_owner(request)
         if not owner and (review or excluded):
@@ -243,6 +244,7 @@ class DiscordLibrariesController(Controller):
                 "fork_count": sum(row["fork"] for row in rows),
                 "busy": owner and lock is None, "catalog": catalog, "fields": EDITABLE,
                 "owner": owner, "submitted": submitted, "review": review, "field_names": FIELD_NAMES,
+                "suggestion_error": suggestion_error[:200],
                 "suggestions": suggestions.pending() if review else [],
                 "overrides": catalog.edits.get(library, {}),
                 "excluded": excluded, "is_excluded": library in excluded_ids,
@@ -255,33 +257,40 @@ class DiscordLibrariesController(Controller):
     @post("/suggest", status_code=303, request_max_body_size=12_288)
     async def suggest(self, request: Request) -> Redirect:
         form = await request.form()
-        kind = form.get("kind")
-        catalog = load()
         library_id = 0
-        note = str(form.get("note", "")).strip()
-        if len(note) > 1000:
-            raise ValidationException("The note must be 1,000 characters or fewer.")
-        if kind == "addition":
-            repository = repo_name(str(form.get("repository", "")))
-            if any(lib.repository.casefold() == repository.casefold() for lib in catalog.libraries.values()):
-                raise ValidationException("This repository is already in the catalog.")
-            field = ""
-            value = edit_value("parents", form.get("parents", ""), repository)
-        elif kind == "edit":
-            identifier = str(form.get("library", ""))
-            library_id = int(identifier) if identifier.isdecimal() and len(identifier) <= 16 else 0
-            library = catalog.libraries.get(library_id)
-            field = str(form.get("field", ""))
-            if not library or library_id in catalog.excluded or field not in EDITABLE:
-                raise ValidationException("Choose a library and a field to correct.")
-            repository = library.repository
-            value = edit_value(field, form.get("value"), repository)
-        else:
-            raise ValidationException("Choose a suggestion type.")
         try:
-            suggestions.submit(library_id, repository, field, value, note)
-        except ValueError as exc:
-            raise ValidationException(str(exc)) from exc
+            kind = form.get("kind")
+            catalog = load()
+            note = str(form.get("note", "")).strip()
+            if len(note) > 1000:
+                raise ValidationException("The note must be 1,000 characters or fewer.")
+            if kind == "addition":
+                repository = repo_name(str(form.get("repository", "")))
+                if any(lib.repository.casefold() == repository.casefold() for lib in catalog.libraries.values()):
+                    raise ValidationException("This repository is already in the catalog.")
+                field = ""
+                value = edit_value("parents", form.get("parents", ""), repository)
+            elif kind == "edit":
+                identifier = str(form.get("library", ""))
+                library_id = int(identifier) if identifier.isdecimal() and len(identifier) <= 16 else 0
+                library = catalog.libraries.get(library_id)
+                field = str(form.get("field", ""))
+                if not library or library_id in catalog.excluded:
+                    library_id = 0
+                    raise ValidationException("Choose an included library to correct.")
+                if field not in EDITABLE:
+                    raise ValidationException("Choose a library and a field to correct.")
+                repository = library.repository
+                value = edit_value(field, form.get("value"), repository)
+            else:
+                raise ValidationException("Choose a suggestion type.")
+            try:
+                suggestions.submit(library_id, repository, field, value, note)
+            except ValueError as exc:
+                raise ValidationException(str(exc)) from exc
+        except ValidationException as exc:
+            query = urlencode({"suggestion_error": exc.detail, **({"library": library_id} if library_id else {})})
+            return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
         query = urlencode({"submitted": "true", **({"library": library_id} if library_id else {})})
         return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
 

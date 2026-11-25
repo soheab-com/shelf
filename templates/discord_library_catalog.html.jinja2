@@ -56,6 +56,7 @@
     <script type="application/json" id="catalog-search-index">{{ search_index | tojson }}</script>
     {% endif %}
 
+    {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
     {% if submitted %}<p class="status" role="status">Suggestion sent for review.</p>{% endif %}
     {% if owner and (busy or catalog.message) %}
     <p class="status" role="status">{{ "GitHub scan in progress…" if busy else catalog.message }}</p>
