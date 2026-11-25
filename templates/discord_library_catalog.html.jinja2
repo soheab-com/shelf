@@ -153,11 +153,12 @@
     <article class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
         <div class="card-meta">
             <span><span class="language-dot" aria-hidden="true"></span>{{ row.language }}</span>
-            <span>{% if row.archived %}Archived{% if row.fork %} · {% endif %}{% endif %}{% if row.fork %}Fork{% endif %}</span>
+            <span>{% if row.parents %}Add-on{% endif %}{% if row.archived %}{% if row.parents %} · {% endif %}Archived{% endif %}{% if row.fork %}{% if row.parents or row.archived %} · {% endif %}Fork{% endif %}</span>
         </div>
         <h3><a href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
         <p class="repo">{{ row.repository }}</p>
         {% if row.fork_parent %}<p class="lineage">Fork of {{ parent_link(row.fork_parent) }}</p>{% endif %}
+        {% if row.parents and view != 'catalog' %}<p class="lineage">Works with {% for parent in row.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
         {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
         <div class="card-footer">
             <span title="GitHub stars">★ {{ "{:,}".format(row.stars) }}</span>
@@ -187,6 +188,8 @@
             {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
             {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
             {% if filters.parent %}<input type="hidden" name="parent" value="{{ filters.parent }}">{% endif %}
+            {% if view != 'catalog' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+            {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
             <div class="filter-grid">
                 <label class="catalog-search">Search<input name="q" type="search" value="{{ filters.q }}" placeholder="Libraries, maintainers or features"></label>
                 {{ choices('language', 'Language', zip_languages, 'All languages') }}
@@ -209,13 +212,28 @@
             <div class="actions"><button class="primary">Apply filters</button><a class="button" href="{{ page }}{% if excluded %}?excluded=true{% endif %}">Reset</a></div>
         </form>
     </section>
+    <nav class="browse group-views" aria-label="Group repositories">
+        {% for key, title in views.items() %}
+        <a href="{{ url(view=key if key != 'catalog' else '', group='', p=0) }}"{% if key == view %} aria-current="page"{% endif %}>{{ title }}</a>
+        {% endfor %}
+    </nav>
     <div class="results" id="results">
         <p>{% if matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent) }}{% endif %}</p>
         <div class="links">
+            {% if group %}<a class="button" href="{{ url(group='', p=0) }}">Clear group</a>{% endif %}
             {% if catalog.updated %}<span>Last scan {{ catalog.updated[:16] | replace('T', ' ') }} UTC</span>{% endif %}
             {% if addons and rows %}<a href="#addons">Jump to add-ons</a>{% endif %}
         </div>
     </div>
+    {% for label, entries in grouped.items() %}
+    <section class="listing-group" aria-label="{{ group_label(label) }}">
+        <div class="group-heading">
+            <h2>{% if view == 'fork' and '/' in label %}{{ parent_link(label) }}{% else %}{{ group_label(label) }}{% endif %}</h2>
+            {% if not group %}<a href="{{ url(group=label, p=0) }}">Only this group</a>{% endif %}
+        </div>
+        <div class="card-grid">{% for row in entries %}{{ card(row) }}{% endfor %}</div>
+    </section>
+    {% endfor %}
     {% if rows %}
     <section aria-labelledby="wrappers-title">
         <h2 id="wrappers-title">API wrappers</h2>

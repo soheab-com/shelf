@@ -176,3 +176,5 @@ textarea { resize: vertical; }
 }
 .advanced-filters { margin-top: .85rem; }
 .advanced-filters > summary { color: var(--link); width: fit-content; }
+.group-views { margin-top: 1rem; }
+.listing-group + .listing-group { margin-top: 1.3rem; }

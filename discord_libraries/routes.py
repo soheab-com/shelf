@@ -19,6 +19,10 @@ SORTS = {
     "stars": "Most stars", "updated": "Latest push", "name": "Name A–Z",
     "forks": "Most forks", "released": "Latest release", "created": "Newest repository",
 }
+VIEWS = {
+    "catalog": "Catalog", "fork": "Upstream fork", "push": "Push month",
+    "language": "Language", "maintainer": "Maintainer", "owner": "GitHub owner",
+}
 HEADERS = {
     "Cache-Control": "private, no-store",
     "X-Robots-Tag": "noindex, nofollow",
@@ -44,6 +48,7 @@ class DiscordLibrariesController(Controller):
         feature: FromQuery[str] = "", resources: FromQuery[str] = "",
         activity: FromQuery[int] = 0, min_stars: FromQuery[str] = "",
         parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
+        view: FromQuery[str] = "catalog", group: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
     ) -> Template | Redirect:
         lock = acquire()
@@ -76,6 +81,9 @@ class DiscordLibrariesController(Controller):
         licenses = sorted({row["license"] for row in rows if row["license"]}, key=str.casefold)
         features = sorted({item for row in rows for item in row["features"]}, key=str.casefold)
         stars_threshold = int(min_stars) if min_stars.isascii() and min_stars.isdecimal() and len(min_stars) <= 9 else 0
+        view = view if view in VIEWS else "catalog"
+        if view == "catalog":
+            group = ""
         filters = dict(
             q=q, language=language, kind=kind, fork=fork, status=status, license=license,
             feature=feature, resources=resources, activity=activity, min_stars=stars_threshold,
@@ -85,6 +93,24 @@ class DiscordLibrariesController(Controller):
         cutoff = (datetime.now(UTC) - timedelta(days=activity)).date().isoformat() if activity in (30, 90, 365) else ""
         sort = sort if sort in SORTS else "stars"
         size = size if size in PAGE_SIZES else PAGE_SIZES[0]
+
+        def group_name(row: dict[str, Any]) -> str:
+            if view == "fork":
+                if not row["fork"]:
+                    return "Original repositories"
+                return row["fork_source"] or row["fork_parent"] or "Upstream unavailable"
+            if view == "push":
+                return row["pushed"][:7] or "Unknown"
+            if view == "owner":
+                return row["repository"].split("/", 1)[0]
+            if view == "maintainer":
+                return ", ".join(sorted(set(row["maintainers"]), key=str.casefold)) or "No listed maintainers"
+            return row["language"]
+
+        def group_label(name: str) -> str:
+            if view == "push" and name != "Unknown":
+                return datetime.strptime(name, "%Y-%m").strftime("%B %Y")
+            return name
 
         def matches(row: dict[str, Any]) -> bool:
             searchable = " ".join((
@@ -108,6 +134,7 @@ class DiscordLibrariesController(Controller):
                     dependency.casefold() in item.casefold() for package in row["packages"]
                     for item in (*package["dependencies"], *package["development"])
                 ))
+                and (not group or group_name(row).casefold() == group.casefold())
             )
 
         visible = [row for row in rows if matches(row)]
@@ -119,6 +146,13 @@ class DiscordLibrariesController(Controller):
             else:
                 key = "pushed" if sort == "updated" else sort
                 visible.sort(key=lambda row: row[key], reverse=True)
+        if view == "push":
+            visible.sort(key=lambda row: (bool(row["pushed"]), row["pushed"][:7]), reverse=True)
+        elif view != "catalog":
+            visible.sort(key=lambda row: (
+                group_name(row) in ("No listed maintainers", "Upstream unavailable"),
+                group_name(row).casefold(),
+            ))
 
         page_count = max(1, (len(visible) + size - 1) // size)
         p = min(max(p, 1), page_count)
@@ -126,15 +160,19 @@ class DiscordLibrariesController(Controller):
 
         def url(**updates: str | int) -> str:
             query = {**filters, "sort": sort if sort != "stars" else "", "size": size if size != PAGE_SIZES[0] else 0}
-            query.update(excluded="true" if excluded else "", p=p if p > 1 else 0)
+            query.update(excluded="true" if excluded else "", p=p if p > 1 else 0,
+                         view=view if view != "catalog" else "", group=group)
             query.update(updates)
             encoded = urlencode({key: val for key, val in query.items() if val})
             return f"{PAGE}?{encoded}" if encoded else PAGE
 
         addons: dict[str, list[dict[str, Any]]] = {}
+        grouped: dict[str, list[dict[str, Any]]] = {}
         wrappers = []
         for row in visible[start:start + size]:
-            if row["parents"]:
+            if view != "catalog":
+                grouped.setdefault(group_name(row), []).append(row)
+            elif row["parents"]:
                 for repository in row["parents"]:
                     if not parent or repository.casefold() == parent.casefold():
                         addons.setdefault(repository.casefold(), []).append(row)
@@ -150,6 +188,7 @@ class DiscordLibrariesController(Controller):
                 "page_count": page_count, "page_numbers": sorted({1, page_count, *range(max(1, p - 2), min(page_count, p + 2) + 1)}),
                 "page_sizes": PAGE_SIZES, "size": size, "languages": languages, "licenses": licenses,
                 "features": features, "filters": filters, "sort": sort, "sorts": SORTS, "selected": selected,
+                "view": view, "views": VIEWS, "group": group, "group_label": group_label, "grouped": grouped,
                 "zip_languages": [(value, value) for value in languages],
                 "zip_licenses": [(value, value) for value in licenses],
                 "zip_features": [(value, value) for value in features],
