@@ -3,14 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {% if busy %}<meta http-equiv="refresh" content="4">{% endif %}
     <title>{% if selected %}{{ selected.name }} · {% endif %}Discord libraries</title>
     <link rel="stylesheet" href="{{ static_url('/css/discord-library-catalog.css') }}">
     <link rel="stylesheet" href="{{ static_url('/css/bottom-sheet.css') }}">
     {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
     <script type="module" src="{{ catalog_script }}"></script>
 </head>
-<body>
+<body{% if busy %} data-catalog-busy{% endif %}>
 {% macro parent_link(repository, full=false) %}
     {% set parent = by_repository.get(repository | lower) %}
     {% if parent %}<a class="button" href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
@@ -21,13 +20,6 @@
     {% if row.release_url %}<a class="button version-button" href="{{ row.release_url }}" title="{{ source }} {{ row.release }}">{{ source }} {{ row.release }}</a>
     {% else %}<span class="version-label">{{ source }} {{ row.release }}</span>{% endif %}
 {% endmacro %}
-<div class="catalog-navbar-row">
-    <nav class="site-navbar" data-catalog-navbar aria-label="Discord Libraries">
-        <a href="{{ page }}"{% if not selected and not review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="boxes"></span><span data-navbar-label>Catalog</span></a>
-        <a href="{{ page }}#suggest-library-repository" data-open-suggestion><span data-navbar-icon data-icon="plus"></span><span data-navbar-label>Suggest a library</span></a>
-        {% if owner %}<a href="{{ page }}?review=true"{% if review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="list-filter"></span><span data-navbar-label>Review</span></a>{% endif %}
-    </nav>
-</div>
 <main>
     {% if selected %}<nav class="breadcrumb" aria-label="Breadcrumb"><a class="button" href="{{ url() }}">Browse Discord libraries</a></nav>{% endif %}
     {% if selected %}
@@ -42,11 +34,6 @@
             <p class="repo">{{ selected.repository }} · {{ selected.language }}</p>
         </div>
     </header>
-    <nav class="detail-tabs" data-catalog-navbar aria-label="Library sections">
-        {% for key, (title, icon) in detail_tabs.items() %}
-        <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
-        {% endfor %}
-    </nav>
     {% else %}
     <header class="hero catalog-header">
         <div>
@@ -68,10 +55,11 @@
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
     {% if submitted %}<p class="status" role="status">Suggestion sent for review.</p>{% endif %}
     {% if owner and (busy or (selected and detail_tab == 'overview' and catalog.message)) %}
-    <p class="status" role="status">{{ "GitHub scan in progress…" if busy else catalog.message }}</p>
+    <p class="status" data-scan-status role="status">{{ "GitHub scan in progress…" if busy else catalog.message }}</p>
     {% endif %}
 
     {% if selected %}
+    <div data-detail-content="{{ selected.id }}">
     {% if detail_tab == 'overview' %}
     <section class="surface detail">
         <h2>Overview</h2>
@@ -243,6 +231,7 @@
         {% endif %}
     </section>
     {% endif %}
+    </div>
     </div>
     {% else %}
     {% if review %}
@@ -429,5 +418,19 @@
     {% endif %}
 </main>
 <button type="button" class="bottom-sheet-backdrop" id="catalog-filter-backdrop" aria-label="Close filters" tabindex="-1" hidden></button>
+<div class="catalog-floating-navigation">
+    {% if selected %}
+    <nav class="detail-tabs" data-catalog-navbar aria-label="Library sections">
+        {% for key, (title, icon) in detail_tabs.items() %}
+        <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+    <nav class="site-navbar" data-catalog-navbar aria-label="Discord Libraries">
+        <a href="{{ page }}"{% if not selected and not review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="boxes"></span><span data-navbar-label>Catalog</span></a>
+        <a href="{{ page }}#suggest-library-repository" data-open-suggestion><span data-navbar-icon data-icon="plus"></span><span data-navbar-label>Suggest a library</span></a>
+        {% if owner %}<a href="{{ page }}?review=true"{% if review %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="list-filter"></span><span data-navbar-label>Review</span></a>{% endif %}
+    </nav>
+</div>
 </body>
 </html>
