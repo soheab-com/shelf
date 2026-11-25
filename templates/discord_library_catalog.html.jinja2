@@ -12,9 +12,9 @@
     <script type="module" src="{{ catalog_script }}"></script>
 </head>
 <body>
-{% macro parent_link(repository) %}
+{% macro parent_link(repository, full=false) %}
     {% set parent = by_repository.get(repository | lower) %}
-    {% if parent %}<a href="{{ url(library=parent.id) }}">{{ parent.name }}</a>
+    {% if parent %}<a href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
     {% else %}<a href="https://github.com/{{ repository }}">{{ repository }}</a>{% endif %}
 {% endmacro %}
 <main>
@@ -59,8 +59,8 @@
         </div>
         <dl>
             {% if selected.fork %}
-            <div><dt>Forked from</dt><dd>{% if selected.fork_parent %}{{ parent_link(selected.fork_parent) }}{% else %}Upstream unavailable{% endif %}</dd></div>
-            {% if selected.fork_source and selected.fork_source != selected.fork_parent %}<div><dt>Original upstream</dt><dd>{{ parent_link(selected.fork_source) }}</dd></div>{% endif %}
+            <div><dt>Forked from</dt><dd>{% if selected.fork_parent %}{{ parent_link(selected.fork_parent, true) }}{% else %}Upstream unavailable{% endif %}</dd></div>
+            {% if selected.fork_source and selected.fork_source != selected.fork_parent %}<div><dt>Original upstream</dt><dd>{{ parent_link(selected.fork_source, true) }}</dd></div>{% endif %}
             {% endif %}
             <div><dt>Language</dt><dd>{{ selected.language }}</dd></div>
             <div><dt>Stars</dt><dd>{{ "{:,}".format(selected.stars) }}</dd></div>
@@ -157,7 +157,7 @@
         </div>
         <h3><a href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
         <p class="repo">{{ row.repository }}</p>
-        {% if row.fork_parent %}<p class="lineage">Fork of {{ parent_link(row.fork_parent) }}</p>{% endif %}
+        {% if row.fork_parent %}<p class="lineage">Fork of {{ parent_link(row.fork_parent, true) }}</p>{% endif %}
         {% if row.parents and view != 'catalog' %}<p class="lineage">Works with {% for parent in row.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
         {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
         <div class="card-footer">
@@ -228,7 +228,7 @@
     {% for label, entries in grouped.items() %}
     <section class="listing-group" aria-label="{{ group_label(label) }}">
         <div class="group-heading">
-            <h2>{% if view == 'fork' and '/' in label %}{{ parent_link(label) }}{% else %}{{ group_label(label) }}{% endif %}</h2>
+            <h2>{% if view == 'fork' and '/' in label %}{{ parent_link(label, true) }}{% else %}{{ group_label(label) }}{% endif %}</h2>
             {% if not group %}<a href="{{ url(group=label, p=0) }}">Only this group</a>{% endif %}
         </div>
         <div class="card-grid">{% for row in entries %}{{ card(row) }}{% endfor %}</div>
