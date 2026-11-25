@@ -414,13 +414,17 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 
 .library-card { position: relative; isolation: isolate; overflow: hidden; }
 .library-card .repo-banner {
-    position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+    position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%;
     max-height: none; object-fit: cover; border-radius: inherit; pointer-events: none;
-    opacity: .16; filter: blur(7px) saturate(.95); transform: scale(1.11);
+    opacity: .58; filter: blur(2px) saturate(1.05); transform: scale(1.04);
 }
 .library-card:has(.repo-banner)::before {
     content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 45%, transparent));
+    background:
+        linear-gradient(105deg, color-mix(in srgb, var(--surface) 90%, transparent) 5%,
+            color-mix(in srgb, var(--surface) 64%, transparent) 58%,
+            color-mix(in srgb, var(--surface) 17%, transparent)),
+        linear-gradient(to bottom, transparent 76%, color-mix(in srgb, var(--surface) 55%, transparent));
 }
 [data-catalog-artwork="off"] .library-card::before { display: none; }
 .language-tile { display: grid; place-items: center; flex: none; overflow: hidden; }
