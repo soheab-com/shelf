@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -14,7 +15,7 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
-from .catalog import ACTIVITY_LIMIT, EDITABLE, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save
+from .catalog import ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save
 from . import suggestions
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
@@ -31,8 +32,9 @@ DETAIL_TABS = {
     "overview": ("Overview", "book-open"), "packages": ("Packages", "package"),
     "addons": ("Add-ons", "blocks"), "forks": ("Forks", "git-fork"),
     "issues": ("Issues", "circle-dot"), "pulls": ("Pull requests", "git-pull-request"),
-    "edit": ("Editing", "pencil"),
+    "edit": ("Suggest an edit", "message-square-plus"), "manage": ("Edit", "pencil"),
 }
+TAB_ORDER = ["overview", "issues", "packages", "addons", "forks", "edit"]
 HEADERS = {
     "Cache-Control": "private, no-store",
     "Vary": "Cookie",
@@ -85,6 +87,44 @@ def edit_value(field: str, value: object, repository: str) -> str:
 class DiscordLibrariesController(Controller):
     path = PAGE
 
+    @get("/summary.json", cache=False, sync_to_thread=True)
+    def summary(self) -> dict[str, Any]:
+        """A small public summary for the site's home page spotlight."""
+        catalog = load()
+        excluded = set(catalog.excluded)
+        active = [lib for key, lib in catalog.libraries.items() if key not in excluded]
+        # Counted the same way as the catalog header: forks also count as wrappers or add-ons.
+        wrappers = [lib for lib in active if not lib.parents]
+        originals = [lib for lib in wrappers if not lib.fork]
+        addons = [lib for lib in active if lib.parents and not lib.fork]
+
+        def card(lib: Library) -> dict[str, Any]:
+            return {
+                "id": lib.id, "name": lib.name, "language": lib.language, "stars": lib.stars,
+                "avatar": lib.avatar, "pushed": lib.pushed, "release": lib.release,
+                "parents": [parent.split("/")[-1] for parent in lib.parents][:2],
+            }
+
+        by_stars = lambda libs: sorted(libs, key=lambda lib: lib.stars, reverse=True)
+        languages: dict[str, int] = {}
+        for lib in originals:
+            languages[lib.language] = languages.get(lib.language, 0) + 1
+        popular = [name for name, count in sorted(languages.items(), key=lambda item: -item[1]) if count >= 4][:8]
+        return {
+            "wrappers": len(wrappers), "addons": sum(1 for lib in active if lib.parents),
+            "forks": sum(1 for lib in active if lib.fork), "languages": len({lib.language for lib in wrappers}),
+            "updated": catalog.updated,
+            "top": [card(lib) for lib in by_stars(originals)[:8]],
+            "active": [card(lib) for lib in sorted(
+                (lib for lib in originals if lib.stars >= 20), key=lambda lib: lib.pushed, reverse=True,
+            )[:8]],
+            "addons_top": [card(lib) for lib in by_stars(addons)[:8]],
+            "by_language": {
+                name: [card(lib) for lib in by_stars(lib for lib in originals if lib.language == name)[:6]]
+                for name in popular
+            },
+        }
+
     @get("/", cache=False)
     async def page(
         self, request: Request, q: FromQuery[str] = "", language: FromQuery[str] = "",
@@ -96,13 +136,21 @@ class DiscordLibrariesController(Controller):
         parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "", group_view: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
-        submitted: FromQuery[bool] = False, review: FromQuery[bool] = False,
+        submitted: FromQuery[bool] = False, review: FromQuery[bool] = False, settings: FromQuery[str] = "", admin: FromQuery[str] = "",
         suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview",
-        activity_state: FromQuery[str] = "",
+        activity_state: FromQuery[str] = "", upstream: FromQuery[str] = "", tabsearch: FromQuery[str] = "", within: FromQuery[str] = "",
     ) -> Template | Redirect:
         owner = is_owner(request)
-        if not owner and (review or excluded):
+        if tabsearch and within != "tab":
+            # The search bar's "only this tab" toggle was off: search the whole catalog.
+            kind = fork = parent = upstream = ""
+            view = "catalog"
+        settings = "look" if settings == "true" else settings if settings in ("look", "account") else ""
+        admin = "review" if review or admin == "true" else admin if admin in ("review", "updates", "tools") else ""
+        if not owner and (admin or excluded):
             raise PermissionDeniedException()
+        if library:
+            settings = admin = ""
         lock = acquire()
         if lock:
             lock.close()
@@ -114,6 +162,14 @@ class DiscordLibrariesController(Controller):
         excluded_ids = set(catalog.excluded)
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
         by_repository = {row["repository"].casefold(): row for row in active_rows}
+
+        def fork_library(row: dict[str, Any]) -> str:
+            """The library a fork belongs to: a fork of an add-on counts under the library it extends."""
+            if row["parents"]:
+                return row["parents"][0]
+            root = row["fork_source"] or row["fork_parent"]
+            known = by_repository.get(root.casefold()) if root else None
+            return known["parents"][0] if known and known["parents"] else root
         related = []
         related_forks = []
         if selected:
@@ -139,7 +195,7 @@ class DiscordLibrariesController(Controller):
         filters = dict(
             q=q, language=language, kind=kind, fork=fork, status=status, license=license,
             feature=feature, resources=resources, activity=activity, min_stars=stars_threshold,
-            parent=parent, dependency=dependency,
+            parent=parent, dependency=dependency, upstream=upstream,
         )
         terms = q.casefold().split()
         cutoff = (datetime.now(UTC) - timedelta(days=activity)).date().isoformat() if activity in (30, 90, 365) else ""
@@ -182,6 +238,7 @@ class DiscordLibrariesController(Controller):
                 and (not cutoff or row["pushed"][:10] >= cutoff)
                 and row["stars"] >= filters["min_stars"]
                 and (not parent or parent.casefold() in (item.casefold() for item in row["parents"]))
+                and (not upstream or fork_library(row).casefold() == upstream.casefold())
                 and (not dependency or any(
                     dependency.casefold() in item.casefold() for package in row["packages"]
                     for item in (*package["dependencies"], *package["development"])
@@ -219,18 +276,21 @@ class DiscordLibrariesController(Controller):
             return f"{PAGE}?{encoded}" if encoded else PAGE
 
         addons: dict[str, list[dict[str, Any]]] = {}
+        fork_groups: dict[str, list[dict[str, Any]]] = {}
         grouped: dict[str, list[dict[str, Any]]] = {}
         wrappers = []
         for row in visible[start:start + size]:
             if view != "catalog":
                 grouped.setdefault(group_name(row), []).append(row)
-            elif row["parents"]:
+            elif fork == "fork":
+                fork_groups.setdefault(fork_library(row) or "", []).append(row)
+            elif row["parents"] and fork != "fork":
                 for repository in row["parents"]:
                     if not parent or repository.casefold() == parent.casefold():
                         addons.setdefault(repository.casefold(), []).append(row)
             else:
                 wrappers.append(row)
-        tab = "addons" if tab == "ecosystem" else tab if tab in DETAIL_TABS else "overview"
+        tab = "addons" if tab == "ecosystem" else tab if tab in DETAIL_TABS and (tab != "manage" or owner) else "overview"
         activity_states = {"": "All", "open": "Open", "closed": "Closed"}
         if tab == "pulls":
             activity_states.update(merged="Merged", draft="Draft")
@@ -240,6 +300,20 @@ class DiscordLibrariesController(Controller):
             item for item in items or [] if not activity_state or item["state"] == activity_state
         ][:ACTIVITY_LIMIT]
         wrapper_count = sum(not row["parents"] for row in rows)
+        # The filter strip above the bottom bar: every add-on parent, fork upstream or language
+        # in the current preset, most common first. Picking one is the same as "Only these".
+        strip_kind = "" if library or settings or admin else (
+            "addon" if kind == "addon" else "fork" if fork == "fork" else "language" if view == "language" else ""
+        )
+        strip_counts: Counter[str] = Counter()
+        for row in active_rows if strip_kind else []:
+            if strip_kind == "addon":
+                strip_counts.update(dict.fromkeys(row["parents"], 1))
+            elif strip_kind == "fork" and row["fork"] and fork_library(row):
+                strip_counts[fork_library(row)] += 1
+            elif strip_kind == "language" and row["language"]:
+                strip_counts[row["language"]] += 1
+        strip_options = strip_counts.most_common()
         return Template(
             template_name="discord_library_catalog.html.jinja2", headers=HEADERS,
             context={
@@ -260,16 +334,25 @@ class DiscordLibrariesController(Controller):
                 "zip_features": [(value, value) for value in features],
                 "wrapper_count": wrapper_count, "addon_count": len(rows) - wrapper_count,
                 "fork_count": sum(row["fork"] for row in rows),
-                "busy": owner and lock is None, "catalog": catalog, "fields": EDITABLE,
-                "owner": owner, "submitted": submitted, "review": review, "field_names": FIELD_NAMES,
+                "busy": owner and lock is None, "catalog": catalog, "now_iso": now(), "fields": EDITABLE,
+                "owner": owner, "submitted": submitted, "review": admin == "review", "settings": settings, "admin": admin, "field_names": FIELD_NAMES,
+                "refresh_intervals": REFRESH_INTERVALS, "discover_intervals": DISCOVER_INTERVALS,
+                "next_runs": next_runs(catalog) if admin == "updates" else {},
+                "excluded_rows": [
+                    display(catalog.libraries[key], catalog.edits.get(key, {}))
+                    for key in catalog.excluded if key in catalog.libraries
+                ] if admin == "tools" else [],
+                "tab_order": TAB_ORDER + (["manage"] if owner else []),
                 "suggestion_error": suggestion_error[:200],
                 "detail_tab": tab, "detail_tabs": DETAIL_TABS, "activity_state": activity_state,
                 "activity_available": items is not None, "activity_rows": activity_rows, "activity_states": activity_states,
-                "suggestions": suggestions.pending() if review else [],
+                "suggestions": suggestions.pending() if admin == "review" else [],
                 "overrides": catalog.edits.get(library, {}),
                 "excluded": excluded, "is_excluded": library in excluded_ids,
                 "can_refresh": bool(catalog.libraries),
-                "addons": dict(sorted(addons.items())), "related": related, "related_forks": related_forks,
+                "addons": dict(sorted(addons.items())),
+                "strip_kind": strip_kind, "strip_options": strip_options,
+                "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], item[0].casefold()))), "related": related, "related_forks": related_forks,
                 "by_repository": by_repository, "list_fields": LIST_FIELDS,
             },
         )
@@ -337,6 +420,27 @@ class DiscordLibrariesController(Controller):
             raise PermissionDeniedException()
         form = await request.form()
         action = form.get("action")
+        if action in ("schedule", "pause", "resume", "restart"):
+            refresh, discover = str(form.get("refresh_hours", "")), str(form.get("discover_days", ""))
+            if action == "schedule" and not (
+                refresh.isdecimal() and int(refresh) in REFRESH_INTERVALS
+                and discover.isdecimal() and int(discover) in DISCOVER_INTERVALS
+            ):
+                raise ValidationException("Choose update intervals.")
+            handle = acquire()
+            if handle is None:
+                # A run is in progress; schedule changes wait for it rather than racing its save.
+                return Redirect(PAGE + "?admin=updates", status_code=303, headers=HEADERS)
+            with handle:
+                catalog = load()
+                if action == "schedule":
+                    catalog.refresh_hours, catalog.discover_days = int(refresh), int(discover)
+                elif action == "restart":
+                    catalog.paused, catalog.schedule_anchor = False, now()
+                else:
+                    catalog.paused = action == "pause"
+                save(catalog)
+            return Redirect(PAGE + "?admin=updates", status_code=303, headers=HEADERS)
         if action not in ("discover", "refresh-all", "refresh", "edit", "reset", "exclude", "restore", "approve", "reject"):
             raise ValidationException("Unknown catalog action.")
         library_id = 0
@@ -350,7 +454,7 @@ class DiscordLibrariesController(Controller):
 
         handle = acquire()
         if handle is None:
-            return redirect(library_id, tab="edit" if action in ("edit", "reset", "exclude", "restore") else "")
+            return redirect(library_id, tab="manage" if action in ("edit", "reset", "exclude", "restore") else "")
         background = None
         try:
             catalog = load()
@@ -369,7 +473,7 @@ class DiscordLibrariesController(Controller):
                         catalog.libraries.setdefault(library.id, library)
                     save(catalog)
                 suggestions.finish(item.id, "approved" if action == "approve" else "rejected")
-                return Redirect(PAGE + "?review=true", status_code=303, headers=HEADERS)
+                return Redirect(PAGE + "?admin=review", status_code=303, headers=HEADERS)
             if library_id and library_id not in catalog.libraries:
                 raise NotFoundException("Library not found.")
             if action in ("discover", "refresh-all", "refresh"):
@@ -408,4 +512,4 @@ class DiscordLibrariesController(Controller):
         finally:
             if background is None:
                 handle.close()
-        return redirect(library_id, tab="edit" if action in ("edit", "reset", "exclude", "restore") else "")
+        return redirect(library_id, tab="manage" if action in ("edit", "reset", "exclude", "restore") else "")
