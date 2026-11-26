@@ -9,9 +9,10 @@ import os
 import sqlite3
 import re
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TextIO
+from collections.abc import Iterable
 from urllib.parse import quote, urljoin, urlsplit
 
 import aiohttp
@@ -33,7 +34,14 @@ QUERIES = (
     '"discord.py" "extension" in:description',
     '"hikari" "command" "handler" in:description',
     'topic:discord-library',
+    'topic:discord-api-wrapper',
+    'topic:discord-api-library',
+    'topic:discord-sdk',
 )
+# Topics that maintainers only use for a Discord API library itself.
+LIBRARY_TOPICS = frozenset({
+    "discord-api-wrapper", "discord-api-library", "discord-library", "discord-wrapper", "discord-sdk",
+})
 PARENTS = {
     "discord.js": "discordjs/discord.js",
     "discord.py": "Rapptz/discord.py",
@@ -117,6 +125,27 @@ class ActivityItem(msgspec.Struct):
 ACTIVITY_LIMIT = 15
 
 
+class Commit(msgspec.Struct):
+    sha: str
+    message: str
+    author: str
+    login: str
+    date: str
+    url: str
+    avatar: str = ""
+
+
+class Fork(msgspec.Struct):
+    repository: str
+    description: str
+    stars: int
+    pushed: str
+    avatar: str = ""
+
+
+FORK_LIMIT = 20
+
+
 class Library(msgspec.Struct):
     id: int
     repository: str
@@ -152,6 +181,32 @@ class Library(msgspec.Struct):
     banner: str = ""
     recent_issues: list[ActivityItem] | None = None
     recent_pulls: list[ActivityItem] | None = None
+    latest_commit: Commit | None = None
+    top_forks: list[Fork] | None = None
+
+
+class ScanRun(msgspec.Struct):
+    """What one refresh or discovery run did, for the owner's history in Settings."""
+    action: str
+    trigger: str
+    started: str
+    finished: str = ""
+    total: int = 0
+    refreshed: int = 0
+    failed: int = 0
+    added: list[str] = msgspec.field(default_factory=list)
+    gone: list[str] = msgspec.field(default_factory=list)
+    updated: int = 0
+    new_commits: int = 0
+    new_releases: list[str] = msgspec.field(default_factory=list)
+    star_change: int = 0
+    message: str = ""
+    library: int = 0
+
+
+REFRESH_INTERVALS = (6, 12, 24, 48, 72)
+DISCOVER_INTERVALS = (1, 3, 7, 14, 30)
+HISTORY_LIMIT = 30
 
 
 class Catalog(msgspec.Struct):
@@ -161,6 +216,12 @@ class Catalog(msgspec.Struct):
     message: str = ""
     updated: str = ""
     excluded: list[int] = msgspec.field(default_factory=list)
+    refresh_hours: int = 12
+    discover_days: int = 7
+    paused: bool = False
+    # Restarting the schedule counts its waits from this moment instead of the last run.
+    schedule_anchor: str = ""
+    history: list[ScanRun] = msgspec.field(default_factory=list)
 
 
 def now() -> str:
@@ -186,6 +247,11 @@ def load() -> Catalog:
             message=values.get("message", ""),
             updated=values.get("updated", ""),
             excluded=[key for key, in db.execute("SELECT repository_id FROM exclusions")],
+            refresh_hours=int(values.get("refresh_hours", values.get("auto_hours", "12")) or "12"),
+            discover_days=int(values.get("discover_days", "7")),
+            paused=values.get("paused") == "1",
+            schedule_anchor=values.get("schedule_anchor", ""),
+            history=msgspec.json.decode(values.get("history", "[]"), type=list[ScanRun]),
         )
 
 
@@ -221,6 +287,11 @@ def save(catalog: Catalog) -> None:
             ("discovery_page", str(catalog.discovery_page)),
             ("message", catalog.message),
             ("updated", catalog.updated),
+            ("refresh_hours", str(catalog.refresh_hours)),
+            ("discover_days", str(catalog.discover_days)),
+            ("paused", "1" if catalog.paused else "0"),
+            ("schedule_anchor", catalog.schedule_anchor),
+            ("history", msgspec.json.encode(catalog.history[:HISTORY_LIMIT]).decode()),
         ))
 
 
@@ -259,6 +330,22 @@ def description_matches(description: str) -> bool:
     return bool(
         WRAPPER.search(description) and LIBRARY.search(description)
         and not PROJECT.search(description) and not DEPENDENCY.search(description)
+    )
+
+
+TOPIC_REJECT = re.compile(
+    r"\b(?:self-?bot|bot\b(?!s? (?:framework|library|sdk))|transcript|viewer|blaster|spammer|rpc|"
+    r"rich presence|activity|webhook|template|example|documentation)", re.I,
+)
+
+
+def topic_evidence(description: str, topics: Iterable[str]) -> bool:
+    """A library topic counts only when the description also calls it a library and not a bot or tool."""
+    return bool(
+        LIBRARY_TOPICS.intersection(topics) and LIBRARY.search(description)
+        and re.search(r"discord", description, re.I)
+        and not PROJECT.search(description) and not DEPENDENCY.search(description)
+        and not TOPIC_REJECT.search(description)
     )
 
 
@@ -381,13 +468,17 @@ class GitHub:
 
     async def graphql_activity(
         self, repository: str, issues_enabled: bool,
-    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None]:
+    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None, Commit | None]:
         if not self.authorization:
-            return None, None
+            return None, None, None
         owner, name = repository.split("/", 1)
         query = """
           query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!) {
             repository(owner: $owner, name: $name) {
+              defaultBranchRef { target { ... on Commit { history(first: 1) { nodes {
+                oid messageHeadline committedDate url
+                author { name avatarUrl user { login } }
+              } } } } }
               issues(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) @include(if: $issues) {
                 nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
               }
@@ -410,7 +501,7 @@ class GitHub:
                 response.raise_for_status()
                 data = await response.json()
         except (aiohttp.ClientError, TimeoutError, ValueError):
-            return None, None
+            return None, None, None
         repo = (data.get("data") or {}).get("repository") or {}
 
         def items(connection: str) -> list[ActivityItem] | None:
@@ -432,7 +523,51 @@ class GitHub:
         if pulls is not None:
             by_number = {item.number: item for item in [*pulls, *merged]}
             pulls = sorted(by_number.values(), key=lambda item: item.updated, reverse=True)
-        return items("issues"), pulls
+        nodes = ((((repo.get("defaultBranchRef") or {}).get("target") or {}).get("history") or {}).get("nodes") or [None])
+        node = nodes[0]
+        commit = None
+        if node:
+            author = node.get("author") or {}
+            commit = Commit(
+                sha=node["oid"], message=node.get("messageHeadline") or "",
+                author=author.get("name") or "", login=(author.get("user") or {}).get("login") or "",
+                date=node.get("committedDate") or "", url=safe_url(node.get("url") or ""),
+                avatar=safe_url(author.get("avatarUrl") or ""),
+            )
+        return items("issues"), pulls, commit
+
+    async def top_forks(self, path: str) -> list[Fork] | None:
+        try:
+            page = await self.get(path + "/forks", optional=True, sort="stargazers", per_page=str(FORK_LIMIT))
+        except (aiohttp.ClientError, TimeoutError):
+            return None
+        if page is None:
+            return None
+        return [
+            Fork(
+                repository=item["full_name"], description=item.get("description") or "",
+                stars=item.get("stargazers_count") or 0, pushed=item.get("pushed_at") or "",
+                avatar=safe_url((item.get("owner") or {}).get("avatar_url") or ""),
+            )
+            for item in page if not item.get("private")
+        ]
+
+    async def latest_commit(self, path: str, branch: str) -> Commit | None:
+        try:
+            page = await self.get(path + "/commits", optional=True, sha=branch, per_page="1")
+        except (aiohttp.ClientError, TimeoutError):
+            return None
+        if not page:
+            return None
+        item = page[0]
+        details = item.get("commit") or {}
+        user = item.get("author") or {}
+        return Commit(
+            sha=item["sha"], message=(details.get("message") or "").split("\n", 1)[0],
+            author=(details.get("author") or {}).get("name") or "", login=user.get("login") or "",
+            date=(details.get("committer") or {}).get("date") or "", url=safe_url(item.get("html_url") or ""),
+            avatar=safe_url(user.get("avatar_url") or ""),
+        )
 
     async def recent_activity(self, path: str, *, pulls: bool) -> list[ActivityItem] | None:
         endpoint = path + ("/pulls" if pulls else "/issues")
@@ -479,7 +614,8 @@ class GitHub:
         )
         if not parents:
             parents = list(previous_parents)
-        if not known and not parents and not (
+        topic_match = topic_evidence(description, repo.get("topics") or ())
+        if not known and not parents and not topic_match and not (
             description_matches(description)
             or (
                 not PROJECT.search(description) and not DEPENDENCY.search(description)
@@ -559,7 +695,10 @@ class GitHub:
         if license_id in ("", "NOASSERTION"):
             license_id = next((package.license for package in packages if package.license), "")
         issues_enabled = bool(repo.get("has_issues"))
-        issues, pulls = await self.graphql_activity(name, issues_enabled)
+        issues, pulls, commit = await self.graphql_activity(name, issues_enabled)
+        if commit is None:
+            commit = await self.latest_commit(path, repo["default_branch"])
+        forks = await self.top_forks(path) if repo.get("forks_count") else []
         if not issues_enabled:
             issues = []
         elif issues is None:
@@ -577,6 +716,7 @@ class GitHub:
             features=[name for name, pattern in FEATURES.items() if re.search(pattern, readme, re.I)],
             evidence=("GitHub description or README" if parents
                       else "GitHub description" if description_matches(description)
+                      else "GitHub topics" if topic_match
                       else "Known repository" if known else "README"),
             checked=now(), parents=parents,
             fork_parent=(fork_details.get("parent") or {}).get("full_name", ""),
@@ -587,7 +727,7 @@ class GitHub:
             packages=packages,
             avatar=safe_url((repo.get("owner") or {}).get("avatar_url") or ""),
             banner=repository_banner(readme, name, repo["default_branch"]),
-            recent_issues=issues, recent_pulls=pulls,
+            recent_issues=issues, recent_pulls=pulls, latest_commit=commit, top_forks=forks,
         )
 
     async def discover(self, catalog: Catalog) -> tuple[bool, int]:
@@ -627,6 +767,10 @@ class GitHub:
         if refreshed is not None:
             if refreshed.recent_issues is None:
                 refreshed.recent_issues = library.recent_issues
+            if refreshed.top_forks is None:
+                refreshed.top_forks = library.top_forks
+            if refreshed.latest_commit is None:
+                refreshed.latest_commit = library.latest_commit
             if refreshed.recent_pulls is None:
                 refreshed.recent_pulls = library.recent_pulls
             elif library.recent_pulls:
@@ -637,38 +781,114 @@ class GitHub:
         return refreshed
 
 
-async def run_scan(token: str, action: str, library_id: int, handle: TextIO) -> None:
+def compare(before: Library, after: Library, run: ScanRun) -> None:
+    """Count what a refresh changed for one library."""
+    run.star_change += after.stars - before.stars
+    commit_before = before.latest_commit.sha if before.latest_commit else ""
+    commit_after = after.latest_commit.sha if after.latest_commit else ""
+    if commit_after and commit_after != commit_before:
+        run.new_commits += 1
+    if after.release and after.release != before.release:
+        run.new_releases.append(f"{after.name} {after.release}")
+    fields = ("stars", "release", "pushed", "description", "archived", "open_items", "fork_count", "license")
+    if (commit_after != commit_before) or any(getattr(before, f) != getattr(after, f) for f in fields):
+        run.updated += 1
+
+
+async def run_scan(token: str, action: str, library_id: int, handle: TextIO, trigger: str = "manual") -> None:
     with handle:
         catalog = load()
+        run = ScanRun(action=action, trigger=trigger, started=now(), library=library_id)
         try:
             headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
             async with aiohttp.ClientSession(
                 base_url="https://api.github.com", headers=headers,
                 timeout=aiohttp.ClientTimeout(total=15),
-            ) as session, asyncio.timeout(max(120, len(catalog.libraries) * 2) if action == "refresh-all" else 120):
+            ) as session, asyncio.timeout(
+                max(120, len(catalog.libraries) * 2) + (300 if action == "auto" else 0)
+                if action in ("refresh-all", "auto") else 120
+            ):
                 github = GitHub(session, token)
-                if action == "discover":
-                    before = len(catalog.libraries)
-                    more, failed = await github.discover(catalog)
-                    added = len(catalog.libraries) - before
-                    catalog.message = f"Found {added} new {'library' if added == 1 else 'libraries'}."
-                    if failed:
-                        catalog.message += f" GitHub could not check {failed} candidates. Retry discovery to check this page again."
-                    elif more:
-                        catalog.message += " Run discovery again to scan the next search page."
-                else:
+                messages = []
+                if action in ("refresh-all", "refresh", "auto"):
                     targets = [catalog.libraries[library_id]] if library_id else list(catalog.libraries.values())
+                    run.total = len(targets)
                     results = await asyncio.gather(*(github.refresh(lib) for lib in targets), return_exceptions=True)
-                    count = 0
-                    for result in results:
+                    for before, result in zip(targets, results):
                         if isinstance(result, Library):
+                            compare(before, result, run)
                             catalog.libraries[result.id] = result
-                            count += 1
-                        elif isinstance(result, Exception):
+                            run.refreshed += 1
+                        elif result is None:
+                            run.gone.append(before.repository)
+                        else:
+                            run.failed += 1
                             log.warning("GitHub library refresh failed: %s", result)
-                    catalog.message = f"Refreshed {count} of {len(targets)} libraries."
+                    messages.append(f"Refreshed {run.refreshed} of {run.total} libraries.")
+                if action in ("discover", "auto"):
+                    before_ids = set(catalog.libraries)
+                    more, failed = await github.discover(catalog)
+                    run.added = [catalog.libraries[key].repository for key in catalog.libraries.keys() - before_ids]
+                    run.failed += failed
+                    added = len(run.added)
+                    text = f"Found {added} new {'library' if added == 1 else 'libraries'}."
+                    if failed:
+                        text += f" GitHub could not check {failed} candidates. Retry discovery to check this page again."
+                    elif more and action == "discover":
+                        text += " Run discovery again to scan the next search page."
+                    messages.append(text)
+                catalog.message = " ".join(messages)
                 catalog.updated = now()
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as exc:
             log.warning("GitHub catalog scan failed: %s", exc)
             catalog.message = "GitHub scan failed. Existing library data was kept. You can retry."
+        run.finished = now()
+        run.message = catalog.message
+        catalog.history.insert(0, run)
         save(catalog)
+
+
+def last_run(catalog: Catalog, actions: tuple[str, ...]) -> str:
+    started = next((run.started for run in catalog.history if run.action in actions and run.finished), "")
+    return max(started, catalog.schedule_anchor)
+
+
+def next_runs(catalog: Catalog) -> dict[str, str]:
+    """When the scheduler will next refresh and discover; an empty string means it's due now."""
+    def due(actions: tuple[str, ...], wait: timedelta) -> str:
+        last = last_run(catalog, actions)
+        return (datetime.fromisoformat(last) + wait).isoformat() if last else ""
+    return {
+        "refresh-all": due(("refresh-all", "auto"), timedelta(hours=catalog.refresh_hours)),
+        "discover": due(("discover", "auto"), timedelta(days=catalog.discover_days)),
+    }
+
+
+def publish_snapshot() -> None:
+    from .publish import publish
+    try:
+        publish()
+    except (SystemExit, Exception) as exc:  # Publishing is best effort; the live database is the source of truth.
+        log.warning("Could not publish the catalog snapshot: %s", exc)
+
+
+async def scheduler(token: str) -> None:
+    """Refresh every library and look for new ones on the owner's intervals."""
+    while True:
+        await asyncio.sleep(60)
+        try:
+            catalog = load()
+            if catalog.paused or not catalog.libraries:
+                continue
+            current = now()
+            for action, when in next_runs(catalog).items():
+                if when and when > current:
+                    continue
+                handle = acquire()
+                if handle is None:
+                    break
+                await run_scan(token, action, 0, handle, trigger="auto")
+                await asyncio.to_thread(publish_snapshot)
+                break
+        except Exception:
+            log.exception("Scheduled catalog run failed")

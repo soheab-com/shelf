@@ -1,9 +1,0 @@
-[Unit]
-Description=Publish changed Discord catalog snapshots
-
-[Timer]
-OnBootSec=15min
-OnUnitActiveSec=30min
-
-[Install]
-WantedBy=timers.target
