@@ -23,6 +23,31 @@ import blocks from 'lucide-static/icons/blocks.svg';
 import circleDot from 'lucide-static/icons/circle-dot.svg';
 import pullRequest from 'lucide-static/icons/git-pull-request.svg';
 import pencil from 'lucide-static/icons/pencil.svg';
+import layoutGrid from 'lucide-static/icons/layout-grid.svg';
+import library from 'lucide-static/icons/library.svg';
+import monitor from 'lucide-static/icons/monitor.svg';
+import sun from 'lucide-static/icons/sun.svg';
+import moon from 'lucide-static/icons/moon.svg';
+import palette from 'lucide-static/icons/palette.svg';
+import user from 'lucide-static/icons/user.svg';
+import shield from 'lucide-static/icons/shield.svg';
+import inbox from 'lucide-static/icons/inbox.svg';
+import wrench from 'lucide-static/icons/wrench.svg';
+import chevronRight from 'lucide-static/icons/chevron-right.svg';
+import messagePlus from 'lucide-static/icons/message-square-plus.svg';
+import play from 'lucide-static/icons/play.svg';
+import pause from 'lucide-static/icons/pause.svg';
+import rotateCcw from 'lucide-static/icons/rotate-ccw.svg';
+import chevronsDown from 'lucide-static/icons/chevrons-down.svg';
+import chevronsUp from 'lucide-static/icons/chevrons-up.svg';
+import tag from 'lucide-static/icons/tag.svg';
+import arrowUp from 'lucide-static/icons/arrow-up.svg';
+import arrowRight from 'lucide-static/icons/arrow-right.svg';
+import arrowLeft from 'lucide-static/icons/arrow-left.svg';
+import externalLink from 'lucide-static/icons/external-link.svg';
+import github from '@primer/octicons/build/svg/mark-github-16.svg';
+import settings from 'lucide-static/icons/settings.svg';
+import commit from 'lucide-static/icons/git-commit-horizontal.svg';
 
 import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg';
 import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg';
@@ -36,7 +61,7 @@ const icons: Record<string, string> = {
   'pull-open': pullOpened, 'pull-closed': pullClosed,
   'pull-merged': pullMerged, 'pull-draft': pullDraft,
   'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
-  'git-pull-request': pullRequest, pencil,
+  'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, tag, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
   search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, 'list-filter': filter,
 };
 const languages: Record<string, SimpleIcon> = {

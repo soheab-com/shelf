@@ -3510,6 +3510,81 @@ var git_pull_request_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<
 // node_modules/lucide-static/icons/pencil.svg
 var pencil_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-pencil"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />\n  <path d="m15 5 4 4" />\n</svg>\n';
 
+// node_modules/lucide-static/icons/layout-grid.svg
+var layout_grid_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-layout-grid"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect width="7" height="7" x="3" y="3" rx="1" />\n  <rect width="7" height="7" x="14" y="3" rx="1" />\n  <rect width="7" height="7" x="14" y="14" rx="1" />\n  <rect width="7" height="7" x="3" y="14" rx="1" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/library.svg
+var library_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-library"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m16 6 4 14" />\n  <path d="M12 6v14" />\n  <path d="M8 8v12" />\n  <path d="M4 4v16" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/monitor.svg
+var monitor_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-monitor"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect width="20" height="14" x="2" y="3" rx="2" />\n  <line x1="8" x2="16" y1="21" y2="21" />\n  <line x1="12" x2="12" y1="17" y2="21" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/sun.svg
+var sun_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-sun"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="4" />\n  <path d="M12 2v2" />\n  <path d="M12 20v2" />\n  <path d="m4.93 4.93 1.41 1.41" />\n  <path d="m17.66 17.66 1.41 1.41" />\n  <path d="M2 12h2" />\n  <path d="M20 12h2" />\n  <path d="m6.34 17.66-1.41 1.41" />\n  <path d="m19.07 4.93-1.41 1.41" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/moon.svg
+var moon_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-moon"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/palette.svg
+var palette_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-palette"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />\n  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />\n  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />\n  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />\n  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/user.svg
+var user_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-user"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />\n  <circle cx="12" cy="7" r="4" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/shield.svg
+var shield_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-shield"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/inbox.svg
+var inbox_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-inbox"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />\n  <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/wrench.svg
+var wrench_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-wrench"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/chevron-right.svg
+var chevron_right_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-chevron-right"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m9 18 6-6-6-6" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/message-square-plus.svg
+var message_square_plus_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-message-square-plus"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />\n  <path d="M12 8v6" />\n  <path d="M9 11h6" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/play.svg
+var play_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-play"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/pause.svg
+var pause_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-pause"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect x="14" y="3" width="5" height="18" rx="1" />\n  <rect x="5" y="3" width="5" height="18" rx="1" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/rotate-ccw.svg
+var rotate_ccw_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-rotate-ccw"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />\n  <path d="M3 3v5h5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/chevrons-down.svg
+var chevrons_down_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-chevrons-down"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m7 6 5 5 5-5" />\n  <path d="m7 13 5 5 5-5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/chevrons-up.svg
+var chevrons_up_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-chevrons-up"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m17 11-5-5-5 5" />\n  <path d="m17 18-5-5-5 5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/tag.svg
+var tag_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-tag"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />\n  <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/arrow-up.svg
+var arrow_up_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-arrow-up"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m5 12 7-7 7 7" />\n  <path d="M12 19V5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/arrow-right.svg
+var arrow_right_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-arrow-right"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 12h14" />\n  <path d="m12 5 7 7-7 7" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/arrow-left.svg
+var arrow_left_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-arrow-left"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m12 19-7-7 7-7" />\n  <path d="M19 12H5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/external-link.svg
+var external_link_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-external-link"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M15 3h6v6" />\n  <path d="M10 14 21 3" />\n  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />\n</svg>\n';
+
+// node_modules/@primer/octicons/build/svg/mark-github-16.svg
+var mark_github_16_default = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>';
+
+// node_modules/lucide-static/icons/settings.svg
+var settings_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-settings"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />\n  <circle cx="12" cy="12" r="3" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/git-commit-horizontal.svg
+var git_commit_horizontal_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-git-commit-horizontal"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="3" />\n  <line x1="3" x2="9" y1="12" y2="12" />\n  <line x1="15" x2="21" y1="12" y2="12" />\n</svg>\n';
+
 // node_modules/@primer/octicons/build/svg/issue-opened-16.svg
 var issue_opened_16_default = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg>';
 
@@ -3542,6 +3617,32 @@ var icons = {
   "circle-dot": circle_dot_default,
   "git-pull-request": git_pull_request_default,
   pencil: pencil_default,
+  settings: settings_default,
+  "arrow-left": arrow_left_default,
+  "layout-grid": layout_grid_default,
+  library: library_default,
+  monitor: monitor_default,
+  sun: sun_default,
+  moon: moon_default,
+  palette: palette_default,
+  user: user_default,
+  shield: shield_default,
+  inbox: inbox_default,
+  wrench: wrench_default,
+  "chevron-right": chevron_right_default,
+  "message-square-plus": message_square_plus_default,
+  play: play_default,
+  pause: pause_default,
+  "rotate-ccw": rotate_ccw_default,
+  "arrow-right": arrow_right_default,
+  "arrow-up": arrow_up_default,
+  tag: tag_default,
+  "chevrons-down": chevrons_down_default,
+  "chevrons-up": chevrons_up_default,
+  code: code_xml_default,
+  github: mark_github_16_default,
+  "external-link": external_link_default,
+  "git-commit": git_commit_horizontal_default,
   search: search_default,
   star: star_default,
   calendar: calendar_default,
@@ -3594,25 +3695,397 @@ stylesheet.dataset.liquidGlassNavbar = "";
 stylesheet.textContent = navbar_default;
 document.head.append(stylesheet);
 var navbars = /* @__PURE__ */ new Map();
+var viewTransitions = () => "startViewTransition" in document && !reducedMotion3();
+async function smoothly(update) {
+  if (!viewTransitions()) {
+    update();
+    return;
+  }
+  const transition = document.startViewTransition(update);
+  await transition.updateCallbackDone.catch(() => void 0);
+}
+var switchSprings = /* @__PURE__ */ new WeakMap();
+function springSwitches(root = document) {
+  for (const input of root.querySelectorAll("input.switch")) {
+    let spring = switchSprings.get(input);
+    if (!spring) {
+      spring = createSpring2(input.checked ? 1 : 0, (value) => input.style.setProperty("--thumb", value.toFixed(4)), {
+        response: 0.32,
+        dampingRatio: 0.85,
+        precision: 1e-3
+      });
+      switchSprings.set(input, spring);
+      spring.set(input.checked ? 1 : 0);
+      input.addEventListener("change", () => spring?.to(input.checked ? 1 : 0));
+    } else {
+      spring.set(input.checked ? 1 : 0);
+    }
+  }
+}
+function springSegmented(root = document) {
+  for (const group of root.querySelectorAll(".segmented")) {
+    if (group.dataset.sprung) continue;
+    group.dataset.sprung = "1";
+    const thumb = document.createElement("span");
+    thumb.className = "segmented__thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    group.prepend(thumb);
+    const x = createSpring2(0, (value) => thumb.style.setProperty("--x", `${value}px`), { response: 0.36, dampingRatio: 0.9 });
+    const width = createSpring2(0, (value) => thumb.style.setProperty("--w", `${value}px`), { response: 0.36, dampingRatio: 1 });
+    let placed = false;
+    const place = () => {
+      const checked = group.querySelector("input:checked")?.closest("label");
+      if (!checked) {
+        thumb.hidden = true;
+        return;
+      }
+      thumb.hidden = false;
+      const left = checked.offsetLeft, size = checked.offsetWidth;
+      if (placed) {
+        x.to(left);
+        width.to(size);
+      } else {
+        x.set(left);
+        width.set(size);
+        placed = true;
+      }
+    };
+    group.addEventListener("change", place);
+    new ResizeObserver(() => {
+      placed = false;
+      place();
+    }).observe(group);
+    place();
+  }
+}
 var colorScheme = matchMedia("(prefers-color-scheme: dark)");
 var floatingNav = document.querySelector(".catalog-floating-navigation");
-function themeNavbar(navbar) {
-  navbar.setBackground(colorScheme.matches ? "#1a2438" : void 0);
-  navbar.setColors(colorScheme.matches ? { selected: "#e2eaff", unselected: "#bdc9dd" } : void 0);
+var modes = ["device", "light", "dark"];
+var palettes = ["default", "discord", "blurple", "nord", "solarized", "rose-pine", "midnight"];
+var navbarThemes = {
+  "default-dark": ["#1a2438", { selected: "#e2eaff", unselected: "#bdc9dd" }],
+  "default-light": [void 0, void 0],
+  "discord-dark": ["#2b2d31", { selected: "#ffffff", unselected: "#b5bac1" }],
+  "discord-light": ["#ffffff", { selected: "#060607", unselected: "#4e5058" }]
+};
+function stored(key, choices, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value && choices.includes(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
 }
-colorScheme.addEventListener("change", () => navbars.forEach(themeNavbar));
+var currentMode = () => stored("discord-libraries-mode", modes, "device");
+var currentPalette = () => stored("discord-libraries-palette", palettes, "default");
+var isDark = () => currentMode() === "dark" || currentMode() === "device" && colorScheme.matches;
+var fonts = ["theme", "discord", "system", "rounded", "humanist", "geometric", "serif", "mono"];
+var themeFonts = {
+  default: "discord",
+  discord: "discord",
+  blurple: "discord",
+  nord: "humanist",
+  solarized: "mono",
+  "rose-pine": "rounded",
+  midnight: "geometric"
+};
+var currentFont = () => stored("catalog-font", fonts, "theme");
+function applyFont() {
+  const font = currentFont();
+  document.documentElement.dataset.catalogFont = font === "theme" ? themeFonts[currentPalette()] : font;
+}
+var themeCorners = {
+  default: "default",
+  discord: "default",
+  blurple: "extra",
+  nord: "sharp",
+  solarized: "sharp",
+  "rose-pine": "round",
+  midnight: "round"
+};
+var currentCorners = () => stored("catalog-corners", ["theme", "sharp", "default", "round", "extra"], "theme");
+function applyCorners() {
+  const choice = currentCorners();
+  const corners = choice === "theme" ? themeCorners[currentPalette()] : choice;
+  if (corners === "default") delete document.documentElement.dataset.corners;
+  else document.documentElement.dataset.corners = corners;
+}
+function applyTheme() {
+  const mode = currentMode();
+  const palette = currentPalette();
+  const root = document.documentElement;
+  if (palette === "default" && mode === "device") delete root.dataset.theme;
+  else root.dataset.theme = palette === "default" ? mode : `${palette}-${isDark() ? "dark" : "light"}`;
+  if (palette === "default") delete root.dataset.palette;
+  else root.dataset.palette = palette;
+  applyFont();
+  applyCorners();
+  applyAccent();
+  navbars.forEach(themeNavbar);
+}
+function resolveColor(expression) {
+  const probe = document.createElement("span");
+  probe.style.color = expression;
+  probe.hidden = true;
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}
+function themeNavbar(navbar) {
+  const palette = currentPalette();
+  const preset = navbarThemes[`${palette}-${isDark() ? "dark" : "light"}`];
+  const style = getComputedStyle(document.documentElement);
+  const read = (name) => style.getPropertyValue(name).trim();
+  const [background, colors] = preset ?? (palette === "default" ? [void 0, void 0] : [read("--surface"), void 0]);
+  navbar.setBackground(background);
+  navbar.setColors({
+    selected: resolveColor("color-mix(in srgb, var(--accent) 78%, var(--text))"),
+    unselected: colors?.unselected ?? read("--muted")
+  });
+}
+var ACCENT = /^#[0-9a-f]{6}$/i;
+function currentAccent() {
+  try {
+    const value = localStorage.getItem("discord-libraries-accent") ?? "";
+    return ACCENT.test(value) ? value.toLowerCase() : "";
+  } catch {
+    return "";
+  }
+}
+function textOn(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? "#060607" : "#ffffff";
+}
+function setAccent(accent) {
+  const root = document.documentElement.style;
+  if (accent) {
+    root.setProperty("--accent", accent);
+    root.setProperty("--on-accent", textOn(accent));
+  } else {
+    root.removeProperty("--accent");
+    root.removeProperty("--on-accent");
+  }
+}
+function applyAccent() {
+  setAccent(currentAccent());
+  navbars.forEach(themeNavbar);
+}
+function syncThemeControl() {
+  for (const radio of document.querySelectorAll('input[name="catalog-corners"]')) radio.checked = radio.value === currentCorners();
+  const keep = document.querySelector("#catalog-keep-position");
+  if (keep) keep.checked = keepsPosition();
+  const accent = currentAccent();
+  let matched = false;
+  for (const radio of document.querySelectorAll('input[name="catalog-accent"]')) {
+    radio.checked = radio.value.toLowerCase() === accent;
+    matched ||= radio.checked;
+  }
+  const custom = document.querySelector("#catalog-accent-custom");
+  if (custom) {
+    custom.value = accent || "#5865f2";
+    custom.parentElement?.style.setProperty("--swatch", accent && !matched ? accent : "");
+    custom.parentElement?.classList.toggle("is-selected", Boolean(accent) && !matched);
+  }
+  for (const [name, value] of [["catalog-mode", currentMode()], ["catalog-palette", currentPalette()]]) {
+    for (const radio of document.querySelectorAll(`input[name="${name}"]`)) radio.checked = radio.value === value;
+  }
+}
+var relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+function renderRelativeTimes(root = document) {
+  const steps = [
+    ["year", 31536e3],
+    ["month", 2592e3],
+    ["week", 604800],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60]
+  ];
+  for (const time of root.querySelectorAll("time[data-relative-time]")) {
+    const date = new Date(time.dateTime);
+    if (Number.isNaN(date.getTime())) continue;
+    const seconds = (date.getTime() - Date.now()) / 1e3;
+    const [unit, size] = steps.find(([, size2]) => Math.abs(seconds) >= size2) ?? ["second", 1];
+    time.textContent = relative.format(Math.round(seconds / size), unit);
+    time.title = date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  }
+}
+function saveChoice(key, value, fallback) {
+  try {
+    if (value === fallback) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+  }
+}
+colorScheme.addEventListener("change", applyTheme);
+var barsCollapsed = () => stored("catalog-bars", ["open", "collapsed"], "open") === "collapsed";
+function applyBars() {
+  if (!floatingNav) return;
+  const collapsed = barsCollapsed();
+  const strip = floatingNav.querySelector("[data-filter-strip]");
+  if (strip) strip.hidden = collapsed;
+  for (const [element, navbar] of navbars) {
+    if (!floatingNav.contains(element) || element.hasAttribute("data-filter-strip")) continue;
+    let changed = false;
+    for (const section of element.querySelectorAll('[data-navbar-row="1"]')) {
+      if (section.hidden !== collapsed) {
+        section.hidden = collapsed;
+        changed = true;
+      }
+    }
+    const toggle = element.querySelector("[data-bars-toggle]");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      toggle.setAttribute("aria-label", collapsed ? "Show the bars above" : "Hide the bars above");
+      const icon = toggle.querySelector("[data-icon]");
+      const label = toggle.querySelector("[data-navbar-label]");
+      if (icon && icon.dataset.icon !== (collapsed ? "chevrons-up" : "chevrons-down")) {
+        icon.dataset.icon = collapsed ? "chevrons-up" : "chevrons-down";
+        renderIcons(toggle);
+      }
+      if (label) label.textContent = collapsed ? "Show" : "Hide";
+    }
+    if (changed) navbar.sync();
+  }
+  document.body.style.setProperty("--catalog-navigation-space", `${floatingNav.offsetHeight + 28}px`);
+}
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("[data-bars-toggle]")) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  saveChoice("catalog-bars", barsCollapsed() ? "open" : "collapsed", "open");
+  void smoothly(applyBars);
+}, { capture: true });
+var keepsPosition = () => stored("catalog-keep-position", ["on", "off"], "on") === "on";
+document.addEventListener("change", (event) => {
+  if (event.target instanceof HTMLInputElement && event.target.id === "catalog-keep-position") {
+    saveChoice("catalog-keep-position", event.target.checked ? "on" : "off", "on");
+  }
+});
+var topShown = false;
+function updateTopButton() {
+  const show = scrollY > innerHeight * 0.9;
+  if (show === topShown && document.querySelector("[data-scroll-top]")?.hasAttribute("hidden") !== show) return;
+  topShown = show;
+  for (const [element, navbar] of navbars) {
+    const button = element.querySelector("[data-scroll-top]");
+    if (!button || button.hidden === !show) continue;
+    button.hidden = !show;
+    navbar.sync();
+  }
+}
+addEventListener("scroll", () => requestAnimationFrame(updateTopButton), { passive: true });
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("[data-scroll-top]")) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}, { capture: true });
+document.addEventListener("change", (event) => {
+  const toggle = event.target;
+  if (!(toggle instanceof HTMLInputElement) || toggle.name !== "within") return;
+  const input = document.querySelector("#catalog-search-input");
+  if (input) input.placeholder = toggle.checked ? input.dataset.tabPlaceholder ?? input.placeholder : "Search everything\u2026";
+});
+document.addEventListener("input", (event) => {
+  if (event.target instanceof HTMLInputElement && event.target.id === "catalog-accent-custom") {
+    setAccent(event.target.value);
+    navbars.forEach(themeNavbar);
+  }
+});
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLInputElement && (target.name === "catalog-accent" || target.id === "catalog-accent-custom")) {
+    saveChoice("discord-libraries-accent", target.value, "");
+    applyAccent();
+    syncThemeControl();
+    return;
+  }
+  if (!(target instanceof HTMLInputElement) || target.type !== "radio") return;
+  if (target.name === "catalog-corners") {
+    saveChoice("catalog-corners", target.value, "theme");
+    void smoothly(applyCorners);
+    return;
+  }
+  if (target.name === "catalog-mode") saveChoice("discord-libraries-mode", target.value, "device");
+  else if (target.name === "catalog-palette") saveChoice("discord-libraries-palette", target.value, "default");
+  else return;
+  void smoothly(applyTheme);
+});
+addEventListener("pageshow", () => syncThemeControl());
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || event.button !== 0) return;
+  const back = event.target.closest("[data-navbar-back]");
+  if (back) {
+    if (history.state?.catalogVisit) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      history.back();
+    }
+    return;
+  }
+  const action = event.target.closest("[data-navbar-action]")?.dataset.navbarAction;
+  if (!action) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (action === "search") {
+    const input = document.querySelector("#catalog-search-input");
+    input?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    input?.focus({ preventScroll: true });
+  } else if (action === "filters") {
+    const opener = document.querySelector("#open-catalog-filters");
+    if (opener && !opener.hidden) opener.click();
+    else document.querySelector("#catalog-filters")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+}, { capture: true });
 function mountNavbars(root) {
+  for (const [element, navbar] of navbars) {
+    if (!element.isConnected) {
+      navbar.destroy();
+      navbars.delete(element);
+    }
+  }
   for (const element of root.querySelectorAll("[data-catalog-navbar]")) {
     if (navbars.has(element)) continue;
+    if (element.hasAttribute("data-settings-nav")) {
+      const tabs = mountLiquidGlassNavbar(element, { layout: "row", magnify: true, animations: true });
+      navbars.set(element, tabs);
+      themeNavbar(tabs);
+      continue;
+    }
+    if (element.hasAttribute("data-filter-strip")) {
+      const strip = mountLiquidGlassNavbar(element, {
+        layout: "row",
+        overflow: { maxVisible: matchMedia("(min-width: 900px)").matches ? 9 : 4 },
+        magnify: true,
+        animations: true,
+        scrollCompact: { threshold: 24 }
+      });
+      navbars.set(element, strip);
+      themeNavbar(strip);
+      continue;
+    }
+    const rows = element.hasAttribute("data-navbar-rows");
     const navbar = mountLiquidGlassNavbar(element, {
-      layout: "wrap",
-      maxRows: 2,
-      overflow: true,
+      layout: rows ? "rows" : "row",
+      ...rows ? { maxRows: 2 } : {},
+      overflow: { maxVisible: matchMedia("(min-width: 900px)").matches ? 16 : element.hasAttribute("data-library-nav") ? rows ? 7 : 5 : rows ? 8 : 3 },
       magnify: true,
       animations: true,
       scrollCompact: { threshold: 24 }
     });
     navbars.set(element, navbar);
+    if (rows) {
+      const remeasure = () => {
+        dispatchEvent(new Event("resize"));
+      };
+      for (const delay of [120, 700]) setTimeout(remeasure, delay);
+      void document.fonts.ready.then(remeasure);
+    }
     themeNavbar(navbar);
   }
 }
@@ -3632,6 +4105,11 @@ function initializePage() {
   };
   renderIcons();
   mountNavbars(document);
+  applyBars();
+  syncThemeControl();
+  renderRelativeTimes();
+  springSwitches();
+  springSegmented();
   const panel = document.getElementById("catalog-filters");
   const opener = document.getElementById("open-catalog-filters");
   const close = document.getElementById("close-catalog-filters");
@@ -3760,32 +4238,24 @@ function initializePage() {
   }
   const fontSelect = document.querySelector("#catalog-font");
   const artworkToggle = document.querySelector("#catalog-artwork");
-  const fontChoices = /* @__PURE__ */ new Set(["discord", "system", "serif"]);
-  let savedFont = null;
   let savedArtwork = null;
   try {
-    savedFont = localStorage.getItem("catalog-font");
     savedArtwork = localStorage.getItem("catalog-artwork");
   } catch {
   }
-  const setAppearance = (font2, artwork) => {
-    document.documentElement.dataset.catalogFont = font2;
-    document.documentElement.dataset.catalogArtwork = artwork ? "on" : "off";
-  };
-  const font = savedFont && fontChoices.has(savedFont) ? savedFont : "discord";
-  setAppearance(font, savedArtwork !== "off");
+  document.documentElement.dataset.catalogArtwork = savedArtwork === "off" ? "off" : "on";
+  applyFont();
   if (fontSelect && artworkToggle) {
-    fontSelect.value = font;
+    fontSelect.value = currentFont();
     artworkToggle.checked = savedArtwork !== "off";
     const apply = () => {
-      setAppearance(fontSelect.value, artworkToggle.checked);
-      try {
-        localStorage.setItem("catalog-font", fontSelect.value);
-        localStorage.setItem("catalog-artwork", artworkToggle.checked ? "on" : "off");
-      } catch {
-      }
+      saveChoice("catalog-font", fontSelect.value, "theme");
+      saveChoice("catalog-artwork", artworkToggle.checked ? "on" : "off", "on");
+      document.documentElement.dataset.catalogArtwork = artworkToggle.checked ? "on" : "off";
+      applyFont();
     };
     fontSelect.addEventListener("change", apply);
+    springSwitches();
     artworkToggle.addEventListener("change", apply);
   }
   for (const avatar of document.querySelectorAll(".repo-avatar")) {
@@ -3808,32 +4278,63 @@ function initializePage() {
     }, { signal: listeners.signal });
   }
 }
+function updateStrip(next) {
+  if (!floatingNav) return;
+  const current = floatingNav.querySelector("[data-filter-strip]");
+  const replacement = next.querySelector(".catalog-floating-navigation [data-filter-strip]");
+  const instance = current ? navbars.get(current) : void 0;
+  const hrefsOf = (nav, extra = []) => [...new Set([...nav.querySelectorAll("a"), ...extra].map((link) => link.getAttribute("data-catalog-destination") ?? ""))].sort();
+  if (current && replacement && instance && hrefsOf(current, instance.overflowItems).join() === hrefsOf(replacement).join()) {
+    const selected = replacement.querySelector("a[aria-current]")?.getAttribute("data-catalog-destination");
+    const links = [.../* @__PURE__ */ new Set([...current.querySelectorAll("a"), ...instance.overflowItems.filter((item) => item instanceof HTMLAnchorElement)])];
+    for (const link of links) {
+      const next2 = replacement.querySelector(`a[data-catalog-destination="${CSS.escape(link.dataset.catalogDestination ?? "")}"]`);
+      if (next2) link.href = next2.href;
+      link.toggleAttribute("aria-current", link.dataset.catalogDestination === selected);
+      if (link.dataset.catalogDestination === selected) link.setAttribute("aria-current", "page");
+    }
+    instance.sync();
+    return;
+  }
+  if (current) {
+    instance?.destroy();
+    navbars.delete(current);
+    current.remove();
+  }
+  if (replacement) {
+    floatingNav.prepend(replacement);
+    renderIcons(replacement);
+    mountNavbars(floatingNav);
+  }
+}
 function updateNavbars(next) {
   if (!floatingNav) return;
-  for (const selector of [".detail-tabs", ".site-navbar"]) {
-    const current = floatingNav.querySelector(selector);
-    const replacement = next.querySelector(selector);
-    const links = (root) => root ? Array.from(root.querySelectorAll("a[href]")) : [];
-    const currentLinks = links(current);
-    const nextLinks = links(replacement);
-    if (current && replacement && currentLinks.length === nextLinks.length && currentLinks.every((link, index) => link.getAttribute("href") === nextLinks[index].getAttribute("href"))) {
-      currentLinks.forEach((link, index) => {
-        if (nextLinks[index].hasAttribute("aria-current")) link.setAttribute("aria-current", "page");
-        else link.removeAttribute("aria-current");
-      });
-      navbars.get(current)?.sync();
-      continue;
+  updateStrip(next);
+  const current = floatingNav.querySelector("[data-catalog-navbar]:not([data-filter-strip])");
+  const replacement = next.querySelector(".catalog-floating-navigation [data-catalog-navbar]:not([data-filter-strip])");
+  const instance = current ? navbars.get(current) : void 0;
+  const currentLinks = current ? [
+    ...current.querySelectorAll("a[data-catalog-destination]"),
+    ...instance?.overflowItems.filter((item) => item instanceof HTMLAnchorElement) ?? []
+  ] : [];
+  const nextLinks = replacement?.querySelectorAll("a[data-catalog-destination]") ?? [];
+  const byDestination = new Map(currentLinks.map((link) => [link.dataset.catalogDestination, link]));
+  if (current && replacement && byDestination.size === nextLinks.length && Array.from(nextLinks).every((link) => byDestination.get(link.dataset.catalogDestination)?.getAttribute("href") === link.getAttribute("href"))) {
+    for (const link of nextLinks) {
+      const previous = byDestination.get(link.dataset.catalogDestination);
+      if (!previous) continue;
+      if (link.hasAttribute("aria-current")) previous.setAttribute("aria-current", "page");
+      else previous.removeAttribute("aria-current");
     }
-    if (current) {
-      navbars.get(current)?.destroy();
-      navbars.delete(current);
-      if (replacement) current.replaceWith(replacement);
-      else current.remove();
-    } else if (replacement) {
-      if (selector === ".detail-tabs") floatingNav.prepend(replacement);
-      else floatingNav.append(replacement);
-    }
+    instance?.sync();
+    return;
   }
+  if (current) {
+    instance?.destroy();
+    navbars.delete(current);
+    if (replacement) current.replaceWith(replacement);
+    else current.remove();
+  } else if (replacement) floatingNav.append(replacement);
   renderIcons(floatingNav);
   mountNavbars(floatingNav);
 }
@@ -3852,22 +4353,29 @@ function replacePage(next) {
   const nextDetail = nextMain.querySelector("[data-detail-content]");
   const sameDetail = Boolean(currentDetail && nextDetail && currentDetail.dataset.detailContent === nextDetail.dataset.detailContent);
   if (sameDetail && currentDetail && nextDetail) {
-    nextDetail.classList.add("catalog-swapped");
+    if (!viewTransitions()) nextDetail.classList.add("catalog-swapped");
     currentDetail.replaceWith(nextDetail);
     currentMain.querySelector("[data-scan-status]")?.remove();
     const status = nextMain.querySelector("[data-scan-status]");
     if (status) nextDetail.before(status);
     renderIcons(nextDetail);
+    renderRelativeTimes(nextDetail);
+    mountNavbars(nextDetail);
+    if (nextDetail.dataset.detailContent === "settings") initializePage();
   } else {
     disposePage?.();
     disposePage = void 0;
-    nextMain.classList.add("catalog-swapped");
+    if (!viewTransitions()) nextMain.classList.add("catalog-swapped");
     currentMain.replaceWith(nextMain);
     initializePage();
   }
   document.title = next.title;
   document.body.toggleAttribute("data-catalog-busy", next.body.hasAttribute("data-catalog-busy"));
   updateNavbars(next);
+  applyBars();
+  syncThemeControl();
+  topShown = !topShown;
+  updateTopButton();
   return sameDetail;
 }
 function scheduleScanCheck() {
@@ -3918,24 +4426,34 @@ async function visit(url, mode, body) {
     if (!next.querySelector("main") || !next.querySelector(".catalog-floating-navigation")) {
       throw new Error("Catalog response was incomplete.");
     }
+    const listPage = (href) => {
+      const params = new URL(href).searchParams;
+      return !params.has("library") && !params.has("settings") && !params.has("admin") && !params.has("review");
+    };
+    const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
     if (mode === "push") {
       scrollHistory.set(location.href, scrollY);
       const target = new URL(response.url);
       target.hash = url.hash;
-      if (target.href !== location.href) history.pushState(null, "", target);
+      if (target.href !== location.href) history.pushState({ catalogVisit: true }, "", target);
     }
-    const sameDetail = replacePage(next);
-    if (mode === "pop") scrollTo(0, scrollHistory.get(location.href) ?? 0);
-    else if (!revealAnchor(location.hash) && !body) {
-      if (!sameDetail) {
-        scrollTo(0, 0);
-        const heading = document.querySelector("main h1");
-        heading?.setAttribute("tabindex", "-1");
-        heading?.focus({ preventScroll: true });
-      } else if (scrollY > 0) {
-        document.querySelector("[data-detail-content]")?.scrollIntoView({ block: "start" });
+    const swap = () => {
+      const sameDetail = replacePage(next);
+      if (mode === "pop") scrollTo(0, scrollHistory.get(location.href) ?? 0);
+      else if (!revealAnchor(location.hash) && !body) {
+        if (keepPosition !== null) {
+          scrollTo(0, keepPosition);
+        } else if (!sameDetail) {
+          scrollTo(0, 0);
+          const heading = document.querySelector("main h1");
+          heading?.setAttribute("tabindex", "-1");
+          heading?.focus({ preventScroll: true });
+        } else if (scrollY > 0) {
+          document.querySelector("[data-detail-content]")?.scrollIntoView({ block: "start" });
+        }
       }
-    }
+    };
+    await smoothly(swap);
   } catch {
     if (!controller.signal.aborted) {
       if (!body) location.assign(url);
