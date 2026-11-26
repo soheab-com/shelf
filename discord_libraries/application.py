@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+import os
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from litestar import Litestar, get
@@ -8,6 +11,7 @@ from litestar.exceptions import NotFoundException
 from litestar.response import File
 from litestar.template.config import TemplateConfig
 
+from .catalog import scheduler
 from .routes import PAGE, DiscordLibrariesController
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -34,9 +38,21 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
         return f"{url}?v={file.stat().st_mtime_ns}" if file.is_file() else url
 
     engine.engine.globals["static_url"] = static_url
+    engine.engine.filters["as_datetime"] = datetime.fromisoformat
+    engine.engine.filters["add_minutes"] = lambda value, minutes: value + timedelta(minutes=minutes)
+
+
+tasks: set[asyncio.Task[None]] = set()
+
+
+def start_scheduler() -> None:
+    task = asyncio.get_running_loop().create_task(scheduler(os.environ.get("GITHUB_TOKEN", "")))
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
 
 
 application = Litestar(
+    on_startup=[start_scheduler],
     route_handlers=[DiscordLibrariesController, serve_asset],
     openapi_config=None,
     template_config=TemplateConfig(

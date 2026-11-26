@@ -37,10 +37,12 @@ def publish() -> None:
                 tables = ("repositories", "edits", "exclusions", "scan_state")
                 if SNAPSHOT.exists():
                     with closing(sqlite3.connect(SNAPSHOT.as_uri() + "?mode=ro", uri=True)) as prior:
+                        # Run history and status text change on every run; only library data counts.
+                        volatile = "WHERE key NOT IN ('history', 'message', 'updated', 'schedule_anchor')"
                         unchanged = all(
-                            destination.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
-                            == prior.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
+                            destination.execute(query).fetchall() == prior.execute(query).fetchall()
                             for table in tables
+                            for query in [f"SELECT * FROM {table} {volatile if table == 'scan_state' else ''} ORDER BY 1"]
                         )
                 else:
                     unchanged = False
