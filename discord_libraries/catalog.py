@@ -187,6 +187,7 @@ class Library(msgspec.Struct):
     open_pull_count: int | None = None
     latest_commit: Commit | None = None
     top_forks: list[Fork] | None = None
+    recent_commits: list[Commit] | None = None
 
 
 class Change(msgspec.Struct):
@@ -680,7 +681,7 @@ class GitHub:
             rateLimit { cost }
             repository(owner: $owner, name: $name) {
               __DETAILS__
-              defaultBranchRef { name target { ... on Commit { history(first: 1) { nodes {
+              defaultBranchRef { name target { ... on Commit { history(first: $count) { nodes {
                 oid messageHeadline committedDate url
                 author { name avatarUrl user { login } }
               } } } } }
@@ -775,7 +776,7 @@ class GitHub:
 
     def graphql_activity(
         self, repo: dict[str, Any],
-    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None, Commit | None, int | None, int | None]:
+    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None, list[Commit] | None, int | None, int | None]:
 
         def total(connection: str) -> int | None:
             count = (repo.get(connection) or {}).get("totalCount")
@@ -800,18 +801,22 @@ class GitHub:
         if pulls is not None:
             by_number = {item.number: item for item in [*pulls, *merged]}
             pulls = sorted(by_number.values(), key=lambda item: item.updated, reverse=True)
-        nodes = ((((repo.get("defaultBranchRef") or {}).get("target") or {}).get("history") or {}).get("nodes") or [None])
-        node = nodes[0]
-        commit = None
-        if node:
-            author = node.get("author") or {}
-            commit = Commit(
-                sha=node["oid"], message=node.get("messageHeadline") or "",
-                author=author.get("name") or "", login=(author.get("user") or {}).get("login") or "",
-                date=node.get("committedDate") or "", url=safe_url(node.get("url") or ""),
-                avatar=safe_url(author.get("avatarUrl") or ""),
-            )
-        return items("issues"), pulls, commit, total("openIssues"), total("openPulls")
+        target = (repo.get("defaultBranchRef") or {}).get("target") or {}
+        nodes = (target.get("history") or {}).get("nodes")
+        commits: list[Commit] | None = None
+        if nodes is not None:
+            commits = []
+            for node in nodes:
+                if node is None:
+                    continue
+                author = node.get("author") or {}
+                commits.append(Commit(
+                    sha=node["oid"], message=node.get("messageHeadline") or "",
+                    author=author.get("name") or "", login=(author.get("user") or {}).get("login") or "",
+                    date=node.get("committedDate") or "", url=safe_url(node.get("url") or ""),
+                    avatar=safe_url(author.get("avatarUrl") or ""),
+                ))
+        return items("issues"), pulls, commits, total("openIssues"), total("openPulls")
 
     async def top_forks(self, path: str) -> list[Fork] | None:
         try:
@@ -829,22 +834,24 @@ class GitHub:
             for item in page if not item.get("private")
         ]
 
-    async def latest_commit(self, path: str, branch: str) -> Commit | None:
+    async def recent_commits(self, path: str, branch: str) -> list[Commit] | None:
         try:
-            page = await self.get(path + "/commits", optional=True, sha=branch, per_page="1")
+            page = await self.get(path + "/commits", optional=True, sha=branch, per_page=str(ACTIVITY_LIMIT))
         except (aiohttp.ClientError, TimeoutError):
             return None
-        if not page:
+        if page is None:
             return None
-        item = page[0]
-        details = item.get("commit") or {}
-        user = item.get("author") or {}
-        return Commit(
-            sha=item["sha"], message=(details.get("message") or "").split("\n", 1)[0],
-            author=(details.get("author") or {}).get("name") or "", login=user.get("login") or "",
-            date=(details.get("committer") or {}).get("date") or "", url=safe_url(item.get("html_url") or ""),
-            avatar=safe_url(user.get("avatar_url") or ""),
-        )
+        commits = []
+        for item in page:
+            details = item.get("commit") or {}
+            user = item.get("author") or {}
+            commits.append(Commit(
+                sha=item["sha"], message=(details.get("message") or "").split("\n", 1)[0],
+                author=(details.get("author") or {}).get("name") or "", login=user.get("login") or "",
+                date=(details.get("committer") or {}).get("date") or "", url=safe_url(item.get("html_url") or ""),
+                avatar=safe_url(user.get("avatar_url") or ""),
+            ))
+        return commits
 
     async def recent_activity(self, path: str, *, pulls: bool) -> list[ActivityItem] | None:
         endpoint = path + ("/pulls" if pulls else "/issues")
@@ -993,9 +1000,9 @@ class GitHub:
             license_id = next((package.license for package in packages if package.license), "")
         if not graphql:
             graphql = await self.graphql_repository(name, issues_enabled=issues_enabled)
-        issues, pulls, commit, open_issue_count, open_pull_count = self.graphql_activity(graphql)
-        if commit is None:
-            commit = await self.latest_commit(path, repo["default_branch"])
+        issues, pulls, commits, open_issue_count, open_pull_count = self.graphql_activity(graphql)
+        if commits is None:
+            commits = await self.recent_commits(path, repo["default_branch"])
         forks = await self.top_forks(path) if repo.get("forks_count") else []
         if open_pull_count is None:
             open_pull_count = await self.open_pull_total(path)
@@ -1031,7 +1038,8 @@ class GitHub:
             packages=packages,
             avatar=safe_url((repo.get("owner") or {}).get("avatar_url") or ""),
             banner=repository_banner(readme, name, repo["default_branch"]),
-            recent_issues=issues, recent_pulls=pulls, latest_commit=commit, top_forks=forks,
+            recent_issues=issues, recent_pulls=pulls, recent_commits=commits,
+            latest_commit=commits[0] if commits else None, top_forks=forks,
             open_issue_count=open_issue_count, open_pull_count=open_pull_count,
         )
 
@@ -1083,7 +1091,8 @@ class GitHub:
                 refreshed.open_pull_count = library.open_pull_count
             if refreshed.top_forks is None:
                 refreshed.top_forks = library.top_forks
-            if refreshed.latest_commit is None:
+            if refreshed.recent_commits is None and refreshed.default_branch == library.default_branch:
+                refreshed.recent_commits = library.recent_commits
                 refreshed.latest_commit = library.latest_commit
             if refreshed.recent_pulls is None:
                 refreshed.recent_pulls = library.recent_pulls

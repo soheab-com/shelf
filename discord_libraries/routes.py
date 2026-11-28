@@ -34,6 +34,7 @@ DETAIL_TABS = {
     "packages": ("Packages", "package"),
     "addons": ("Add-ons", "blocks"), "forks": ("Forks", "git-fork"),
     "issues": ("Issues", "circle-dot"), "pulls": ("Pull requests", "git-pull-request"),
+    "commits": ("Commits", "git-commit"),
     "edit": ("Suggest an edit", "message-square-plus"), "manage": ("Edit", "pencil"),
 }
 TAB_ORDER = ["overview", "issues", "packages", "addons", "forks", "edit"]

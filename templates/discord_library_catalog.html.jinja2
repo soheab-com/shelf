@@ -32,8 +32,8 @@
     <div class="settings-tabs library-tabs">
         <nav class="site-navbar" data-catalog-navbar data-settings-nav aria-label="Library pages">
             <div data-navbar-section data-navbar-key="library-pages" aria-label="Library pages">
-            {% for key, title, icon in [('overview', 'Overview', 'book-open'), ('issues', 'Issues & PRs', 'git-pull-request'), ('packages', 'Packages', 'package'), ('addons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'git-fork')] %}
-            {% set active = detail_tab == key or (key == 'issues' and detail_tab == 'pulls') %}
+            {% for key, title, icon in [('overview', 'Overview', 'book-open'), ('issues', 'Activities', 'git-pull-request'), ('packages', 'Packages', 'package'), ('addons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'git-fork')] %}
+            {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits')) %}
             <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}" data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}"{% if active %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
             {% endfor %}
             </div>
@@ -296,14 +296,45 @@
         {% endif %}
     </section>
     {% endif %}
-    {% if detail_tab in ('issues', 'pulls') %}
+    {% if detail_tab in ('issues', 'pulls', 'commits') %}
     <section class="surface detail activity-section">
-        <nav class="activity-kinds" aria-label="Issues and pull requests">
-            {% for key in ['issues', 'pulls'] %}
-            {% set open_total = selected.open_issue_count if key == 'issues' else selected.open_pull_count %}<a href="{{ url(library=selected.id, tab=key) }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ 'circle-dot' if key == 'issues' else 'git-pull-request' }}"></span>{{ detail_tabs[key][0] }}{% if open_total is not none %} <span class="activity-total" title="{{ '{:,}'.format(open_total) }} open on GitHub" aria-label="{{ '{:,}'.format(open_total) }} open">{{ '{:,}'.format(open_total) }}</span>{% endif %}</a>
+        <nav class="activity-kinds" aria-label="Repository activities">
+            {% for key in ['issues', 'pulls', 'commits'] %}
+            {% set open_total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
+            <a href="{{ url(library=selected.id, tab=key) }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ detail_tabs[key][1] }}"></span>{{ detail_tabs[key][0] }}{% if open_total is not none %} <span class="activity-total" title="{{ '{:,}'.format(open_total) }} open on GitHub" aria-label="{{ '{:,}'.format(open_total) }} open">{{ '{:,}'.format(open_total) }}</span>{% endif %}</a>
             {% endfor %}
         </nav>
-        {% if activity_available %}
+        {% if detail_tab == 'commits' %}
+        {% set history_url = 'https://github.com/' ~ selected.repository ~ '/commits' %}
+        {% if selected.default_branch %}
+        {% set history_url = history_url ~ '/' ~ (selected.default_branch | urlencode | replace('/', '%2F')) %}
+        {% endif %}
+        {% set commits = selected.recent_commits if selected.recent_commits is not none else ([selected.latest_commit] if selected.latest_commit else []) %}
+        {% if commits %}
+        <p class="activity-scope">Recent commits{% if selected.default_branch %} on {{ selected.default_branch }}{% endif %}. <a href="{{ history_url }}">See all on GitHub</a></p>
+        <ul class="activity-list">
+            {% for commit in commits %}
+            <li>
+                <a class="activity-row" href="{{ commit.url or history_url }}">
+                    <span class="activity-icon" data-icon="git-commit"></span>
+                    <span class="activity-copy">
+                        <strong class="activity-text">{{ commit.message or 'No message' }}</strong>
+                        <span class="activity-meta">
+                            <code>{{ commit.sha[:7] }}</code>
+                            <span>{{ commit.login or commit.author or 'Unknown author' }}</span>
+                            {% if commit.date %}<time datetime="{{ commit.date }}" data-relative-time>{{ commit.date[:10] }}</time>{% endif %}
+                        </span>
+                    </span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% elif selected.recent_commits is none %}
+        <p>Commit history is unavailable in the catalog. <a href="{{ history_url }}">See commits on GitHub</a>.</p>
+        {% else %}
+        <p>No commits on the default branch. <a href="{{ history_url }}">View on GitHub</a>.</p>
+        {% endif %}
+        {% elif activity_available %}
         <nav class="activity-filters" aria-label="Activity status">
             {% for status, title in activity_states.items() %}
             <a class="button" href="{{ url(library=selected.id, tab=detail_tab, activity_state='' if status == 'open' else status) }}"{% if status == activity_state %} aria-current="true"{% endif %}>{{ title }}</a>
@@ -987,8 +1018,8 @@
         <a href="{{ url() }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="library-bar" aria-label="Library">
-        {% for key, title, short, icon in [('overview', 'Overview', 'Overview', 'book-open'), ('issues', 'Issues & PRs', 'Issues', 'git-pull-request'), ('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
-        {% set active = detail_tab == key or (key == 'issues' and detail_tab == 'pulls') %}
+        {% for key, title, short, icon in [('overview', 'Overview', 'Overview', 'book-open'), ('issues', 'Activities', 'Activities', 'git-pull-request'), ('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
+        {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits')) %}
         <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}" data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}" data-navbar-overflow="never" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ short }}</span></a>
         {% endfor %}
         </div>
