@@ -124,6 +124,8 @@ label :is(input, select, textarea) { font-size: 1rem; font-weight: 400; }
 .group-heading a { font-size: .9rem; }
 .pagination { justify-content: center; }
 .pagination .button { min-width: 2.65rem; }
+.detail-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.detail-page-number { color: var(--muted); font-size: .875rem; }
 .empty { padding: 1.25rem; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .85rem; margin: 1rem 0 0; }
 dl div { border: 1px solid var(--border); padding: .65rem .8rem; border-radius: .7rem; min-width: 0; overflow-wrap: anywhere; }

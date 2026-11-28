@@ -255,6 +255,7 @@ class DiscordLibrariesController(Controller):
         parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "", group_view: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
+        addon_page: FromQuery[int] = 1, catalog_fork_page: FromQuery[int] = 1, top_fork_page: FromQuery[int] = 1,
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False, settings: FromQuery[str] = "", admin: FromQuery[str] = "",
         suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview", section: FromQuery[str] = "",
         activity_state: FromQuery[str] = "", upstream: FromQuery[str] = "", tabsearch: FromQuery[str] = "", within: FromQuery[str] = "",
@@ -414,6 +415,27 @@ class DiscordLibrariesController(Controller):
             else:
                 wrappers.append(row)
         tab = "addons" if tab == "ecosystem" else tab if tab in DETAIL_TABS and (tab != "manage" or owner) else "overview"
+        def detail_page(items: list[dict[str, Any]], requested: int) -> tuple[list[dict[str, Any]], int, int]:
+            limit = PAGE_SIZES[0]
+            pages = max(1, (len(items) + limit - 1) // limit)
+            current = min(max(requested, 1), pages)
+            offset = (current - 1) * limit
+            return items[offset:offset + limit], current, pages
+
+        related_page, addon_page, addon_pages = detail_page(related, addon_page)
+        catalog_forks, catalog_fork_page, catalog_fork_pages = detail_page(related_forks, catalog_fork_page)
+        ranked_forks = sorted(
+            selected["top_forks"] or [], key=lambda row: (row["stars"], row["pushed"]), reverse=True,
+        ) if selected and tab == "forks" else []
+        top_forks, top_fork_page, top_fork_pages = detail_page(ranked_forks, top_fork_page)
+
+        def detail_page_url(field: str, number: int) -> str:
+            pages = {"addon_page": addon_page} if tab == "addons" else {
+                "catalog_fork_page": catalog_fork_page, "top_fork_page": top_fork_page,
+            }
+            pages[field] = number
+            return url(library=library, tab=tab, **{key: page for key, page in pages.items() if page > 1})
+
         # Open first and by default; "all" is the last filter. Counts are of the recent items the catalog keeps.
         activity_states = {"open": "Open", "closed": "Closed"}
         if tab == "pulls":
@@ -493,7 +515,12 @@ class DiscordLibrariesController(Controller):
                 "news": news_feed(catalog, rows, excluded_ids) if settings == "news" else [],
                 "recent_releases": sum(1 for row in rows if row["released"] and row["released"] >= (datetime.now(UTC) - timedelta(days=7)).isoformat()[:10]) if not settings and not library and not admin else 0,
                 "news_section": section if section in ("releases", "activity", "catalog") else "releases",
-                "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], -max(r["stars"] for r in item[1]), item[0].casefold()))), "related": related, "related_forks": related_forks,
+                "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], -max(r["stars"] for r in item[1]), item[0].casefold()))),
+                "related": related_page, "related_count": len(related),
+                "related_forks": catalog_forks, "related_fork_count": len(related_forks), "top_forks": top_forks,
+                "addon_page": addon_page, "addon_pages": addon_pages,
+                "catalog_fork_page": catalog_fork_page, "catalog_fork_pages": catalog_fork_pages,
+                "top_fork_page": top_fork_page, "top_fork_pages": top_fork_pages, "detail_page_url": detail_page_url,
                 "by_repository": by_repository, "list_fields": LIST_FIELDS,
             },
         )

@@ -10,6 +10,15 @@
     <script type="module" src="{{ catalog_script }}"></script>
 </head>
 <body{% if busy %} data-catalog-busy{% endif %}>
+{% macro detail_pagination(field, current, pages, anchor, label) %}
+    {% if pages > 1 %}
+    <nav class="pagination detail-pagination" aria-label="{{ label }}">
+        {% if current > 1 %}<a class="button" href="{{ detail_page_url(field, current - 1) }}#{{ anchor }}" rel="prev">Previous</a>{% endif %}
+        <span class="detail-page-number">Page {{ current }} of {{ pages }}</span>
+        {% if current < pages %}<a class="button" href="{{ detail_page_url(field, current + 1) }}#{{ anchor }}" rel="next">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+{% endmacro %}
 {% macro parent_link(repository, full=false, plain=false) %}
     {% set parent = by_repository.get(repository | lower) %}
     {% if parent %}<a{% if not plain %} class="button"{% endif %} href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
@@ -240,8 +249,8 @@
     </section>
     {% endif %}
     {% if related %}
-    <section class="surface detail addons">
-        {% if selected.parents %}<h2>Add-ons and extensions ({{ related | length }})</h2>{% endif %}
+    <section class="surface detail addons" id="library-addons">
+        {% if selected.parents %}<h2>Add-ons and extensions ({{ related_count }})</h2>{% endif %}
         <ul class="fork-list">
             {% for addon in related %}
             <li><a class="fork-row" href="{{ url(library=addon.id) }}">
@@ -251,6 +260,7 @@
             </a></li>
             {% endfor %}
         </ul>
+        {{ detail_pagination('addon_page', addon_page, addon_pages, 'library-addons', 'Add-ons pages') }}
     </section>
     {% elif not selected.parents %}
     <p class="surface empty">No add-ons are catalogued for this library yet.</p>
@@ -258,8 +268,8 @@
     {% endif %}
     {% if detail_tab == 'forks' %}
     {% if related_forks %}
-    <section class="surface detail">
-        <h2 class="info-title"><span data-icon="boxes"></span>In the catalog <span class="count">{{ related_forks | length }}</span></h2>
+    <section class="surface detail" id="library-catalog-forks">
+        <h2 class="info-title"><span data-icon="boxes"></span>In the catalog <span class="count">{{ related_fork_count }}</span></h2>
         <ul class="fork-list">
             {% for fork in related_forks %}
             <li><a class="fork-row" href="{{ url(library=fork.id) }}">
@@ -269,16 +279,17 @@
             </a></li>
             {% endfor %}
         </ul>
+        {{ detail_pagination('catalog_fork_page', catalog_fork_page, catalog_fork_pages, 'library-catalog-forks', 'Catalog fork pages') }}
     </section>
     {% endif %}
-    <section class="surface detail">
+    <section class="surface detail" id="library-top-forks">
         <div class="activity-heading">
             <h2 class="info-title">Most-starred forks</h2>
             <a class="text-button" href="https://github.com/{{ selected.repository }}/forks">All {% if selected.fork_count %}{{ "{:,}".format(selected.fork_count) }} {% endif %}on GitHub</a>
         </div>
-        {% if selected.top_forks %}
+        {% if top_forks %}
         <ul class="fork-list">
-            {% for fork in selected.top_forks | sort(attribute='pushed', reverse=true) | sort(attribute='stars', reverse=true) %}
+            {% for fork in top_forks %}
             {% set known = by_repository.get(fork.repository | lower) %}
             <li><a class="fork-row" href="{{ url(library=known.id) if known else 'https://github.com/' ~ fork.repository }}">
                 <span class="fork-avatar">{% if fork.avatar %}<img src="{{ fork.avatar }}&s=128" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
@@ -287,6 +298,7 @@
             </a></li>
             {% endfor %}
         </ul>
+        {{ detail_pagination('top_fork_page', top_fork_page, top_fork_pages, 'library-top-forks', 'Most-starred fork pages') }}
         {% elif selected.top_forks is none %}
         <p class="info-empty">Forks appear after the next refresh.</p>
         {% else %}
