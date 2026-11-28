@@ -15,11 +15,15 @@
     {% if parent %}<a{% if not plain %} class="button"{% endif %} href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
     {% else %}<a{% if not plain %} class="button"{% endif %} href="https://github.com/{{ repository }}">{{ repository }}</a>{% endif %}
 {% endmacro %}
+{# Cloudflare's email obfuscator can mistake namespaced release tags for addresses. #}
+{% macro release_text(text) -%}
+    <!--email_off-->{{ text }}<!--/email_off-->
+{%- endmacro %}
 {% macro version_button(row, short=false) %}
     {% set source = row.release_source or 'Release' %}
     {% set text = row.release if short else source ~ ' ' ~ row.release %}
-    {% if row.release_url %}<a class="button version-button" href="{{ row.release_url }}" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ text }}</a>
-    {% else %}<span class="version-label" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ text }}</span>{% endif %}
+    {% if row.release_url %}<a class="button version-button" href="{{ row.release_url }}" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ release_text(text) }}</a>
+    {% else %}<span class="version-label" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ release_text(text) }}</span>{% endif %}
 {% endmacro %}
 {% macro share_button(row) %}
     <a class="button library-share" href="{{ page }}?settings=embeds&amp;share_library={{ row.id }}" aria-label="Share {{ row.name }}">Share</a>
@@ -94,7 +98,7 @@
             <div><span data-icon="star"></span><strong>{{ "{:,}".format(selected.stars) }}</strong><span>stars</span></div>
             {% if selected.fork_count is not none %}<a href="https://github.com/{{ selected.repository }}/forks"><span data-icon="git-fork"></span><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span>forks</span></a>{% endif %}
             {% if selected.open_items is not none %}<a href="{{ url(library=selected.id, tab='issues') }}"><span data-icon="git-pull-request"></span><strong>{{ "{:,}".format(selected.open_items) }}</strong><span>open issues &amp; PRs</span></a>{% endif %}
-            {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ selected.release }}</strong><span>latest version</span></a>{% endif %}
+            {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ release_text(selected.release) }}</strong><span>latest version</span></a>{% endif %}
         </div>
     </section>
     {% elif detail_tab in ('edit', 'manage') %}
@@ -144,7 +148,7 @@
             {% if selected.default_branch %}{% call row('Default branch') %}<a href="https://github.com/{{ selected.repository }}/tree/{{ selected.default_branch | urlencode }}">{{ selected.default_branch }}</a>{% endcall %}{% endif %}
             {% if selected.created %}{% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}{% call row('Created') %}<time datetime="{{ selected.created }}">{{ selected.created[8:10] | int }} {{ months[(selected.created[5:7] | int) - 1] }} {{ selected.created[:4] }}</time>{% endcall %}{% endif %}
             {% if selected.pushed %}{% call row('Last push') %}<a href="https://github.com/{{ selected.repository }}/commits{% if selected.default_branch %}/{{ selected.default_branch | urlencode }}{% endif %}"><time datetime="{{ selected.pushed }}" data-relative-time>{{ selected.pushed[:10] }}</time></a>{% endcall %}{% endif %}
-            {% if selected.release or selected.released %}{% call row('Last release') %}{% if selected.release %}{% if selected.release_url %}<a href="{{ selected.release_url }}">{{ selected.release }}</a>{% else %}{{ selected.release }}{% endif %}{% endif %}{% if selected.release and selected.released %} · {% endif %}{% if selected.released %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endif %}{% endcall %}{% endif %}
+            {% if selected.release or selected.released %}{% call row('Last release') %}{% if selected.release %}{% if selected.release_url %}<a href="{{ selected.release_url }}">{{ release_text(selected.release) }}</a>{% else %}{{ release_text(selected.release) }}{% endif %}{% endif %}{% if selected.release and selected.released %} · {% endif %}{% if selected.released %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endif %}{% endcall %}{% endif %}
             {% call row('Status') %}{{ 'Archived' if selected.archived else 'Active' }}{% if selected.fork %} · Fork{% endif %}{% if selected.parents %} · Add-on{% endif %}{% if is_excluded %} · Excluded{% endif %}{% endcall %}
         </dl>
     </section>
@@ -407,7 +411,7 @@
                         <span class="news-card__name">{{ row.name }}</span>
                         <span class="news-card__meta">{{ row.repository }}{% if relation(row) | trim %} · {{ relation(row) | trim }}{% endif %}</span>
                     </span>
-                    <span class="news-version">{{ row.release }}</span>
+                    <span class="news-version">{{ release_text(row.release) }}</span>
                 </a></li>
                 {% endfor %}
             </ul>
@@ -429,13 +433,13 @@
                     <span class="news-card__body">
                         <span class="news-card__name">{{ change.name }}</span>
                         <span class="news-card__meta">{{ change.repository }}{% if relation(change.row) | trim %} · {{ relation(change.row) | trim }}{% endif %}</span>
-                        <span class="news-card__changes">{% for item in change['items'] %}<span>{{ item }}</span>{% endfor %}</span>
+                        <span class="news-card__changes">{% for item in change['items'] %}<span>{% if change.release and change.release in item %}{{ release_text(item) }}{% else %}{{ item }}{% endif %}</span>{% endfor %}</span>
                     </span>
                 </a></li>
                 {% endfor %}
             </ul>
             {% elif run.updated %}
-            <p class="settings-card news-plain">{{ run.updated }} libraries changed{% if run.new_releases %}, including {{ run.new_releases | unique | join(', ') }}{% endif %}. Details are recorded for newer checks.</p>
+            <p class="settings-card news-plain">{{ run.updated }} libraries changed{% if run.new_releases %}, including {{ release_text(run.new_releases | unique | join(', ')) }}{% endif %}. Details are recorded for newer checks.</p>
             {% endif %}
             {% if run.partial %}<p class="news-note">Checked {{ run.refreshed }} of {{ run.total }} libraries; GitHub limited the rest, so they're checked next time.</p>{% endif %}
         </section>
@@ -716,7 +720,7 @@
                         {% if run.finished %}<div class="info-row"><dt>Took</dt><dd>{{ ((run.finished | as_datetime) - (run.started | as_datetime)).total_seconds() | round | int }} s</dd></div>{% endif %}
                         {% if run.total %}<div class="info-row"><dt>New commits</dt><dd>{{ run.new_commits }}</dd></div>
                         <div class="info-row"><dt>Star change</dt><dd>{{ '{:+,}'.format(run.star_change) }}</dd></div>{% endif %}
-                        {% if run.new_releases %}<div class="info-row"><dt>New releases</dt><dd>{{ run.new_releases | join(', ') }}</dd></div>{% endif %}
+                        {% if run.new_releases %}<div class="info-row"><dt>New releases</dt><dd>{{ release_text(run.new_releases | join(', ')) }}</dd></div>{% endif %}
                         {% if run.added %}<div class="info-row"><dt>New libraries</dt><dd>{{ run.added | join(', ') }}</dd></div>{% endif %}
                         {% if run.gone %}<div class="info-row"><dt>Gone from GitHub</dt><dd>{{ run.gone | join(', ') }}</dd></div>{% endif %}
                         {% if run.message %}<div class="info-row"><dt>Result</dt><dd>{{ run.message }}</dd></div>{% endif %}
