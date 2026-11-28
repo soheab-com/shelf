@@ -8,11 +8,11 @@ import logging
 import os
 import sqlite3
 import re
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TextIO
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
 from urllib.parse import quote, urljoin, urlsplit
 
 import aiohttp
@@ -422,39 +422,110 @@ class GitHub:
         self.authorization = {"Authorization": f"Bearer {token}"} if token else {}
         self.requests = asyncio.Semaphore(6)
 
-    async def get(self, path: str, *, optional: bool = False, raw: bool = False, **params: str) -> Any:
+        if not CATALOG.is_file():
+            save(Catalog())
+        with closing(sqlite3.connect(CATALOG)) as db, db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS github_http_cache (
+                    key BLOB PRIMARY KEY, repository TEXT NOT NULL, etag TEXT,
+                    modified TEXT, body BLOB NOT NULL, link TEXT NOT NULL, accessed REAL NOT NULL
+                )
+            """)
+
+    def prune_cache(self, catalog: Catalog) -> None:
+        names = {lib.repository.lower() for lib in catalog.libraries.values()}
+        names.update(str(key) for key in catalog.libraries)
+        with closing(sqlite3.connect(CATALOG)) as db, db:
+            stale = db.execute("SELECT DISTINCT repository FROM github_http_cache WHERE repository != ''")
+            db.executemany("DELETE FROM github_http_cache WHERE repository = ?", (
+                (name,) for name, in stale.fetchall() if name not in names
+            ))
+            db.execute("""
+                DELETE FROM github_http_cache WHERE key IN (
+                    SELECT key FROM github_http_cache ORDER BY accessed DESC LIMIT -1 OFFSET 10000
+                )
+            """)
+
+    @asynccontextmanager
+    async def request(
+        self, method: str, path: str, *, headers: dict[str, str], **kwargs: Any,
+    ) -> AsyncIterator[aiohttp.ClientResponse]:
+        async with self.requests, self.session.request(method, path, headers=headers, **kwargs) as response:
+            yield response
+
+    async def rest(
+        self, path: str, *, optional: bool, raw: bool, params: dict[str, str],
+    ) -> tuple[bytes | None, str]:
         headers = {"Accept": "application/vnd.github.raw+json"} if raw else {}
-        async with self.requests:
-            # Public repositories can reject the configured token under their org policy.
-            for auth in (self.authorization, {}):
-                async with self.session.get(path, params=params, headers=headers | auth) as response:
-                    if auth and response.status in (401, 403) and path.startswith(("/repos/", "/repositories/")):
-                        if response.headers.get("X-RateLimit-Remaining") != "0" and not response.headers.get("Retry-After"):
-                            continue
-                    if optional and response.status in (404, 409):
-                        return None
-                    response.raise_for_status()
-                    if raw:
-                        try:
-                            content = await response.content.readexactly(96_000)
-                        except asyncio.IncompleteReadError as exc:
-                            content = exc.partial
-                        return content.decode("utf-8", errors="replace")
-                    return await response.json()
+        match = re.match(r"^/(?:repos/([^/]+/[^/]+)|repositories/(\d+))(?:/|$)", path)
+        repository = next((group.lower() for group in match.groups() if group), "") if match else ""
+        for auth in (self.authorization, {}) if self.authorization else ({},):
+            key = msgspec.json.encode((path, sorted(params.items()), raw, bool(auth)))
+            with closing(sqlite3.connect(CATALOG)) as db:
+                cached = db.execute(
+                    "SELECT etag, modified, body, link FROM github_http_cache WHERE key = ?", (key,),
+                ).fetchone()
+            conditional: dict[str, str] = {}
+            if cached:
+                etag, modified, _, _ = cached
+                if etag:
+                    conditional["If-None-Match"] = etag
+                if modified:
+                    conditional["If-Modified-Since"] = modified
+            async with self.request("GET", path, params=params, headers=headers | auth | conditional) as response:
+                if auth and repository and response.status in (401, 403):
+                    if response.headers.get("X-RateLimit-Remaining") != "0" and not response.headers.get("Retry-After"):
+                        continue
+                if response.status == 304 and cached:
+                    link = response.headers.get("Link", cached[3])
+                    with closing(sqlite3.connect(CATALOG)) as db, db:
+                        db.execute("""
+                            UPDATE github_http_cache SET etag = COALESCE(?, etag),
+                            modified = COALESCE(?, modified), link = ?, accessed = julianday('now') WHERE key = ?
+                        """, (response.headers.get("ETag"), response.headers.get("Last-Modified"), link, key))
+                    return cached[2], link
+                if optional and response.status in (404, 409):
+                    if cached:
+                        with closing(sqlite3.connect(CATALOG)) as db, db:
+                            db.execute("DELETE FROM github_http_cache WHERE key = ?", (key,))
+                    return None, ""
+                response.raise_for_status()
+                if raw:
+                    try:
+                        body = await response.content.readexactly(96_000)
+                    except asyncio.IncompleteReadError as exc:
+                        body = exc.partial
+                else:
+                    body = await response.read()
+                link = response.headers.get("Link", "")
+                etag = response.headers.get("ETag")
+                modified = response.headers.get("Last-Modified")
+                if etag or modified or cached:
+                    with closing(sqlite3.connect(CATALOG)) as db, db:
+                        if etag or modified:
+                            db.execute("""
+                                INSERT OR REPLACE INTO github_http_cache VALUES (?, ?, ?, ?, ?, ?, julianday('now'))
+                            """, (key, repository, etag, modified, body, link))
+                        else:
+                            db.execute("DELETE FROM github_http_cache WHERE key = ?", (key,))
+                return body, link
+        return None, ""
+
+    async def get(self, path: str, *, optional: bool = False, raw: bool = False, **params: str) -> Any:
+        body, _ = await self.rest(path, optional=optional, raw=raw, params=params)
+        if body is None:
+            return None
+        return body.decode("utf-8", errors="replace") if raw else msgspec.json.decode(body)
 
     async def open_pull_total(self, path: str) -> int | None:
-        """Open pull requests via REST, for repositories whose org policy blocks GraphQL for this token:
-        ask for one per page and read the page count from the Link header."""
+        """Query one open pull request per page and read the last page from Link."""
         try:
-            async with self.requests:
-                for auth in (self.authorization, {}):
-                    async with self.session.get(path + "/pulls", params={"state": "open", "per_page": "1"}, headers=auth) as response:
-                        if auth and response.status in (401, 403) and response.headers.get("X-RateLimit-Remaining") != "0":
-                            continue
-                        if response.status != 200:
-                            return None
-                        last = re.search(r'[?&]page=(\d+)>; rel="last"', response.headers.get("Link", ""))
-                        return int(last.group(1)) if last else len(await response.json())
+            body, link = await self.rest(
+                path + "/pulls", optional=True, raw=False, params={"state": "open", "per_page": "1"},
+            )
+            if body is not None:
+                last = re.search(r'[?&]page=(\d+)>; rel="last"', link)
+                return int(last.group(1)) if last else len(msgspec.json.decode(body))
         except (aiohttp.ClientError, TimeoutError, ValueError):
             return None
         return None
@@ -915,6 +986,7 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
                     messages.append(text)
                 catalog.message = " ".join(messages)
                 catalog.updated = now()
+                github.prune_cache(catalog)
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as exc:
             log.warning("GitHub catalog scan failed: %s", exc)
             catalog.message = "GitHub scan failed. Existing library data was kept. You can retry."
