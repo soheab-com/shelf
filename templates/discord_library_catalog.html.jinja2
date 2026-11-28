@@ -841,7 +841,7 @@
         </nav>
         {% macro chip(key, label, remove=none) %}<span class="glass glass--chip"><span class="chip__key">{{ key }}</span> {{ label }}{% if remove %}<a class="chip__remove" href="{{ remove }}" aria-label="Remove {{ key }}: {{ label }}"><span data-icon="x"></span></a>{% endif %}</span>{% endmacro %}
         <div class="catalog-controls__chips" aria-label="Sort and active filters">
-            <button type="button" class="glass glass--chip" data-open-filters><span data-icon="list-filter"></span><span class="chip__key">Sort</span> {{ sorts[sort] }}</button>
+            <button type="button" class="glass glass--chip" data-open-filters><span data-icon="list-filter"></span><span class="chip__key">Sort</span> {{ sort_label }}</button>
             {% if filters.kind == 'addon' %}{{ chip('Type', 'Add-ons', url(kind='', p=0)) }}{% elif filters.kind == 'wrapper' %}{{ chip('Type', 'Libraries', url(kind='', p=0)) }}{% endif %}
             {% if filters.fork == 'fork' %}{{ chip('Type', 'Forks', url(fork='', upstream='', p=0)) }}{% elif filters.fork == 'original' %}{{ chip('Repository', 'Originals only', url(fork='', p=0)) }}{% endif %}
             {% if view != 'catalog' %}{{ chip('Grouped by', views[view] | lower, url(view='', group='', p=0)) }}{% endif %}
@@ -872,6 +872,10 @@
             <div class="filter-grid">
                 {{ choices('language', 'Language', zip_languages, 'All languages') }}
                 {{ choices('sort', 'Sort by', sorts.items(), '') }}
+                <label>Direction<select name="direction">
+                    <option value="">Default</option>
+                    {% for value, title in sort_directions.items() %}<option value="{{ value }}"{% if direction == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+                </select></label>
                 <label>Group by<select name="view" aria-label="Group by">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
             </div>
             <details class="advanced-filters"{% if filters.fork or filters.status or filters.license or filters.feature or filters.resources or filters.activity or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>

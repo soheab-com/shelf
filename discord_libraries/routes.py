@@ -22,8 +22,17 @@ from .package_view import package_views
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
 PAGE_SIZES = (12, 24, 48)
 SORTS = {
-    "stars": "Most stars", "updated": "Latest push", "name": "Name A–Z",
-    "forks": "Most forks", "released": "Latest release", "created": "Newest repository",
+    "stars": "Stars", "updated": "Last push", "name": "Name",
+    "forks": "Forks", "released": "Release date", "created": "Creation date",
+}
+SORT_DIRECTIONS = {"asc": "Ascending", "desc": "Descending"}
+SORT_LABELS = {
+    "stars": ("Fewest stars", "Most stars"),
+    "updated": ("Oldest push", "Latest push"),
+    "name": ("Name A–Z", "Name Z–A"),
+    "forks": ("Fewest forks", "Most forks"),
+    "released": ("Oldest release", "Latest release"),
+    "created": ("Oldest repository", "Newest repository"),
 }
 VIEWS = {
     "catalog": "Catalog", "fork": "Upstream fork", "push": "Push month",
@@ -247,7 +256,7 @@ class DiscordLibrariesController(Controller):
     @get("/", cache=False)
     async def page(
         self, request: Request, q: FromQuery[str] = "", language: FromQuery[str] = "",
-        sort: FromQuery[str] = "stars", library: FromQuery[int] = 0,
+        sort: FromQuery[str] = "stars", direction: FromQuery[str] = "", library: FromQuery[int] = 0,
         excluded: FromQuery[bool] = False, kind: FromQuery[str] = "",
         fork: FromQuery[str] = "", status: FromQuery[str] = "", license: FromQuery[str] = "",
         feature: FromQuery[str] = "", resources: FromQuery[str] = "",
@@ -320,6 +329,8 @@ class DiscordLibrariesController(Controller):
         terms = q.casefold().split()
         cutoff = (datetime.now(UTC) - timedelta(days=activity)).date().isoformat() if activity in (30, 90, 365) else ""
         sort = sort if sort in SORTS else "stars"
+        direction = direction if direction in SORT_DIRECTIONS else ""
+        descending = direction == "desc" if direction else sort != "name"
         size = size if size in PAGE_SIZES else PAGE_SIZES[0]
 
         def group_name(row: dict[str, Any]) -> str:
@@ -367,17 +378,21 @@ class DiscordLibrariesController(Controller):
             )
 
         visible = [row for row in rows if matches(row)]
-        visible.sort(key=lambda row: row["name"].casefold())
-        if sort != "name":
-            if sort in ("stars", "forks"):
-                key = "stars" if sort == "stars" else "fork_count"
-                # Ties go to the most recently active.
-                visible.sort(key=lambda row: (row[key] if row[key] is not None else -1, row["pushed"]), reverse=True)
-            else:
-                key = "pushed" if sort == "updated" else sort
-                visible.sort(key=lambda row: row[key], reverse=True)
+        visible.sort(key=lambda row: row["name"].casefold(), reverse=sort == "name" and descending)
+        if sort in ("stars", "forks"):
+            key = "stars" if sort == "stars" else "fork_count"
+            # Ties go to the most recently active in either direction.
+            visible.sort(key=lambda row: row["pushed"], reverse=True)
+            visible.sort(key=lambda row: row[key] if row[key] is not None else -1, reverse=descending)
+            if sort == "forks":
+                visible.sort(key=lambda row: row["fork_count"] is None)
+        elif sort != "name":
+            key = "pushed" if sort == "updated" else sort
+            visible.sort(key=lambda row: row[key], reverse=descending)
+            visible.sort(key=lambda row: not row[key])
         if view == "push":
-            visible.sort(key=lambda row: (bool(row["pushed"]), row["pushed"][:7]), reverse=True)
+            visible.sort(key=lambda row: row["pushed"][:7], reverse=sort != "updated" or descending)
+            visible.sort(key=lambda row: not row["pushed"])
         elif view != "catalog":
             # Language groups go largest first; other groupings stay alphabetical.
             group_sizes = Counter(group_name(row) for row in visible) if view == "language" else Counter()
@@ -392,7 +407,8 @@ class DiscordLibrariesController(Controller):
         start = (p - 1) * size
 
         def url(**updates: str | int) -> str:
-            query = {**filters, "sort": sort if sort != "stars" else "", "size": size if size != PAGE_SIZES[0] else 0}
+            query = {**filters, "sort": sort if sort != "stars" else "", "direction": direction,
+                     "size": size if size != PAGE_SIZES[0] else 0}
             query.update(excluded="true" if excluded else "", p=p if p > 1 else 0,
                          view=view if view != "catalog" else "", group=group)
             query.update(updates)
@@ -487,7 +503,8 @@ class DiscordLibrariesController(Controller):
                 "result_end": min(start + size, len(visible)), "page_number": p,
                 "page_count": page_count,
                 "page_sizes": PAGE_SIZES, "size": size, "languages": languages, "licenses": licenses,
-                "features": features, "filters": filters, "sort": sort, "sorts": SORTS, "selected": selected,
+                "features": features, "filters": filters, "sort": sort, "sorts": SORTS, "direction": direction,
+                "sort_directions": SORT_DIRECTIONS, "sort_label": SORT_LABELS[sort][descending], "selected": selected,
                 "view": view, "views": VIEWS, "group": group, "group_label": group_label, "grouped": grouped,
                 "zip_languages": [(value, value) for value in languages],
                 "zip_licenses": [(value, value) for value in licenses],
