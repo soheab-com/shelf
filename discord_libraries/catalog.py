@@ -134,6 +134,8 @@ class Commit(msgspec.Struct):
     date: str
     url: str
     avatar: str = ""
+    additions: int | None = None
+    deletions: int | None = None
 
 
 class Fork(msgspec.Struct):
@@ -682,7 +684,7 @@ class GitHub:
             repository(owner: $owner, name: $name) {
               __DETAILS__
               defaultBranchRef { name target { ... on Commit { history(first: $count) { nodes {
-                oid messageHeadline committedDate url
+                oid messageHeadline committedDate url additions deletions
                 author { name avatarUrl user { login } }
               } } } } }
               issues(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) @include(if: $issues) {
@@ -815,6 +817,7 @@ class GitHub:
                     author=author.get("name") or "", login=(author.get("user") or {}).get("login") or "",
                     date=node.get("committedDate") or "", url=safe_url(node.get("url") or ""),
                     avatar=safe_url(author.get("avatarUrl") or ""),
+                    additions=node.get("additions"), deletions=node.get("deletions"),
                 ))
         return items("issues"), pulls, commits, total("openIssues"), total("openPulls")
 

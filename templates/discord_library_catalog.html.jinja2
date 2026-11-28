@@ -119,8 +119,7 @@
     {% set commit = selected.latest_commit %}
     {% if commit %}
     <section class="overview-commit">
-        {% if commit %}
-        <a class="commit-card" href="{{ commit.url or 'https://github.com/' ~ selected.repository ~ '/commits' }}">
+        <a class="commit-card" href="{{ url(library=selected.id, tab='commits') }}">
             {% if commit.avatar %}<img class="commit-avatar" src="{{ commit.avatar }}&s=96" alt="" width="44" height="44" referrerpolicy="no-referrer" loading="lazy">{% else %}<span class="commit-avatar" data-icon="git-commit"></span>{% endif %}
             <span class="commit-body">
                 <span class="commit-kicker">Latest commit{% if selected.default_branch %} on {{ selected.default_branch }}{% endif %}</span>
@@ -129,7 +128,6 @@
             </span>
             <code class="commit-sha">{{ commit.sha[:7] }}</code>
         </a>
-        {% endif %}
     </section>
     {% endif %}
 
@@ -301,7 +299,7 @@
         <nav class="activity-kinds" aria-label="Repository activities">
             {% for key in ['issues', 'pulls', 'commits'] %}
             {% set open_total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
-            <a href="{{ url(library=selected.id, tab=key) }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ detail_tabs[key][1] }}"></span>{{ detail_tabs[key][0] }}{% if open_total is not none %} <span class="activity-total" title="{{ '{:,}'.format(open_total) }} open on GitHub" aria-label="{{ '{:,}'.format(open_total) }} open">{{ '{:,}'.format(open_total) }}</span>{% endif %}</a>
+            <a href="{{ url(library=selected.id, tab=key) }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ detail_tabs[key][1] }}" aria-hidden="true"></span>{% if key == 'pulls' %}<span class="activity-label">Pull requests</span><abbr class="activity-label-short" title="Pull requests" aria-label="Pull requests">PRs</abbr>{% else %}{{ detail_tabs[key][0] }}{% endif %}{% if open_total is not none %} <span class="activity-total" title="{{ '{:,}'.format(open_total) }} open on GitHub" aria-label="{{ '{:,}'.format(open_total) }} open">{{ '{:,}'.format(open_total) }}</span>{% endif %}</a>
             {% endfor %}
         </nav>
         {% if detail_tab == 'commits' %}
@@ -314,18 +312,22 @@
         <p class="activity-scope">Recent commits{% if selected.default_branch %} on {{ selected.default_branch }}{% endif %}. <a href="{{ history_url }}">See all on GitHub</a></p>
         <ul class="activity-list">
             {% for commit in commits %}
-            <li>
-                <a class="activity-row" href="{{ commit.url or history_url }}">
-                    <span class="activity-icon" data-icon="git-commit"></span>
-                    <span class="activity-copy">
-                        <strong class="activity-text">{{ commit.message or 'No message' }}</strong>
-                        <span class="activity-meta">
-                            <code>{{ commit.sha[:7] }}</code>
-                            <span>{{ commit.login or commit.author or 'Unknown author' }}</span>
-                            {% if commit.date %}<time datetime="{{ commit.date }}" data-relative-time>{{ commit.date[:10] }}</time>{% endif %}
+            <li class="activity-row commit-activity-row">
+                {% if commit.avatar %}<img class="activity-avatar" src="{{ commit.avatar }}" alt="" width="24" height="24" referrerpolicy="no-referrer" loading="lazy">{% else %}<span class="activity-icon" data-icon="git-commit"></span>{% endif %}
+                <span class="activity-copy">
+                    <strong class="activity-text"><a href="{{ commit.url or history_url }}">{{ commit.message or 'No message' }}</a></strong>
+                    <span class="activity-meta">
+                        <code>{{ commit.sha[:7] }}</code>
+                        {% if commit.login %}<a href="https://github.com/{{ commit.login | urlencode }}">{{ commit.login }}</a>{% else %}<span>{{ commit.author or 'Unknown author' }}</span>{% endif %}
+                        {% if commit.date %}<time datetime="{{ commit.date }}" data-relative-time>{{ commit.date[:10] }}</time>{% endif %}
+                        {% if commit.additions is not none or commit.deletions is not none %}
+                        <span class="commit-line-counts">
+                            {% if commit.additions is not none %}{% set count = '{:,}'.format(commit.additions) %}<span class="good" aria-label="{{ count }} additions">+{{ count }}</span>{% endif %}
+                            {% if commit.deletions is not none %}{% set count = '{:,}'.format(commit.deletions) %}<span class="warn" aria-label="{{ count }} deletions">−{{ count }}</span>{% endif %}
                         </span>
+                        {% endif %}
                     </span>
-                </a>
+                </span>
             </li>
             {% endfor %}
         </ul>

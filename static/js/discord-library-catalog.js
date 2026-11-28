@@ -5891,10 +5891,27 @@ function switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail
   currentDetail.replaceWith(nextDetail);
   initializePage();
 }
+function rememberActivityTab(page) {
+  const tab = page.querySelector("[data-detail-content]")?.dataset.detailContent?.split("-").pop();
+  const tabs = ["issues", "pulls", "commits"];
+  try {
+    const key = "catalog-activity-tab";
+    if (tab && tabs.includes(tab)) localStorage.setItem(key, tab);
+    const remembered = localStorage.getItem(key);
+    if (!remembered || !tabs.includes(remembered)) return;
+    for (const link of page.querySelectorAll('[data-catalog-destination="issues-and-pulls"]')) {
+      const url = new URL(link.getAttribute("href") ?? "", location.href);
+      url.searchParams.set("tab", remembered);
+      link.setAttribute("href", url.pathname + url.search + url.hash);
+    }
+  } catch {
+  }
+}
 function replacePage(next) {
   const currentMain = document.querySelector("main");
   const nextMain = next.querySelector("main");
   if (!currentMain || !nextMain) return false;
+  rememberActivityTab(next);
   const currentDetail = currentMain.querySelector("[data-detail-content]");
   const nextDetail = nextMain.querySelector("[data-detail-content]");
   const sameDetail = Boolean(currentDetail && nextDetail && currentDetail.dataset.detailContent === nextDetail.dataset.detailContent);
@@ -6068,5 +6085,6 @@ document.addEventListener("submit", (event) => {
   void visit(url, "push", scan ? fields : void 0);
 });
 window.addEventListener("popstate", () => void visit(new URL(location.href), "pop"));
+rememberActivityTab(document);
 initializePage();
 scheduleScanCheck();

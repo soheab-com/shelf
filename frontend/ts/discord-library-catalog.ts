@@ -730,10 +730,30 @@ function switchLibraryTab(currentLibrary: HTMLElement, nextLibrary: HTMLElement,
   initializePage();
 }
 
+function rememberActivityTab(page: Document): void {
+  const tab = page.querySelector<HTMLElement>('[data-detail-content]')?.dataset.detailContent?.split('-').pop();
+  const tabs = ['issues', 'pulls', 'commits'];
+  try {
+    const key = 'catalog-activity-tab';
+    if (tab && tabs.includes(tab)) localStorage.setItem(key, tab);
+    const remembered = localStorage.getItem(key);
+    if (!remembered || !tabs.includes(remembered)) return;
+
+    for (const link of page.querySelectorAll<HTMLAnchorElement>('[data-catalog-destination="issues-and-pulls"]')) {
+      const url = new URL(link.getAttribute('href') ?? '', location.href);
+      url.searchParams.set('tab', remembered);
+      link.setAttribute('href', url.pathname + url.search + url.hash);
+    }
+  } catch {
+    // Keep the Issues link when browser storage is unavailable.
+  }
+}
+
 function replacePage(next: Document): boolean {
   const currentMain = document.querySelector('main');
   const nextMain = next.querySelector('main');
   if (!currentMain || !nextMain) return false;
+  rememberActivityTab(next);
 
   const currentDetail = currentMain.querySelector<HTMLElement>('[data-detail-content]');
   const nextDetail = nextMain.querySelector<HTMLElement>('[data-detail-content]');
@@ -917,5 +937,6 @@ document.addEventListener('submit', event => {
 });
 
 window.addEventListener('popstate', () => void visit(new URL(location.href), 'pop'));
+rememberActivityTab(document);
 initializePage();
 scheduleScanCheck();
