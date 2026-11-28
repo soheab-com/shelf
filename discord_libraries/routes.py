@@ -70,7 +70,8 @@ def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> d
         previous = next((older.started for older in catalog.history[position + 1:] if older.finished), "")
         if not run.finished or run.action not in ("refresh-all", "discover", "auto", "refresh"):
             continue
-        bulk = len(run.added) > 20
+        # Only the catalog's first import (more than half of today's catalog in one run) isn't news.
+        bulk = len(run.added) > max(20, len(rows) // 2)
         # Older runs could record a long-published version as new; keep only releases published near the run.
         def fresh(change: Any) -> tuple[list[str], str]:
             row = by_id.get(change.id)
@@ -96,7 +97,13 @@ def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> d
             "gone": run.gone, "changes": changes, "detailed": bool(run.changes),
             "updated": run.updated, "new_commits": run.new_commits, "new_releases": run.new_releases,
             "star_change": run.star_change, "refreshed": run.refreshed, "total": run.total,
+            "partial": run.action != "discover" and run.total > 0 and run.refreshed < run.total,
         })
+    # Runs where nothing happened only add noise.
+    runs = [
+        run for run in runs
+        if run["added"] or run["bulk_added"] or run["gone"] or run["changes"] or run["updated"] or run["partial"]
+    ]
     releases = sorted(
         (row for row in rows if row["released"] and row["release"] and row["id"] not in excluded),
         key=lambda row: row["released"], reverse=True,
