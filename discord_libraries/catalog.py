@@ -181,8 +181,20 @@ class Library(msgspec.Struct):
     banner: str = ""
     recent_issues: list[ActivityItem] | None = None
     recent_pulls: list[ActivityItem] | None = None
+    # GitHub's totals of open issues and open pull requests (None until fetched).
+    open_issue_count: int | None = None
+    open_pull_count: int | None = None
     latest_commit: Commit | None = None
     top_forks: list[Fork] | None = None
+
+
+class Change(msgspec.Struct):
+    """One library's changes in a refresh, in plain words (for the public "What's new")."""
+    id: int
+    repository: str
+    name: str
+    items: list[str] = msgspec.field(default_factory=list)
+    release: str = ""
 
 
 class ScanRun(msgspec.Struct):
@@ -202,6 +214,7 @@ class ScanRun(msgspec.Struct):
     star_change: int = 0
     message: str = ""
     library: int = 0
+    changes: list[Change] = msgspec.field(default_factory=list)
 
 
 REFRESH_INTERVALS = (6, 12, 24, 48, 72)
@@ -429,6 +442,23 @@ class GitHub:
                         return content.decode("utf-8", errors="replace")
                     return await response.json()
 
+    async def open_pull_total(self, path: str) -> int | None:
+        """Open pull requests via REST, for repositories whose org policy blocks GraphQL for this token:
+        ask for one per page and read the page count from the Link header."""
+        try:
+            async with self.requests:
+                for auth in (self.authorization, {}):
+                    async with self.session.get(path + "/pulls", params={"state": "open", "per_page": "1"}, headers=auth) as response:
+                        if auth and response.status in (401, 403) and response.headers.get("X-RateLimit-Remaining") != "0":
+                            continue
+                        if response.status != 200:
+                            return None
+                        last = re.search(r'[?&]page=(\d+)>; rel="last"', response.headers.get("Link", ""))
+                        return int(last.group(1)) if last else len(await response.json())
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return None
+        return None
+
     async def read_badge(self, url: str) -> str:
         try:
             async with self.requests, self.session.get(
@@ -468,9 +498,9 @@ class GitHub:
 
     async def graphql_activity(
         self, repository: str, issues_enabled: bool,
-    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None, Commit | None]:
+    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None, Commit | None, int | None, int | None]:
         if not self.authorization:
-            return None, None, None
+            return None, None, None, None, None
         owner, name = repository.split("/", 1)
         query = """
           query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!) {
@@ -485,6 +515,8 @@ class GitHub:
               pullRequests(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) {
                 nodes { number title state isDraft updatedAt author { login } labels(first: 6) { nodes { name } } }
               }
+              openIssues: issues(states: [OPEN]) @include(if: $issues) { totalCount }
+              openPulls: pullRequests(states: [OPEN]) { totalCount }
               recentMerged: pullRequests(first: $count, states: [MERGED], orderBy: {field: UPDATED_AT, direction: DESC}) {
                 nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
               }
@@ -501,8 +533,12 @@ class GitHub:
                 response.raise_for_status()
                 data = await response.json()
         except (aiohttp.ClientError, TimeoutError, ValueError):
-            return None, None, None
+            return None, None, None, None, None
         repo = (data.get("data") or {}).get("repository") or {}
+
+        def total(connection: str) -> int | None:
+            count = (repo.get(connection) or {}).get("totalCount")
+            return count if isinstance(count, int) else None
 
         def items(connection: str) -> list[ActivityItem] | None:
             result = (repo.get(connection) or {}).get("nodes")
@@ -534,7 +570,7 @@ class GitHub:
                 date=node.get("committedDate") or "", url=safe_url(node.get("url") or ""),
                 avatar=safe_url(author.get("avatarUrl") or ""),
             )
-        return items("issues"), pulls, commit
+        return items("issues"), pulls, commit, total("openIssues"), total("openPulls")
 
     async def top_forks(self, path: str) -> list[Fork] | None:
         try:
@@ -695,12 +731,18 @@ class GitHub:
         if license_id in ("", "NOASSERTION"):
             license_id = next((package.license for package in packages if package.license), "")
         issues_enabled = bool(repo.get("has_issues"))
-        issues, pulls, commit = await self.graphql_activity(name, issues_enabled)
+        issues, pulls, commit, open_issue_count, open_pull_count = await self.graphql_activity(name, issues_enabled)
         if commit is None:
             commit = await self.latest_commit(path, repo["default_branch"])
         forks = await self.top_forks(path) if repo.get("forks_count") else []
+        if open_pull_count is None:
+            open_pull_count = await self.open_pull_total(path)
         if not issues_enabled:
             issues = []
+            open_issue_count = 0
+        elif open_issue_count is None and open_pull_count is not None and repo.get("open_issues_count") is not None:
+            # GitHub's open_issues_count includes pull requests.
+            open_issue_count = max(0, repo["open_issues_count"] - open_pull_count)
         elif issues is None:
             issues = await self.recent_activity(path, pulls=False)
         if pulls is None:
@@ -728,6 +770,7 @@ class GitHub:
             avatar=safe_url((repo.get("owner") or {}).get("avatar_url") or ""),
             banner=repository_banner(readme, name, repo["default_branch"]),
             recent_issues=issues, recent_pulls=pulls, latest_commit=commit, top_forks=forks,
+            open_issue_count=open_issue_count, open_pull_count=open_pull_count,
         )
 
     async def discover(self, catalog: Catalog) -> tuple[bool, int]:
@@ -767,6 +810,10 @@ class GitHub:
         if refreshed is not None:
             if refreshed.recent_issues is None:
                 refreshed.recent_issues = library.recent_issues
+            if refreshed.open_issue_count is None:
+                refreshed.open_issue_count = library.open_issue_count
+            if refreshed.open_pull_count is None:
+                refreshed.open_pull_count = library.open_pull_count
             if refreshed.top_forks is None:
                 refreshed.top_forks = library.top_forks
             if refreshed.latest_commit is None:
@@ -788,11 +835,40 @@ def compare(before: Library, after: Library, run: ScanRun) -> None:
     commit_after = after.latest_commit.sha if after.latest_commit else ""
     if commit_after and commit_after != commit_before:
         run.new_commits += 1
-    if after.release and after.release != before.release:
+    # A release is news only when it was published after the previous check. A version that merely
+    # wasn't found last time (lookup failed, release source changed) is not a new release.
+    released_since = bool(after.released and after.released > (before.checked or before.released or ""))
+    new_release = bool(after.release and after.release != before.release and released_since)
+    if new_release:
         run.new_releases.append(f"{after.name} {after.release}")
     fields = ("stars", "release", "pushed", "description", "archived", "open_items", "fork_count", "license")
     if (commit_after != commit_before) or any(getattr(before, f) != getattr(after, f) for f in fields):
         run.updated += 1
+    items: list[str] = []
+    if new_release:
+        items.append(f"{before.release} → {after.release}" if before.release else f"First release {after.release}")
+    if commit_after and commit_after != commit_before:
+        message = after.latest_commit.message if after.latest_commit else ""
+        items.append(f"New commit: {message[:80]}" if message else "New commit")
+    if after.archived != before.archived:
+        items.append("Archived" if after.archived else "No longer archived")
+    if after.description != before.description:
+        items.append("Description changed")
+    if after.license != before.license and after.license:
+        items.append(f"License {before.license or 'none'} → {after.license}")
+    if before.open_items is not None and after.open_items is not None and after.open_items != before.open_items:
+        items.append(f"Open issues and PRs {before.open_items:,} → {after.open_items:,}")
+    if before.fork_count is not None and after.fork_count is not None and after.fork_count != before.fork_count:
+        diff = after.fork_count - before.fork_count
+        items.append(f"{diff:+,} fork{'s' if abs(diff) != 1 else ''}")
+    if after.pushed != before.pushed and not (commit_after and commit_after != commit_before):
+        items.append("Pushed to a branch")
+    stars = after.stars - before.stars
+    if stars:
+        items.append(f"{stars:+,} star{'s' if abs(stars) != 1 else ''}")
+    if items:
+        release = after.release if new_release else ""
+        run.changes.append(Change(id=after.id, repository=after.repository, name=after.name, items=items, release=release))
 
 
 async def run_scan(token: str, action: str, library_id: int, handle: TextIO, trigger: str = "manual") -> None:
