@@ -519,7 +519,7 @@ a.commit-card:active { transform: scale(.99); }
 .commit-avatar svg { width: 1.2rem; }
 .commit-body { display: grid; gap: .1rem; flex: 1; min-width: 0; }
 .commit-kicker, .commit-meta { font-size: .8rem; color: var(--muted); }
-.commit-message { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.commit-message { white-space: normal; overflow-wrap: anywhere; }
 .commit-sha, .commit-kicker code {
     font: .8rem/1.4 ui-monospace, "SF Mono", Menlo, monospace; padding: .1rem .4rem; border-radius: .4rem;
     background: color-mix(in srgb, var(--surface) 85%, var(--text));
@@ -1687,18 +1687,6 @@ main :is(
     content: "·"; display: inline-block; margin-inline-start: .5rem; color: var(--muted); text-decoration: none;
 }
 
-/* Repository activity tabs */
-.activity-kinds { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: -.15rem 0 .9rem; border-bottom: 1px solid var(--border); }
-.activity-kinds a {
-    display: inline-flex; align-items: center; gap: .45rem; padding: .35rem 0 .7rem; margin-bottom: -1px;
-    color: var(--muted); font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent;
-}
-.activity-kinds a:hover { color: var(--text); }
-.activity-kinds a[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
-.activity-kinds a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: .25rem; }
-.activity-kinds [data-icon] { display: inline-grid; width: 1.05rem; color: var(--accent); }
-.activity-kinds svg { width: 100%; height: auto; }
-
 /* Latest commit as an Overview card */
 .overview > .overview-commit { margin: 0; }
 :root main .overview-commit .commit-card {
@@ -1789,7 +1777,6 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 :root main .library-page > [data-detail-content] > .package-stack:first-child { margin-top: 0; }
 :root main :is(.surface, .info-group, .settings-card, .overview-intro, .about-toc) > :first-child { margin-top: 0; }
 :root main :is(.surface, .info-group, .settings-card, .overview-intro, .about-toc) > :last-child { margin-bottom: 0; }
-:root main .activity-kinds { margin-top: 0; }
 :root main .library-page:has(> .library-heading) > [data-detail-content] > .overview:first-child { margin-top: var(--stack-gap); }
 
 /* Overview header: plain like every other page header (no card), same title size */
@@ -1996,22 +1983,8 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 
 .activity-count { margin-inline-start: .3rem; font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
 .activity-filters [aria-current] .activity-count { color: inherit; }
-.activity-total { font-size: .8rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-.activity-kinds a { white-space: nowrap; }
-.activity-total { margin-inline-start: .15rem; padding: .05rem .45rem; border-radius: 99rem; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font-size: .78rem; }
-.activity-kinds a[aria-current] .activity-total { background: var(--accent-soft); }
 .activity-scope { margin: 0 0 .6rem; font-size: .85rem; color: var(--muted); }
 .activity-scope a { color: var(--link); }
-.activity-label-short { display: none; text-decoration: none; }
-@media (max-width: 520px) {
-    .activity-kinds { column-gap: clamp(.35rem, 2vw, .75rem); }
-    .activity-kinds a { gap: .3rem; min-height: 2.75rem; padding: .35rem 0; font-size: .875rem; }
-    .activity-kinds [data-icon] { width: .9rem; }
-    .activity-kinds .activity-total { margin-inline-start: 0; padding-inline: .3rem; font-size: .72rem; }
-    .activity-kinds .activity-label { display: none; }
-    .activity-kinds .activity-label-short { display: inline; }
-}
 
 /* ======================================================================================================
    Liquid Glass pass (catalog home + the shared control layer)

@@ -96,7 +96,7 @@
         {% if selected.description %}<p class="library-heading__description">{{ selected.description }}</p>{% endif %}
         <div class="stat-strip" role="group" aria-label="Repository stats">
             <div><span data-icon="star"></span><strong>{{ "{:,}".format(selected.stars) }}</strong><span>stars</span></div>
-            {% if selected.fork_count is not none %}<a href="https://github.com/{{ selected.repository }}/forks"><span data-icon="git-fork"></span><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span>forks</span></a>{% endif %}
+            {% if selected.fork_count is not none %}<a href="{{ url(library=selected.id, tab='forks') }}"><span data-icon="git-fork"></span><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span>forks</span></a>{% endif %}
             {% if selected.open_items is not none %}<a href="{{ url(library=selected.id, tab='issues') }}"><span data-icon="git-pull-request"></span><strong>{{ "{:,}".format(selected.open_items) }}</strong><span>open issues &amp; PRs</span></a>{% endif %}
             {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ release_text(selected.release) }}</strong><span>latest version</span></a>{% endif %}
         </div>
@@ -122,7 +122,7 @@
         <a class="commit-card" href="{{ url(library=selected.id, tab='commits') }}">
             {% if commit.avatar %}<img class="commit-avatar" src="{{ commit.avatar }}&s=96" alt="" width="44" height="44" referrerpolicy="no-referrer" loading="lazy">{% else %}<span class="commit-avatar" data-icon="git-commit"></span>{% endif %}
             <span class="commit-body">
-                <span class="commit-kicker">Latest commit{% if selected.default_branch %} on {{ selected.default_branch }}{% endif %}</span>
+                <span class="commit-kicker">Latest commit</span>
                 <strong class="commit-message">{{ commit.message or 'No message' }}</strong>
                 <span class="commit-meta">{{ commit.login or commit.author or 'Unknown author' }}{% if commit.date %} · <time datetime="{{ commit.date }}" data-relative-time>{{ commit.date[:10] }}</time>{% endif %}</span>
             </span>
@@ -138,16 +138,16 @@
             {% if selected.fork_parent %}{% call row('Forked from') %}{{ parent_link(selected.fork_parent, true) }}{% endcall %}{% endif %}
             {% if selected.fork_source and selected.fork_source != selected.fork_parent %}{% call row('Original upstream') %}{{ parent_link(selected.fork_source, true) }}{% endcall %}{% endif %}
             {% endif %}
-            {% call row('Owner') %}<a class="info-owner" href="https://github.com/{{ selected.repository.split('/')[0] }}">{% if selected.avatar %}<img src="{{ selected.avatar }}{{ '&' if '?' in selected.avatar else '?' }}s=64" alt="" width="26" height="26" referrerpolicy="no-referrer" loading="lazy">{% endif %}{{ selected.repository.split('/')[0] }}</a>{% endcall %}
+            {% call row('GitHub owner') %}<a href="https://github.com/{{ selected.repository.split('/')[0] }}">{{ selected.repository.split('/')[0] }}</a>{% endcall %}
             {% if selected.parents %}{% call row('Works with') %}{% for parent in selected.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
             {% if selected.maintainers %}{% call row('Maintainers') %}{% for m in selected.maintainers %}<a href="https://github.com/{{ m }}">{{ m }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
             {% if selected.language %}{% call row('Language') %}<span class="info-language"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endcall %}{% endif %}
             {% if selected.license %}{% call row('License') %}{{ selected.license }}{% endcall %}{% endif %}
             {% if selected.default_branch %}{% call row('Default branch') %}<a href="https://github.com/{{ selected.repository }}/tree/{{ selected.default_branch | urlencode }}">{{ selected.default_branch }}</a>{% endcall %}{% endif %}
             {% if selected.created %}{% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}{% call row('Created') %}<time datetime="{{ selected.created }}">{{ selected.created[8:10] | int }} {{ months[(selected.created[5:7] | int) - 1] }} {{ selected.created[:4] }}</time>{% endcall %}{% endif %}
-            {% if selected.pushed %}{% call row('Last push') %}<a href="https://github.com/{{ selected.repository }}/commits{% if selected.default_branch %}/{{ selected.default_branch | urlencode }}{% endif %}"><time datetime="{{ selected.pushed }}" data-relative-time>{{ selected.pushed[:10] }}</time></a>{% endcall %}{% endif %}
-            {% if selected.release or selected.released %}{% call row('Last release') %}{% if selected.release %}{% if selected.release_url %}<a href="{{ selected.release_url }}">{{ release_text(selected.release) }}</a>{% else %}{{ release_text(selected.release) }}{% endif %}{% endif %}{% if selected.release and selected.released %} · {% endif %}{% if selected.released %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endif %}{% endcall %}{% endif %}
-            {% call row('Status') %}{{ 'Archived' if selected.archived else 'Active' }}{% if selected.fork %} · Fork{% endif %}{% if selected.parents %} · Add-on{% endif %}{% if is_excluded %} · Excluded{% endif %}{% endcall %}
+            {% if selected.pushed and (not commit or not commit.date or selected.pushed[:10] != commit.date[:10]) %}{% call row('Last push') %}<time datetime="{{ selected.pushed }}" data-relative-time>{{ selected.pushed[:10] }}</time>{% endcall %}{% endif %}
+            {% if selected.released %}{% call row('Released') %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endcall %}{% endif %}
+            {% if selected.archived or is_excluded or (selected.fork and not (selected.fork_parent or selected.fork_source)) %}{% call row('Status') %}{{ [ 'Archived' if selected.archived else '', 'Excluded' if is_excluded else '', 'Fork' if selected.fork and not (selected.fork_parent or selected.fork_source) else '' ] | reject('equalto', '') | join(' · ') }}{% endcall %}{% endif %}
         </dl>
     </section>
 
@@ -296,12 +296,6 @@
     {% endif %}
     {% if detail_tab in ('issues', 'pulls', 'commits') %}
     <section class="surface detail activity-section">
-        <nav class="activity-kinds" aria-label="Repository activities">
-            {% for key in ['issues', 'pulls', 'commits'] %}
-            {% set open_total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
-            <a href="{{ url(library=selected.id, tab=key) }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ detail_tabs[key][1] }}" aria-hidden="true"></span>{% if key == 'pulls' %}<span class="activity-label">Pull requests</span><abbr class="activity-label-short" title="Pull requests" aria-label="Pull requests">PRs</abbr>{% else %}{{ detail_tabs[key][0] }}{% endif %}{% if open_total is not none %} <span class="activity-total" title="{{ '{:,}'.format(open_total) }} open on GitHub" aria-label="{{ '{:,}'.format(open_total) }} open">{{ '{:,}'.format(open_total) }}</span>{% endif %}</a>
-            {% endfor %}
-        </nav>
         {% if detail_tab == 'commits' %}
         {% set history_url = 'https://github.com/' ~ selected.repository ~ '/commits' %}
         {% if selected.default_branch %}
@@ -965,11 +959,11 @@
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}?settings=suggest">Suggest one</a></p>
     {% endif %}
 </main>
-{% set on_activity = selected and detail_tab in ('issues', 'pulls') %}
+{% set on_activity = selected and detail_tab in ('issues', 'pulls', 'commits') %}
 {% set on_catalog = not selected and not settings and not admin %}
 {% set two_rows = owner and ((settings and settings not in ('suggest', 'news')) or admin) %}
 <div class="catalog-floating-navigation">
-    <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if two_rows %} data-navbar-rows{% endif %} aria-label="{{ 'Library navigation' if selected else 'Discord Libraries' }}">
+    <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if two_rows %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Discord Libraries' }}">
             {% if two_rows %}
             <div data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
                 <a data-navbar-overflow="never" href="{{ page }}?admin=review" data-catalog-destination="review"{% if admin == 'review' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="inbox"></span><span data-navbar-label>Review</span></a>
@@ -1015,7 +1009,18 @@
                 </a>
             </div>
         {% endif %}
-        {% if selected %}
+        {% if on_activity %}
+        <div data-navbar-section data-navbar-key="library-back" aria-label="Back">
+            <a href="{{ url(library=selected.id) }}" aria-label="Back to library overview" data-catalog-destination="overview" data-navbar-overflow="never"><span data-navbar-icon data-icon="arrow-left"></span><span data-navbar-label>Back</span></a>
+        </div>
+        <div data-navbar-section data-navbar-key="activity-tabs" aria-label="Activity tabs">
+            {% for key, label in [('issues', 'Issues'), ('pulls', 'PRs'), ('commits', 'Commits')] %}
+            {% set total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
+            {% set title = detail_tabs[key][0] %}
+            <a href="{{ url(library=selected.id, tab=key) }}" aria-label="{{ title }}{% if total is not none %}, {{ '{:,}'.format(total) }} open{% endif %}" data-catalog-destination="activity-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ detail_tabs[key][1] }}"></span><span data-navbar-label>{{ label }}{% if total is not none %} <span class="tab-count" aria-hidden="true">{{ '{:,}'.format(total) }}</span>{% endif %}</span></a>
+            {% endfor %}
+        </div>
+        {% elif selected %}
         <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
         <a href="{{ url() }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
