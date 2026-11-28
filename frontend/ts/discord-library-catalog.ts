@@ -222,12 +222,47 @@ function updateScrollJump(force = false): void {
     if (label) label.textContent = down ? 'Bottom' : 'Top';
   }
 }
+function listenForVerticalSwipe(
+  element: Document | HTMLElement,
+  swipe: (direction: -1 | 1) => void,
+  { signal, selector }: { signal?: AbortSignal; selector?: string } = {},
+): void {
+  const phoneLayout = matchMedia('(max-width: 899px)');
+  let start: { id: number; x: number; y: number } | undefined;
+  element.addEventListener('pointerdown', (event) => {
+    if (!(event instanceof PointerEvent)) return;
+    if (!phoneLayout.matches || event.pointerType !== 'touch' || !event.isPrimary) return;
+    if (selector && (!(event.target instanceof Element) || !event.target.closest(selector))) return;
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  }, { signal });
+  element.addEventListener('pointerup', (event) => {
+    if (!(event instanceof PointerEvent)) return;
+    if (!start || start.id !== event.pointerId) return;
+    const x = event.clientX - start.x;
+    const y = event.clientY - start.y;
+    start = undefined;
+    if (Math.abs(y) >= 44 && Math.abs(y) > Math.abs(x) * 1.5) swipe(y < 0 ? -1 : 1);
+  }, { signal });
+  element.addEventListener('pointercancel', (event) => {
+    if (!(event instanceof PointerEvent)) return;
+    if (start?.id === event.pointerId) start = undefined;
+  }, { signal });
+}
+
+function scrollToPageEdge(down: boolean): void {
+  scrollTo({ top: down ? document.documentElement.scrollHeight : 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+let lastJumpSwipe = -Infinity;
+listenForVerticalSwipe(document, (direction) => {
+  lastJumpSwipe = performance.now();
+  scrollToPageEdge(direction === 1);
+}, { selector: '[data-scroll-jump]' });
 document.addEventListener('click', event => {
   if (!(event.target instanceof Element) || !event.target.closest('[data-scroll-jump]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  const top = jumpsDown ? document.documentElement.scrollHeight : 0;
-  scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (event.detail === 0 || performance.now() - lastJumpSwipe > 400) scrollToPageEdge(Boolean(jumpsDown));
 }, { capture: true });
 
 function updateTopButton(force = false): void {
@@ -379,10 +414,40 @@ if (floatingNav) {
 }
 
 let disposePage: (() => void) | undefined;
+let unlockFiltersForNavigation: (() => void) | undefined;
 function initializePage(): void {
   disposePage?.();
   const listeners = new AbortController();
   disposePage = () => listeners.abort();
+  const surpriseNotice = document.querySelector<HTMLElement>('[data-surprise-notice]');
+  if (surpriseNotice) {
+    const url = new URL(location.href);
+    url.searchParams.delete('surprise');
+    history.replaceState(history.state, '', url);
+    const dismiss = surpriseNotice.querySelector<HTMLButtonElement>('[data-dismiss-surprise]');
+    let closing = false;
+    const closeNotice = (): void => {
+      if (closing) return;
+      closing = true;
+      if (reducedMotion()) {
+        surpriseNotice.remove();
+        return;
+      }
+      const animation = surpriseNotice.animate([
+        { transform: 'translate(-50%, 0)', opacity: 1 },
+        { transform: 'translate(-50%, 1.4rem)', opacity: 0 },
+      ], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+      void animation.finished.then(() => surpriseNotice.remove(), () => surpriseNotice.remove());
+    };
+    if (dismiss) {
+      dismiss.hidden = false;
+      dismiss.addEventListener('click', closeNotice, { signal: listeners.signal });
+    }
+    const timeout = window.setTimeout(() => {
+      if (!surpriseNotice.matches(':focus-within')) closeNotice();
+    }, 9000);
+    listeners.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
+  }
   renderIcons();
   mountNavbars(document);
   syncThemeControl();
@@ -395,34 +460,60 @@ function initializePage(): void {
   const header = document.querySelector<HTMLElement>('[data-catalog-controls]');
 
   if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
-    // One Filters button on every width: a dropdown that hangs just under the control header.
+    // The desktop panel follows the header. On phones, CSS anchors it above the bottom bar.
     const place = (): void => panel.style.setProperty('--filters-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
     const setExpanded = (): void => opener.setAttribute('aria-expanded', String(!panel.hidden));
+    const root = document.documentElement;
+    let pageScroll = 0;
     const openFilters = (): void => {
+      pageScroll = window.scrollY;
+      root.style.setProperty('--catalog-filters-scroll-top', `-${pageScroll}px`);
+      root.setAttribute('data-catalog-filters-open', '');
       place();
       panel.hidden = false;
       setExpanded();
-      // Focus the dropdown's heading, not its first field: focusing a select opens its picker on iOS.
+      // Focus the heading so iOS leaves the native select picker closed.
       const heading = panel.querySelector<HTMLElement>('#catalog-filter-title');
       if (heading) {
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
       }
     };
-    const closeFilters = (): void => {
+    const closeFilters = (restoreFocus = true): void => {
       if (panel.hidden) return;
       panel.hidden = true;
+      root.removeAttribute('data-catalog-filters-open');
+      root.style.removeProperty('--catalog-filters-scroll-top');
+      window.scrollTo({ top: pageScroll, behavior: 'instant' });
       setExpanded();
-      opener.focus({ preventScroll: true });
+      if (restoreFocus) opener.focus({ preventScroll: true });
     };
+    unlockFiltersForNavigation = () => closeFilters(false);
+    listeners.signal.addEventListener('abort', () => {
+      closeFilters(false);
+      unlockFiltersForNavigation = undefined;
+    }, { once: true });
     const toggle = (): void => (panel.hidden ? openFilters() : closeFilters());
     panel.hidden = true;
     setExpanded();
-    opener.addEventListener('click', toggle, { signal: listeners.signal });
+    let lastOpenerSwipe = -Infinity;
+    listenForVerticalSwipe(opener, (direction) => {
+      if (direction !== -1 || !panel.hidden) return;
+      lastOpenerSwipe = performance.now();
+      openFilters();
+    }, { signal: listeners.signal });
+    const swipeHandle = panel.querySelector<HTMLElement>('[data-filter-swipe-handle]');
+    if (swipeHandle) listenForVerticalSwipe(swipeHandle, (direction) => {
+      if (direction === 1) closeFilters();
+    }, { signal: listeners.signal });
+    opener.addEventListener('click', (event) => {
+      // Touch swipes can produce a trailing click. Keyboard clicks still toggle the panel.
+      if (event.detail === 0 || performance.now() - lastOpenerSwipe > 400) toggle();
+    }, { signal: listeners.signal });
     for (const trigger of document.querySelectorAll<HTMLElement>('[data-open-filters]')) {
       trigger.addEventListener('click', toggle, { signal: listeners.signal });
     }
-    close.addEventListener('click', closeFilters, { signal: listeners.signal });
+    close.addEventListener('click', () => closeFilters(), { signal: listeners.signal });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !panel.hidden) closeFilters();
     }, { signal: listeners.signal });
@@ -831,6 +922,7 @@ function revealAnchor(hash: string): boolean {
 }
 
 async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Promise<void> {
+  unlockFiltersForNavigation?.();
   pendingVisit?.abort();
   const controller = new AbortController();
   pendingVisit = controller;

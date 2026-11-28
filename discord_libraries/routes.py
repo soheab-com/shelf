@@ -4,6 +4,7 @@ import asyncio
 from collections import Counter
 import os
 from datetime import UTC, datetime, timedelta
+from random import choice
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -21,6 +22,7 @@ from .package_view import package_views
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
 PAGE_SIZES = (12, 24, 48)
+PREVIEW_LIMIT = 5
 SORTS = {
     "stars": "Stars", "updated": "Last push", "name": "Name",
     "forks": "Forks", "released": "Release date", "created": "Creation date",
@@ -263,7 +265,7 @@ class DiscordLibrariesController(Controller):
         activity: FromQuery[int] = 0, min_stars: FromQuery[str] = "",
         parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "", group_view: FromQuery[str] = "",
-        p: FromQuery[int] = 1, size: FromQuery[int] = 12,
+        p: FromQuery[int] = 1, size: FromQuery[int] = 12, surprise: FromQuery[bool] = False,
         addon_page: FromQuery[int] = 1, catalog_fork_page: FromQuery[int] = 1, top_fork_page: FromQuery[int] = 1,
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False, settings: FromQuery[str] = "", admin: FromQuery[str] = "",
         suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview", section: FromQuery[str] = "",
@@ -415,16 +417,30 @@ class DiscordLibrariesController(Controller):
             encoded = urlencode({key: val for key, val in query.items() if val})
             return f"{PAGE}?{encoded}" if encoded else PAGE
 
+        # A fork can also be catalogued as a library or add-on. Keep the surprise pools distinct
+        # unless the visitor explicitly asks for forks.
+        surprise_candidates = [row for row in visible if not row["fork"]] if kind in ("wrapper", "addon") and fork != "fork" else visible
+        if surprise and not library and not settings and not admin:
+            destination = url(library=choice(surprise_candidates)["id"], surprise="true") if surprise_candidates else url()
+            return Redirect(destination, status_code=303, headers=HEADERS)
+
         addons: dict[str, list[dict[str, Any]]] = {}
         fork_groups: dict[str, list[dict[str, Any]]] = {}
         grouped: dict[str, list[dict[str, Any]]] = {}
         wrappers = []
-        for row in visible[start:start + size]:
+        mixed_sections: dict[str, list[dict[str, Any]]] = {}
+        if view == "catalog" and not kind and fork != "fork":
+            mixed_sections = {"Libraries": [], "Add-ons": [], "Forks": []}
+        for row in visible if mixed_sections else visible[start:start + size]:
             if view != "catalog":
                 grouped.setdefault(group_name(row), []).append(row)
             elif fork == "fork":
                 fork_groups.setdefault(fork_library(row) or "", []).append(row)
-            elif row["parents"] and fork != "fork":
+            elif mixed_sections:
+                section_name = "Forks" if row["fork"] else "Add-ons" if row["parents"] else "Libraries"
+                if len(mixed_sections[section_name]) < PREVIEW_LIMIT:
+                    mixed_sections[section_name].append(row)
+            elif row["parents"]:
                 for repository in row["parents"]:
                     if not parent or repository.casefold() == parent.casefold():
                         addons.setdefault(repository.casefold(), []).append(row)
@@ -481,6 +497,18 @@ class DiscordLibrariesController(Controller):
             elif strip_kind == "language" and row["language"]:
                 strip_counts[row["language"]] += 1
         strip_options = strip_counts.most_common()
+        forks_tab = fork == "fork" and not kind
+        tab_languages = sorted({
+            row["language"] for row in rows if row["language"]
+            and (kind not in ("addon", "wrapper") or bool(row["parents"]) == (kind == "addon"))
+            and (not forks_tab or row["fork"])
+        } | ({language} if language else set()))
+        reset_filters = {
+            "kind": kind, "fork": "fork" if forks_tab else "",
+            "view": "fork" if forks_tab else "language" if view == "language" else "",
+            "excluded": "true" if excluded else "",
+        }
+        reset_query = urlencode({key: value for key, value in reset_filters.items() if value})
         headers = HEADERS
         if selected:
             headers = {
@@ -493,7 +521,9 @@ class DiscordLibrariesController(Controller):
         return Template(
             template_name="discord_library_catalog.html.jinja2", headers=headers,
             context={
-                "page": PAGE, "url": url, "rows": wrappers, "matches": len(visible),
+                "page": PAGE, "url": url, "rows": wrappers, "matches": len(visible), "mixed_sections": mixed_sections,
+                "surprise_pick": surprise and selected is not None and tab == "overview",
+                "surprise_count": len(surprise_candidates),
                 "search_index": [
                     {"name": row["name"], "repo": row["repository"], "lang": row["language"],
                      "href": url(library=row["id"]), "stars": row["stars"]}
@@ -506,7 +536,8 @@ class DiscordLibrariesController(Controller):
                 "features": features, "filters": filters, "sort": sort, "sorts": SORTS, "direction": direction,
                 "sort_directions": SORT_DIRECTIONS, "sort_label": SORT_LABELS[sort][descending], "selected": selected,
                 "view": view, "views": VIEWS, "group": group, "group_label": group_label, "grouped": grouped,
-                "zip_languages": [(value, value) for value in languages],
+                "zip_languages": [(value, value) for value in languages], "tab_languages": tab_languages,
+                "forks_tab": forks_tab, "filter_reset_url": f"{PAGE}?{reset_query}" if reset_query else PAGE,
                 "zip_licenses": [(value, value) for value in licenses],
                 "zip_features": [(value, value) for value in features],
                 "wrapper_count": wrapper_count, "addon_count": len(rows) - wrapper_count,

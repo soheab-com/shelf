@@ -42,9 +42,26 @@
     </div>
 {% endmacro %}
 {% macro row(label) %}<div class="info-row"><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
+{% set surprise_pool = 'fork' if filters.fork == 'fork' else 'add-on' if filters.kind == 'addon' else 'library' if filters.kind == 'wrapper' else 'result' %}
 <main{% if not selected and not settings and not admin %} class="catalog-home"{% endif %}>
     {% if selected %}
     <div class="library-page" data-library="{{ selected.id }}">
+    {% if surprise_pick %}
+    {% set pick_type = 'Fork' if selected.fork else 'Add-on' if selected.parents else 'Library' %}
+    {% set upstream = selected.fork_parent or selected.fork_source %}
+    <aside class="surprise-notice" data-surprise-notice aria-label="Repository pick">
+        <span class="surprise-notice__icon" data-icon="{{ 'git-fork' if selected.fork else 'blocks' if selected.parents else 'library' }}" aria-hidden="true"></span>
+        <div class="surprise-notice__copy" role="status">
+            <span class="surprise-notice__type">{{ pick_type }}</span>
+            <strong>{{ selected.name }}</strong>
+            {% if surprise_count > 1 %}<span>One of {{ '{:,}'.format(surprise_count) }} matching {{ 'libraries' if surprise_pool == 'library' else surprise_pool ~ 's' }}</span>{% endif %}
+            {% if selected.fork and upstream %}<span>Fork of {{ upstream }}</span>
+            {% elif selected.parents %}<span>Add-on for {{ selected.parents | join(', ') }}</span>
+            {% elif selected.language %}<span>{{ selected.language }} · {{ '{:,}'.format(selected.stars) }} {{ 'star' if selected.stars == 1 else 'stars' }}</span>{% endif %}
+        </div>
+        <button type="button" data-dismiss-surprise aria-label="Dismiss surprise notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
+    </aside>
+    {% endif %}
     <header class="site-header library-title">
         <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
             {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar }}" alt="" referrerpolicy="no-referrer">{% endif %}
@@ -782,12 +799,6 @@
     </section>
     </div>
     {% else %}
-    {% macro choices(key, label, options, default_label='All') %}
-        <label>{{ label }}<select name="{{ key }}">
-            {% if default_label %}<option value="">{{ default_label }}</option>{% endif %}
-            {% for value, title in options %}<option value="{{ value }}"{% if filters.get(key, sort) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
-        </select></label>
-    {% endmacro %}
     {% macro card(row, relation=true) %}
     <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
         <div class="card-head">
@@ -840,8 +851,7 @@
             <a href="https://soheab.com/discord"><span data-icon="external-link"></span>Discord hub</a>
         </nav>
         {% macro chip(key, label, remove=none) %}<span class="glass glass--chip"><span class="chip__key">{{ key }}</span> {{ label }}{% if remove %}<a class="chip__remove" href="{{ remove }}" aria-label="Remove {{ key }}: {{ label }}"><span data-icon="x"></span></a>{% endif %}</span>{% endmacro %}
-        <div class="catalog-controls__chips" aria-label="Sort and active filters">
-            <button type="button" class="glass glass--chip" data-open-filters><span data-icon="list-filter"></span><span class="chip__key">Sort</span> {{ sort_label }}</button>
+        {% set active_filter_chips %}
             {% if filters.kind == 'addon' %}{{ chip('Type', 'Add-ons', url(kind='', p=0)) }}{% elif filters.kind == 'wrapper' %}{{ chip('Type', 'Libraries', url(kind='', p=0)) }}{% endif %}
             {% if filters.fork == 'fork' %}{{ chip('Type', 'Forks', url(fork='', upstream='', p=0)) }}{% elif filters.fork == 'original' %}{{ chip('Repository', 'Originals only', url(fork='', p=0)) }}{% endif %}
             {% if view != 'catalog' %}{{ chip('Grouped by', views[view] | lower, url(view='', group='', p=0)) }}{% endif %}
@@ -857,44 +867,15 @@
             {% if filters.activity %}{{ chip('Pushed in', ({30: '30 days', 90: '90 days', 365: 'a year'}[filters.activity] if filters.activity in (30, 90, 365) else filters.activity ~ ' days'), url(activity=0, p=0)) }}{% endif %}
             {% if filters.dependency %}{{ chip('Depends on', filters.dependency, url(dependency='', p=0)) }}{% endif %}
             {% if filters.min_stars %}{{ chip('Stars', filters.min_stars ~ '+', url(min_stars='', p=0)) }}{% endif %}
-            {% if size != page_sizes[0] %}{{ chip('Per page', size, url(size=0, p=0)) }}{% endif %}
+            {% if not mixed_sections and size != page_sizes[0] %}{{ chip('Per page', size, url(size=0, p=0)) }}{% endif %}
             {% if excluded %}{{ chip('Showing', 'excluded', url(excluded='', p=0)) }}{% endif %}
+        {% endset %}
+        <div class="catalog-controls__chips" aria-label="Sort and active filters">
+            <button type="button" class="glass glass--chip" data-open-filters><span data-icon="list-filter"></span><span class="chip__key">Sort</span> {{ sort_label }}</button>
+            {{ active_filter_chips }}
         </div>
     </div>
-    <section class="surface filter-panel" id="catalog-filters" aria-labelledby="catalog-filter-title" hidden>
-        <div class="panel-heading"><h2 id="catalog-filter-title">Filters</h2><button type="button" id="close-catalog-filters">Done</button></div>
-        <form id="catalog-query" class="filter-form" action="{{ page }}" method="get">
-            {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
-            {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
-            {% if filters.parent %}<input type="hidden" name="parent" value="{{ filters.parent }}">{% endif %}
-            {% if filters.upstream %}<input type="hidden" name="upstream" value="{{ filters.upstream }}">{% endif %}
-            {% if group %}<input type="hidden" name="group" value="{{ group }}"><input type="hidden" name="group_view" value="{{ view }}">{% endif %}
-            <div class="filter-grid">
-                {{ choices('language', 'Language', zip_languages, 'All languages') }}
-                {{ choices('sort', 'Sort by', sorts.items(), '') }}
-                <label>Direction<select name="direction">
-                    <option value="">Default</option>
-                    {% for value, title in sort_directions.items() %}<option value="{{ value }}"{% if direction == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
-                </select></label>
-                <label>Group by<select name="view" aria-label="Group by">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
-            </div>
-            <details class="advanced-filters"{% if filters.fork or filters.status or filters.license or filters.feature or filters.resources or filters.activity or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>
-            <summary>More filters</summary>
-            <div class="filter-grid">
-                {{ choices('fork', 'Repository', [('original','Original only'),('fork','Forks only')], 'Originals and forks') }}
-                {{ choices('status', 'Status', [('active','Not archived'),('archived','Archived')], 'Any status') }}
-                {{ choices('license', 'License', zip_licenses, 'Any license') }}
-                {{ choices('feature', 'Feature', zip_features, 'Any feature') }}
-                {{ choices('resources', 'Has resource', [('documentation','Documentation'),('changelog','Changelog'),('release','Release')], 'Any resource') }}
-                <label>Last push<select name="activity">{% for days, label in [(0,'Any time'),(30,'Last 30 days'),(90,'Last 90 days'),(365,'Last year')] %}<option value="{{ days }}"{% if days == filters.activity %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-                <label>Dependency<input name="dependency" value="{{ filters.dependency }}" placeholder="Package name"></label>
-                <label>Minimum stars<input name="min_stars" type="number" min="0" value="{{ filters.min_stars or '' }}" placeholder="Any"></label>
-                <label>Per page<select name="size">{% for option in page_sizes %}<option{% if option == size %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
-            </div>
-            </details>
-            <div class="actions"><button class="primary"><span data-icon="list-filter"></span>Apply filters</button><a class="button" href="{{ page }}{% if excluded %}?excluded=true{% endif %}">Reset</a></div>
-        </form>
-    </section>
+    {% include "components/catalog-filters.html.jinja2" %}
     <div class="catalog-toolbar">
     {% if excluded %}<a class="button" href="{{ url(excluded='',p=0) }}">Show included libraries</a>
     {% elif owner and catalog.excluded %}<a class="button" href="{{ url(excluded='true',p=0) }}">Show excluded libraries</a>{% endif %}
@@ -911,10 +892,10 @@
     </nav>
     {% endif %}
     <div class="results" id="results">
-        <p>{% if matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent) }}{% endif %}</p>
+        <p>{% if mixed_sections %}{{ matches }}{% elif matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent) }}{% endif %}</p>
         <div class="links">
             {% if group %}<a class="text-button" href="{{ url(group='', p=0) }}">Show all groups</a>{% endif %}
-            {% if addons and rows %}<a class="text-button" href="#addons">Jump to add-ons</a>{% endif %}
+            {% if surprise_count %}<a class="button" href="{{ url(surprise='true') }}" target="_self">Random {{ 'repository' if surprise_pool == 'result' else surprise_pool }}</a>{% endif %}
         </div>
     </div>
     {% for label, entries in grouped.items() %}
@@ -924,6 +905,18 @@
             {% if not group %}<a class="text-button" href="{{ url(group=label, p=0) }}">Show only {{ group_label(label) }}</a>{% endif %}
         </div>
         <div class="card-grid">{% for row in entries %}{{ card(row) }}{% endfor %}</div>
+    </section>
+    {% endfor %}
+    {% for heading, entries in mixed_sections.items() %}
+    {% set destination = {
+        'Libraries': url(kind='wrapper', parent='', fork='', upstream='', p=0),
+        'Add-ons': url(kind='addon', fork='', upstream='', p=0),
+        'Forks': url(kind='', parent='', fork='fork', view='fork', p=0),
+    }[heading] %}
+    <section class="listing-group catalog-preview" aria-label="{{ heading }}">
+        <div class="group-heading"><h2>{{ heading }}</h2><a class="text-button" href="{{ destination }}">Browse {{ heading | lower }}</a></div>
+        {% if entries %}<div class="card-grid">{% for row in entries %}{{ card(row) }}{% endfor %}</div>
+        {% else %}<p class="surface empty">No {{ heading | lower }} match these filters.</p>{% endif %}
     </section>
     {% endfor %}
     {% if rows %}
@@ -948,10 +941,10 @@
         {% endfor %}
     </section>
     {% endif %}
-    {% if not matches %}
+    {% if not matches and not mixed_sections %}
     <p class="empty surface">{% if total %}No repositories match these filters.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate the catalog.{% else %}Waiting for GitHub results.{% endif %}</p>
     {% endif %}
-    {{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}
+    {% if not mixed_sections %}{{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}{% endif %}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}?settings=suggest">Suggest one</a></p>
     {% endif %}
 </main>
