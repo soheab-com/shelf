@@ -10,12 +10,17 @@
     <script type="module" src="{{ catalog_script }}"></script>
 </head>
 <body{% if busy %} data-catalog-busy{% endif %}>
-{% macro detail_pagination(field, current, pages, anchor, label) %}
+{% macro pagination(field, current, pages, anchor, label) %}
     {% if pages > 1 %}
-    <nav class="pagination detail-pagination" aria-label="{{ label }}">
-        {% if current > 1 %}<a class="button" href="{{ detail_page_url(field, current - 1) }}#{{ anchor }}" rel="prev">Previous</a>{% endif %}
-        <span class="detail-page-number">Page {{ current }} of {{ pages }}</span>
-        {% if current < pages %}<a class="button" href="{{ detail_page_url(field, current + 1) }}#{{ anchor }}" rel="next">Next</a>{% endif %}
+    {% set page_numbers = ([1, pages] + range([1, current - 2] | max, [pages, current + 2] | min + 1) | list) | unique | sort %}
+    <nav class="pagination" aria-label="{{ label }}">
+        {% if current > 1 %}<a class="button page-step" href="{{ pagination_url(field, current - 1) }}#{{ anchor }}" rel="prev" aria-label="Previous page"><span data-icon="chevron-left"></span><span class="page-step__label">Previous</span></a>{% endif %}
+        {% for number in page_numbers %}
+            {% if not loop.first and page_numbers[loop.index0-1] + 1 < number %}<span aria-hidden="true">…</span>{% endif %}
+            {% if number == current %}<span class="button current" aria-current="page" aria-label="Page {{ number }}, current">{{ number }}</span>
+            {% else %}<a class="button" href="{{ pagination_url(field, number) }}#{{ anchor }}" aria-label="Page {{ number }}">{{ number }}</a>{% endif %}
+        {% endfor %}
+        {% if current < pages %}<a class="button page-step" href="{{ pagination_url(field, current + 1) }}#{{ anchor }}" rel="next" aria-label="Next page"><span class="page-step__label">Next</span><span data-icon="chevron-right"></span></a>{% endif %}
     </nav>
     {% endif %}
 {% endmacro %}
@@ -260,7 +265,7 @@
             </a></li>
             {% endfor %}
         </ul>
-        {{ detail_pagination('addon_page', addon_page, addon_pages, 'library-addons', 'Add-ons pages') }}
+        {{ pagination('addon_page', addon_page, addon_pages, 'library-addons', 'Add-ons pages') }}
     </section>
     {% elif not selected.parents %}
     <p class="surface empty">No add-ons are catalogued for this library yet.</p>
@@ -279,7 +284,7 @@
             </a></li>
             {% endfor %}
         </ul>
-        {{ detail_pagination('catalog_fork_page', catalog_fork_page, catalog_fork_pages, 'library-catalog-forks', 'Catalog fork pages') }}
+        {{ pagination('catalog_fork_page', catalog_fork_page, catalog_fork_pages, 'library-catalog-forks', 'Catalog fork pages') }}
     </section>
     {% endif %}
     <section class="surface detail" id="library-top-forks">
@@ -298,7 +303,7 @@
             </a></li>
             {% endfor %}
         </ul>
-        {{ detail_pagination('top_fork_page', top_fork_page, top_fork_pages, 'library-top-forks', 'Most-starred fork pages') }}
+        {{ pagination('top_fork_page', top_fork_page, top_fork_pages, 'library-top-forks', 'Most-starred fork pages') }}
         {% elif selected.top_forks is none %}
         <p class="info-empty">Forks appear after the next refresh.</p>
         {% else %}
@@ -957,17 +962,7 @@
     {% if not matches %}
     <p class="empty surface">{% if total %}No repositories match these filters.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate the catalog.{% else %}Waiting for GitHub results.{% endif %}</p>
     {% endif %}
-    {% if page_count > 1 %}
-    <nav class="pagination" aria-label="Result pages">
-        {% if page_number > 1 %}<a class="button page-step" href="{{ url(p=page_number-1) }}#results" rel="prev" aria-label="Previous page"><span data-icon="chevron-left"></span><span class="page-step__label">Previous</span></a>{% endif %}
-        {% for number in page_numbers %}
-            {% if not loop.first and page_numbers[loop.index0-1] + 1 < number %}<span aria-hidden="true">…</span>{% endif %}
-            {% if number == page_number %}<span class="button current" aria-current="page" aria-label="Page {{ number }}, current">{{ number }}</span>
-            {% else %}<a class="button" href="{{ url(p=number) }}#results" aria-label="Page {{ number }}">{{ number }}</a>{% endif %}
-        {% endfor %}
-        {% if page_number < page_count %}<a class="button page-step" href="{{ url(p=page_number+1) }}#results" rel="next" aria-label="Next page"><span class="page-step__label">Next</span><span data-icon="chevron-right"></span></a>{% endif %}
-    </nav>
-    {% endif %}
+    {{ pagination('p', page_number, page_count, 'results', 'Result pages') }}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}?settings=suggest">Suggest one</a></p>
     {% endif %}
 </main>

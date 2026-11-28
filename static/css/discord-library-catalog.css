@@ -124,8 +124,6 @@ label :is(input, select, textarea) { font-size: 1rem; font-weight: 400; }
 .group-heading a { font-size: .9rem; }
 .pagination { justify-content: center; }
 .pagination .button { min-width: 2.65rem; }
-.detail-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
-.detail-page-number { color: var(--muted); font-size: .875rem; }
 .empty { padding: 1.25rem; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .85rem; margin: 1rem 0 0; }
 dl div { border: 1px solid var(--border); padding: .65rem .8rem; border-radius: .7rem; min-width: 0; overflow-wrap: anywhere; }
@@ -2313,12 +2311,12 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 :root:root main.catalog-home .icon-button:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
 
 /* Pagination and suggestion box stay quiet, solid */
-:root:root main.catalog-home .pagination { margin: var(--space-6) 0; gap: var(--space-2); }
-:root:root main.catalog-home .pagination :is(.button, span.button) {
+:root:root main .pagination { margin: var(--space-6) 0; gap: var(--space-2); }
+:root:root main .pagination :is(.button, span.button) {
     min-width: var(--chip-height); height: var(--chip-height); padding: 0 var(--space-3); border-radius: var(--radius-capsule);
     background: var(--c-surface); border: 1px solid var(--c-separator); color: var(--c-text); box-shadow: none;
 }
-:root:root main.catalog-home .pagination .current { background: var(--c-accent-soft); border-color: transparent; color: var(--c-accent-text); }
+:root:root main .pagination .current { background: var(--c-accent-soft); border-color: transparent; color: var(--c-accent-text); }
 :root:root main.catalog-home #suggest-library { border-radius: var(--radius-card); margin-top: var(--space-6); }
 
 /* Phones: content clears the single bottom bar and the home indicator */
@@ -2682,13 +2680,13 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 }
 
 /* Pagination: the current page is filled; previous/next are chevrons on phones so it stays one row */
-:root:root main.catalog-home .pagination { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: var(--space-1); }
-:root:root main.catalog-home .pagination :is(.button, span.button) { min-width: 40px; height: 40px; padding: 0 var(--space-3); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); }
-:root:root main.catalog-home .pagination span.button.current { background: var(--c-accent-fill); border-color: transparent; color: var(--c-on-accent); font-weight: 700; }
-:root:root main.catalog-home .pagination .page-step [data-icon] { display: inline-grid; width: var(--icon-md); margin: 0; }
+:root:root main .pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-1); }
+:root:root main .pagination :is(.button, span.button) { min-width: 40px; height: 40px; padding: 0 var(--space-3); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); }
+:root:root main .pagination span.button.current { background: var(--c-accent-fill); border-color: transparent; color: var(--c-on-accent); font-weight: 700; }
+:root:root main .pagination .page-step [data-icon] { display: inline-grid; width: var(--icon-md); margin: 0; }
 @media (max-width: 899px) {
-    :root:root main.catalog-home .pagination .page-step { padding: 0; width: 40px; }
-    :root:root main.catalog-home .pagination .page-step__label { display: none; }
+    :root:root main .pagination .page-step { padding: 0; width: 40px; }
+    :root:root main .pagination .page-step__label { display: none; }
 }
 /* One bar: five tabs and the jump action share it, all the same width */
 :root:has(main.catalog-home) .catalog-floating-navigation [data-navbar-key="catalog-presets"] > a { flex: 1 1 0; min-width: 0; padding-inline: 2px; }
@@ -2710,9 +2708,9 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 @media (max-width: 380px) {
     :root:has(main.catalog-home) .catalog-floating-navigation [data-navbar-key="catalog-presets"] > a { padding-inline: 0; }
     :root:has(main.catalog-home) .catalog-floating-navigation [data-navbar-key="catalog-presets"] [data-navbar-label] { letter-spacing: -.02em; }
-    :root:root main.catalog-home .pagination { gap: 2px; }
-    :root:root main.catalog-home .pagination :is(.button, span.button) { min-width: 34px; height: 34px; padding: 0 var(--space-2); }
-    :root:root main.catalog-home .pagination .page-step { width: 34px; }
+    :root:root main .pagination { gap: 2px; }
+    :root:root main .pagination :is(.button, span.button) { min-width: 34px; height: 34px; padding: 0 var(--space-2); }
+    :root:root main .pagination .page-step { width: 34px; }
 }
 @media (min-width: 900px) {
     :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-controls__row { flex: 1 1 100%; width: auto; }

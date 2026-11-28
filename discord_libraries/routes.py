@@ -429,7 +429,9 @@ class DiscordLibrariesController(Controller):
         ) if selected and tab == "forks" else []
         top_forks, top_fork_page, top_fork_pages = detail_page(ranked_forks, top_fork_page)
 
-        def detail_page_url(field: str, number: int) -> str:
+        def pagination_url(field: str, number: int) -> str:
+            if field == "p":
+                return url(p=number)
             pages = {"addon_page": addon_page} if tab == "addons" else {
                 "catalog_fork_page": catalog_fork_page, "top_fork_page": top_fork_page,
             }
@@ -483,7 +485,7 @@ class DiscordLibrariesController(Controller):
                 ] if not selected else [],
                 "total": len(rows), "result_start": start + 1 if visible else 0,
                 "result_end": min(start + size, len(visible)), "page_number": p,
-                "page_count": page_count, "page_numbers": sorted({1, page_count, *range(max(1, p - 2), min(page_count, p + 2) + 1)}),
+                "page_count": page_count,
                 "page_sizes": PAGE_SIZES, "size": size, "languages": languages, "licenses": licenses,
                 "features": features, "filters": filters, "sort": sort, "sorts": SORTS, "selected": selected,
                 "view": view, "views": VIEWS, "group": group, "group_label": group_label, "grouped": grouped,
@@ -520,7 +522,7 @@ class DiscordLibrariesController(Controller):
                 "related_forks": catalog_forks, "related_fork_count": len(related_forks), "top_forks": top_forks,
                 "addon_page": addon_page, "addon_pages": addon_pages,
                 "catalog_fork_page": catalog_fork_page, "catalog_fork_pages": catalog_fork_pages,
-                "top_fork_page": top_fork_page, "top_fork_pages": top_fork_pages, "detail_page_url": detail_page_url,
+                "top_fork_page": top_fork_page, "top_fork_pages": top_fork_pages, "pagination_url": pagination_url,
                 "by_repository": by_repository, "list_fields": LIST_FIELDS,
             },
         )
