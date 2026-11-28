@@ -8,11 +8,12 @@ import logging
 import os
 import sqlite3
 import re
+import time
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TextIO
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
 from urllib.parse import quote, urljoin, urlsplit
 
 import aiohttp
@@ -417,10 +418,16 @@ def repository_banner(readme: str, repository: str, branch: str) -> str:
 
 
 class GitHub:
-    def __init__(self, session: aiohttp.ClientSession, token: str):
+    def __init__(
+        self, session: aiohttp.ClientSession, token: str, on_wait: Callable[[str], None] | None = None,
+    ):
         self.session = session
         self.authorization = {"Authorization": f"Bearer {token}"} if token else {}
         self.requests = asyncio.Semaphore(6)
+        self.on_wait = on_wait
+        self.rate_waits: dict[tuple[str, bool], float] = {}
+        self.secondary_wait = 0.0
+        self.reported_wait = 0.0
 
         if not CATALOG.is_file():
             save(Catalog())
@@ -446,12 +453,82 @@ class GitHub:
                 )
             """)
 
+    def remember_limit(self, bucket: tuple[str, bool], remaining: int, reset: int, limit: int) -> None:
+        reserve = min(100, max(1, limit // 10))
+        if remaining < reserve:
+            self.rate_waits[bucket] = max(self.rate_waits.get(bucket, 0), reset + 1)
+
+    async def prime_limits(self) -> None:
+        # This endpoint does not spend primary quota. A scan can start with an exhausted token.
+        try:
+            async with self.request("GET", "/rate_limit", headers=self.authorization) as response:
+                response.raise_for_status()
+                resources = (await response.json())["resources"]
+                for resource in ("core", "search", "graphql"):
+                    if limit := resources.get(resource):
+                        self.remember_limit(
+                            (resource, bool(self.authorization)), limit["remaining"], limit["reset"], limit["limit"],
+                        )
+        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as exc:
+            log.info("Could not read GitHub rate limits: %s", exc)
+
     @asynccontextmanager
     async def request(
         self, method: str, path: str, *, headers: dict[str, str], **kwargs: Any,
     ) -> AsyncIterator[aiohttp.ClientResponse]:
-        async with self.requests, self.session.request(method, path, headers=headers, **kwargs) as response:
-            yield response
+        authenticated = "Authorization" in headers
+        resource = "graphql" if method == "POST" else "search" if path.startswith("/search/") else "core"
+        bucket = resource, authenticated
+        secondary_retries = 0
+        while True:
+            async with self.requests:
+                deadline = max(self.rate_waits.get(bucket, 0), self.secondary_wait)
+                if deadline <= time.time():
+                    async with self.session.request(method, path, headers=headers, **kwargs) as response:
+                        remaining = response.headers.get("X-RateLimit-Remaining", "")
+                        reset = response.headers.get("X-RateLimit-Reset", "")
+                        limit = response.headers.get("X-RateLimit-Limit", "")
+                        ceiling = int(limit) if limit.isdecimal() else (5000 if authenticated else 60)
+                        if remaining.isdecimal() and reset.isdecimal() and path != "/rate_limit":
+                            self.remember_limit(bucket, int(remaining), int(reset), ceiling)
+                        retry_after = response.headers.get("Retry-After", "")
+                        errors: list[str] = []
+                        if response.status == 403 or (resource == "graphql" and response.status == 200):
+                            try:
+                                payload = await response.json(content_type=None)
+                            except (ValueError, TypeError):
+                                payload = None
+                            if isinstance(payload, dict):
+                                if response.status == 403:
+                                    errors.append(str(payload.get("message", "")))
+                                else:
+                                    errors.extend(str(error.get("message", "")) for error in payload.get("errors") or [])
+                        primary = remaining == "0" and (response.status in (403, 429) or bool(errors))
+                        secondary = bool(retry_after) or response.status == 429 or any(
+                            "secondary rate limit" in error.lower() or "abuse detection" in error.lower()
+                            for error in errors
+                        )
+                        if secondary and (not primary or retry_after):
+                            if secondary_retries >= 6:
+                                yield response
+                                return
+                            delay = int(retry_after) if retry_after.isdecimal() else 60 * 2 ** secondary_retries
+                            self.secondary_wait = max(self.secondary_wait, time.time() + max(1, delay))
+                            secondary_retries += 1
+                        if not primary and not secondary:
+                            yield response
+                            return
+                        if primary and not reset.isdecimal():
+                            self.rate_waits[bucket] = time.time() + 60
+                    continue
+            if deadline > self.reported_wait:
+                self.reported_wait = deadline
+                until = datetime.fromtimestamp(deadline, UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+                message = f"GitHub rate limit paused requests until {until}."
+                log.info("%s", message)
+                if self.on_wait:
+                    self.on_wait(message)
+            await asyncio.sleep(max(0, deadline - time.time()))
 
     async def rest(
         self, path: str, *, optional: bool, raw: bool, params: dict[str, str],
@@ -474,7 +551,7 @@ class GitHub:
                     conditional["If-Modified-Since"] = modified
             async with self.request("GET", path, params=params, headers=headers | auth | conditional) as response:
                 if auth and repository and response.status in (401, 403):
-                    if response.headers.get("X-RateLimit-Remaining") != "0" and not response.headers.get("Retry-After"):
+                    if not response.headers.get("Retry-After") and self.secondary_wait <= time.time():
                         continue
                 if response.status == 304 and cached:
                     link = response.headers.get("Link", cached[3])
@@ -595,8 +672,8 @@ class GitHub:
           }
         """
         try:
-            async with self.requests, self.session.post(
-                "/graphql", headers=self.authorization, allow_redirects=False,
+            async with self.request(
+                "POST", "/graphql", headers=self.authorization, allow_redirects=False,
                 json={"query": query, "variables": {
                     "owner": owner, "name": name, "count": ACTIVITY_LIMIT, "issues": issues_enabled,
                 }},
@@ -946,16 +1023,21 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
     with handle:
         catalog = load()
         run = ScanRun(action=action, trigger=trigger, started=now(), library=library_id)
+        waits: list[str] = []
+
+        def report_wait(message: str) -> None:
+            waits.append(message)
+            with closing(sqlite3.connect(CATALOG)) as db, db:
+                db.execute("INSERT OR REPLACE INTO scan_state VALUES ('message', ?)", (message,))
+
         try:
             headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
             async with aiohttp.ClientSession(
                 base_url="https://api.github.com", headers=headers,
                 timeout=aiohttp.ClientTimeout(total=15),
-            ) as session, asyncio.timeout(
-                max(120, len(catalog.libraries) * 2) + (300 if action == "auto" else 0)
-                if action in ("refresh-all", "auto") else 120
-            ):
-                github = GitHub(session, token)
+            ) as session:
+                github = GitHub(session, token, report_wait)
+                await github.prime_limits()
                 messages = []
                 if action in ("refresh-all", "refresh", "auto"):
                     targets = [catalog.libraries[library_id]] if library_id else list(catalog.libraries.values())
@@ -990,6 +1072,8 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as exc:
             log.warning("GitHub catalog scan failed: %s", exc)
             catalog.message = "GitHub scan failed. Existing library data was kept. You can retry."
+        if waits:
+            catalog.message = " ".join([catalog.message, *waits])
         run.finished = now()
         run.message = catalog.message
         catalog.history.insert(0, run)
