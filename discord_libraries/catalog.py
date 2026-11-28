@@ -417,6 +417,29 @@ def repository_banner(readme: str, repository: str, branch: str) -> str:
     return ""
 
 
+GRAPHQL_READMES = ("README.md", "README.rst", "README", "README.txt", "README.adoc", "README.markdown")
+GRAPHQL_README_FIELDS = "\n".join(
+    f'readme{index}: object(expression: "HEAD:{name}") {{ ... on Blob {{ text byteSize isBinary isTruncated }} }}'
+    for index, name in enumerate(GRAPHQL_READMES)
+)
+GRAPHQL_DETAILS = """
+    databaseId name nameWithOwner description primaryLanguage { name } stargazerCount
+    isArchived isFork isPrivate pushedAt createdAt homepageUrl hasIssuesEnabled forkCount
+    licenseInfo { spdxId }
+    owner { avatarUrl }
+    parent { nameWithOwner isFork }
+    repositoryTopics(first: 20) { nodes { topic { name } } pageInfo { hasNextPage } }
+    latestRelease { isDraft isPrerelease tagName publishedAt url }
+    tags: refs(first: 50, refPrefix: "refs/tags/", orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) {
+      nodes { name }
+      pageInfo { hasNextPage }
+    }
+    root: object(expression: "HEAD:") { ... on Tree { entries { name mode type } } }
+    docs: object(expression: "HEAD:docs") { ... on Tree { entries { name } } }
+    github: object(expression: "HEAD:.github") { ... on Tree { entries { name } } }
+""" + GRAPHQL_README_FIELDS
+
+
 class GitHub:
     def __init__(
         self, session: aiohttp.ClientSession, token: str, on_wait: Callable[[str], None] | None = None,
@@ -623,8 +646,10 @@ class GitHub:
 
     async def version_evidence(
         self, path: str, base: str, project: str, default_branch: str, readme: str,
+        tags: list[dict[str, str]] | None = None,
     ) -> tuple[str, str, str]:
-        tags = await self.get(path + "/tags", optional=True, per_page="50") or []
+        if tags is None:
+            tags = await self.get(path + "/tags", optional=True, per_page="50") or []
         candidates = [
             (version, f"{base}/tree/{quote(tag['name'], safe='')}", "Tag")
             for tag in tags if (version := ref_version(tag["name"], project))
@@ -644,16 +669,18 @@ class GitHub:
         ]
         return max(branch_candidates, key=lambda item: version_key(item[0]), default=("", "", ""))
 
-    async def graphql_activity(
-        self, repository: str, issues_enabled: bool,
-    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None, Commit | None, int | None, int | None]:
+    async def graphql_repository(
+        self, repository: str, *, details: bool = False, issues_enabled: bool = True,
+    ) -> dict[str, Any]:
         if not self.authorization:
-            return None, None, None, None, None
+            return {}
         owner, name = repository.split("/", 1)
         query = """
           query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!) {
+            rateLimit { cost }
             repository(owner: $owner, name: $name) {
-              defaultBranchRef { target { ... on Commit { history(first: 1) { nodes {
+              __DETAILS__
+              defaultBranchRef { name target { ... on Commit { history(first: 1) { nodes {
                 oid messageHeadline committedDate url
                 author { name avatarUrl user { login } }
               } } } } }
@@ -663,7 +690,7 @@ class GitHub:
               pullRequests(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) {
                 nodes { number title state isDraft updatedAt author { login } labels(first: 6) { nodes { name } } }
               }
-              openIssues: issues(states: [OPEN]) @include(if: $issues) { totalCount }
+              openIssues: issues(states: [OPEN]) { totalCount }
               openPulls: pullRequests(states: [OPEN]) { totalCount }
               recentMerged: pullRequests(first: $count, states: [MERGED], orderBy: {field: UPDATED_AT, direction: DESC}) {
                 nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
@@ -671,6 +698,7 @@ class GitHub:
             }
           }
         """
+        query = query.replace("__DETAILS__", GRAPHQL_DETAILS if details else "")
         try:
             async with self.request(
                 "POST", "/graphql", headers=self.authorization, allow_redirects=False,
@@ -681,8 +709,73 @@ class GitHub:
                 response.raise_for_status()
                 data = await response.json()
         except (aiohttp.ClientError, TimeoutError, ValueError):
-            return None, None, None, None, None
-        repo = (data.get("data") or {}).get("repository") or {}
+            return {}
+        if details and data.get("errors"):
+            return {}
+        return (data.get("data") or {}).get("repository") or {}
+
+    def graphql_metadata(self, repo: dict[str, Any], expected_id: int) -> dict[str, Any] | None:
+        branch = (repo.get("defaultBranchRef") or {}).get("name")
+        open_issues = (repo.get("openIssues") or {}).get("totalCount")
+        open_pulls = (repo.get("openPulls") or {}).get("totalCount")
+        topics = repo.get("repositoryTopics") or {}
+        if (
+            repo.get("databaseId") != expected_id or not branch or not repo.get("pushedAt")
+            or open_issues is None or open_pulls is None or topics["pageInfo"]["hasNextPage"]
+        ):
+            return None
+        # GraphQL hides existing issues when the issue tracker is disabled.
+        if not repo["hasIssuesEnabled"]:
+            return None
+        avatar = re.sub(
+            r"^(https://avatars[.]githubusercontent[.]com/u/[0-9]+)[?]u=[^&]+&v=4$",
+            r"\1?v=4", repo["owner"]["avatarUrl"],
+        )
+        metadata = {
+            "id": expected_id, "name": repo["name"], "full_name": repo["nameWithOwner"],
+            "description": repo["description"], "language": (repo.get("primaryLanguage") or {}).get("name"),
+            "stargazers_count": repo["stargazerCount"], "archived": repo["isArchived"],
+            "fork": repo["isFork"], "private": repo["isPrivate"], "pushed_at": repo["pushedAt"],
+            "created_at": repo["createdAt"], "homepage": repo["homepageUrl"],
+            "has_issues": repo["hasIssuesEnabled"], "default_branch": branch, "forks_count": repo["forkCount"],
+            "open_issues_count": open_issues + open_pulls,
+            "license": {"spdx_id": (repo.get("licenseInfo") or {}).get("spdxId")},
+            "topics": sorted(node["topic"]["name"] for node in topics["nodes"]),
+            "owner": {"avatar_url": avatar},
+        }
+        parent = repo.get("parent")
+        if parent and not parent["isFork"]:
+            # GraphQL exposes the immediate parent. It is also the source for a direct fork.
+            lineage = {"full_name": parent["nameWithOwner"]}
+            metadata.update(parent=lineage, source=lineage)
+        return metadata
+
+    def graphql_readme(self, repo: dict[str, Any]) -> str | None:
+        root = (repo.get("root") or {}).get("entries")
+        if root is None:
+            return None
+        # Keep GitHub's REST README selection when there are competing paths or a symlink.
+        candidates = [entry for entry in root if re.match(r"^readme(?:\.|$)", entry["name"], re.I)]
+        if len(candidates) != 1 or candidates[0]["mode"] not in (0o100644, 0o100755):
+            return None
+        for directory in ("github", "docs"):
+            entries = (repo.get(directory) or {}).get("entries") or []
+            if any(re.match(r"^readme(?:\.|$)", entry["name"], re.I) for entry in entries):
+                return None
+        name = candidates[0]["name"]
+        if name not in GRAPHQL_READMES:
+            return None
+        blob = repo.get(f"readme{GRAPHQL_READMES.index(name)}") or {}
+        if blob.get("isBinary") or blob.get("isTruncated") or blob.get("text") is None:
+            return None
+        encoded = blob["text"].encode("utf-8")
+        if len(encoded) != blob["byteSize"]:
+            return None
+        return encoded[:96_000].decode("utf-8", errors="replace")
+
+    def graphql_activity(
+        self, repo: dict[str, Any],
+    ) -> tuple[list[ActivityItem] | None, list[ActivityItem] | None, Commit | None, int | None, int | None]:
 
         def total(connection: str) -> int | None:
             count = (repo.get(connection) or {}).get("totalCount")
@@ -782,12 +875,18 @@ class GitHub:
 
     async def inspect(
         self, repo: dict[str, Any], *, known: bool = False, previous_parents: tuple[str, ...] = (),
+        graphql: dict[str, Any] | None = None,
     ) -> Library | None:
         name = repo["full_name"]
         path = "/repos/" + name
         if repo.get("private") or not repo.get("language"):
             return None
-        readme = await self.get(path + "/readme", optional=True, raw=True) or ""
+        issues_enabled = bool(repo.get("has_issues"))
+        if graphql is None:
+            graphql = await self.graphql_repository(name, details=True, issues_enabled=issues_enabled)
+        readme = self.graphql_readme(graphql)
+        if readme is None:
+            readme = await self.get(path + "/readme", optional=True, raw=True) or ""
         description = repo.get("description") or ""
         intro = "\n".join(
             line.strip() for line in readme[:10_000].splitlines()
@@ -811,12 +910,19 @@ class GitHub:
         fork_details = repo
         if repo["fork"] and "parent" not in repo and "network_count" not in repo:
             fork_details = await self.get(path, optional=True) or repo
-        root, release = await asyncio.gather(
-            self.get(path + "/contents", optional=True),
-            self.get(path + "/releases/latest", optional=True),
-        )
-        root = root or []
-        release = release or {}
+        latest = graphql.get("latestRelease")
+        if "latestRelease" not in graphql or (latest and (latest["isDraft"] or latest["isPrerelease"])):
+            contents, release = await asyncio.gather(
+                self.get(path + "/contents", optional=True),
+                self.get(path + "/releases/latest", optional=True),
+            )
+            release = release or {}
+        else:
+            contents = await self.get(path + "/contents", optional=True)
+            release = {
+                "html_url": latest["url"], "tag_name": latest["tagName"], "published_at": latest["publishedAt"],
+            } if latest else {}
+        root = contents or []
         base = "https://github.com/" + name
         branch = quote(repo["default_branch"], safe="")
         source = f"{base}/blob/{branch}/"
@@ -871,15 +977,23 @@ class GitHub:
         version = release.get("tag_name") or ""
         release_source = "Release" if version else ""
         if not version:
+            tag_page = graphql.get("tags") or {}
+            tags = tag_page.get("nodes") if not tag_page.get("pageInfo", {}).get("hasNextPage") else None
+            if tags:
+                keys = [version_key(version) for tag in tags if (version := ref_version(tag["name"], repo["name"]))]
+                if keys and keys.count(max(keys)) > 1:
+                    # REST and GraphQL may order equivalent tag versions differently.
+                    tags = None
             version, release_url, release_source = await self.version_evidence(
-                path, base, repo["name"], repo["default_branch"], readme,
+                path, base, repo["name"], repo["default_branch"], readme, tags,
             )
         maintainers = list(dict.fromkeys([*maintainers, *(name for package in packages for name in package.maintainers)]))
         license_id = (repo.get("license") or {}).get("spdx_id") or ""
         if license_id in ("", "NOASSERTION"):
             license_id = next((package.license for package in packages if package.license), "")
-        issues_enabled = bool(repo.get("has_issues"))
-        issues, pulls, commit, open_issue_count, open_pull_count = await self.graphql_activity(name, issues_enabled)
+        if not graphql:
+            graphql = await self.graphql_repository(name, issues_enabled=issues_enabled)
+        issues, pulls, commit, open_issue_count, open_pull_count = self.graphql_activity(graphql)
         if commit is None:
             commit = await self.latest_commit(path, repo["default_branch"])
         forks = await self.top_forks(path) if repo.get("forks_count") else []
@@ -951,10 +1065,15 @@ class GitHub:
         return more, failed
 
     async def refresh(self, library: Library) -> Library | None:
-        repo = await self.get("/repositories/" + str(library.id), optional=True)
+        graphql = await self.graphql_repository(library.repository, details=True)
+        repo = self.graphql_metadata(graphql, library.id)
+        if repo is None or (repo["fork"] and "source" not in repo):
+            repo = await self.get("/repositories/" + str(library.id), optional=True)
         if not repo:
             return None
-        refreshed = await self.inspect(repo, known=True, previous_parents=tuple(library.parents))
+        if graphql and (graphql.get("databaseId") != repo["id"] or graphql.get("nameWithOwner") != repo["full_name"]):
+            graphql = None
+        refreshed = await self.inspect(repo, known=True, previous_parents=tuple(library.parents), graphql=graphql)
         if refreshed is not None:
             if refreshed.recent_issues is None:
                 refreshed.recent_issues = library.recent_issues
