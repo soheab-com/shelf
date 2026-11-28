@@ -466,7 +466,6 @@ body { padding-bottom: var(--catalog-navigation-space, 7rem); }
     align-items: start; padding: .7rem .2rem;
     text-decoration: none; color: var(--text);
 }
-a.activity-row:hover .activity-text,
 .activity-text > a:hover { color: var(--link); text-decoration: underline; }
 .activity-text > a { color: inherit; text-decoration: none; }
 .activity-icon { margin-top: .21rem; font-size: 1rem; }

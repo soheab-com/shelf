@@ -1,3 +1,4 @@
+{% from "components/paginator.html.jinja2" import pagination %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -10,20 +11,6 @@
     <script type="module" src="{{ catalog_script }}"></script>
 </head>
 <body{% if busy %} data-catalog-busy{% endif %}>
-{% macro pagination(field, current, pages, anchor, label) %}
-    {% if pages > 1 %}
-    {% set page_numbers = ([1, pages] + range([1, current - 2] | max, [pages, current + 2] | min + 1) | list) | unique | sort %}
-    <nav class="pagination" aria-label="{{ label }}">
-        {% if current > 1 %}<a class="button page-step" href="{{ pagination_url(field, current - 1) }}#{{ anchor }}" rel="prev" aria-label="Previous page"><span data-icon="chevron-left"></span><span class="page-step__label">Previous</span></a>{% endif %}
-        {% for number in page_numbers %}
-            {% if not loop.first and page_numbers[loop.index0-1] + 1 < number %}<span aria-hidden="true">…</span>{% endif %}
-            {% if number == current %}<span class="button current" aria-current="page" aria-label="Page {{ number }}, current">{{ number }}</span>
-            {% else %}<a class="button" href="{{ pagination_url(field, number) }}#{{ anchor }}" aria-label="Page {{ number }}">{{ number }}</a>{% endif %}
-        {% endfor %}
-        {% if current < pages %}<a class="button page-step" href="{{ pagination_url(field, current + 1) }}#{{ anchor }}" rel="next" aria-label="Next page"><span class="page-step__label">Next</span><span data-icon="chevron-right"></span></a>{% endif %}
-    </nav>
-    {% endif %}
-{% endmacro %}
 {% macro parent_link(repository, full=false, plain=false) %}
     {% set parent = by_repository.get(repository | lower) %}
     {% if parent %}<a{% if not plain %} class="button"{% endif %} href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
@@ -265,7 +252,7 @@
             </a></li>
             {% endfor %}
         </ul>
-        {{ pagination('addon_page', addon_page, addon_pages, 'library-addons', 'Add-ons pages') }}
+        {{ pagination('addon_page', addon_page, addon_pages, 'library-addons', 'Add-ons pages', pagination_url) }}
     </section>
     {% elif not selected.parents %}
     <p class="surface empty">No add-ons are catalogued for this library yet.</p>
@@ -284,7 +271,7 @@
             </a></li>
             {% endfor %}
         </ul>
-        {{ pagination('catalog_fork_page', catalog_fork_page, catalog_fork_pages, 'library-catalog-forks', 'Catalog fork pages') }}
+        {{ pagination('catalog_fork_page', catalog_fork_page, catalog_fork_pages, 'library-catalog-forks', 'Catalog fork pages', pagination_url) }}
     </section>
     {% endif %}
     <section class="surface detail" id="library-top-forks">
@@ -303,7 +290,7 @@
             </a></li>
             {% endfor %}
         </ul>
-        {{ pagination('top_fork_page', top_fork_page, top_fork_pages, 'library-top-forks', 'Most-starred fork pages') }}
+        {{ pagination('top_fork_page', top_fork_page, top_fork_pages, 'library-top-forks', 'Most-starred fork pages', pagination_url) }}
         {% elif selected.top_forks is none %}
         <p class="info-empty">Forks appear after the next refresh.</p>
         {% else %}
@@ -357,21 +344,19 @@
         {% if activity_rows %}
         <ul class="activity-list">
             {% for item in activity_rows %}
-            <li>
-                {% set icon = ('pull-' if detail_tab == 'pulls' else 'issue-') ~ item.state %}
-                <a class="activity-row" href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}">
-                    <span class="activity-icon" data-state="{{ item.state }}" data-icon="{{ icon }}"></span>
-                    <span class="activity-copy">
-                        <strong class="activity-text">{{ item.title }}</strong>
-                        <span class="activity-meta">
-                            <span class="activity-number">#{{ item.number }}</span>
-                            <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
-                            {% if item.author %}<span>{{ item.author }}</span>{% endif %}
-                            {% if item.updated %}<span>updated <time datetime="{{ item.updated }}" data-relative-time>{{ item.updated[:10] }}</time></span>{% endif %}
-                        </span>
-                        {% if item.labels %}<span class="activity-labels">{{ item.labels[:3] | join(' · ') }}</span>{% endif %}
+            {% set icon = ('pull-' if detail_tab == 'pulls' else 'issue-') ~ item.state %}
+            <li class="activity-row">
+                <span class="activity-icon" data-state="{{ item.state }}" data-icon="{{ icon }}"></span>
+                <span class="activity-copy">
+                    <strong class="activity-text"><a href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}">{{ item.title }}</a></strong>
+                    <span class="activity-meta">
+                        <span class="activity-number">#{{ item.number }}</span>
+                        <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
+                        {% if item.author %}<a href="https://github.com/{{ item.author | urlencode }}">{{ item.author }}</a>{% endif %}
+                        {% if item.updated %}<span>updated <time datetime="{{ item.updated }}" data-relative-time>{{ item.updated[:10] }}</time></span>{% endif %}
                     </span>
-                </a>
+                    {% if item.labels %}<span class="activity-labels">{{ item.labels[:3] | join(' · ') }}</span>{% endif %}
+                </span>
             </li>
             {% endfor %}
         </ul>
@@ -962,7 +947,7 @@
     {% if not matches %}
     <p class="empty surface">{% if total %}No repositories match these filters.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate the catalog.{% else %}Waiting for GitHub results.{% endif %}</p>
     {% endif %}
-    {{ pagination('p', page_number, page_count, 'results', 'Result pages') }}
+    {{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}?settings=suggest">Suggest one</a></p>
     {% endif %}
 </main>

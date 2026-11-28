@@ -1,0 +1,14 @@
+{% macro pagination(field, current, pages, anchor, label, pagination_url) %}
+    {% if pages > 1 %}
+    {% set page_numbers = ([1, pages] + range([1, current - 2] | max, [pages, current + 2] | min + 1) | list) | unique | sort %}
+    <nav class="pagination" aria-label="{{ label }}">
+        {% if current > 1 %}<a class="button page-step" href="{{ pagination_url(field, current - 1) }}#{{ anchor }}" rel="prev" aria-label="Previous page"><span data-icon="chevron-left"></span><span class="page-step__label">Previous</span></a>{% endif %}
+        {% for number in page_numbers %}
+            {% if not loop.first and page_numbers[loop.index0-1] + 1 < number %}<span aria-hidden="true">…</span>{% endif %}
+            {% if number == current %}<span class="button current" aria-current="page" aria-label="Page {{ number }}, current">{{ number }}</span>
+            {% else %}<a class="button" href="{{ pagination_url(field, number) }}#{{ anchor }}" aria-label="Page {{ number }}">{{ number }}</a>{% endif %}
+        {% endfor %}
+        {% if current < pages %}<a class="button page-step" href="{{ pagination_url(field, current + 1) }}#{{ anchor }}" rel="next" aria-label="Next page"><span class="page-step__label">Next</span><span data-icon="chevron-right"></span></a>{% endif %}
+    </nav>
+    {% endif %}
+{% endmacro %}
