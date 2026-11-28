@@ -5435,8 +5435,8 @@ function updateScrollJump(force = false) {
     renderIcons(jump);
     const text = down ? "Go to the bottom" : "Back to the top";
     jump.setAttribute("aria-label", text);
-    jump.title = text;
-    const label = jump.querySelector("[data-navbar-label]");
+    jump.title = text + " \xB7 Drag the navbar lens here to jump";
+    const label = jump.querySelector("[data-scroll-jump-label]");
     if (label) label.textContent = down ? "Bottom" : "Top";
   }
 }
@@ -5590,6 +5590,9 @@ function mountNavbars(root) {
         ...NAVBAR_LOOK,
         scrollCompact: { threshold: 24 },
         overflow: {},
+        onAction: (item) => {
+          if (item.hasAttribute("data-scroll-jump")) scrollToPageEdge(Boolean(jumpsDown));
+        },
         // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
         ...rows && element.hasAttribute("data-navbar-collapsible") ? {
           collapsible: { rows: [1], initial: collapsed ? "collapsed" : "open", hideLabel: "Hide", showLabel: "Show" },
