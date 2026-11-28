@@ -5,7 +5,7 @@ from collections import Counter
 import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import aiohttp
 
@@ -17,6 +17,7 @@ from litestar.response import Redirect, Template
 
 from .catalog import ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save
 from . import suggestions
+from .package_view import package_views
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
 PAGE_SIZES = (12, 24, 48)
@@ -29,7 +30,8 @@ VIEWS = {
     "language": "Language", "maintainer": "Maintainer", "owner": "GitHub owner",
 }
 DETAIL_TABS = {
-    "overview": ("Overview", "book-open"), "packages": ("Packages", "package"),
+    "overview": ("Overview", "book-open"),
+    "packages": ("Packages", "package"),
     "addons": ("Add-ons", "blocks"), "forks": ("Forks", "git-fork"),
     "issues": ("Issues", "circle-dot"), "pulls": ("Pull requests", "git-pull-request"),
     "edit": ("Suggest an edit", "message-square-plus"), "manage": ("Edit", "pencil"),
@@ -54,6 +56,61 @@ FIELD_NAMES = {
     "changelog": "Changelog URL", "maintainers": "Maintainers", "features": "Features",
     "parents": "Parent libraries",
 }
+
+
+NEWS_LIMIT = 80
+
+
+def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> dict[str, Any]:
+    """Public "What's new": each recent run in detail, then earlier releases grouped by day."""
+    by_repo = {row["repository"].casefold(): row for row in rows}
+    by_id = {row["id"]: row for row in rows}
+    runs = []
+    for position, run in enumerate(catalog.history):
+        previous = next((older.started for older in catalog.history[position + 1:] if older.finished), "")
+        if not run.finished or run.action not in ("refresh-all", "discover", "auto", "refresh"):
+            continue
+        bulk = len(run.added) > 20
+        # Older runs could record a long-published version as new; keep only releases published near the run.
+        def fresh(change: Any) -> tuple[list[str], str]:
+            row = by_id.get(change.id)
+            # A real release has a publish date on or after the previous day; badge versions have none.
+            stale = bool(change.release) and not (row and row["released"] and row["released"] > previous)
+            if not stale:
+                return change.items, change.release
+            return [item for item in change.items if "→" not in item and not item.startswith("First release")], ""
+        changes = []
+        for change in run.changes:
+            if change.id in excluded:
+                continue
+            items, release = fresh(change)
+            if items:
+                changes.append({"row": by_id.get(change.id), "name": change.name, "repository": change.repository,
+                                "items": items, "release": release})
+        # Releases first, then the most changes; star-only changes last.
+        changes.sort(key=lambda c: (not c["release"], all(i.endswith(("star", "stars")) for i in c["items"]), c["name"].casefold()))
+        runs.append({
+            "when": run.finished, "action": run.action, "message": run.message,
+            "added": [] if bulk else [{"row": by_repo.get(r.casefold()), "repository": r} for r in run.added],
+            "bulk_added": len(run.added) if bulk else 0,
+            "gone": run.gone, "changes": changes, "detailed": bool(run.changes),
+            "updated": run.updated, "new_commits": run.new_commits, "new_releases": run.new_releases,
+            "star_change": run.star_change, "refreshed": run.refreshed, "total": run.total,
+        })
+    releases = sorted(
+        (row for row in rows if row["released"] and row["release"] and row["id"] not in excluded),
+        key=lambda row: row["released"], reverse=True,
+    )[:NEWS_LIMIT]
+    days: dict[str, list[dict[str, Any]]] = {}
+    for row in releases:
+        days.setdefault(row["released"][:10], []).append(row)
+    catalog_events = [
+        {"when": run["when"], "kind": "added", **item} for run in runs for item in run["added"]
+    ] + [
+        {"when": run["when"], "kind": "removed", "row": None, "repository": repository} for run in runs for repository in run["gone"]
+    ]
+    catalog_events.sort(key=lambda event: event["when"], reverse=True)
+    return {"runs": runs[:10], "release_days": list(days.items()), "catalog_events": catalog_events}
 
 
 def is_owner(request: Request) -> bool:
@@ -82,6 +139,60 @@ def edit_value(field: str, value: object, repository: str) -> str:
             raise ValidationException("A library cannot be its own parent.")
         value = ", ".join({parent.casefold(): parent for parent in parents}.values())
     return value
+
+
+def about_context(catalog: Any) -> dict[str, Any]:
+    """Live numbers and the actual patterns the scanner uses, for the About page."""
+    from . import catalog as source
+    from .manifests import KNOWN_FILES
+    from . import versions
+    runs = [run for run in catalog.history if run.finished]
+    last_refresh = next((run for run in runs if run.action in ("auto", "refresh-all")), None)
+    last_discover = next((run for run in runs if run.action in ("auto", "discover")), None)
+    libraries = list(catalog.libraries.values())
+    return {
+        "queries": source.QUERIES,
+        "library_topics": sorted(source.LIBRARY_TOPICS),
+        "patterns": [
+            ("Says it's a Discord library", "WRAPPER", source.WRAPPER.pattern),
+            ("Calls itself a library", "LIBRARY", source.LIBRARY.pattern),
+            ("Looks like a bot, template or tool (rejected)", "PROJECT", source.PROJECT.pattern),
+            ("Builds on another library (rejected as a wrapper)", "DEPENDENCY", source.DEPENDENCY.pattern),
+            ("Topic match, but describes a bot or tool (rejected)", "TOPIC_REJECT", source.TOPIC_REJECT.pattern),
+            ("Describes an add-on", "ADDON", source.ADDON.pattern),
+            ("Names a known library", "PARENT_NAME", source.PARENT_NAME.pattern),
+            ("Add-on word, then the library (“extension for discord.py”)", "ADDON_RELATION", source.ADDON_RELATION.pattern),
+            ("Library, then the add-on word (“a hikari command handler”)", "ADDON_QUALIFIER", source.ADDON_QUALIFIER.pattern),
+            ("A version number in a tag, branch or badge", "VERSION", versions.VERSION.pattern),
+            ("A README image used as the banner", "BANNER", r"\b(?:banner|hero|header|cover|logo)\b"),
+            ("Documentation link text", "DOCS_LINK", r"(?:api )?(?:docs|documentation|reference)|javadocs?"),
+            ("Changelog link text", "CHANGELOG_LINK", r"change\s?log|release notes|version history|(?:github )?releases"),
+            ("Changelog file in the repository root", "CHANGELOG_FILE", r"(?:change[_-]?log|changes|history|news)(?:\.[^.]+)?"),
+            ("A maintainer in a “Maintainers” README section", "MAINTAINER", r"(?:https://github\.com/|(?<![\w/])@)([\w-]+)(?=[\s)\],]|$)"),
+        ],
+        "languages": sorted(((lang, sum(1 for lib in libraries if lib.language == lang)) for lang in {lib.language for lib in libraries}), key=lambda item: -item[1]),
+        "with_banner": sum(1 for lib in libraries if lib.banner),
+        "with_maintainers": sum(1 for lib in libraries if lib.maintainers),
+        "with_changelog": sum(1 for lib in libraries if lib.changelog),
+        "with_forks": sum(1 for lib in libraries if lib.top_forks),
+        "release_sources": {name: sum(1 for lib in libraries if lib.release and (lib.release_source or "Release") == name) for name in ("Release", "Tag", "Badge", "Branch")},
+        "edited": len(catalog.edits),
+        "parents": sorted(source.PARENTS.items()),
+        "features": list(source.FEATURES.items()),
+        "files": sorted(KNOWN_FILES),
+        "refresh_hours": catalog.refresh_hours, "discover_days": catalog.discover_days, "paused": catalog.paused,
+        "discovery_page": catalog.discovery_page,
+        "last_refresh": last_refresh, "last_discover": last_discover,
+        "runs": len(runs),
+        "with_commit": sum(1 for lib in libraries if lib.latest_commit),
+        "with_release": sum(1 for lib in libraries if lib.release),
+        "with_docs": sum(1 for lib in libraries if lib.documentation),
+        "with_packages": sum(1 for lib in libraries if lib.packages),
+        "archived": sum(1 for lib in libraries if lib.archived),
+        "by_evidence": sorted({lib.evidence for lib in libraries}),
+        "evidence_counts": {name: sum(1 for lib in libraries if lib.evidence == name) for name in {lib.evidence for lib in libraries}},
+        "total": len(libraries), "excluded": len(catalog.excluded),
+    }
 
 
 class DiscordLibrariesController(Controller):
@@ -137,7 +248,7 @@ class DiscordLibrariesController(Controller):
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "", group_view: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12,
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False, settings: FromQuery[str] = "", admin: FromQuery[str] = "",
-        suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview",
+        suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview", section: FromQuery[str] = "",
         activity_state: FromQuery[str] = "", upstream: FromQuery[str] = "", tabsearch: FromQuery[str] = "", within: FromQuery[str] = "",
     ) -> Template | Redirect:
         owner = is_owner(request)
@@ -145,7 +256,7 @@ class DiscordLibrariesController(Controller):
             # The search bar's "only this tab" toggle was off: search the whole catalog.
             kind = fork = parent = upstream = ""
             view = "catalog"
-        settings = "look" if settings == "true" else settings if settings in ("look", "account") else ""
+        settings = "look" if settings == "true" else settings if settings in ("look", "account", "about", "embeds", "images", "suggest", "news") else ""
         admin = "review" if review or admin == "true" else admin if admin in ("review", "updates", "tools") else ""
         if not owner and (admin or excluded):
             raise PermissionDeniedException()
@@ -177,12 +288,12 @@ class DiscordLibrariesController(Controller):
             related = [
                 row for row in active_rows if repository in (parent.casefold() for parent in row["parents"])
             ]
-            related.sort(key=lambda row: row["name"].casefold())
+            related.sort(key=lambda row: (row["stars"], row["pushed"]), reverse=True)
             related_forks = sorted(
                 (row for row in active_rows if row["id"] != library and repository in (
                     row["fork_parent"].casefold(), row["fork_source"].casefold(),
                 )),
-                key=lambda row: row["stars"], reverse=True,
+                key=lambda row: (row["stars"], row["pushed"]), reverse=True,
             )
         rows = [row for row in rows if (row["id"] in excluded_ids) == excluded]
         languages = sorted({row["language"] for row in rows}, key=str.casefold)
@@ -251,15 +362,19 @@ class DiscordLibrariesController(Controller):
         if sort != "name":
             if sort in ("stars", "forks"):
                 key = "stars" if sort == "stars" else "fork_count"
-                visible.sort(key=lambda row: row[key] if row[key] is not None else -1, reverse=True)
+                # Ties go to the most recently active.
+                visible.sort(key=lambda row: (row[key] if row[key] is not None else -1, row["pushed"]), reverse=True)
             else:
                 key = "pushed" if sort == "updated" else sort
                 visible.sort(key=lambda row: row[key], reverse=True)
         if view == "push":
             visible.sort(key=lambda row: (bool(row["pushed"]), row["pushed"][:7]), reverse=True)
         elif view != "catalog":
+            # Language groups go largest first; other groupings stay alphabetical.
+            group_sizes = Counter(group_name(row) for row in visible) if view == "language" else Counter()
             visible.sort(key=lambda row: (
                 group_name(row) in ("No listed maintainers", "Upstream unavailable", "Original repositories"),
+                -group_sizes[group_name(row)],
                 group_name(row).casefold(),
             ))
 
@@ -291,13 +406,17 @@ class DiscordLibrariesController(Controller):
             else:
                 wrappers.append(row)
         tab = "addons" if tab == "ecosystem" else tab if tab in DETAIL_TABS and (tab != "manage" or owner) else "overview"
-        activity_states = {"": "All", "open": "Open", "closed": "Closed"}
+        # Open first and by default; "all" is the last filter. Counts are of the recent items the catalog keeps.
+        activity_states = {"open": "Open", "closed": "Closed"}
         if tab == "pulls":
-            activity_states.update(merged="Merged", draft="Draft")
-        activity_state = activity_state if activity_state in activity_states else ""
+            activity_states = {"open": "Open", "merged": "Merged", "closed": "Closed", "draft": "Draft"}
+        activity_states["all"] = "All"
+        activity_state = activity_state if activity_state in activity_states else "open"
         items = selected.get("recent_issues" if tab == "issues" else "recent_pulls") if selected and tab in ("issues", "pulls") else None
+        activity_counts = Counter(item["state"] for item in items or [])
+        activity_counts["all"] = len(items or [])
         activity_rows = [
-            item for item in items or [] if not activity_state or item["state"] == activity_state
+            item for item in items or [] if activity_state == "all" or item["state"] == activity_state
         ][:ACTIVITY_LIMIT]
         wrapper_count = sum(not row["parents"] for row in rows)
         # The filter strip above the bottom bar: every add-on parent, fork upstream or language
@@ -314,8 +433,17 @@ class DiscordLibrariesController(Controller):
             elif strip_kind == "language" and row["language"]:
                 strip_counts[row["language"]] += 1
         strip_options = strip_counts.most_common()
+        headers = HEADERS
+        if selected:
+            headers = {
+                **HEADERS,
+                "X-Catalog-Library": quote(selected["name"][:120], safe=""),
+                "X-Catalog-Repository": selected["repository"],
+                "X-Catalog-Tab": tab,
+                "X-Catalog-Tab-Name": quote(DETAIL_TABS[tab][0], safe=""),
+            }
         return Template(
-            template_name="discord_library_catalog.html.jinja2", headers=HEADERS,
+            template_name="discord_library_catalog.html.jinja2", headers=headers,
             context={
                 "page": PAGE, "url": url, "rows": wrappers, "matches": len(visible),
                 "search_index": [
@@ -344,15 +472,20 @@ class DiscordLibrariesController(Controller):
                 ] if admin == "tools" else [],
                 "tab_order": TAB_ORDER + (["manage"] if owner else []),
                 "suggestion_error": suggestion_error[:200],
+                "package_views": package_views(selected.get("packages") or []) if selected and tab == "packages" else [],
                 "detail_tab": tab, "detail_tabs": DETAIL_TABS, "activity_state": activity_state,
-                "activity_available": items is not None, "activity_rows": activity_rows, "activity_states": activity_states,
+                "activity_available": items is not None, "activity_rows": activity_rows, "activity_states": activity_states, "activity_counts": activity_counts,
                 "suggestions": suggestions.pending() if admin == "review" else [],
                 "overrides": catalog.edits.get(library, {}),
                 "excluded": excluded, "is_excluded": library in excluded_ids,
                 "can_refresh": bool(catalog.libraries),
-                "addons": dict(sorted(addons.items())),
+                "addons": dict(sorted(addons.items(), key=lambda item: (-max(r["stars"] for r in item[1]), item[0]))),
                 "strip_kind": strip_kind, "strip_options": strip_options,
-                "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], item[0].casefold()))), "related": related, "related_forks": related_forks,
+                "about": about_context(catalog) if settings == "about" else {},
+                "news": news_feed(catalog, rows, excluded_ids) if settings == "news" else [],
+                "recent_releases": sum(1 for row in rows if row["released"] and row["released"] >= (datetime.now(UTC) - timedelta(days=7)).isoformat()[:10]) if not settings and not library and not admin else 0,
+                "news_section": section if section in ("releases", "activity", "catalog") else "releases",
+                "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], -max(r["stars"] for r in item[1]), item[0].casefold()))), "related": related, "related_forks": related_forks,
                 "by_repository": by_repository, "list_fields": LIST_FIELDS,
             },
         )
@@ -392,9 +525,9 @@ class DiscordLibrariesController(Controller):
             except ValueError as exc:
                 raise ValidationException(str(exc)) from exc
         except ValidationException as exc:
-            query = urlencode({"suggestion_error": exc.detail, **({"library": library_id, "tab": "edit"} if library_id else {})})
+            query = urlencode({"suggestion_error": exc.detail, **({"library": library_id, "tab": "edit"} if library_id else {"settings": "suggest"})})
             return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
-        query = urlencode({"submitted": "true", **({"library": library_id, "tab": "edit"} if library_id else {})})
+        query = urlencode({"submitted": "true", **({"library": library_id, "tab": "edit"} if library_id else {"settings": "suggest"})})
         return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
 
     @staticmethod

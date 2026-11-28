@@ -1,6 +1,5 @@
-import { mountLiquidGlassNavbar, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
+import { mountLiquidGlassNavbar, watchScrollDirection, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
 import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css' with { type: 'text' };
-import { BottomSheet } from './components/bottom-sheet.js';
 import { renderIcons } from "./catalog-icons.js";
 import { createSpring, reducedMotion, type Spring } from './motion.js';
 
@@ -14,9 +13,26 @@ const navbars = new Map<HTMLElement, LiquidGlassNavbar>();
 /** Page swaps and theme changes cross-fade through the View Transitions API where the browser has it. */
 const viewTransitions = (): boolean => 'startViewTransition' in document && !reducedMotion();
 async function smoothly(update: () => void): Promise<void> {
-  if (!viewTransitions()) { update(); return; }
+  const clear = (): void => { delete document.documentElement.dataset.navDirection; };
+  if (!viewTransitions()) { update(); clear(); return; }
   const transition = document.startViewTransition(update);
+  void transition.finished.finally(clear);
   await transition.updateCallbackDone.catch(() => undefined);
+}
+
+/** Where a page sits in its tab bar, so switching tabs can slide the right way. */
+function tabPosition(url: URL): [bar: string, index: number] | undefined {
+  const params = url.searchParams;
+  if (params.has('library') || params.has('admin')) return undefined;
+  const settings = params.get('settings');
+  if (settings === 'news') return ['news', ['releases', 'activity', 'catalog'].indexOf(params.get('section') || 'releases')];
+  if (settings) {
+    const index = ['look', 'embeds', 'images', 'about', 'news'].indexOf(settings === 'true' || settings === 'account' ? 'look' : settings);
+    return index < 0 ? undefined : ['settings', index];
+  }
+  const index = params.get('view') === 'language' ? 4 : params.get('fork') === 'fork' ? 3
+    : params.get('kind') === 'addon' ? 2 : params.get('kind') === 'wrapper' ? 1 : 0;
+  return ['catalog', index];
 }
 
 /** Switch thumbs ride a spring, so flicking one twice turns it round mid-way instead of restarting. */
@@ -65,15 +81,7 @@ const colorScheme = matchMedia('(prefers-color-scheme: dark)');
 const floatingNav = document.querySelector<HTMLElement>('.catalog-floating-navigation');
 
 type Mode = 'device' | 'light' | 'dark';
-type Palette = 'default' | 'discord' | 'blurple' | 'nord' | 'solarized' | 'rose-pine' | 'midnight';
 const modes: Mode[] = ['device', 'light', 'dark'];
-const palettes: Palette[] = ['default', 'discord', 'blurple', 'nord', 'solarized', 'rose-pine', 'midnight'];
-const navbarThemes: Record<string, [string | undefined, { selected: string; unselected: string } | undefined]> = {
-  'default-dark': ['#1a2438', { selected: '#e2eaff', unselected: '#bdc9dd' }],
-  'default-light': [undefined, undefined],
-  'discord-dark': ['#2b2d31', { selected: '#ffffff', unselected: '#b5bac1' }],
-  'discord-light': ['#ffffff', { selected: '#060607', unselected: '#4e5058' }],
-};
 
 function stored<T extends string>(key: string, choices: T[], fallback: T): T {
   try {
@@ -84,80 +92,37 @@ function stored<T extends string>(key: string, choices: T[], fallback: T): T {
   }
 }
 const currentMode = (): Mode => stored('discord-libraries-mode', modes, 'device');
-const currentPalette = (): Palette => stored('discord-libraries-palette', palettes, 'default');
-const isDark = (): boolean => currentMode() === 'dark' || (currentMode() === 'device' && colorScheme.matches);
 
-type Font = 'theme' | 'discord' | 'system' | 'rounded' | 'humanist' | 'geometric' | 'serif' | 'mono';
-const fonts: Font[] = ['theme', 'discord', 'system', 'rounded', 'humanist', 'geometric', 'serif', 'mono'];
-/** The font each theme uses when the font setting is "Match theme". */
-const themeFonts: Record<Palette, Exclude<Font, 'theme'>> = {
-  default: 'discord', discord: 'discord', blurple: 'discord', nord: 'humanist', solarized: 'mono', 'rose-pine': 'rounded', midnight: 'geometric',
-};
-const currentFont = (): Font => stored('catalog-font', fonts, 'theme');
-
-function applyFont(): void {
-  const font = currentFont();
-  document.documentElement.dataset.catalogFont = font === 'theme' ? themeFonts[currentPalette()] : font;
-}
-
-type Corners = 'theme' | 'sharp' | 'default' | 'round' | 'extra';
-/** Each theme's own corners, used while Corners is "Match theme". */
-const themeCorners: Record<Palette, Exclude<Corners, 'theme'>> = {
-  default: 'default', discord: 'default', blurple: 'extra', nord: 'sharp', solarized: 'sharp', 'rose-pine': 'round', midnight: 'round',
-};
-const currentCorners = (): Corners => stored('catalog-corners', ['theme', 'sharp', 'default', 'round', 'extra'], 'theme');
-function applyCorners(): void {
-  const choice = currentCorners();
-  const corners = choice === 'theme' ? themeCorners[currentPalette()] : choice;
-  if (corners === 'default') delete document.documentElement.dataset.corners;
-  else document.documentElement.dataset.corners = corners;
-}
+// Options that Settings no longer offers: drop what older versions saved so nothing sticks.
+try {
+  for (const key of ['discord-libraries-palette', 'catalog-font', 'catalog-corners', 'catalog-keep-position']) localStorage.removeItem(key);
+} catch { /* Nothing saved to clear. */ }
 
 /** Mirrors the inline script in the page head, which applies the same choice before first paint. */
 function applyTheme(): void {
   const mode = currentMode();
-  const palette = currentPalette();
   const root = document.documentElement;
-  if (palette === 'default' && mode === 'device') delete root.dataset.theme;
-  else root.dataset.theme = palette === 'default' ? mode : `${palette}-${isDark() ? 'dark' : 'light'}`;
-  if (palette === 'default') delete root.dataset.palette;
-  else root.dataset.palette = palette;
-  applyFont();
-  applyCorners();
+  if (mode === 'device') delete root.dataset.theme;
+  else root.dataset.theme = mode;
+  delete root.dataset.palette;
+  delete root.dataset.corners;
+  root.dataset.catalogFont = 'system';
   applyAccent();
   navbars.forEach(themeNavbar);
 }
 
-/** Resolve a CSS colour expression (custom properties, color-mix) to a concrete colour. */
-function resolveColor(expression: string): string {
-  const probe = document.createElement('span');
-  probe.style.color = expression;
-  probe.hidden = true;
-  document.body.append(probe);
-  const color = getComputedStyle(probe).color;
-  probe.remove();
-  return color;
-}
-
 function themeNavbar(navbar: LiquidGlassNavbar): void {
-  const palette = currentPalette();
-  const preset = navbarThemes[`${palette}-${isDark() ? 'dark' : 'light'}`];
-  const style = getComputedStyle(document.documentElement);
-  const read = (name: string): string => style.getPropertyValue(name).trim();
-  const [background, colors] = preset ?? (palette === 'default' ? [undefined, undefined] : [read('--surface'), undefined]);
-  navbar.setBackground(background);
-  // The selected tab always takes the accent, nudged toward the text colour so it stays readable on the glass.
-  navbar.setColors({
-    selected: resolveColor('color-mix(in srgb, var(--accent) 78%, var(--text))'),
-    unselected: colors?.unselected ?? read('--muted'),
-  });
+  // Every bar uses the one glass recipe from the stylesheet (--glass-* tokens), whatever the theme.
+  navbar.setBackground(undefined);
+  navbar.setColors({ selected: 'var(--c-glass-accent)', unselected: 'var(--c-text)' });
 }
 
-const ACCENT = /^#[0-9a-f]{6}$/i;
+/** The accent swatches Settings offers ('' is the default). Anything else saved earlier is ignored. */
+const ACCENTS = ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'];
 function currentAccent(): string {
   try {
-    const value = localStorage.getItem('discord-libraries-accent') ?? '';
-    return ACCENT.test(value) ? value.toLowerCase() : '';
+    const value = (localStorage.getItem('discord-libraries-accent') ?? '').toLowerCase();
+    return ACCENTS.includes(value) ? value : '';
   } catch {
     return '';
   }
@@ -186,32 +151,25 @@ function setAccent(accent: string): void {
 
 function applyAccent(): void {
   setAccent(currentAccent());
-  navbars.forEach(themeNavbar);
+  navbars.forEach(navbar => navbar.refreshColors());
 }
 
 function syncThemeControl(): void {
-  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-corners"]')) radio.checked = radio.value === currentCorners();
-  const keep = document.querySelector<HTMLInputElement>('#catalog-keep-position');
-  if (keep) keep.checked = keepsPosition();
   const accent = currentAccent();
-  let matched = false;
-  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) {
-    radio.checked = radio.value.toLowerCase() === accent;
-    matched ||= radio.checked;
-  }
-  const custom = document.querySelector<HTMLInputElement>('#catalog-accent-custom');
-  if (custom) {
-    custom.value = accent || '#5865f2';
-    custom.parentElement?.style.setProperty('--swatch', accent && !matched ? accent : '');
-    custom.parentElement?.classList.toggle('is-selected', Boolean(accent) && !matched);
-  }
-  for (const [name, value] of [['catalog-mode', currentMode()], ['catalog-palette', currentPalette()]] as const) {
-    for (const radio of document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)) radio.checked = radio.value === value;
-  }
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
 }
 
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 function renderRelativeTimes(root: ParentNode = document): void {
+  // Day headings: "Today" and "Yesterday" read better than a date for the last two days.
+  const today = new Date();
+  const key = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  for (const time of root.querySelectorAll<HTMLTimeElement>('time[data-relative-day]')) {
+    if (time.dateTime === key(today)) time.textContent = 'Today';
+    else if (time.dateTime === key(yesterday)) time.textContent = 'Yesterday';
+  }
   const steps: [Intl.RelativeTimeFormatUnit, number][] = [
     ['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3_600], ['minute', 60],
   ];
@@ -233,63 +191,56 @@ function saveChoice(key: string, value: string, fallback: string): void {
 }
 
 colorScheme.addEventListener('change', applyTheme);
-// Collapse the rows above the main bar (filter strip, presets, Activity or Settings tabs).
+// Changing a filter, tab or sort keeps your place in the list.
+const keepsPosition = (): boolean => true;
+
+// The bar's own collapse chevron folds its upper rows; the separate filter strip follows it.
 const barsCollapsed = (): boolean => stored('catalog-bars', ['open', 'collapsed'], 'open') === 'collapsed';
-function applyBars(): void {
-  if (!floatingNav) return;
-  const collapsed = barsCollapsed();
-  const strip = floatingNav.querySelector<HTMLElement>('[data-filter-strip]');
+function syncStripToCollapse(collapsed: boolean): void {
+  const strip = floatingNav?.querySelector<HTMLElement>('[data-filter-strip]');
   if (strip) strip.hidden = collapsed;
-  for (const [element, navbar] of navbars) {
-    if (!floatingNav.contains(element) || element.hasAttribute('data-filter-strip')) continue;
-    let changed = false;
-    for (const section of element.querySelectorAll<HTMLElement>('[data-navbar-row="1"]')) {
-      if (section.hidden !== collapsed) { section.hidden = collapsed; changed = true; }
-    }
-    const toggle = element.querySelector<HTMLElement>('[data-bars-toggle]');
-    if (toggle) {
-      toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.setAttribute('aria-label', collapsed ? 'Show the bars above' : 'Hide the bars above');
-      const icon = toggle.querySelector<HTMLElement>('[data-icon]');
-      const label = toggle.querySelector<HTMLElement>('[data-navbar-label]');
-      if (icon && icon.dataset.icon !== (collapsed ? 'chevrons-up' : 'chevrons-down')) {
-        icon.dataset.icon = collapsed ? 'chevrons-up' : 'chevrons-down';
-        renderIcons(toggle);
-      }
-      if (label) label.textContent = collapsed ? 'Show' : 'Hide';
-    }
-    if (changed) navbar.sync();
-  }
-  document.body.style.setProperty('--catalog-navigation-space', `${floatingNav.offsetHeight + 28}px`);
 }
-document.addEventListener('click', event => {
-  if (!(event.target instanceof Element) || !event.target.closest('[data-bars-toggle]')) return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  saveChoice('catalog-bars', barsCollapsed() ? 'open' : 'collapsed', 'open');
-  void smoothly(applyBars);
-}, { capture: true });
-// "Remember scroll position" (Settings → Look). On unless turned off.
-const keepsPosition = (): boolean => stored('catalog-keep-position', ['on', 'off'], 'on') === 'on';
-document.addEventListener('change', event => {
-  if (event.target instanceof HTMLInputElement && event.target.id === 'catalog-keep-position') {
-    saveChoice('catalog-keep-position', event.target.checked ? 'on' : 'off', 'on');
-  }
-});
+
 // "Top" appears in the bottom bar once you've scrolled a screen down.
 let topShown = false;
-function updateTopButton(): void {
-  const show = scrollY > innerHeight * 0.9;
-  if (show === topShown && document.querySelector('[data-scroll-top]')?.hasAttribute('hidden') !== show) return;
-  topShown = show;
-  for (const [element, navbar] of navbars) {
-    const button = element.querySelector<HTMLElement>('[data-scroll-top]');
-    if (!button || button.hidden === !show) continue;
-    button.hidden = !show;
-    navbar.sync();
+/** The catalog bar's jump button points down near the top of the page and up once you've scrolled. */
+let jumpsDown: boolean | undefined;
+function updateScrollJump(force = false): void {
+  const down = scrollY < innerHeight * 0.5;
+  if (down === jumpsDown && !force) return;
+  jumpsDown = down;
+  for (const element of navbars.keys()) {
+    const jump = element.querySelector<HTMLAnchorElement>('[data-scroll-jump]');
+    if (!jump) continue;
+    const icon = jump.querySelector<HTMLElement>('[data-navbar-icon]');
+    if (icon) icon.dataset.icon = down ? 'arrow-down' : 'arrow-up';
+    renderIcons(jump);
+    const text = down ? 'Go to the bottom' : 'Back to the top';
+    jump.setAttribute('aria-label', text);
+    jump.title = text;
+    const label = jump.querySelector<HTMLElement>('[data-navbar-label]');
+    if (label) label.textContent = down ? 'Bottom' : 'Top';
   }
 }
-addEventListener('scroll', () => requestAnimationFrame(updateTopButton), { passive: true });
+document.addEventListener('click', event => {
+  if (!(event.target instanceof Element) || !event.target.closest('[data-scroll-jump]')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const top = jumpsDown ? document.documentElement.scrollHeight : 0;
+  scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}, { capture: true });
+
+function updateTopButton(force = false): void {
+  updateScrollJump(force);
+  const show = scrollY > innerHeight * 0.9;
+  if (show === topShown && !force) return;
+  topShown = show;
+  for (const [element, navbar] of navbars) {
+    const button = element.querySelector<HTMLAnchorElement>('[data-scroll-top]');
+    if (button) navbar.setItemHidden(button, !show);
+  }
+}
+addEventListener('scroll', () => requestAnimationFrame(() => updateTopButton()), { passive: true });
 document.addEventListener('click', event => {
   if (!(event.target instanceof Element) || !event.target.closest('[data-scroll-top]')) return;
   event.preventDefault();
@@ -303,30 +254,17 @@ document.addEventListener('change', event => {
   const input = document.querySelector<HTMLInputElement>('#catalog-search-input');
   if (input) input.placeholder = toggle.checked ? input.dataset.tabPlaceholder ?? input.placeholder : 'Search everything…';
 });
-// Preview a custom accent while the colour picker is open; it's saved on change.
-document.addEventListener('input', event => {
-  if (event.target instanceof HTMLInputElement && event.target.id === 'catalog-accent-custom') {
-    setAccent(event.target.value);
-    navbars.forEach(themeNavbar);
-  }
-});
 document.addEventListener('change', event => {
   const target = event.target;
-  if (target instanceof HTMLInputElement && (target.name === 'catalog-accent' || target.id === 'catalog-accent-custom')) {
+  if (target instanceof HTMLInputElement && target.name === 'catalog-accent') {
     saveChoice('discord-libraries-accent', target.value, '');
     applyAccent();
     syncThemeControl();
     return;
   }
   if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
-  if (target.name === 'catalog-corners') {
-    saveChoice('catalog-corners', target.value, 'theme');
-    void smoothly(applyCorners);
-    return;
-  }
-  if (target.name === 'catalog-mode') saveChoice('discord-libraries-mode', target.value, 'device');
-  else if (target.name === 'catalog-palette') saveChoice('discord-libraries-palette', target.value, 'default');
-  else return;
+  if (target.name !== 'catalog-mode') return;
+  saveChoice('discord-libraries-mode', target.value, 'device');
   void smoothly(applyTheme);
 });
 // Safari restores form fields from its page cache; keep the theme picker in step with the page.
@@ -358,6 +296,32 @@ document.addEventListener('click', event => {
   }
 }, { capture: true });
 
+/**
+ * Phones cap how many items each main-row section shows (`data-phone-cap`); the rest go to More. Caps are per
+ * section, so collapsing the upper rows never changes what the main row shows. Wider screens fit by width alone.
+ */
+const phone = matchMedia('(max-width: 899px)');
+function applyPhoneCaps(root: ParentNode): void {
+  for (const section of root.querySelectorAll<HTMLElement>('[data-phone-cap]')) {
+    if (phone.matches) section.dataset.navbarMaxVisible = section.dataset.phoneCap;
+    else delete section.dataset.navbarMaxVisible;
+  }
+}
+phone.addEventListener('change', () => {
+  for (const [element, navbar] of navbars) { applyPhoneCaps(element); navbar.sync(); }
+});
+
+// Quiet by default: no dock magnification, tap bounce or badge pulses. Only motion that shows what moved stays:
+// items gliding between rows or into More, and More opening from its button.
+const NAVBAR_LOOK = {
+  magnify: false,
+  animations: { reflow: true, popovers: true, tap: false, badges: false },
+  lens: { pressScale: [1.02, 1.02], dragScale: [1.04, 1.04] },
+  contrast: { halo: false, glow: false },
+  // Plain backdrop blur everywhere: no copied or SVG-displaced refraction.
+  refractionSources: false,
+} as const;
+
 function mountNavbars(root: ParentNode): void {
   for (const [element, navbar] of navbars) {
     if (!element.isConnected) {
@@ -367,40 +331,45 @@ function mountNavbars(root: ParentNode): void {
   }
   for (const element of root.querySelectorAll<HTMLElement>('[data-catalog-navbar]')) {
     if (navbars.has(element)) continue;
+    let navbar: LiquidGlassNavbar;
     if (element.hasAttribute('data-settings-nav')) {
-      const tabs = mountLiquidGlassNavbar(element, { layout: 'row', magnify: true, animations: true });
-      navbars.set(element, tabs);
-      themeNavbar(tabs);
-      continue;
-    }
-    if (element.hasAttribute('data-filter-strip')) {
-      const strip = mountLiquidGlassNavbar(element, {
-        layout: 'row', overflow: { maxVisible: matchMedia('(min-width: 900px)').matches ? 9 : 4 },
-        magnify: true, animations: true, scrollCompact: { threshold: 24 },
+      navbar = mountLiquidGlassNavbar(element, { layout: 'row', ...NAVBAR_LOOK });
+    } else if (element.hasAttribute('data-filter-strip')) {
+      navbar = mountLiquidGlassNavbar(element, {
+        layout: 'row', ...NAVBAR_LOOK, scrollCompact: { threshold: 24 },
+        overflow: { maxVisible: { 0: 4, 900: 9 }, moreLabel: false },
       });
-      navbars.set(element, strip);
-      themeNavbar(strip);
-      continue;
+      element.hidden = barsCollapsed();
+    } else {
+      const rows = element.hasAttribute('data-navbar-rows');
+      const library = element.hasAttribute('data-library-nav');
+      // Phones show a fixed number of main-row items; the upper row's items are added on top while it's open,
+      // so collapsing it doesn't free up slots that would make the main row wrap.
+      const collapsed = rows && barsCollapsed();
+      applyPhoneCaps(element);
+      navbar = mountLiquidGlassNavbar(element, {
+        layout: rows ? 'rows' : 'row', ...(rows ? { maxRows: 2 } : {}), ...NAVBAR_LOOK,
+        scrollCompact: { threshold: 24 }, overflow: {},
+        // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
+        ...(rows && element.hasAttribute('data-navbar-collapsible') ? {
+          collapsible: { rows: [1], initial: collapsed ? 'collapsed' : 'open', hideLabel: 'Hide', showLabel: 'Show' },
+          onCollapse: (value: boolean) => {
+            saveChoice('catalog-bars', value ? 'collapsed' : 'open', 'open');
+            syncStripToCollapse(value);
+          },
+        } : {}),
+        onResize: ({ width, height }) => {
+          document.body.style.setProperty('--catalog-navigation-space', `${height + 28 + (floatingNav?.querySelector<HTMLElement>('[data-filter-strip]:not([hidden])')?.offsetHeight ?? 0)}px`);
+          // The catalog toolbar leaves room for the tab bar beside it on wide screens.
+          document.body.style.setProperty('--catalog-tabs-width', `${width}px`);
+          document.body.style.setProperty('--catalog-tabs-height', `${height}px`);
+        },
+      });
     }
-    const rows = element.hasAttribute('data-navbar-rows');
-    const navbar = mountLiquidGlassNavbar(element, {
-      layout: rows ? 'rows' : 'row',
-      ...(rows ? { maxRows: 2 } : {}),
-      overflow: { maxVisible: matchMedia('(min-width: 900px)').matches ? 16 : element.hasAttribute('data-library-nav') ? (rows ? 7 : 5) : rows ? 8 : 3 },
-      magnify: true, animations: true,
-      scrollCompact: { threshold: 24 },
-    });
     navbars.set(element, navbar);
-    if (rows) {
-      // Two-row bars measure the lens before the second row settles; measure again once layout is final.
-      // The bar's resize handler re-measures without animating; public sync() glides from the stale spot.
-      const remeasure = (): void => { dispatchEvent(new Event('resize')); };
-      // The rows glide into place over about half a second after mounting.
-      for (const delay of [120, 700]) setTimeout(remeasure, delay);
-      void document.fonts.ready.then(remeasure);
-    }
     themeNavbar(navbar);
   }
+  updateTopButton(true);
 }
 
 if (floatingNav) {
@@ -413,14 +382,9 @@ let disposePage: (() => void) | undefined;
 function initializePage(): void {
   disposePage?.();
   const listeners = new AbortController();
-  let filterSheet: BottomSheet | undefined;
-  disposePage = () => {
-    listeners.abort();
-    filterSheet?.destroy();
-  };
+  disposePage = () => listeners.abort();
   renderIcons();
   mountNavbars(document);
-  applyBars();
   syncThemeControl();
   renderRelativeTimes();
   springSwitches();
@@ -428,43 +392,139 @@ function initializePage(): void {
   const panel = document.getElementById('catalog-filters');
   const opener = document.getElementById('open-catalog-filters');
   const close = document.getElementById('close-catalog-filters');
-  const handle = document.getElementById('catalog-filter-handle');
-  const backdrop = document.getElementById('catalog-filter-backdrop');
+  const header = document.querySelector<HTMLElement>('[data-catalog-controls]');
 
-  if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement
-      && handle instanceof HTMLButtonElement && backdrop instanceof HTMLButtonElement) {
-    const breakpoint = '(max-width: 720px)';
-    const media = matchMedia(breakpoint);
-    panel.hidden = media.matches;
-    handle.hidden = false;
-    const sheet = new BottomSheet(panel, {
-      breakpoint,
-      handle,
-      backdrop,
-      labelledBy: 'catalog-filter-title',
-      initialFocus: close,
-      snapPoints: [0.42, 0.66, 0.92, 1],
-      initialSnap: 0.42,
-    });
-
-    filterSheet = sheet;
-    const updateLayout = (): void => {
-      opener.hidden = !media.matches;
-      close.hidden = !media.matches;
-      if (media.matches) {
-        void sheet.close({ animate: false });
-      } else {
-        sheet.open();
+  if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
+    // One Filters button on every width: a dropdown that hangs just under the control header.
+    const place = (): void => panel.style.setProperty('--filters-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
+    const setExpanded = (): void => opener.setAttribute('aria-expanded', String(!panel.hidden));
+    const openFilters = (): void => {
+      place();
+      panel.hidden = false;
+      setExpanded();
+      // Focus the dropdown's heading, not its first field: focusing a select opens its picker on iOS.
+      const heading = panel.querySelector<HTMLElement>('#catalog-filter-title');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
       }
     };
-    updateLayout();
-    media.addEventListener('change', updateLayout, { signal: listeners.signal });
-    opener.addEventListener('click', () => {
-      sheet.setSnap(0.42, { notify: false });
-      sheet.open();
-      sheet.animateEntrance();
+    const closeFilters = (): void => {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      setExpanded();
+      opener.focus({ preventScroll: true });
+    };
+    const toggle = (): void => (panel.hidden ? openFilters() : closeFilters());
+    panel.hidden = true;
+    setExpanded();
+    opener.addEventListener('click', toggle, { signal: listeners.signal });
+    for (const trigger of document.querySelectorAll<HTMLElement>('[data-open-filters]')) {
+      trigger.addEventListener('click', toggle, { signal: listeners.signal });
+    }
+    close.addEventListener('click', closeFilters, { signal: listeners.signal });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !panel.hidden) closeFilters();
+    }, { signal: listeners.signal });
+    document.addEventListener('pointerdown', (event) => {
+      if (panel.hidden || !(event.target instanceof Element)) return;
+      if (!event.target.closest('#catalog-filters, #open-catalog-filters, [data-open-filters]')) closeFilters();
+    }, { signal: listeners.signal });
+    // The header compacts and expands while scrolling; keep the dropdown attached to it.
+    const follow = (): void => { if (!panel.hidden) requestAnimationFrame(place); };
+    addEventListener('scroll', follow, { passive: true, signal: listeners.signal });
+    addEventListener('resize', follow, { signal: listeners.signal });
+    new ResizeObserver(follow).observe(header);
+  }
+
+  // The "…" menu in the catalog header opens just under its button.
+  for (const menu of document.querySelectorAll<HTMLElement>('#catalog-menu, #library-menu')) {
+    const menuButton = document.querySelector<HTMLElement>(`[popovertarget="${menu.id}"]`);
+    if (!menuButton) continue;
+    menu.addEventListener('beforetoggle', (event) => {
+      if ((event as ToggleEvent).newState !== 'open') return;
+      // Line the menu's right edge up with the button, but keep the whole menu on screen.
+      const box = menuButton.getBoundingClientRect();
+      const viewport = document.documentElement.clientWidth;
+      const width = Math.min(menu.offsetWidth || 240, viewport - 24);
+      const left = Math.min(Math.max(12, box.right - width), viewport - width - 12);
+      menu.style.setProperty('--menu-top', `${Math.round(box.bottom + 8)}px`);
+      menu.style.setProperty('--menu-left', `${Math.round(left)}px`);
+      menu.style.transformOrigin = `${Math.round(box.left + box.width / 2 - left)}px top`;
+    }, { signal: listeners.signal });
+  }
+
+  // The catalog's control header compacts while scrolling down and expands on the way back up.
+  const controls = document.querySelector<HTMLElement>('[data-catalog-controls]');
+  if (controls) {
+    // The header keeps its expanded height in the page while compact (however many chip rows it has),
+    // so compacting never shifts the content; a shift would read as scrolling and flip the state back.
+    const reserve = (): void => {
+      if (controls.hasAttribute('data-compact')) return;
+      controls.style.minHeight = '';
+      controls.style.minHeight = `${Math.ceil(controls.getBoundingClientRect().height)}px`;
+    };
+    reserve();
+    // The collapsed header hides the chips; the Filters button carries their count instead.
+    const count = controls.querySelector<HTMLElement>('[data-filter-count]');
+    const active = controls.querySelectorAll('.catalog-controls__chips > .glass--chip:not([data-open-filters])').length;
+    if (count) {
+      count.textContent = String(active);
+      count.hidden = active === 0;
+      document.getElementById('open-catalog-filters')?.setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
+    }
+    const chipsRow = controls.querySelector<HTMLElement>('.catalog-controls__chips');
+    const sizes = new ResizeObserver(reserve);
+    if (chipsRow) sizes.observe(chipsRow);
+    listeners.signal.addEventListener('abort', () => sizes.disconnect());
+    // Collapsing and expanding glide: measure each piece, switch the state, then animate from the old box
+    // to the new one (no overshoot, so neighbours never collide mid-way). Reduce Motion just switches.
+    const pieces = (): HTMLElement[] => [...controls.querySelectorAll<HTMLElement>('.catalog-controls__row, .catalog-search, #open-catalog-filters, .catalog-controls__chips')];
+    const setCompact = (compact: boolean): void => {
+      if (compact === controls.hasAttribute('data-compact')) return;
+      const glide = !reducedMotion();
+      const before = glide ? new Map(pieces().map((piece) => [piece, piece.getBoundingClientRect()])) : undefined;
+      controls.toggleAttribute('data-compact', compact);
+      if (!compact) controls.removeAttribute('data-search-open');
+      if (!before) return;
+      const timing = { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' };
+      for (const [piece, from] of before) {
+        const to = piece.getBoundingClientRect();
+        if (piece.classList.contains('catalog-controls__chips')) {
+          // The chip row changes line, so it eases into its new place rather than sliding across the buttons.
+          if (to.width) piece.animate([{ opacity: 0, transform: `translateY(${compact ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], timing);
+          continue;
+        }
+        // Search and Filters only change width; the layout carries everything beside them along.
+        if (from.width && to.width && Math.abs(from.width - to.width) > 1) {
+          piece.animate([
+            { width: `${from.width}px`, flexBasis: `${from.width}px` },
+            { width: `${to.width}px`, flexBasis: `${to.width}px` },
+          ], timing);
+        }
+      }
+      if (!compact) {
+        // What reappears inside the search field and Filters button fades in rather than popping.
+        for (const element of controls.querySelectorAll<HTMLElement>('.catalog-search input, .catalog-search .glass--primary, .glass__label')) {
+          element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 90, easing: 'ease-out', fill: 'backwards' });
+        }
+      }
+    };
+    const stopWatching = watchScrollDirection({ threshold: 24 }, (compact) => {
+      if (compact) reserve();
+      setCompact(compact);
     });
-    close.addEventListener('click', () => void sheet.dismiss());
+    listeners.signal.addEventListener('abort', stopWatching);
+    const field = controls.querySelector<HTMLElement>('.catalog-search');
+    const input = field?.querySelector<HTMLInputElement>('input[type="search"]');
+    field?.addEventListener('click', () => {
+      if (!controls.hasAttribute('data-compact') || controls.hasAttribute('data-search-open')) return;
+      controls.setAttribute('data-search-open', '');
+      input?.focus();
+    }, { signal: listeners.signal });
+    input?.addEventListener('blur', () => {
+      if (!input.value) controls.removeAttribute('data-search-open');
+    }, { signal: listeners.signal });
   }
 
   interface CatalogSuggestion {
@@ -570,27 +630,18 @@ function initializePage(): void {
     suggestions.addEventListener('click', hide);
   }
 
-  const fontSelect = document.querySelector<HTMLSelectElement>('#catalog-font');
   const artworkToggle = document.querySelector<HTMLInputElement>('#catalog-artwork');
   let savedArtwork: string | null = null;
   try {
     savedArtwork = localStorage.getItem('catalog-artwork');
   } catch { /* Preferences still work for this page. */ }
   document.documentElement.dataset.catalogArtwork = savedArtwork === 'off' ? 'off' : 'on';
-  applyFont();
-
-  if (fontSelect && artworkToggle) {
-    fontSelect.value = currentFont();
+  if (artworkToggle) {
     artworkToggle.checked = savedArtwork !== 'off';
-    const apply = (): void => {
-      saveChoice('catalog-font', fontSelect.value, 'theme');
+    artworkToggle.addEventListener('change', () => {
       saveChoice('catalog-artwork', artworkToggle.checked ? 'on' : 'off', 'on');
       document.documentElement.dataset.catalogArtwork = artworkToggle.checked ? 'on' : 'off';
-      applyFont();
-    };
-    fontSelect.addEventListener('change', apply);
-    springSwitches();
-    artworkToggle.addEventListener('change', apply);
+    }, { signal: listeners.signal });
   }
 
   for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
@@ -602,38 +653,28 @@ function initializePage(): void {
     if (avatar.complete && !avatar.naturalWidth) useFallback();
   }
 
-  const additionForm = document.querySelector<HTMLDetailsElement>('#suggest-library');
-  if (additionForm) {
-    const revealSuggestion = (): void => {
-      if (location.hash === '#suggest-library-repository') additionForm.open = true;
-    };
-    revealSuggestion();
-    window.addEventListener('hashchange', revealSuggestion, { signal: listeners.signal });
-    document.querySelector('[data-open-suggestion]')?.addEventListener('click', () => {
-      additionForm.open = true;
-    }, { signal: listeners.signal });
-  }
 }
 
-/** The filter strip keeps its bar when only the selection changes, and swaps when the preset does. */
-function updateStrip(next: Document): void {
+const navbarKey = (element: HTMLElement): string | undefined =>
+  element.dataset.catalogDestination ?? element.getAttribute('aria-label') ?? undefined;
+
+/** Swap one floating bar for the next page's version: a keyed update keeps unchanged items and glides the lens. */
+function updateBar(selector: string, next: Document, prepend = false): void {
   if (!floatingNav) return;
-  const current = floatingNav.querySelector<HTMLElement>('[data-filter-strip]');
-  const replacement = next.querySelector<HTMLElement>('.catalog-floating-navigation [data-filter-strip]');
+  const current = floatingNav.querySelector<HTMLElement>(selector);
+  const replacement = next.querySelector<HTMLElement>(`.catalog-floating-navigation ${selector}`);
   const instance = current ? navbars.get(current) : undefined;
-  const hrefsOf = (nav: HTMLElement, extra: readonly Element[] = []): string[] =>
-    [...new Set([...nav.querySelectorAll('a'), ...extra].map(link => link.getAttribute('data-catalog-destination') ?? ''))].sort();
-  if (current && replacement && instance
-      && hrefsOf(current, instance.overflowItems).join() === hrefsOf(replacement).join()) {
-    const selected = replacement.querySelector('a[aria-current]')?.getAttribute('data-catalog-destination');
-    const links = [...new Set([...current.querySelectorAll<HTMLAnchorElement>('a'), ...instance.overflowItems.filter((item): item is HTMLAnchorElement => item instanceof HTMLAnchorElement)])];
-    for (const link of links) {
-      const next = replacement.querySelector<HTMLAnchorElement>(`a[data-catalog-destination="${CSS.escape(link.dataset.catalogDestination ?? '')}"]`);
-      if (next) link.href = next.href;
-      link.toggleAttribute('aria-current', link.dataset.catalogDestination === selected);
-      if (link.dataset.catalogDestination === selected) link.setAttribute('aria-current', 'page');
-    }
-    instance.sync();
+  const sameShape = current && replacement && instance
+    && current.hasAttribute('data-navbar-rows') === replacement.hasAttribute('data-navbar-rows')
+    && current.hasAttribute('data-library-nav') === replacement.hasAttribute('data-library-nav');
+  if (sameShape) {
+    renderIcons(replacement);
+    applyPhoneCaps(replacement);
+    // The incoming markup always has Top visible; carry over the live state so the update doesn't
+    // briefly show it (which also pushes Filters into More and back).
+    const top = replacement.querySelector<HTMLElement>('[data-scroll-top]');
+    if (top) top.hidden = !topShown;
+    instance.update(replacement, { key: navbarKey });
     return;
   }
   if (current) {
@@ -642,43 +683,16 @@ function updateStrip(next: Document): void {
     current.remove();
   }
   if (replacement) {
-    floatingNav.prepend(replacement);
+    if (prepend) floatingNav.prepend(replacement); else floatingNav.append(replacement);
     renderIcons(replacement);
     mountNavbars(floatingNav);
   }
 }
 
 function updateNavbars(next: Document): void {
-  if (!floatingNav) return;
-  updateStrip(next);
-  const current = floatingNav.querySelector<HTMLElement>('[data-catalog-navbar]:not([data-filter-strip])');
-  const replacement = next.querySelector<HTMLElement>('.catalog-floating-navigation [data-catalog-navbar]:not([data-filter-strip])');
-  const instance = current ? navbars.get(current) : undefined;
-  const currentLinks = current
-    ? [...current.querySelectorAll<HTMLAnchorElement>('a[data-catalog-destination]'),
-        ...(instance?.overflowItems.filter((item): item is HTMLAnchorElement => item instanceof HTMLAnchorElement) ?? [])]
-    : [];
-  const nextLinks = replacement?.querySelectorAll<HTMLAnchorElement>('a[data-catalog-destination]') ?? [];
-  const byDestination = new Map(currentLinks.map(link => [link.dataset.catalogDestination, link]));
-  if (current && replacement && byDestination.size === nextLinks.length
-      && Array.from(nextLinks).every(link => byDestination.get(link.dataset.catalogDestination)?.getAttribute('href') === link.getAttribute('href'))) {
-    for (const link of nextLinks) {
-      const previous = byDestination.get(link.dataset.catalogDestination);
-      if (!previous) continue;
-      if (link.hasAttribute('aria-current')) previous.setAttribute('aria-current', 'page');
-      else previous.removeAttribute('aria-current');
-    }
-    instance?.sync();
-    return;
-  }
-  if (current) {
-    instance?.destroy();
-    navbars.delete(current);
-    if (replacement) current.replaceWith(replacement);
-    else current.remove();
-  } else if (replacement) floatingNav.append(replacement);
-  renderIcons(floatingNav);
-  mountNavbars(floatingNav);
+  updateBar('[data-filter-strip]', next, true);
+  updateBar('[data-catalog-navbar]:not([data-filter-strip])', next);
+  syncStripToCollapse(barsCollapsed());
 }
 
 let pendingVisit: AbortController | undefined;
@@ -690,6 +704,32 @@ function readPage(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
 
+// Library tabs in bar order; a detail key ends with its tab ("<id>-packages").
+const TAB_ORDER = ['overview', 'issues', 'packages', 'addons', 'forks', 'edit', 'manage'];
+const tabIndex = (detail: HTMLElement): number => {
+  const tab = (detail.dataset.detailContent ?? '').split('-').pop() ?? '';
+  return TAB_ORDER.indexOf(tab === 'pulls' ? 'issues' : tab);
+};
+
+/** Same library, another tab: keep the header and tab bar, glide the tab lens and slide the new content in. */
+function switchLibraryTab(currentLibrary: HTMLElement, nextLibrary: HTMLElement, currentDetail: HTMLElement, nextDetail: HTMLElement): void {
+  const from = tabIndex(currentDetail);
+  const to = tabIndex(nextDetail);
+  const tabs = currentLibrary.querySelector<HTMLElement>('.library-tabs [data-catalog-navbar]');
+  const nextTabs = nextLibrary.querySelector<HTMLElement>('.library-tabs [data-catalog-navbar]');
+  if (tabs && nextTabs) {
+    renderIcons(nextTabs);
+    navbars.get(tabs)?.update(nextTabs, { key: navbarKey });
+  }
+  if (!reducedMotion()) {
+    nextDetail.style.setProperty('--tab-shift', from < 0 || to < 0 || from === to ? '0px' : to > from ? '18px' : '-18px');
+    nextDetail.classList.add('catalog-tab-in');
+    nextDetail.addEventListener('animationend', () => nextDetail.classList.remove('catalog-tab-in'), { once: true });
+  }
+  currentDetail.replaceWith(nextDetail);
+  initializePage();
+}
+
 function replacePage(next: Document): boolean {
   const currentMain = document.querySelector('main');
   const nextMain = next.querySelector('main');
@@ -698,6 +738,16 @@ function replacePage(next: Document): boolean {
   const currentDetail = currentMain.querySelector<HTMLElement>('[data-detail-content]');
   const nextDetail = nextMain.querySelector<HTMLElement>('[data-detail-content]');
   const sameDetail = Boolean(currentDetail && nextDetail && currentDetail.dataset.detailContent === nextDetail.dataset.detailContent);
+  const currentLibrary = currentMain.querySelector<HTMLElement>('.library-page[data-library]');
+  const nextLibrary = nextMain.querySelector<HTMLElement>('.library-page[data-library]');
+  if (!sameDetail && currentDetail && nextDetail && currentLibrary && nextLibrary
+    && currentLibrary.dataset.library === nextLibrary.dataset.library) {
+    switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail);
+    document.title = next.title;
+    updateNavbars(next);
+    updateTopButton(true);
+    return true;
+  }
   if (sameDetail && currentDetail && nextDetail) {
     if (!viewTransitions()) nextDetail.classList.add('catalog-swapped');
     currentDetail.replaceWith(nextDetail);
@@ -719,10 +769,8 @@ function replacePage(next: Document): boolean {
   document.title = next.title;
   document.body.toggleAttribute('data-catalog-busy', next.body.hasAttribute('data-catalog-busy'));
   updateNavbars(next);
-  applyBars();
   syncThemeControl();
-  topShown = !topShown;
-  updateTopButton();
+  updateTopButton(true);
   return sameDetail;
 }
 
@@ -736,7 +784,10 @@ function scheduleScanCheck(): void {
 async function checkScan(): Promise<void> {
   const current = location.href;
   try {
-    const response = await fetch(current, { cache: 'no-store' });
+    const response = await fetch(current, {
+      cache: 'no-store',
+      headers: { 'X-Catalog-Background': 'scan-poll' },
+    });
     if (response.ok && location.href === current && !pendingVisit) {
       const next = readPage(await response.text());
       if (!next.body.hasAttribute('data-catalog-busy') && location.href === current && !pendingVisit) {
@@ -781,6 +832,7 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     };
     // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
     const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
+    const previous = location.href;
     if (mode === 'push') {
       scrollHistory.set(location.href, scrollY);
       const target = new URL(response.url);
@@ -798,12 +850,25 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
           const heading = document.querySelector<HTMLElement>('main h1');
           heading?.setAttribute('tabindex', '-1');
           heading?.focus({ preventScroll: true });
-        } else if (scrollY > 0) {
-          document.querySelector('[data-detail-content]')?.scrollIntoView({ block: 'start' });
+        } else {
+          const detail = document.querySelector<HTMLElement>('[data-detail-content]');
+          if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start' });
         }
       }
     };
-    await smoothly(swap);
+    const here = document.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
+    const sameLibrary = here !== undefined && here === next.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
+    // A direction left over from a navigation that's still finishing must not leak into this one.
+    delete document.documentElement.dataset.navDirection;
+    if (sameLibrary) swap();
+    else {
+      const from = tabPosition(new URL(previous));
+      const to = tabPosition(url);
+      if (from && to && from[0] === to[0] && from[1] !== to[1]) {
+        document.documentElement.dataset.navDirection = to[1] > from[1] ? 'forward' : 'back';
+      }
+      await smoothly(swap);
+    }
   } catch {
     if (!controller.signal.aborted) {
       if (!body) location.assign(url);

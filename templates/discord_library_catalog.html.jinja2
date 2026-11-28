@@ -4,17 +4,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% if selected %}{{ selected.name }} · {% endif %}Discord libraries &amp; extensions</title>
-    <script>try{const s=localStorage,o=s.getItem('discord-libraries-theme');if(o){const[p,m]=o.startsWith('discord-')?['discord',o.slice(8)]:['default',o];if(p==='discord')s.setItem('discord-libraries-palette',p);if(m!=='auto')s.setItem('discord-libraries-mode',m);s.removeItem('discord-libraries-theme')}const m=s.getItem('discord-libraries-mode')||'device',p=s.getItem('discord-libraries-palette')||'default',d=m==='dark'||(m==='device'&&matchMedia('(prefers-color-scheme: dark)').matches);const r=document.documentElement;if(p!=='default'){r.dataset.palette=p;r.dataset.theme=p+'-'+(d?'dark':'light')}else if(m==='light'||m==='dark')r.dataset.theme=m;const a=s.getItem('discord-libraries-accent');if(a&&/^#[0-9a-f]{6}$/i.test(a)){r.style.setProperty('--accent',a);const L=[1,3,5].map(i=>{const c=parseInt(a.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4}),l=.2126*L[0]+.7152*L[1]+.0722*L[2];r.style.setProperty('--on-accent',(l+.05)/.05>1.05/(l+.05)?'#060607':'#ffffff')}const k0=s.getItem('catalog-corners')||'theme',k=k0==='theme'?({blurple:'extra',nord:'sharp',solarized:'sharp','rose-pine':'round',midnight:'round'})[p]:k0;if(['sharp','round','extra'].includes(k))r.dataset.corners=k;const f=s.getItem('catalog-font')||'theme';r.dataset.catalogFont=f==='theme'?({nord:'humanist',solarized:'mono','rose-pine':'rounded',midnight:'geometric',blurple:'discord'})[p]||'discord':f}catch{}</script>
+    <script>try{const s=localStorage,r=document.documentElement,m=s.getItem('discord-libraries-mode')||'device';if(m==='light'||m==='dark')r.dataset.theme=m;r.dataset.catalogFont='system';const a=(s.getItem('discord-libraries-accent')||'').toLowerCase();if(['#5865f2','#3ba55d','#eb459e','#ed4245','#00a8fc','#9b84ff'].includes(a)){r.style.setProperty('--accent',a);const L=[1,3,5].map(i=>{const c=parseInt(a.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4}),l=.2126*L[0]+.7152*L[1]+.0722*L[2];r.style.setProperty('--on-accent',(l+.05)/.05>1.05/(l+.05)?'#060607':'#ffffff')}if(s.getItem('catalog-artwork')==='off')r.dataset.catalogArtwork='off'}catch{}</script>
     <link rel="stylesheet" href="{{ static_url('/css/discord-library-catalog.css') }}">
-    <link rel="stylesheet" href="{{ static_url('/css/bottom-sheet.css') }}">
     {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
     <script type="module" src="{{ catalog_script }}"></script>
 </head>
 <body{% if busy %} data-catalog-busy{% endif %}>
-{% macro parent_link(repository, full=false) %}
+{% macro parent_link(repository, full=false, plain=false) %}
     {% set parent = by_repository.get(repository | lower) %}
-    {% if parent %}<a class="button" href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
-    {% else %}<a class="button" href="https://github.com/{{ repository }}">{{ repository }}</a>{% endif %}
+    {% if parent %}<a{% if not plain %} class="button"{% endif %} href="{{ url(library=parent.id) }}">{{ parent.repository if full else parent.name }}</a>
+    {% else %}<a{% if not plain %} class="button"{% endif %} href="https://github.com/{{ repository }}">{{ repository }}</a>{% endif %}
 {% endmacro %}
 {% macro version_button(row, short=false) %}
     {% set source = row.release_source or 'Release' %}
@@ -22,55 +21,62 @@
     {% if row.release_url %}<a class="button version-button" href="{{ row.release_url }}" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ text }}</a>
     {% else %}<span class="version-label" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ text }}</span>{% endif %}
 {% endmacro %}
-<main>
+{% macro share_button(row) %}
+    <a class="button library-share" href="{{ page }}?settings=embeds&amp;share_library={{ row.id }}" aria-label="Share {{ row.name }}">Share</a>
+{% endmacro %}
+{% macro library_tabs() %}
+    <div class="settings-tabs library-tabs">
+        <nav class="site-navbar" data-catalog-navbar data-settings-nav aria-label="Library pages">
+            <div data-navbar-section data-navbar-key="library-pages" aria-label="Library pages">
+            {% for key, title, icon in [('overview', 'Overview', 'book-open'), ('issues', 'Issues & PRs', 'git-pull-request'), ('packages', 'Packages', 'package'), ('addons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'git-fork')] %}
+            {% set active = detail_tab == key or (key == 'issues' and detail_tab == 'pulls') %}
+            <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}" data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}"{% if active %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
+            {% endfor %}
+            </div>
+        </nav>
+    </div>
+{% endmacro %}
+{% macro row(label) %}<div class="info-row"><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
+<main{% if not selected and not settings and not admin %} class="catalog-home"{% endif %}>
     {% if selected %}
-    <div class="library-page">
-    <header class="surface library-heading">
+    <div class="library-page" data-library="{{ selected.id }}">
+    <header class="site-header library-title">
         <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
             {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar }}" alt="" referrerpolicy="no-referrer">{% endif %}
             <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
         </span>
+        <div class="library-title__text">
+            <h1 class="site-header__title">{{ selected.name }}</h1>
+            <p class="repo">{{ selected.repository }}</p>
+        </div>
+    </header>
+    {% elif settings == 'about' %}
+    <header class="site-header about-header settings-header">
         <div>
-            <h1>{{ selected.name }}</h1>
-            <p class="repo">{{ selected.repository }} · {{ selected.language }}</p>
+            <h1 class="site-header__title">About this catalog</h1>
+            <p class="site-header__fresh">How libraries are found, what's checked, and what isn't.</p>
         </div>
     </header>
     {% elif settings or admin %}
-    <header class="settings-hero">
-        <h1>Settings</h1>
-        <p>{{ 'Your catalog preferences and owner tools.' if owner else 'Make the catalog look the way you like.' }}</p>
+    {% set settings_titles = {'look': 'Settings', 'account': 'Settings', 'suggest': 'Suggest a library', 'news': "What's new", 'embeds': 'Discord embeds', 'images': 'Share images', 'review': 'Review suggestions', 'updates': 'Catalog updates', 'tools': 'Catalog tools'} %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">{{ settings_titles.get(admin or settings, 'Settings') }}</h1>
+        </div>
     </header>
     {% else %}
-    <header class="site-header">
-        <h1 class="site-header__title">Discord libraries <span>&amp; extensions</span></h1>
-        <p class="site-header__lede">Every API wrapper, add-on and fork for building on Discord, found on GitHub and kept up to date.</p>
-        <dl class="site-header__stats">
-            <div><dt>Libraries</dt><dd>{{ "{:,}".format(wrapper_count) }}</dd></div>
-            <div><dt>Add-ons &amp; extensions</dt><dd>{{ "{:,}".format(addon_count) }}</dd></div>
-            <div><dt>Forks</dt><dd>{{ "{:,}".format(fork_count) }}</dd></div>
-        </dl>
-        {% if catalog.updated %}<p class="site-header__fresh"><span>Updated <time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:10] }}</time> from GitHub</span></p>{% endif %}
+    <header class="site-header catalog-title">
+        <h1 class="site-header__title">Discord libraries &amp; add-ons</h1>
+        {% if catalog.updated %}<p class="site-header__fresh">Updated <time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:10] }}</time> from GitHub</p>{% endif %}
+        <a class="news-teaser" href="{{ page }}?settings=news"><span class="news-teaser__icon" data-icon="tag"></span><span class="news-teaser__text"><strong>{% if recent_releases %}{{ recent_releases }} new release{{ 's' if recent_releases != 1 }} this week{% else %}What's new{% endif %}</strong><span>Releases and changes across the catalog</span></span><span class="news-teaser__go" data-icon="chevron-right"></span></a>
     </header>
-    <div class="catalog-search" role="search">
-        <span data-icon="search"></span>
-        <label class="sr-only" for="catalog-search-input">Search libraries</label>
-        {% set tab_name = 'add-ons' if filters.kind == 'addon' else 'libraries' if filters.kind == 'wrapper' else 'forks' if filters.fork == 'fork' else 'languages' if view == 'language' else '' %}
-        <input id="catalog-search-input" form="catalog-query" name="q" type="search" value="{{ filters.q }}" placeholder="Search {{ tab_name or 'everything' }}…" data-tab-placeholder="Search {{ tab_name or 'everything' }}…" autocomplete="off">
-        <button form="catalog-query" class="primary" type="submit">Search</button>
-        {% if tab_name %}
-        <input type="hidden" form="catalog-query" name="tabsearch" value="1">
-        <label class="search-scope" title="Turn off to search the whole catalog">
-            <input type="checkbox" form="catalog-query" name="within" value="tab" checked class="switch switch--small">
-            <span>Only {{ tab_name }}</span>
-        </label>
-        {% endif %}
-        <ul id="catalog-suggestions" class="suggestions surface" role="listbox" aria-label="Library suggestions" hidden></ul>
-    </div>
     <script type="application/json" id="catalog-search-index">{{ search_index | tojson }}</script>
     {% endif %}
 
+    {% if settings != 'suggest' %}
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
     {% if submitted %}<p class="status" role="status">Suggestion sent for review.</p>{% endif %}
+    {% endif %}
     {# Owner only: a running scan, or the result of refreshing this very library. Catalog-wide results live in Settings → Updates. #}
     {% set last = catalog.history[0] if catalog.history else none %}
     {% if owner and busy %}
@@ -80,95 +86,74 @@
     {% endif %}
 
     {% if selected %}
-    <div data-detail-content="{{ selected.id }}">
+    <div data-detail-content="{{ selected.id }}-{{ detail_tab }}">
     {% if detail_tab == 'overview' %}
-    {% set commit = selected.latest_commit %}
-    {% macro row(label) %}<div class="info-row"><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
-    <div class="overview">
-    <section class="overview-intro">
-        <div class="badges">
-            <span class="badge"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>
-            {% if selected.license %}<span class="badge">{{ selected.license }}</span>{% endif %}
-            {% if selected.archived %}<span class="badge badge-warn">Archived</span>{% endif %}
-            {% if selected.fork %}<span class="kind-badge kind-badge--fork"><span data-icon="git-fork"></span>Fork{% if selected.fork_parent %} of {{ selected.fork_parent }}{% endif %}</span>{% endif %}
-            {% if selected.parents %}<span class="badge badge-mint">Add-on</span>{% endif %}
-            {% if is_excluded %}<span class="badge badge-warn">Excluded</span>{% endif %}
+    <section class="surface library-heading library-card-heading" aria-label="About {{ selected.name }}">
+        {% if selected.description %}<p class="library-heading__description">{{ selected.description }}</p>{% endif %}
+        <div class="stat-strip" role="group" aria-label="Repository stats">
+            <div><span data-icon="star"></span><strong>{{ "{:,}".format(selected.stars) }}</strong><span>stars</span></div>
+            {% if selected.fork_count is not none %}<a href="https://github.com/{{ selected.repository }}/forks"><span data-icon="git-fork"></span><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span>forks</span></a>{% endif %}
+            {% if selected.open_items is not none %}<a href="{{ url(library=selected.id, tab='issues') }}"><span data-icon="git-pull-request"></span><strong>{{ "{:,}".format(selected.open_items) }}</strong><span>open issues &amp; PRs</span></a>{% endif %}
+            {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ selected.release }}</strong><span>latest version</span></a>{% endif %}
         </div>
-        <p class="overview-description">{{ selected.description or selected.repository }}</p>
+    </section>
+    {% elif detail_tab in ('edit', 'manage') %}
+    <h2 class="library-subpage-title">{{ detail_tabs[detail_tab][0] }}</h2>
+    {% endif %}
+    {% if detail_tab == 'overview' %}
+    <div class="overview">
+    <section class="overview-intro overview-links" aria-label="Links">
         <div class="overview-actions">
             <a class="button primary" href="https://github.com/{{ selected.repository }}"><span data-icon="github"></span>GitHub</a>
             {% if selected.documentation %}<a class="button" href="{{ selected.documentation }}"><span data-icon="book-open"></span>Docs</a>{% endif %}
             {% if selected.homepage and selected.homepage != selected.documentation %}<a class="button" href="{{ selected.homepage }}"><span data-icon="external-link"></span>Website</a>{% endif %}
             {% if selected.changelog %}<a class="button" href="{{ selected.changelog }}"><span data-icon="list-filter"></span>Changelog</a>{% endif %}
-            {% if owner %}<form method="post" action="{{ page }}/manage">
-                <input type="hidden" name="library" value="{{ selected.id }}">
-                <button name="action" value="refresh"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh</button>
-            </form>{% endif %}
+            {% if not is_excluded %}<a class="button library-share" href="{{ page }}?settings=embeds&amp;share_library={{ selected.id }}"><span data-share-icon><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>Share</a>{% endif %}
         </div>
     </section>
 
-    <div class="stat-strip">
-        <div><span data-icon="star"></span><strong>{{ "{:,}".format(selected.stars) }}</strong><span>stars</span></div>
-        {% if selected.fork_count is not none %}<a href="https://github.com/{{ selected.repository }}/forks"><span data-icon="git-fork"></span><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span>forks</span></a>{% endif %}
-        {% if selected.open_items is not none %}<a href="{{ url(library=selected.id, tab='issues') }}"><span data-icon="circle-dot"></span><strong>{{ "{:,}".format(selected.open_items) }}</strong><span>open issues &amp; PRs</span></a>{% endif %}
-        {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ selected.release }}</strong><span>latest version</span></a>
-        {% else %}<div><span data-icon="package"></span><strong>—</strong><span>no release</span></div>{% endif %}
-    </div>
-
-    <section class="info-group">
-        <h2 class="info-title"><span data-icon="git-commit"></span>Activity</h2>
+    {% set commit = selected.latest_commit %}
+    {% if commit %}
+    <section class="overview-commit">
         {% if commit %}
         <a class="commit-card" href="{{ commit.url or 'https://github.com/' ~ selected.repository ~ '/commits' }}">
-            {% if commit.avatar %}<img class="commit-avatar" src="{{ commit.avatar }}&s=72" alt="" width="36" height="36" referrerpolicy="no-referrer" loading="lazy">{% else %}<span class="commit-avatar" data-icon="git-commit"></span>{% endif %}
+            {% if commit.avatar %}<img class="commit-avatar" src="{{ commit.avatar }}&s=96" alt="" width="44" height="44" referrerpolicy="no-referrer" loading="lazy">{% else %}<span class="commit-avatar" data-icon="git-commit"></span>{% endif %}
             <span class="commit-body">
-                <span class="commit-kicker">Latest commit{% if selected.default_branch %} on <code>{{ selected.default_branch }}</code>{% endif %}</span>
+                <span class="commit-kicker">Latest commit{% if selected.default_branch %} on {{ selected.default_branch }}{% endif %}</span>
                 <strong class="commit-message">{{ commit.message or 'No message' }}</strong>
                 <span class="commit-meta">{{ commit.login or commit.author or 'Unknown author' }}{% if commit.date %} · <time datetime="{{ commit.date }}" data-relative-time>{{ commit.date[:10] }}</time>{% endif %}</span>
             </span>
             <code class="commit-sha">{{ commit.sha[:7] }}</code>
         </a>
-        {% else %}
-        <p class="commit-card commit-missing"><span class="commit-avatar" data-icon="git-commit"></span><span>Latest commit appears after the next refresh.</span></p>
         {% endif %}
-        <dl class="info-list">
-            {% call row('Last push') %}{% if selected.pushed %}<time datetime="{{ selected.pushed }}" data-relative-time>{{ selected.pushed[:10] }}</time>{% else %}Unknown{% endif %}{% endcall %}
-            {% call row('Latest version') %}{% if selected.release %}{{ version_button(selected) }}{% else %}None found{% endif %}{% endcall %}
-            {% if selected.released %}{% call row('Released') %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endcall %}{% endif %}
-        </dl>
     </section>
+    {% endif %}
 
     <section class="info-group">
         <h2 class="info-title"><span data-icon="code"></span>Repository</h2>
         <dl class="info-list">
             {% if selected.fork %}
-            {% call row('Forked from') %}{% if selected.fork_parent %}{{ parent_link(selected.fork_parent, true) }}{% else %}Upstream unavailable{% endif %}{% endcall %}
+            {% if selected.fork_parent %}{% call row('Forked from') %}{{ parent_link(selected.fork_parent, true) }}{% endcall %}{% endif %}
             {% if selected.fork_source and selected.fork_source != selected.fork_parent %}{% call row('Original upstream') %}{{ parent_link(selected.fork_source, true) }}{% endcall %}{% endif %}
             {% endif %}
-            {% call row('Owner') %}<a href="https://github.com/{{ selected.repository.split('/')[0] }}">{{ selected.repository.split('/')[0] }}</a>{% endcall %}
-            {% call row('Language') %}{{ selected.language }}{% endcall %}
-            {% call row('License') %}{{ selected.license or 'Unknown' }}{% endcall %}
-            {% if selected.default_branch %}{% call row('Default branch') %}<code>{{ selected.default_branch }}</code>{% endcall %}{% endif %}
-            {% if selected.created %}{% call row('Created') %}{{ selected.created[:10] }}{% endcall %}{% endif %}
-            {% call row('Status') %}{{ 'Archived' if selected.archived else 'Active' }}{% if selected.fork %} · Fork{% endif %}{% endcall %}
+            {% call row('Owner') %}<a class="info-owner" href="https://github.com/{{ selected.repository.split('/')[0] }}">{% if selected.avatar %}<img src="{{ selected.avatar }}{{ '&' if '?' in selected.avatar else '?' }}s=64" alt="" width="26" height="26" referrerpolicy="no-referrer" loading="lazy">{% endif %}{{ selected.repository.split('/')[0] }}</a>{% endcall %}
+            {% if selected.parents %}{% call row('Works with') %}{% for parent in selected.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
+            {% if selected.maintainers %}{% call row('Maintainers') %}{% for m in selected.maintainers %}<a href="https://github.com/{{ m }}">{{ m }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
+            {% if selected.language %}{% call row('Language') %}<span class="info-language"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endcall %}{% endif %}
+            {% if selected.license %}{% call row('License') %}{{ selected.license }}{% endcall %}{% endif %}
+            {% if selected.default_branch %}{% call row('Default branch') %}<a href="https://github.com/{{ selected.repository }}/tree/{{ selected.default_branch | urlencode }}">{{ selected.default_branch }}</a>{% endcall %}{% endif %}
+            {% if selected.created %}{% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}{% call row('Created') %}<time datetime="{{ selected.created }}">{{ selected.created[8:10] | int }} {{ months[(selected.created[5:7] | int) - 1] }} {{ selected.created[:4] }}</time>{% endcall %}{% endif %}
+            {% if selected.pushed %}{% call row('Last push') %}<a href="https://github.com/{{ selected.repository }}/commits{% if selected.default_branch %}/{{ selected.default_branch | urlencode }}{% endif %}"><time datetime="{{ selected.pushed }}" data-relative-time>{{ selected.pushed[:10] }}</time></a>{% endcall %}{% endif %}
+            {% if selected.release or selected.released %}{% call row('Last release') %}{% if selected.release %}{% if selected.release_url %}<a href="{{ selected.release_url }}">{{ selected.release }}</a>{% else %}{{ selected.release }}{% endif %}{% endif %}{% if selected.release and selected.released %} · {% endif %}{% if selected.released %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endif %}{% endcall %}{% endif %}
+            {% call row('Status') %}{{ 'Archived' if selected.archived else 'Active' }}{% if selected.fork %} · Fork{% endif %}{% if selected.parents %} · Add-on{% endif %}{% if is_excluded %} · Excluded{% endif %}{% endcall %}
         </dl>
     </section>
 
-    <section class="info-group">
-        <h2 class="info-title"><span data-icon="blocks"></span>Ecosystem</h2>
-        {% if selected.parents %}<h3 class="info-subtitle">Works with</h3><div class="chips">{% for parent in selected.parents %}{{ parent_link(parent) }}{% endfor %}</div>{% endif %}
-        <h3 class="info-subtitle">{{ 'Features' if 'features' in overrides else 'Features mentioned in README' }}</h3>
-        {% if selected.features %}<div class="chips">{% for f in selected.features %}<span class="chip">{{ f }}</span>{% endfor %}</div>{% else %}<p class="info-empty">None found</p>{% endif %}
-        <h3 class="info-subtitle">Maintainers</h3>
-        {% if selected.maintainers %}<div class="chips">{% for m in selected.maintainers %}<a class="chip" href="https://github.com/{{ m }}">{{ m }}</a>{% endfor %}</div>{% else %}<p class="info-empty">None listed</p>{% endif %}
-        {% if selected.topics %}<h3 class="info-subtitle">Topics</h3><div class="chips">{% for t in selected.topics %}<span class="chip chip-quiet">{{ t }}</span>{% endfor %}</div>{% endif %}
-    </section>
 
-    <p class="overview-footnote">Found through {{ selected.evidence | lower }} · checked {% if selected.checked %}<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>{% endif %}</p>
     </div>
     {% endif %}
     {% if detail_tab == 'edit' %}
     <section class="surface detail editor">
-        <h2>Suggest an edit</h2>
         <form method="post" action="{{ page }}/suggest" class="editor-form">
             <input type="hidden" name="kind" value="edit">
             <input type="hidden" name="library" value="{{ selected.id }}">
@@ -182,7 +167,6 @@
     {% endif %}
     {% if detail_tab == 'manage' and owner %}
     <section class="surface detail editor" id="edit">
-        <h2>Edit library</h2>
         <form method="post" action="{{ page }}/manage" class="editor-form">
             <input type="hidden" name="library" value="{{ selected.id }}">
             {% set labels = {'name': 'Display name', 'description': 'Description', 'documentation': 'Documentation URL', 'changelog': 'Changelog URL', 'maintainers': 'Maintainers (comma-separated)', 'features': 'Features (comma-separated)', 'parents': 'Parent libraries (GitHub owner/repo, comma-separated)'} %}
@@ -204,24 +188,47 @@
     </section>
     {% endif %}
     {% if detail_tab == 'packages' %}
-    {% if selected.packages %}
-    <section class="surface detail packages">
-        <h2>Packages and dependencies</h2>
-        {% for package in selected.packages %}
-        <div class="package-entry">
-            <h3>{{ package.name or package.file }}{% if package.version %} {{ package.version }}{% endif %}</h3>
-            <p class="repo"><a class="button" href="https://github.com/{{ selected.repository }}/blob/{{ selected.default_branch | urlencode }}/{{ package.file | urlencode }}">{{ package.file }}</a>{% if package.license %} · {{ package.license }}{% endif %}</p>
-            {% if package.authors %}<p>Authors · {{ package.authors | join(', ') }}</p>{% endif %}
-            {% if package.maintainers %}<p>Maintainers · {{ package.maintainers | join(', ') }}</p>{% endif %}
-            <div class="dependencies">
-                {% for entries, label in [(package.dependencies, 'Runtime dependencies'), (package.development, 'Development, optional or indirect')] %}
-                {% if entries %}<div><h3>{{ label }}</h3><ul>{% for item in entries %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
-                {% endfor %}
+    {% macro dep_list(items) %}<ul class="dep-list">{% for d in items %}<li><span class="dep-name">{{ d.name }}{% if d.note %}<small class="dep-note">{{ d.note }}</small>{% endif %}</span>{% if d.version %}<span class="dep-version">{{ d.version }}</span>{% endif %}</li>{% endfor %}</ul>{% endmacro %}
+    {% if package_views %}
+    <div class="package-stack">
+    {% for pkg in package_views %}
+    <section class="info-group package-card">
+        {% if package_views | length > 1 %}
+        <header class="package-head">
+            <h2 class="package-name">{{ pkg.title }}{% if pkg.version %} <span class="package-version">{{ pkg.version }}</span>{% endif %}</h2>
+            <p class="package-meta">From <a href="https://github.com/{{ selected.repository }}/blob/{{ selected.default_branch | urlencode }}/{{ pkg.file | urlencode }}">{{ pkg.file }}</a>{% if pkg.license %} · {{ pkg.license }}{% endif %}{% if pkg.authors %} · by {{ pkg.authors | join(', ') }}{% endif %}</p>
+        </header>
+        {% endif %}
+        {% if pkg.requires %}
+        <details class="dep-section dep-collapsible" open>
+            <summary><span class="info-subtitle">Needs to run</span><span class="dep-count">{{ pkg.requires | length }}</span></summary>
+            {{ dep_list(pkg.requires) }}
+        </details>
+        {% endif %}
+        {% if pkg.features %}
+        <details class="dep-section dep-collapsible" open>
+            <summary><span class="info-subtitle">Optional features</span><span class="dep-count">{{ pkg.features | length }}</span></summary>
+            {% for extra in pkg.features %}
+            <div class="dep-group dep-extra">
+                <h4>{{ extra.title }}</h4>
+                {% if extra.install %}<code class="dep-install">{{ extra.install }}</code>{% endif %}
+                {{ dep_list(extra['items']) }}
             </div>
-        </div>
-        {% endfor %}
+            {% endfor %}
+        </details>
+        {% endif %}
+        {% if pkg.tooling %}
+        <details class="dep-section dep-collapsible dep-tooling">
+            <summary><span class="info-subtitle">For contributors</span><span class="dep-count">{{ pkg.tooling | sum(attribute='1', start=[]) | length }} tools</span></summary>
+            {% for group, items in pkg.tooling %}
+            <div class="dep-group"><h4>{{ group | capitalize }}</h4>{{ dep_list(items) }}</div>
+            {% endfor %}
+        </details>
+        {% endif %}
     </section>
-    {% else %}<p class="surface empty">No package metadata is available yet.</p>{% endif %}
+    {% endfor %}
+    </div>
+    {% else %}<p class="surface empty">No package files found in this repository.</p>{% endif %}
     {% endif %}
     {% if detail_tab == 'addons' %}
     {% if selected.parents %}
@@ -232,10 +239,14 @@
     {% endif %}
     {% if related %}
     <section class="surface detail addons">
-        <h2>Add-ons and extensions ({{ related | length }})</h2>
-        <ul class="addon-list">
+        {% if selected.parents %}<h2>Add-ons and extensions ({{ related | length }})</h2>{% endif %}
+        <ul class="fork-list">
             {% for addon in related %}
-            <li><a class="button" href="{{ url(library=addon.id) }}">{{ addon.name }}</a><p>{{ addon.description }}</p></li>
+            <li><a class="fork-row" href="{{ url(library=addon.id) }}">
+                <span class="fork-avatar">{% if addon.avatar %}<img src="{{ addon.avatar }}&s=128" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
+                <span class="fork-body"><strong>{{ addon.name }}</strong>{% if addon.description %}<span class="fork-description">{{ addon.description }}</span>{% endif %}</span>
+                <span class="fork-stars"><span data-icon="star"></span>{{ "{:,}".format(addon.stars) }}</span>
+            </a></li>
             {% endfor %}
         </ul>
     </section>
@@ -250,7 +261,7 @@
         <ul class="fork-list">
             {% for fork in related_forks %}
             <li><a class="fork-row" href="{{ url(library=fork.id) }}">
-                <span class="fork-avatar">{% if fork.avatar %}<img src="{{ fork.avatar }}&s=64" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
+                <span class="fork-avatar">{% if fork.avatar %}<img src="{{ fork.avatar }}&s=128" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
                 <span class="fork-body"><strong>{{ fork.repository }}</strong>{% if fork.description %}<span class="fork-description">{{ fork.description }}</span>{% endif %}</span>
                 <span class="fork-stars"><span data-icon="star"></span>{{ "{:,}".format(fork.stars) }}</span>
             </a></li>
@@ -260,15 +271,15 @@
     {% endif %}
     <section class="surface detail">
         <div class="activity-heading">
-            <h2 class="info-title"><span data-icon="git-fork"></span>Most-starred forks</h2>
-            <a class="button" href="https://github.com/{{ selected.repository }}/forks">All {% if selected.fork_count %}{{ "{:,}".format(selected.fork_count) }} {% endif %}on GitHub</a>
+            <h2 class="info-title">Most-starred forks</h2>
+            <a class="text-button" href="https://github.com/{{ selected.repository }}/forks">All {% if selected.fork_count %}{{ "{:,}".format(selected.fork_count) }} {% endif %}on GitHub</a>
         </div>
         {% if selected.top_forks %}
         <ul class="fork-list">
-            {% for fork in selected.top_forks %}
+            {% for fork in selected.top_forks | sort(attribute='pushed', reverse=true) | sort(attribute='stars', reverse=true) %}
             {% set known = by_repository.get(fork.repository | lower) %}
             <li><a class="fork-row" href="{{ url(library=known.id) if known else 'https://github.com/' ~ fork.repository }}">
-                <span class="fork-avatar">{% if fork.avatar %}<img src="{{ fork.avatar }}&s=64" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
+                <span class="fork-avatar">{% if fork.avatar %}<img src="{{ fork.avatar }}&s=128" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
                 <span class="fork-body"><strong>{{ fork.repository }}</strong>{% if fork.description and fork.description != selected.description %}<span class="fork-description">{{ fork.description }}</span>{% endif %}{% if fork.pushed %}<span class="fork-meta">Pushed <time datetime="{{ fork.pushed }}" data-relative-time>{{ fork.pushed[:10] }}</time>{% if known %} · in catalog{% endif %}</span>{% endif %}</span>
                 <span class="fork-stars"><span data-icon="star"></span>{{ "{:,}".format(fork.stars) }}</span>
             </a></li>
@@ -283,15 +294,18 @@
     {% endif %}
     {% if detail_tab in ('issues', 'pulls') %}
     <section class="surface detail activity-section">
-        <div class="activity-heading">
-            <h2>{{ 'Recent issues' if detail_tab == 'issues' else 'Recent pull requests' }}</h2>
-        </div>
+        <nav class="activity-kinds" aria-label="Issues and pull requests">
+            {% for key in ['issues', 'pulls'] %}
+            {% set open_total = selected.open_issue_count if key == 'issues' else selected.open_pull_count %}<a href="{{ url(library=selected.id, tab=key) }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ 'circle-dot' if key == 'issues' else 'git-pull-request' }}"></span>{{ detail_tabs[key][0] }}{% if open_total is not none %} <span class="activity-total" title="{{ '{:,}'.format(open_total) }} open on GitHub" aria-label="{{ '{:,}'.format(open_total) }} open">{{ '{:,}'.format(open_total) }}</span>{% endif %}</a>
+            {% endfor %}
+        </nav>
         {% if activity_available %}
         <nav class="activity-filters" aria-label="Activity status">
             {% for status, title in activity_states.items() %}
-            <a class="button" href="{{ url(library=selected.id, tab=detail_tab, activity_state=status) }}"{% if status == activity_state %} aria-current="true"{% endif %}>{{ title }}</a>
+            <a class="button" href="{{ url(library=selected.id, tab=detail_tab, activity_state='' if status == 'open' else status) }}"{% if status == activity_state %} aria-current="true"{% endif %}>{{ title }}</a>
             {% endfor %}
         </nav>
+        <p class="activity-scope">The {{ activity_counts['all'] }} most recently updated {{ 'issues' if detail_tab == 'issues' else 'pull requests' }}. <a href="https://github.com/{{ selected.repository }}/{{ detail_tab }}">See all on GitHub</a></p>
         {% if activity_rows %}
         <ul class="activity-list">
             {% for item in activity_rows %}
@@ -314,161 +328,326 @@
             {% endfor %}
         </ul>
         {% else %}
-        <p>No {{ activity_state ~ ' ' if activity_state else '' }}{{ detail_tabs[detail_tab][0] | lower }} in the recent activity.</p>
+        <p>No {{ activity_state ~ ' ' if activity_state != 'all' else '' }}{{ detail_tabs[detail_tab][0] | lower }} in the recent activity.</p>
         {% endif %}
         {% else %}
         <p>GitHub activity is unavailable in the catalog. View the full list on GitHub.</p>
         {% endif %}
     </section>
     {% endif %}
-    {% set position = tab_order.index('issues' if detail_tab == 'pulls' else detail_tab) %}
-    {% set prev_tab = tab_order[position - 1] if position > 0 else none %}
-    {% set next_tab = tab_order[position + 1] if position + 1 < tab_order | length else none %}
-    <footer class="detail-footer">
-        <nav class="breadcrumbs" aria-label="Breadcrumb"><ol>
-            <li><a href="{{ url() }}">Catalog</a></li>
-            <li><a href="{{ url(library=selected.id) }}"{% if detail_tab == 'overview' %} aria-current="page"{% endif %}>{{ selected.name }}</a></li>
-            {% if detail_tab in ('issues', 'pulls') %}<li><a href="{{ url(library=selected.id, tab='issues') }}">Activity</a></li>{% endif %}
-            {% if detail_tab != 'overview' %}<li><span aria-current="page">{{ detail_tabs[detail_tab][0] }}</span></li>{% endif %}
-        </ol></nav>
-        <nav class="pager" aria-label="Library sections">
-            {% if prev_tab %}<a class="pager-link" rel="prev" href="{{ url(library=selected.id, tab=prev_tab if prev_tab != 'overview' else '') }}"><span data-icon="arrow-left"></span><span><small>Previous</small>{{ 'Activity' if prev_tab == 'issues' else detail_tabs[prev_tab][0] }}</span></a>{% else %}<span></span>{% endif %}
-            {% if next_tab %}<a class="pager-link pager-next" rel="next" href="{{ url(library=selected.id, tab=next_tab) }}"><span><small>Next</small>{{ 'Activity' if next_tab == 'issues' else detail_tabs[next_tab][0] }}</span><span data-icon="arrow-right"></span></a>{% endif %}
-        </nav>
+    {% if detail_tab not in ('edit', 'manage') %}
+    <footer class="library-footer">
+        <span>Something wrong or missing?</span>
+        <a class="text-button" href="{{ url(library=selected.id, tab='edit') }}">Suggest an edit</a>
+        {% if owner %}<a class="text-button" href="{{ url(library=selected.id, tab='manage') }}">Edit</a>
+        <form method="post" action="{{ page }}/manage" class="library-footer__form"><input type="hidden" name="library" value="{{ selected.id }}"><button class="text-button" name="action" value="refresh"{% if busy %} disabled{% endif %}>Refresh from GitHub</button></form>{% endif %}
     </footer>
+    {% endif %}
     </div>
     </div>
-    {% elif settings == 'look' %}
-    <div class="settings-stack" data-detail-content="settings">
-        <section class="settings-card">
-            <header><h2>Appearance</h2><p>Light or dark, or follow your device.</p></header>
-            <div class="segmented" role="radiogroup" aria-label="Appearance">
+    {% elif settings in ('embeds', 'images') %}
+    <div class="settings-stack" data-detail-content="sharing-{{ settings }}">
+        <!-- catalog-sharing-panel -->
+    </div>
+    {% elif settings in ('look', 'account') %}
+    <div class="settings-stack settings-page" data-detail-content="settings">
+        <section class="settings-group" aria-labelledby="settings-appearance">
+            <h2 class="settings-group__title" id="settings-appearance">Appearance</h2>
+            <div class="settings-card">
+                <div class="segmented" role="radiogroup" aria-label="Appearance">
                 <label><input type="radio" name="catalog-mode" value="device"><span data-icon="monitor"></span>Device</label>
                 <label><input type="radio" name="catalog-mode" value="light"><span data-icon="sun"></span>Light</label>
                 <label><input type="radio" name="catalog-mode" value="dark"><span data-icon="moon"></span>Dark</label>
             </div>
-        </section>
-        <section class="settings-card">
-            <header><h2>Theme</h2><p>Colours for the whole catalog. Each theme has a light and a dark version.</p></header>
-            <div class="theme-grid" role="radiogroup" aria-label="Theme">
-                <label class="theme-option">
-                    <input type="radio" name="catalog-palette" value="default">
-                    <span class="theme-preview" style="--d-bg:#111827;--d-surface:#182238;--d-accent:#5255d4;--d-text:#eef2fc;--l-bg:#eef3fb;--l-surface:#ffffff;--l-accent:#4346be;--l-text:#182440">
-                        <span class="theme-half theme-half--light"><i></i><b></b><b></b></span>
-                        <span class="theme-half theme-half--dark"><i></i><b></b><b></b></span>
-                    </span>
-                    <span class="theme-name">Default</span>
-                </label>
-                <label class="theme-option">
-                    <input type="radio" name="catalog-palette" value="discord">
-                    <span class="theme-preview" style="--d-bg:#313338;--d-surface:#2b2d31;--d-accent:#5865f2;--d-text:#f2f3f5;--l-bg:#f2f3f5;--l-surface:#ffffff;--l-accent:#5865f2;--l-text:#060607">
-                        <span class="theme-half theme-half--light"><i></i><b></b><b></b></span>
-                        <span class="theme-half theme-half--dark"><i></i><b></b><b></b></span>
-                    </span>
-                    <span class="theme-name">Discord</span>
-                </label>
-                <label class="theme-option">
-                    <input type="radio" name="catalog-palette" value="blurple">
-                    <span class="theme-preview" style="--d-bg:#1b1d45;--d-surface:#262a66;--d-accent:#5865f2;--d-text:#ffffff;--l-bg:#eceeff;--l-surface:#ffffff;--l-accent:#5865f2;--l-text:#1a1d5c">
-                        <span class="theme-half theme-half--light"><i></i><b></b><b></b></span>
-                        <span class="theme-half theme-half--dark"><i></i><b></b><b></b></span>
-                    </span>
-                    <span class="theme-name">Blurple</span>
-                </label>
-                <label class="theme-option">
-                    <input type="radio" name="catalog-palette" value="nord">
-                    <span class="theme-preview" style="--d-bg:#2e3440;--d-surface:#3b4252;--d-accent:#5e81ac;--d-text:#eceff4;--l-bg:#eceff4;--l-surface:#ffffff;--l-accent:#5e81ac;--l-text:#2e3440">
-                        <span class="theme-half theme-half--light"><i></i><b></b><b></b></span>
-                        <span class="theme-half theme-half--dark"><i></i><b></b><b></b></span>
-                    </span>
-                    <span class="theme-name">Nord</span>
-                </label>
-                <label class="theme-option">
-                    <input type="radio" name="catalog-palette" value="solarized">
-                    <span class="theme-preview" style="--d-bg:#002b36;--d-surface:#073642;--d-accent:#268bd2;--d-text:#eee8d5;--l-bg:#fdf6e3;--l-surface:#fffbf0;--l-accent:#268bd2;--l-text:#073642">
-                        <span class="theme-half theme-half--light"><i></i><b></b><b></b></span>
-                        <span class="theme-half theme-half--dark"><i></i><b></b><b></b></span>
-                    </span>
-                    <span class="theme-name">Solarized</span>
-                </label>
-                <label class="theme-option">
-                    <input type="radio" name="catalog-palette" value="rose-pine">
-                    <span class="theme-preview" style="--d-bg:#191724;--d-surface:#1f1d2e;--d-accent:#8a6fc7;--d-text:#e0def4;--l-bg:#faf4ed;--l-surface:#fffaf3;--l-accent:#907aa9;--l-text:#575279">
-                        <span class="theme-half theme-half--light"><i></i><b></b><b></b></span>
-                        <span class="theme-half theme-half--dark"><i></i><b></b><b></b></span>
-                    </span>
-                    <span class="theme-name">Rosé Pine</span>
-                </label>
-                <label class="theme-option">
-                    <input type="radio" name="catalog-palette" value="midnight">
-                    <span class="theme-preview" style="--d-bg:#000000;--d-surface:#0e0e11;--d-accent:#3b82f6;--d-text:#f5f5f7;--l-bg:#ffffff;--l-surface:#fafafa;--l-accent:#2563eb;--l-text:#111113">
-                        <span class="theme-half theme-half--light"><i></i><b></b><b></b></span>
-                        <span class="theme-half theme-half--dark"><i></i><b></b><b></b></span>
-                    </span>
-                    <span class="theme-name">Midnight</span>
-                </label>
             </div>
         </section>
-        <section class="settings-card">
-            <header><h2>Corners</h2><p>How rounded cards, buttons and fields are. “Theme” uses each theme’s own style.</p></header>
-            <div class="segmented segmented--corners" role="radiogroup" aria-label="Corners">
-                <label><input type="radio" name="catalog-corners" value="theme"><span data-icon="palette"></span>Theme</label>
-                <label><input type="radio" name="catalog-corners" value="sharp"><span class="corner-sample" style="--s: .45"></span>Sharp</label>
-                <label><input type="radio" name="catalog-corners" value="default"><span class="corner-sample" style="--s: 1.25"></span>Default</label>
-                <label><input type="radio" name="catalog-corners" value="round"><span class="corner-sample" style="--s: 1.6"></span>Round</label>
-                <label><input type="radio" name="catalog-corners" value="extra"><span class="corner-sample" style="--s: 2.1"></span>Extra</label>
+        <section class="settings-group" aria-labelledby="settings-accent">
+            <h2 class="settings-group__title" id="settings-accent">Accent colour</h2>
+            <div class="settings-card">
+                <div class="accent-row" role="radiogroup" aria-labelledby="settings-accent">
+                    <label class="accent-swatch accent-swatch--theme" title="Default"><input type="radio" name="catalog-accent" value=""><span class="sr-only">Default</span></label>
+                    <label class="accent-swatch" style="--swatch: #5865f2" title="Blurple"><input type="radio" name="catalog-accent" value="#5865f2"><span class="sr-only">Blurple</span></label>
+                    <label class="accent-swatch" style="--swatch: #3ba55d" title="Green"><input type="radio" name="catalog-accent" value="#3ba55d"><span class="sr-only">Green</span></label>
+                    <label class="accent-swatch" style="--swatch: #eb459e" title="Fuchsia"><input type="radio" name="catalog-accent" value="#eb459e"><span class="sr-only">Fuchsia</span></label>
+                    <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="catalog-accent" value="#ed4245"><span class="sr-only">Red</span></label>
+                    <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="catalog-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
+                    <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="catalog-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
+                </div>
             </div>
         </section>
-        <section class="settings-card">
-            <header><h2>Accent colour</h2><p>Buttons, highlights and links. Pick one of these, or any colour you like.</p></header>
-            <div class="accent-row" role="radiogroup" aria-label="Accent colour">
-                <label class="accent-swatch accent-swatch--theme" title="Theme default"><input type="radio" name="catalog-accent" value=""><span class="sr-only">Theme default</span></label>
-                <label class="accent-swatch" style="--swatch: #5865f2" title="Blurple"><input type="radio" name="catalog-accent" value="#5865f2"><span class="sr-only">Blurple</span></label>
-                <label class="accent-swatch" style="--swatch: #57f287" title="Green"><input type="radio" name="catalog-accent" value="#57f287"><span class="sr-only">Green</span></label>
-                <label class="accent-swatch" style="--swatch: #fee75c" title="Yellow"><input type="radio" name="catalog-accent" value="#fee75c"><span class="sr-only">Yellow</span></label>
-                <label class="accent-swatch" style="--swatch: #eb459e" title="Fuchsia"><input type="radio" name="catalog-accent" value="#eb459e"><span class="sr-only">Fuchsia</span></label>
-                <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="catalog-accent" value="#ed4245"><span class="sr-only">Red</span></label>
-                <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="catalog-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
-                <label class="accent-swatch" style="--swatch: #f47b67" title="Salmon"><input type="radio" name="catalog-accent" value="#f47b67"><span class="sr-only">Salmon</span></label>
-                <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="catalog-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
-                <label class="accent-swatch accent-swatch--custom" title="Custom colour"><input type="color" id="catalog-accent-custom" aria-label="Custom accent colour"><span data-icon="plus"></span></label>
+        <section class="settings-group" aria-labelledby="settings-images">
+            <h2 class="settings-group__title" id="settings-images">Images</h2>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-artwork"><strong>Show repository images</strong><span>Avatars and banners from GitHub.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-artwork" role="switch" checked>
+                </div>
             </div>
         </section>
-        <section class="settings-card">
-            <header><h2>Text and images</h2></header>
-            <div class="setting-row">
-                <label for="catalog-font"><strong>Font</strong><span>“Match theme” picks a font that suits each theme.</span></label>
-                <select id="catalog-font" autocomplete="off"><option value="theme">Match theme</option><option value="discord">gg sans</option><option value="system">System</option><option value="rounded">Rounded</option><option value="humanist">Humanist</option><option value="geometric">Geometric</option><option value="serif">Serif</option><option value="mono">Monospace</option></select>
-            </div>
-            <p class="font-sample">The quick wumpus jumps over the lazy bot. 0123456789</p>
-            <div class="setting-row">
-                <label for="catalog-artwork"><strong>Repository artwork</strong><span>Avatars and README banners on cards and pages.</span></label>
-                <input type="checkbox" class="switch" id="catalog-artwork" role="switch" checked>
-            </div>
-        </section>
-        <section class="settings-card">
-            <header><h2>Browsing</h2></header>
-            <div class="setting-row">
-                <label for="catalog-keep-position"><strong>Remember scroll position</strong><span>Stay where you are in the list when you change a filter, tab or sort. Turn off to jump back to the top instead.</span></label>
-                <input type="checkbox" class="switch" id="catalog-keep-position" role="switch" checked>
-            </div>
-        </section>
-        <p class="settings-footnote">Saved in this browser only.</p>
+        <p class="settings-footnote">These choices are saved in this browser.</p>
+        <p class="settings-owner">{% if owner %}Signed in as the catalog owner.{% else %}Maintain this catalog? <a href="/discord/oauth2/login?next={{ (page ~ '?settings=look') | urlencode }}">Owner sign-in</a>{% endif %}</p>
     </div>
-    {% elif settings == 'account' %}
-    <div class="settings-stack" data-detail-content="settings">
-        <section class="settings-card">
-            <header><h2>Account</h2><p>Anyone can browse and suggest edits. Signing in is only for the catalog owner.</p></header>
-            <div class="setting-row">
-                <span class="setting-label"><strong>{{ 'Catalog owner' if owner else 'Visitor' }}</strong><span>{{ 'You can review suggestions, edit libraries and run updates.' if owner else 'Suggestions you send are reviewed before they appear.' }}</span></span>
-                {% if owner %}<span class="badge badge-mint">Signed in</span>{% else %}<a class="button" href="/discord/oauth2/login?next={{ (page ~ '?settings=account') | urlencode }}">Owner sign-in</a>{% endif %}
+    {% elif settings == 'news' %}
+    {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
+    {% macro day(stamp) %}{{ stamp[8:10] | int }} {{ months[(stamp[5:7] | int) - 1] }}{% if stamp[:4] != now_iso[:4] %} {{ stamp[:4] }}{% endif %}{% endmacro %}
+    {% macro avatar(row) %}<span class="language-tile news-avatar{% if row and row.avatar %} has-avatar{% endif %}">{% if row and row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>{% endmacro %}
+    {% macro relation(row) %}{% if row and row.fork and row.fork_parent %}Fork of {{ row.fork_parent.split('/')[-1] }}{% elif row and row.parents %}Add-on for {{ row.parents[0].split('/')[-1] }}{% endif %}{% endmacro %}
+    <div class="settings-stack news-page" data-detail-content="news-{{ news_section }}">
+
+        {% if news_section == 'releases' %}
+        <p class="news-intro">The newest version of each library, as published on GitHub.</p>
+        {% for stamp, libs in news.release_days %}
+        <section class="settings-group">
+            <h2 class="settings-group__title"><time datetime="{{ stamp }}" data-relative-day>{{ day(stamp) }}</time></h2>
+            <ul class="news-cards">
+                {% for row in libs %}
+                <li><a class="news-card" href="{{ url(library=row.id) }}">
+                    {{ avatar(row) }}
+                    <span class="news-card__body">
+                        <span class="news-card__name">{{ row.name }}</span>
+                        <span class="news-card__meta">{{ row.repository }}{% if relation(row) | trim %} · {{ relation(row) | trim }}{% endif %}</span>
+                    </span>
+                    <span class="news-version">{{ row.release }}</span>
+                </a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% else %}<p class="settings-card">No releases yet.</p>{% endfor %}
+
+        {% elif news_section == 'activity' %}
+        <p class="news-intro">What changed each time the catalog checked GitHub (every {{ catalog.refresh_hours or 12 }} hours).</p>
+        {% for run in news.runs %}
+        <section class="settings-group">
+            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when) }}</time> · {{ run.updated }} updated</h2>
+            {% if run.changes %}
+            <ul class="news-cards">
+                {% for change in run.changes %}
+                <li><a class="news-card news-card--top news-card--two" href="{{ url(library=change.row.id) if change.row else 'https://github.com/' ~ change.repository }}">
+                    {{ avatar(change.row) }}
+                    <span class="news-card__body">
+                        <span class="news-card__name">{{ change.name }}</span>
+                        <span class="news-card__meta">{{ change.repository }}{% if relation(change.row) | trim %} · {{ relation(change.row) | trim }}{% endif %}</span>
+                        <span class="news-card__changes">{% for item in change['items'] %}<span>{{ item }}</span>{% endfor %}</span>
+                    </span>
+                </a></li>
+                {% endfor %}
+            </ul>
+            {% elif run.updated %}
+            <p class="settings-card news-plain">{{ run.updated }} libraries changed{% if run.new_releases %}, including {{ run.new_releases | unique | join(', ') }}{% endif %}. Details are recorded for newer checks.</p>
+            {% else %}
+            <p class="settings-card news-plain">Nothing changed.</p>
+            {% endif %}
+        </section>
+        {% else %}<p class="settings-card">No checks recorded yet.</p>{% endfor %}
+
+        {% else %}
+        <p class="news-intro">Libraries that joined or left the catalog in the last {{ news.runs | length }} checks.</p>
+        {% if news.catalog_events %}
+        <ul class="news-cards">
+            {% for event in news.catalog_events %}
+            <li>{% if event.row %}<a class="news-card" href="{{ url(library=event.row.id) }}">{% else %}<span class="news-card">{% endif %}
+                {{ avatar(event.row) }}
+                <span class="news-card__body">
+                    <span class="news-card__name">{{ event.row.name if event.row else event.repository.split('/')[-1] }}</span>
+                    <span class="news-card__meta">{{ event.repository }} · <time datetime="{{ event.when }}" data-relative-time>{{ day(event.when) }}</time></span>
+                </span>
+                <span class="status-badge{% if event.kind == 'added' %} status-badge--new{% else %} status-badge--fork{% endif %}">{{ 'Added' if event.kind == 'added' else 'Removed' }}</span>
+            {% if event.row %}</a>{% else %}</span>{% endif %}</li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="settings-card news-plain">No libraries were added or removed in the last {{ news.runs | length }} checks.{% if news.runs | selectattr('bulk_added') | list %} The catalog's first big import isn't listed here.{% endif %}</p>{% endif %}
+        {% endif %}
+    </div>
+    {% elif settings == 'suggest' %}
+    <div class="settings-stack suggest-page" data-detail-content="suggest">
+        {% if submitted %}
+        <section class="settings-card suggest-done" role="status">
+            <span class="suggest-done__icon" data-icon="message-square-plus"></span>
+            <h2>Suggestion sent</h2>
+            <p>It goes into the review queue. Once approved it shows up in the catalog, usually after the next update.</p>
+            <div class="suggest-actions">
+                <a class="button primary" href="{{ page }}?settings=suggest">Suggest another</a>
+                <a class="text-button" href="{{ page }}">Back to the catalog</a>
             </div>
+        </section>
+        {% else %}
+        <section class="settings-card">
+            <p class="suggest-intro">Know a Discord library or add-on that isn't listed? Send its GitHub repository and it will be reviewed before it appears.</p>
+            {% if suggestion_error %}<p class="suggest-error" role="alert">{{ suggestion_error }}</p>{% endif %}
+            <form method="post" action="{{ page }}/suggest" class="editor-form suggest-form">
+                <input type="hidden" name="kind" value="addition">
+                <label>GitHub repository<input id="suggest-library-repository" name="repository" placeholder="owner/repository" maxlength="200" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+                <label>Works with <span class="optional">Optional. For add-ons: the library it extends, as owner/repository</span><input name="parents" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+                <label>Note for the reviewer <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="3"></textarea></label>
+                <div class="suggest-actions"><button class="primary">Send suggestion</button></div>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+    {% elif settings == 'about' %}
+    {% set a = about %}
+    {% macro ago(stamp) %}{% if stamp %}<time datetime="{{ stamp }}" data-relative-time>{{ stamp[:16] | replace('T', ' ') }}</time>{% else %}never{% endif %}{% endmacro %}
+    <div class="settings-stack about" data-detail-content="about">
+        <nav class="about-toc settings-card" aria-label="On this page">
+            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
+        </nav>
+
+        <section class="settings-card" id="about-what">
+            <h2>What's in it</h2>
+            <p>Open-source projects for building on Discord: API wrappers (the libraries you write a bot or app with), extensions and add-ons for them, and forks of both.</p>
+            <dl class="about-stats">
+                <div><dd>{{ "{:,}".format(wrapper_count) }}</dd><dt>libraries</dt></div>
+                <div><dd>{{ "{:,}".format(addon_count) }}</dd><dt>extensions</dt></div>
+                <div><dd>{{ "{:,}".format(fork_count) }}</dd><dt>forks</dt></div>
+                <div><dd>{{ zip_languages | length }}</dd><dt>languages</dt></div>
+                <div><dd>{{ "{:,}".format(a.archived) }}</dd><dt>archived</dt></div>
+                <div><dd>{{ "{:,}".format(a.excluded) }}</dd><dt>hidden by review</dt></div>
+            </dl>
+            <h3>Languages</h3>
+            <ul class="about-bars">
+                {% for lang, n in a.languages[:10] %}<li><span>{{ lang }}</span><span class="about-bar" style="--w: {{ (n / a.languages[0][1] * 100) | round(1) }}%"></span><b>{{ n }}</b></li>{% endfor %}
+                {% if a.languages | length > 10 %}<li><span>{{ a.languages | length - 10 }} others</span><span></span><b>{{ a.languages[10:] | sum(attribute=1) }}</b></li>{% endif %}
+            </ul>
+            <p class="about-note">Language is GitHub's own detection (the largest share of code), not what the README says.</p>
+            <h3>How each was found</h3>
+            <ul class="about-bars">
+                {% for name in a.by_evidence %}{% set n = a.evidence_counts[name] %}
+                <li><span>{{ name }}</span><span class="about-bar" style="--w: {{ (n / a.total * 100) | round(1) }}%"></span><b>{{ n }}</b></li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="settings-card" id="about-find">
+            <h2>Finding libraries</h2>
+            <p>Discovery sends these {{ a.queries | length }} searches to GitHub's repository search, all at once, sorted by stars with 25 results each. Every run asks for the next page (it's on page {{ a.discovery_page }}), so the catalog reaches deeper into less popular projects over time. Once every search is past its last result, it starts over at page 1 to pick up new projects. If any candidate fails to load, the same page is tried again next time instead of being skipped.</p>
+            <ul class="about-code-list">{% for q in a.queries %}<li><code>{{ q }} is:public fork:true</code></li>{% endfor %}</ul>
+            <p>Each result that isn't already in the catalog is loaded in full: its README (up to the first 96&nbsp;KB), its root folder listing and its latest release. Then it's judged in this order:</p>
+            <ol>
+                <li><strong>Skip</strong> if it's private or GitHub detected no language.</li>
+                <li><strong>Add-on</strong> if the description, or one of the first 8 lines of README text, names a known library next to an add-on word (see <a href="#about-addons">Add-ons</a>). It's then listed under that library.</li>
+                <li><strong>Library</strong> if the description matches <code>WRAPPER</code> and <code>LIBRARY</code>, and matches neither <code>PROJECT</code> nor <code>DEPENDENCY</code>.</li>
+                <li><strong>Library by topic</strong> if it has one of the topics {% for t in a.library_topics %}<code>{{ t }}</code>{% if not loop.last %}, {% endif %}{% endfor %}, its description contains “discord” and matches <code>LIBRARY</code>, and it matches none of <code>PROJECT</code>, <code>DEPENDENCY</code> or <code>TOPIC_REJECT</code>. This catches libraries described in their own words, like “Your library to write discord apps in C#”.</li>
+                <li><strong>Library by README</strong> if the description doesn't match <code>PROJECT</code> or <code>DEPENDENCY</code> but one of the first 8 lines of README text passes rule 3. README text here means lines that aren't headings, links, images, HTML or tables, from the first 10,000 characters.</li>
+                <li>Otherwise it's <strong>left out</strong>.</li>
+            </ol>
+            <p>The rule that let a library in is kept and shown on its page as “Found through …”. The counts above under “How each was found” come from that. “Known repository” means one of the 20 well-known libraries the catalog was seeded with when it was empty.</p>
+        </section>
+
+        <section class="settings-card" id="about-edits">
+            <h2>Suggestions and edits</h2>
+            <p>Anyone can suggest a new repository, or a change to a library's name, description, documentation or changelog link, maintainers, features or parent library. Suggestions wait for review and aren't shown until approved. Identical pending suggestions are merged, and the queue holds up to 500.</p>
+            <p>An approved edit is stored separately from GitHub's data and shown instead of it, so refreshes don't undo it. <span class="about-live">{{ a.edited }} libraries have edits</span> Restoring GitHub values removes the edit. A library can also be hidden from the catalog without deleting its data. <span class="about-live">{{ a.excluded }} hidden</span></p>
+        </section>
+
+        <section class="settings-card" id="about-patterns">
+            <h2>All patterns</h2>
+            <p>The exact regular expressions, read from the scanner's code when this page loads. All are case-insensitive.</p>
+            {% for title, name, pattern in a.patterns %}
+            <details class="about-pattern"{% if loop.first %} open{% endif %}>
+                <summary><strong>{{ name }}</strong><span>{{ title }}</span></summary>
+                <pre><code>{{ pattern }}</code></pre>
+            </details>
+            {% endfor %}
+        </section>
+
+        <section class="settings-card" id="about-addons">
+            <h2>Add-ons and extensions</h2>
+            <p>An add-on needs two things on the same line of its description (or one of the first 8 README lines):</p>
+            <ol>
+                <li>An add-on word, matched by <code>ADDON</code>: add-on, extension, plugin, cog, command handler or framework, sharding manager, music player, Lavalink client, helper, utilities, adapter, middleware.</li>
+                <li>A known library name, matched by <code>PARENT_NAME</code> as a whole word.</li>
+            </ol>
+            <p>They also have to be close together in one of two shapes. Either the add-on word comes first with at most 3 words, then for/of/to/around, then up to 5 more words before the library (<code>ADDON_RELATION</code>), like “a slash command extension <u>for</u> discord.py”. Or the library comes first, followed within 2 words by the add-on word (<code>ADDON_QUALIFIER</code>), like “hikari command handler”. Lists work too: “for discord.py and pycord” links both. Descriptions that match <code>PROJECT</code> (bots, templates and so on) are never add-ons.</p>
+            <p>These are the {{ a.parents | length }} names it recognises and where each one points:</p>
+            <ul class="about-parents">{% for name, repo in a.parents %}<li><code>{{ name }}</code> → <a href="https://github.com/{{ repo }}">{{ repo }}</a></li>{% endfor %}</ul>
+            <p>An add-on keeps its library link through refreshes, even if its description later stops mentioning it. You can change the link from the add-on's Edit tab.</p>
+            <h3>Forks</h3>
+            <p>A fork is a GitHub fork, as GitHub reports it. On the Forks tab, a fork is listed under the original repository at the root of its fork chain. If that original is an add-on, the fork is listed under the library the add-on extends instead, so forks of jishaku appear under discord.py.</p>
+        </section>
+
+        <section class="settings-card" id="about-check">
+            <h2>Reading a repository</h2>
+            <p>Every refresh makes these requests per library, at most 6 at a time, each with a 15-second limit. With the configured token, GitHub allows 5,000 requests an hour; a full refresh of {{ a.total }} libraries uses roughly {{ "{:,}".format(a.total * 8) }}.</p>
+            <table class="about-table"><tbody>
+                <tr><th>Repository</th><td>Stars, forks, open issues and PRs (one combined number from GitHub), licence, topics, homepage, default branch, created and last-push dates, archived and fork status, and the owner's avatar.</td></tr>
+                <tr><th>README</th><td>The first 96&nbsp;KB. Used for discovery, features, documentation and changelog links, maintainers, a banner image and version badges.</td></tr>
+                <tr><th>Root folder</th><td>File names only, to find package files, a changelog file and a <code>docs/</code> folder.</td></tr>
+                <tr><th>Latest commit</th><td>One request through GitHub's GraphQL API, together with issues and PRs: the newest commit on the default branch, with its message headline, author, avatar and date. <span class="about-live">{{ a.with_commit }} of {{ a.total }}</span></td></tr>
+                <tr><th>Issues and PRs</th><td>The 15 most recently updated of each, any state, with up to 6 labels. Merged PRs are fetched separately and merged in, so they aren't crowded out by open ones. A PR GitHub only marks as closed keeps “merged” if an earlier refresh saw it merged.</td></tr>
+                <tr><th>Forks</th><td>The 20 forks with the most stars. <span class="about-live">{{ a.with_forks }} have forks</span></td></tr>
+            </tbody></table>
+            <h3>From the README</h3>
+            <ul>
+                <li><strong>Documentation:</strong> the first link whose text is exactly “docs”, “documentation”, “reference”, “API docs” or “javadoc”. Failing that, the homepage if it contains <code>docs.</code>, <code>readthedocs.</code> or <code>/docs</code>, then a root <code>docs/</code> or <code>documentation/</code> folder. <span class="about-live">{{ a.with_docs }}</span></li>
+                <li><strong>Changelog:</strong> a link whose text is “changelog”, “release notes”, “version history” or “releases”. Failing that, a root file like <code>CHANGELOG.md</code>, <code>CHANGES</code>, <code>HISTORY</code> or <code>NEWS</code>, then the GitHub releases page if there are releases. <span class="about-live">{{ a.with_changelog }}</span></li>
+                <li><strong>Maintainers:</strong> GitHub usernames (links or @mentions) under a heading called “Maintainers” or “Core team”, up to 12, plus maintainers listed in package files. <span class="about-live">{{ a.with_maintainers }}</span></li>
+                <li><strong>Banner:</strong> the first image in the first 18,000 characters whose alt text or path contains banner, hero, header, cover or logo, if it's hosted on GitHub. <span class="about-live">{{ a.with_banner }}</span></li>
+                <li><strong>Features:</strong> a feature is listed when its pattern appears anywhere in the README. These mean “mentioned”, not “supported”.</li>
+            </ul>
+            <table class="about-table"><tbody>{% for name, pattern in a.features %}<tr><th>{{ name }}</th><td><code>{{ pattern }}</code></td></tr>{% endfor %}</tbody></table>
+        </section>
+
+        <section class="settings-card" id="about-versions">
+            <h2>Versions</h2>
+            <p>The “latest version” comes from the first of these that gives a result, and the badge next to it says which:</p>
+            <ol>
+                <li><strong>Release</strong>: GitHub's latest published release. <span class="about-live">{{ a.release_sources.Release }}</span></li>
+                <li><strong>Tag</strong>: the 50 most recent tags, plus version badges in the README. Tags like <code>v2.1.0</code>, <code>release/2.1.0</code> or <code>name@2.1.0</code> count; in monorepos, only tags for this package. <span class="about-live">{{ a.release_sources.Tag }}</span></li>
+                <li><strong>Badge</strong>: shields.io badges in the README, read directly from the badge URL, or by fetching npm, PyPI, NuGet, crates.io and RubyGems version badges (16&nbsp;KB, 3-second limit). <span class="about-live">{{ a.release_sources.Badge }}</span></li>
+                <li><strong>Branch</strong>: a branch named like a version, from the default branch and the first 50 others. <span class="about-live">{{ a.release_sources.Branch }}</span></li>
+            </ol>
+            <p>When there are several candidates, the highest version wins. Stable releases rank above pre-releases, and within the same number: post &gt; rc &gt; preview &gt; beta &gt; alpha. So <code>2.1.0</code> beats <code>2.1.0rc3</code>, which beats <code>2.0.9</code>. A version is 2–4 numbers, optionally prefixed with <code>v</code> and followed by a pre-release or <code>+build</code> suffix (<code>VERSION</code> below).</p>
+        </section>
+
+        <section class="settings-card" id="about-packages">
+            <h2>Packages</h2>
+            <p>Package files in the repository root are downloaded and parsed as data: TOML, JSON, YAML, XML, INI or, for <code>setup.py</code>, read as a syntax tree without running it. Nothing from a repository is ever executed. At most 8 files are read per repository, plus <code>packages/&lt;repo name&gt;/package.json</code> when there's a <code>packages/</code> folder. <span class="about-live">{{ a.with_packages }} with package data</span></p>
+            <table class="about-table"><tbody>
+                <tr><th>Python</th><td><code>pyproject.toml</code> (<code>[project]</code>, falling back to Poetry), <code>setup.cfg</code>, <code>setup.py</code>. Extras and dependency groups are listed as optional.</td></tr>
+                <tr><th>JavaScript</th><td><code>package.json</code>, <code>deno.json</code>. <code>dependencies</code>, <code>peerDependencies</code> and Deno <code>imports</code> are runtime; <code>devDependencies</code> and <code>optionalDependencies</code> are development.</td></tr>
+                <tr><th>Rust</th><td><code>Cargo.toml</code>, including <code>[workspace.dependencies]</code>.</td></tr>
+                <tr><th>Go</th><td><code>go.mod</code> <code>require</code> lines; <code>// indirect</code> ones count as indirect.</td></tr>
+                <tr><th>Java, Kotlin</th><td><code>pom.xml</code>, <code>build.gradle</code>, <code>build.gradle.kts</code>.</td></tr>
+                <tr><th>.NET</th><td><code>*.csproj</code>, <code>*.fsproj</code> package references.</td></tr>
+                <tr><th>Others</th><td><code>composer.json</code> (PHP), <code>pubspec.yaml</code> (Dart), <code>Gemfile</code> and <code>*.gemspec</code> (Ruby), <code>Package.swift</code>, <code>mix.exs</code> (Elixir).</td></tr>
+            </tbody></table>
+            <p>Each file gives a name, version, licence, authors, maintainers and dependencies. If GitHub doesn't know a repository's licence, the first licence found in a package file is used. The “Depends on” filter searches these lists.</p>
+        </section>
+
+        <section class="settings-card" id="about-updates">
+            <h2>Updates</h2>
+            <dl class="info-list">
+                <div class="info-row"><dt>Refresh every library</dt><dd>{{ 'Paused' if a.paused else 'every ' ~ a.refresh_hours ~ ' hours' }}</dd></div>
+                <div class="info-row"><dt>Look for new libraries</dt><dd>{{ 'Paused' if a.paused else ('every day' if a.discover_days == 1 else 'every ' ~ a.discover_days ~ ' days') }}</dd></div>
+                <div class="info-row"><dt>Last refresh</dt><dd>{{ ago(a.last_refresh.finished if a.last_refresh else '') }}{% if a.last_refresh %} · {{ a.last_refresh.refreshed }} of {{ a.last_refresh.total }}{% endif %}</dd></div>
+                <div class="info-row"><dt>Last discovery</dt><dd>{{ ago(a.last_discover.finished if a.last_discover else '') }}{% if a.last_discover %} · {{ a.last_discover.added | length }} new{% endif %}</dd></div>
+                <div class="info-row"><dt>Data last changed</dt><dd>{{ ago(catalog.updated) }}</dd></div>
+            </dl>
+            <p>The scheduler checks once a minute whether a refresh or a discovery is due, counting from the last finished one. Only one scan runs at a time; if one is already running, the next waits. A full refresh is allowed 2 seconds per library (at least 2 minutes) before it gives up.</p>
+            <ul>
+                <li><strong>Refresh</strong> re-reads every library in the catalog. If GitHub no longer has a repository, it's reported as “gone”. If one library fails, it keeps its previous data, as do commit, issue and PR details if only those requests fail.</li>
+                <li><strong>Discovery</strong> runs the searches above and adds what passes.</li>
+                <li>The database is copied to the catalog's own GitHub repository after each scheduled run, but only when library data, edits or exclusions changed; run history and status text don't count.</li>
+            </ul>
+            <p>{{ a.runs }} runs are in the history; the 30 most recent are kept.</p>
+        </section>
+
+        <section class="settings-card" id="about-limits">
+            <h2>Limits</h2>
+            <ul>
+                <li>Only public GitHub repositories are searched.</li>
+                <li>Discovery is based on wording, so some projects are miscategorised or missed, especially ones whose description doesn't say what they are. GitHub search also stops at 1,000 results per query.</li>
+                <li>Only the first 96&nbsp;KB of a README and the first 10,000 characters of README text are read.</li>
+                <li>Issues and PRs show the 15 most recent of each, not the full history; open issue counts from GitHub include pull requests.</li>
+                <li>Dependencies come from root package files (and <code>packages/&lt;name&gt;/package.json</code> in monorepos), so transitive and dynamic ones are missing.</li>
+                <li>Everything is as fresh as the last refresh above.</li>
+            </ul>
+            <p>Spotted something wrong? <a href="{{ page }}?settings=suggest">Suggest a library</a>, or open one and choose “Suggest an edit”.</p>
         </section>
     </div>
     {% elif admin == 'review' %}
     <div class="settings-stack" data-detail-content="settings">
     <section class="settings-card review-queue">
-        <h2>Pending suggestions</h2>
         {% for item in suggestions %}
         <details class="review-item">
             <summary>{{ field_names.get(item.field, 'Add repository') }} · {{ item.repository }}</summary>
@@ -487,7 +666,6 @@
     {% elif admin == 'updates' %}
     <div class="settings-stack" data-detail-content="settings">
     <section class="settings-card data-updates">
-        <h2>Data updates</h2>
         <p class="settings-note">Only you can see this. Refreshes update every library from GitHub; discovery searches for new ones. Changes are backed up to GitHub after each scheduled run.</p>
         {% macro when(value) %}{% if catalog.paused %}Paused{% elif busy %}After the current run{% elif value %}<time datetime="{{ value }}" data-relative-time>{{ value[:16] | replace('T', ' ') }}</time>{% else %}Within a minute{% endif %}{% endmacro %}
         <dl class="info-list">
@@ -575,79 +753,82 @@
             {% for value, title in options %}<option value="{{ value }}"{% if filters.get(key, sort) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
         </select></label>
     {% endmacro %}
-    {% macro card(row) %}
+    {% macro card(row, relation=true) %}
     <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
-        {% if row.banner %}<img class="repo-banner artwork" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
-        <header class="card-header">
-            <div class="card-identity">
-                <span class="language-tile{% if row.avatar %} has-avatar{% endif %}">
-                    {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
-                    <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
-                </span>
-                <div class="card-meta">
-                    <span class="language-pill"><span data-language-icon="{{ row.language }}"></span>{{ row.language }}</span>
-                    {% if row.parents or row.archived or row.fork %}
-                    <span class="card-badges">
-                        {% if row.fork %}<span class="kind-badge kind-badge--fork"><span data-icon="git-fork"></span>Fork</span>{% endif %}
-                        {% if row.parents %}<span class="kind-badge kind-badge--addon"><span data-icon="blocks"></span>Add-on</span>{% endif %}
-                        {% if row.archived %}<span class="kind-badge kind-badge--archived">Archived</span>{% endif %}
-                    </span>
-                    {% endif %}
+        <div class="card-head">
+            <span class="language-tile{% if row.avatar %} has-avatar{% endif %}">
+                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
+            </span>
+            <div class="card-name">
+                <div class="card-title-line">
+                    <h3><a class="card-title" href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
+                    
+                    
+                    {% if row.archived %}<span class="status-badge status-badge--warning">Archived</span>{% endif %}
                 </div>
+                <p class="repo">{{ row.repository }}</p>
             </div>
-            <h3><a class="card-title" href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
-            <p class="repo">{{ row.repository }}</p>
-        </header>
-        <div class="card-body">
-            {% if row.fork_parent %}<p class="lineage">Fork of {{ parent_link(row.fork_parent, true) }}</p>{% endif %}
-            {% if row.parents and view != 'catalog' %}<p class="lineage">Works with {% for parent in row.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-            {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
-            <div class="card-footer">
-                <span title="GitHub stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
-                {% if row.fork_count is not none %}<span><span data-icon="git-fork"></span>{{ row.fork_count }}<span class="sr-only"> forks</span></span>{% endif %}
-                {% if row.pushed %}<span title="Last push"><span data-icon="calendar"></span><time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time></span>{% endif %}
-            </div>
-            <div class="links card-links">
-                {% if row.release %}{{ version_button(row, true) }}{% endif %}
-                <a class="button" href="https://github.com/{{ row.repository }}" aria-label="{{ row.name }} on GitHub">GitHub</a>
-                {% if row.documentation %}<a class="button" href="{{ row.documentation }}" aria-label="{{ row.name }} documentation">Docs</a>{% endif %}
-                {% if row.changelog %}<a class="button" href="{{ row.changelog }}" aria-label="{{ row.name }} changelog">Changelog</a>{% endif %}
-            </div>
+            {% if row.language %}<span class="language-badge language-pill"><span data-language-icon="{{ row.language }}"></span>{{ row.language }}</span>{% endif %}
+                {% if not relation %}{% elif row.parents %}{% set host = by_repository.get(row.parents[0] | lower) %}<p class="card-relation" title="Works with {{ row.parents | join(', ') }}"><span data-icon="blocks"></span>Add-on for {{ host.name if host else row.parents[0].split('/')[-1] }}{% if row.parents | length > 1 %} +{{ row.parents | length - 1 }}{% endif %}</p>
+                {% elif row.fork %}{% set origin = by_repository.get((row.fork_parent or '') | lower) %}<p class="card-relation card-relation--fork"{% if row.fork_parent %} title="Fork of {{ row.fork_parent }}"{% endif %}><span data-icon="git-fork"></span>{% if row.fork_parent %}Fork of {{ origin.name if origin else row.fork_parent.split('/')[-1] }}{% else %}Fork{% endif %}</p>{% endif %}
+        </div>
+        {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
+        <div class="card-meta">
+            <span class="meta-item" title="GitHub stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
+            {% if row.fork_count is not none %}<span class="meta-item" title="Forks"><span data-icon="git-fork"></span>{{ "{:,}".format(row.fork_count) }}<span class="sr-only"> forks</span></span>{% endif %}
+            {% if row.pushed %}<span class="meta-item" title="Last activity"><span data-icon="history"></span><time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time></span>{% endif %}
         </div>
     </article>
     {% endmacro %}
     {# Every active filter as a pill; × removes just that one. Sort always shows so the order is clear. #}
     {% macro pill(key, label, remove=none, icon='') %}<span class="filter-pill">{% if icon %}<span data-icon="{{ icon }}"></span>{% endif %}<span class="filter-pill__key">{{ key }}</span><span>{{ label }}</span>{% if remove %}<a href="{{ remove }}" aria-label="Remove filter {{ key }}: {{ label }}">×</a>{% endif %}</span>{% endmacro %}
-    <div class="filter-pills" aria-label="Active filters">
-        <button type="button" class="filter-pills__edit" id="open-catalog-filters" aria-label="Edit filters and sort" hidden><span data-icon="sliders-horizontal"></span>Edit</button>
-        <span class="filter-pills__label"><span data-icon="sliders-horizontal"></span>Filters</span>
-        {{ pill('Sort', sorts[sort], url(sort='', p=0) if sort != 'stars' else none, 'list-filter') }}
-        {% if filters.kind == 'addon' %}{{ pill('Type', 'Add-ons', url(kind='', p=0)) }}{% elif filters.kind == 'wrapper' %}{{ pill('Type', 'Libraries', url(kind='', p=0)) }}{% endif %}
-        {% if filters.fork == 'fork' %}{{ pill('Type', 'Forks', url(fork='', upstream='', p=0)) }}{% elif filters.fork == 'original' %}{{ pill('Repository', 'Originals only', url(fork='', p=0)) }}{% endif %}
-        {% if view != 'catalog' %}{{ pill('Grouped by', views[view] | lower, url(view='', group='', p=0)) }}{% endif %}
-        {% if group %}{{ pill('Group', group, url(group='', p=0)) }}{% endif %}
-        {% if filters.q %}{{ pill('Search', '“' ~ filters.q ~ '”', url(q='', p=0), 'search') }}{% endif %}
-        {% if filters.language %}{{ pill('Language', filters.language, url(language='', p=0), 'code') }}{% endif %}
-        {% if filters.parent %}{{ pill('Add-ons for', filters.parent.split('/')[-1], url(parent='', p=0)) }}{% endif %}
-        {% if filters.upstream %}{{ pill('Forks of', filters.upstream.split('/')[-1], url(upstream='', p=0)) }}{% endif %}
-        {% if filters.status %}{{ pill('Status', 'Archived' if filters.status == 'archived' else 'Not archived', url(status='', p=0)) }}{% endif %}
-        {% if filters.license %}{{ pill('License', filters.license, url(license='', p=0)) }}{% endif %}
-        {% if filters.feature %}{{ pill('Feature', filters.feature, url(feature='', p=0)) }}{% endif %}
-        {% if filters.resources %}{{ pill('Has', filters.resources, url(resources='', p=0)) }}{% endif %}
-        {% if filters.activity %}{{ pill('Pushed in', ({30: '30 days', 90: '90 days', 365: 'a year'}[filters.activity] if filters.activity in (30, 90, 365) else filters.activity ~ ' days'), url(activity=0, p=0)) }}{% endif %}
-        {% if filters.dependency %}{{ pill('Depends on', filters.dependency, url(dependency='', p=0)) }}{% endif %}
-        {% if filters.min_stars %}{{ pill('Stars', filters.min_stars ~ '+', url(min_stars='', p=0)) }}{% endif %}
-        {% if size != page_sizes[0] %}{{ pill('Per page', size, url(size=0, p=0)) }}{% endif %}
-        {% if excluded %}{{ pill('Showing', 'excluded', url(excluded='', p=0)) }}{% endif %}
+    {% set tab_name = 'add-ons' if filters.kind == 'addon' else 'libraries' if filters.kind == 'wrapper' else 'forks' if filters.fork == 'fork' else 'languages' if view == 'language' else '' %}
+    <div class="catalog-controls" data-catalog-controls>
+        <div class="catalog-controls__row">
+            <div class="catalog-tabs-slot" aria-hidden="true"></div>
+            <div class="catalog-search glass glass--field" role="search">
+                <span data-icon="search"></span>
+                <label class="sr-only" for="catalog-search-input">Search</label>
+                <input id="catalog-search-input" form="catalog-query" name="q" type="search" value="{{ filters.q }}" placeholder="Search" autocomplete="off">
+                <button form="catalog-query" class="glass--primary" type="submit">Search</button>
+                {% if tab_name %}<input type="hidden" form="catalog-query" name="tabsearch" value="1"><input type="hidden" form="catalog-query" name="within" value="tab">{% endif %}
+                <ul id="catalog-suggestions" class="suggestions" role="listbox" aria-label="Library suggestions" hidden></ul>
+            </div>
+            <button type="button" class="glass glass--button" id="open-catalog-filters" aria-controls="catalog-filters" aria-expanded="false" aria-label="Filters"><span data-icon="sliders-horizontal"></span><span class="glass__label">Filters</span><span class="filter-count" data-filter-count hidden></span></button>
+            <button type="button" class="glass glass--button glass--round" popovertarget="catalog-menu" aria-label="More" title="More"><span data-icon="ellipsis"></span></button>
+        </div>
+        <nav class="catalog-menu" id="catalog-menu" popover aria-label="More">
+            <a href="{{ page }}?settings=news"><span data-icon="refresh-cw"></span>What's new</a>
+            <a href="{{ page }}?settings=suggest"><span data-icon="plus"></span>Suggest a library</a>
+            <a href="{{ page }}?settings=look"><span data-icon="settings"></span>Settings</a>
+            <a href="https://soheab.com/discord"><span data-icon="external-link"></span>Discord hub</a>
+        </nav>
+        {% macro chip(key, label, remove=none) %}<span class="glass glass--chip"><span class="chip__key">{{ key }}</span> {{ label }}{% if remove %}<a class="chip__remove" href="{{ remove }}" aria-label="Remove {{ key }}: {{ label }}"><span data-icon="x"></span></a>{% endif %}</span>{% endmacro %}
+        <div class="catalog-controls__chips" aria-label="Sort and active filters">
+            <button type="button" class="glass glass--chip" data-open-filters><span data-icon="list-filter"></span><span class="chip__key">Sort</span> {{ sorts[sort] }}</button>
+            {% if filters.kind == 'addon' %}{{ chip('Type', 'Add-ons', url(kind='', p=0)) }}{% elif filters.kind == 'wrapper' %}{{ chip('Type', 'Libraries', url(kind='', p=0)) }}{% endif %}
+            {% if filters.fork == 'fork' %}{{ chip('Type', 'Forks', url(fork='', upstream='', p=0)) }}{% elif filters.fork == 'original' %}{{ chip('Repository', 'Originals only', url(fork='', p=0)) }}{% endif %}
+            {% if view != 'catalog' %}{{ chip('Grouped by', views[view] | lower, url(view='', group='', p=0)) }}{% endif %}
+            {% if group %}{{ chip('Language' if view == 'language' else 'Group', group, url(group='', p=0)) }}{% endif %}
+            {% if filters.q %}{{ chip('Search', '“' ~ filters.q ~ '”', url(q='', p=0)) }}{% endif %}
+            {% if filters.language %}{{ chip('Language', filters.language, url(language='', p=0)) }}{% endif %}
+            {% if filters.parent %}{{ chip('Add-ons for', filters.parent.split('/')[-1], url(parent='', p=0)) }}{% endif %}
+            {% if filters.upstream %}{{ chip('Forks of', filters.upstream.split('/')[-1], url(upstream='', p=0)) }}{% endif %}
+            {% if filters.status %}{{ chip('Status', 'Archived' if filters.status == 'archived' else 'Not archived', url(status='', p=0)) }}{% endif %}
+            {% if filters.license %}{{ chip('License', filters.license, url(license='', p=0)) }}{% endif %}
+            {% if filters.feature %}{{ chip('Feature', filters.feature, url(feature='', p=0)) }}{% endif %}
+            {% if filters.resources %}{{ chip('Has', filters.resources, url(resources='', p=0)) }}{% endif %}
+            {% if filters.activity %}{{ chip('Pushed in', ({30: '30 days', 90: '90 days', 365: 'a year'}[filters.activity] if filters.activity in (30, 90, 365) else filters.activity ~ ' days'), url(activity=0, p=0)) }}{% endif %}
+            {% if filters.dependency %}{{ chip('Depends on', filters.dependency, url(dependency='', p=0)) }}{% endif %}
+            {% if filters.min_stars %}{{ chip('Stars', filters.min_stars ~ '+', url(min_stars='', p=0)) }}{% endif %}
+            {% if size != page_sizes[0] %}{{ chip('Per page', size, url(size=0, p=0)) }}{% endif %}
+            {% if excluded %}{{ chip('Showing', 'excluded', url(excluded='', p=0)) }}{% endif %}
+        </div>
     </div>
-    <div class="catalog-toolbar">
-    {% if excluded %}<a class="button" href="{{ url(excluded='',p=0) }}">Show included libraries</a>
-    {% elif owner and catalog.excluded %}<a class="button" href="{{ url(excluded='true',p=0) }}">Show excluded libraries</a>{% endif %}
-    </div>
-    <section class="surface filter-panel" id="catalog-filters">
-        <button type="button" id="catalog-filter-handle" aria-label="Resize filters" hidden><span></span></button>
-        <div class="panel-heading"><h2 id="catalog-filter-title">Filters</h2><button type="button" id="close-catalog-filters" hidden>Close</button></div>
-        <form id="catalog-query" class="filter-form bottom-sheet-content" action="{{ page }}" method="get">
+    <section class="surface filter-panel" id="catalog-filters" aria-labelledby="catalog-filter-title" hidden>
+        <div class="panel-heading"><h2 id="catalog-filter-title">Filters</h2><button type="button" id="close-catalog-filters">Done</button></div>
+        <form id="catalog-query" class="filter-form" action="{{ page }}" method="get">
             {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
             {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
             {% if filters.parent %}<input type="hidden" name="parent" value="{{ filters.parent }}">{% endif %}
@@ -675,18 +856,33 @@
             <div class="actions"><button class="primary"><span data-icon="list-filter"></span>Apply filters</button><a class="button" href="{{ page }}{% if excluded %}?excluded=true{% endif %}">Reset</a></div>
         </form>
     </section>
+    <div class="catalog-toolbar">
+    {% if excluded %}<a class="button" href="{{ url(excluded='',p=0) }}">Show included libraries</a>
+    {% elif owner and catalog.excluded %}<a class="button" href="{{ url(excluded='true',p=0) }}">Show excluded libraries</a>{% endif %}
+    </div>
+    {% if strip_kind %}
+    {% set strip_current = filters.parent if strip_kind == 'addon' else filters.upstream if strip_kind == 'fork' else group %}
+    {% macro strip_url(value) %}{% if strip_kind == 'addon' %}{{ url(kind='addon', parent=value, p=0) }}{% elif strip_kind == 'fork' %}{{ url(fork='fork', upstream=value, p=0) }}{% else %}{{ url(view='language', group=value, p=0) }}{% endif %}{% endmacro %}
+    <nav class="subfilters" aria-label="{{ {'addon': 'Add-ons for', 'fork': 'Forks of', 'language': 'Languages'}[strip_kind] }}">
+        <a class="subfilter" href="{{ strip_url('') }}"{% if not strip_current %} aria-current="true"{% endif %}>All</a>
+        {% for value, count in strip_options %}
+        {% set known = by_repository.get(value | lower) if strip_kind != 'language' else none %}
+        <a class="subfilter" href="{{ strip_url(value) }}" title="{{ value }}"{% if strip_current and strip_current | lower == value | lower %} aria-current="true"{% endif %}>{% if strip_kind == 'language' %}<span data-language-icon="{{ value }}"></span>{% endif %}{{ known.name if known else value.split('/')[-1] }}<span class="subfilter__count">{{ count }}</span></a>
+        {% endfor %}
+    </nav>
+    {% endif %}
     <div class="results" id="results">
         <p>{% if matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent) }}{% endif %}</p>
         <div class="links">
-            {% if group %}<a class="button" href="{{ url(group='', p=0) }}">Clear group</a>{% endif %}
-            {% if addons and rows %}<a class="button" href="#addons">Jump to add-ons</a>{% endif %}
+            {% if group %}<a class="text-button" href="{{ url(group='', p=0) }}">Show all groups</a>{% endif %}
+            {% if addons and rows %}<a class="text-button" href="#addons">Jump to add-ons</a>{% endif %}
         </div>
     </div>
     {% for label, entries in grouped.items() %}
     <section class="listing-group" aria-label="{{ group_label(label) }}">
         <div class="group-heading">
-            <h2>{% if view == 'fork' and '/' in label %}{{ parent_link(label, true) }}{% else %}{{ group_label(label) }}{% endif %}</h2>
-            {% if not group %}<a class="button" href="{{ url(group=label, p=0) }}">Only this {{ 'language' if view == 'language' else 'group' }}</a>{% endif %}
+            <h2>{% if view == 'fork' and '/' in label %}{{ parent_link(label, true, true) }}{% else %}{{ group_label(label) }}{% endif %}</h2>
+            {% if not group %}<a class="text-button" href="{{ url(group=label, p=0) }}">Show only {{ group_label(label) }}</a>{% endif %}
         </div>
         <div class="card-grid">{% for row in entries %}{{ card(row) }}{% endfor %}</div>
     </section>
@@ -699,17 +895,17 @@
     {% if fork_groups %}
     <section class="addons fork-groups" aria-label="Forks by upstream library">
         {% for upstream, entries in fork_groups.items() %}
-        <div class="group-heading"><h3>{% if upstream %}Forks of {{ parent_link(upstream, true) }}{% else %}Upstream unavailable{% endif %}</h3>{% if upstream and not filters.upstream %}<a class="button" href="{{ url(fork='fork', upstream=upstream, p=0) }}">Only these</a>{% elif filters.upstream %}<a class="button" href="{{ url(upstream='', p=0) }}">All forks</a>{% endif %}</div>
-        <div class="card-grid">{% for row in entries %}{{ card(row) }}{% endfor %}</div>
+        <div class="group-heading"><h2>{% if upstream %}Forks of {{ parent_link(upstream, true, true) }}{% else %}Upstream unavailable{% endif %}</h2>{% if upstream and not filters.upstream %}<a class="text-button" href="{{ url(fork='fork', upstream=upstream, p=0) }}">Show only forks of {{ upstream.split('/')[-1] }}</a>{% elif filters.upstream %}<a class="text-button" href="{{ url(upstream='', p=0) }}">Show all forks</a>{% endif %}</div>
+        <div class="card-grid">{% for row in entries %}{{ card(row, relation=false) }}{% endfor %}</div>
         {% endfor %}
     </section>
     {% endif %}
     {% if addons %}
     <section class="addons" id="addons" aria-labelledby="addons-title">
-        {% if rows %}<h2 id="addons-title" class="listing-title">Add-ons &amp; extensions</h2>{% else %}<h2 id="addons-title" class="sr-only">Add-ons &amp; extensions</h2>{% endif %}
+        {% if rows %}<h2 id="addons-title" class="listing-title">Add-ons</h2>{% else %}<h2 id="addons-title" class="sr-only">Add-ons</h2>{% endif %}
         {% for parent, entries in addons.items() %}
-        <div class="group-heading"><h3>For {{ parent_link(parent) }}</h3>{% if not filters.parent %}<a class="button" href="{{ url(kind='addon',parent=parent,p=0) }}">Only these</a>{% else %}<a class="button" href="{{ url(parent='', p=0) }}">All add-ons</a>{% endif %}</div>
-        <div class="card-grid">{% for addon in entries %}{{ card(addon) }}{% endfor %}</div>
+        {% set parent_row = by_repository.get(parent | lower) %}<div class="group-heading"><h2>For {{ parent_link(parent, false, true) }}</h2>{% if not filters.parent %}<a class="text-button" href="{{ url(kind='addon',parent=parent,p=0) }}">Show only {{ parent_row.name if parent_row else parent.split('/')[-1] }} add-ons</a>{% else %}<a class="text-button" href="{{ url(parent='', p=0) }}">Show all add-ons</a>{% endif %}</div>
+        <div class="card-grid">{% for addon in entries %}{{ card(addon, relation=addon.parents | length > 1) }}{% endfor %}</div>
         {% endfor %}
     </section>
     {% endif %}
@@ -718,106 +914,100 @@
     {% endif %}
     {% if page_count > 1 %}
     <nav class="pagination" aria-label="Result pages">
-        {% if page_number > 1 %}<a class="button" href="{{ url(p=page_number-1) }}#results" rel="prev">Previous</a>{% endif %}
+        {% if page_number > 1 %}<a class="button page-step" href="{{ url(p=page_number-1) }}#results" rel="prev" aria-label="Previous page"><span data-icon="chevron-left"></span><span class="page-step__label">Previous</span></a>{% endif %}
         {% for number in page_numbers %}
             {% if not loop.first and page_numbers[loop.index0-1] + 1 < number %}<span aria-hidden="true">…</span>{% endif %}
-            {% if number == page_number %}<span class="button current" aria-current="page">{{ number }}</span>
+            {% if number == page_number %}<span class="button current" aria-current="page" aria-label="Page {{ number }}, current">{{ number }}</span>
             {% else %}<a class="button" href="{{ url(p=number) }}#results" aria-label="Page {{ number }}">{{ number }}</a>{% endif %}
         {% endfor %}
-        {% if page_number < page_count %}<a class="button" href="{{ url(p=page_number+1) }}#results" rel="next">Next</a>{% endif %}
+        {% if page_number < page_count %}<a class="button page-step" href="{{ url(p=page_number+1) }}#results" rel="next" aria-label="Next page"><span class="page-step__label">Next</span><span data-icon="chevron-right"></span></a>{% endif %}
     </nav>
     {% endif %}
-    <details class="surface detail editor" id="suggest-library">
-        <summary>Suggest a library or add-on</summary>
-        <form method="post" action="{{ page }}/suggest" class="editor-form">
-            <input type="hidden" name="kind" value="addition">
-            <label>Public GitHub repository<input id="suggest-library-repository" name="repository" placeholder="owner/repository" maxlength="200" required></label>
-            <label>Works with <span class="optional">Optional · GitHub owner/repository</span><input name="parents" maxlength="500"></label>
-            <label>Note for the reviewer <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="2"></textarea></label>
-            <div><button class="primary">Send suggestion</button></div>
-        </form>
-    </details>
+    <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}?settings=suggest">Suggest one</a></p>
     {% endif %}
 </main>
-<button type="button" class="bottom-sheet-backdrop" id="catalog-filter-backdrop" aria-label="Close filters" tabindex="-1" hidden></button>
 {% set on_activity = selected and detail_tab in ('issues', 'pulls') %}
 {% set on_catalog = not selected and not settings and not admin %}
-{% set two_rows = on_activity or settings or admin or on_catalog %}
+{% set two_rows = owner and ((settings and settings not in ('suggest', 'news')) or admin) %}
 <div class="catalog-floating-navigation">
-    {% if strip_kind %}
-    {% set strip_current = filters.parent if strip_kind == 'addon' else filters.upstream if strip_kind == 'fork' else group %}
-    {% macro strip_url(value) %}{% if strip_kind == 'addon' %}{{ url(kind='addon', parent=value, p=0) }}{% elif strip_kind == 'fork' %}{{ url(fork='fork', upstream=value, p=0) }}{% else %}{{ url(view='language', group=value, p=0) }}{% endif %}{% endmacro %}
-    <nav class="site-navbar filter-strip" data-catalog-navbar data-filter-strip aria-label="{{ {'addon': 'Add-ons for', 'fork': 'Forks of', 'language': 'Language'}[strip_kind] }}">
-        <div data-navbar-section aria-label="All">
-        <a href="{{ strip_url('') }}" data-catalog-destination="strip-all" data-navbar-overflow="never"{% if not strip_current %} aria-current="page"{% endif %}><span data-navbar-label>All</span></a>
-        </div>
-        <div data-navbar-section aria-label="{{ {'addon': 'Libraries', 'fork': 'Libraries', 'language': 'Languages'}[strip_kind] }}">
-        {% for value, count in strip_options %}
-        {% set known = by_repository.get(value | lower) if strip_kind != 'language' else none %}
-        <a href="{{ strip_url(value) }}" data-catalog-destination="strip-{{ value | lower }}" title="{{ value }} · {{ count }}"{% if strip_current and strip_current | lower == value | lower %} aria-current="page"{% endif %}>{% if strip_kind == 'language' %}<span data-navbar-icon data-language-icon="{{ value }}"></span>{% endif %}<span data-navbar-label>{{ known.name if known else value.split('/')[-1] }}</span></a>
-        {% endfor %}
-        </div>
-    </nav>
-    {% endif %}
     <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if two_rows %} data-navbar-rows{% endif %} aria-label="{{ 'Library navigation' if selected else 'Discord Libraries' }}">
-        {% if on_catalog %}
-        <div data-navbar-section data-navbar-row="1" aria-label="Catalog presets">
-            <a href="{{ url(kind='', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="All" data-catalog-destination="all" data-navbar-overflow="never"{% if not filters.kind and not filters.parent and filters.fork != 'fork' and view != 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>All</span></a>
-            <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Libraries" data-catalog-destination="libraries" data-navbar-overflow="never"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries</span></a>
-            <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Add-ons" data-catalog-destination="addons-tab" data-navbar-overflow="never"{% if filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons</span></a>
-            <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" aria-label="Forks" data-catalog-destination="forks-tab" data-navbar-overflow="never"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks</span></a>
-            <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="never"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages</span></a>
-        </div>
-        {% endif %}
-        {% if settings or admin %}
-            <div data-navbar-section data-navbar-row="1" aria-label="Preferences">
-                <a data-navbar-overflow="never" href="{{ page }}?settings=look" data-catalog-destination="look"{% if settings == 'look' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="palette"></span><span data-navbar-label>Look</span></a>
-                <a data-navbar-overflow="never" href="{{ page }}?settings=account" data-catalog-destination="account"{% if settings == 'account' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="user"></span><span data-navbar-label>Account</span></a>
-            </div>
-            {% if owner %}
-            <div data-navbar-section data-navbar-row="1" aria-label="Owner">
+            {% if two_rows %}
+            <div data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
                 <a data-navbar-overflow="never" href="{{ page }}?admin=review" data-catalog-destination="review"{% if admin == 'review' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="inbox"></span><span data-navbar-label>Review</span></a>
                 <a data-navbar-overflow="never" href="{{ page }}?admin=updates" data-catalog-destination="updates"{% if admin == 'updates' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="refresh-cw"></span><span data-navbar-label>Updates</span></a>
                 <a data-navbar-overflow="never" href="{{ page }}?admin=tools" data-catalog-destination="tools"{% if admin == 'tools' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="wrench"></span><span data-navbar-label>Tools</span></a>
             </div>
             {% endif %}
-        {% endif %}
-        {% if on_activity %}
-        <div data-navbar-section data-navbar-row="1" aria-label="Issues and pull requests">
-        {% for key in ['issues', 'pulls'] %}
-        <a href="{{ url(library=selected.id, tab=key) }}" aria-label="{{ detail_tabs[key][0] }}" data-catalog-destination="{{ key }}" data-navbar-overflow="never"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ detail_tabs[key][1] }}" data-navbar-icon></span><span data-navbar-label>{{ 'Pull requests' if key == 'pulls' else 'Issues' }}</span></a>
-        {% endfor %}
+        {% if on_catalog %}
+        <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="catalog-presets" aria-label="Catalog">
+            <a href="{{ url(kind='', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="All" data-catalog-destination="all" data-navbar-overflow="never"{% if not filters.kind and not filters.parent and filters.fork != 'fork' and view != 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>All <span class="tab-count">{{ "{:,}".format(wrapper_count + addon_count) }}</span></span></a>
+            <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Libraries" data-catalog-destination="libraries" data-navbar-overflow="never"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries <span class="tab-count">{{ "{:,}".format(wrapper_count) }}</span></span></a>
+            <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Add-ons" data-catalog-destination="addons-tab" data-navbar-overflow="never"{% if filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons <span class="tab-count">{{ "{:,}".format(addon_count) }}</span></span></a>
+            <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" aria-label="Forks" data-catalog-destination="forks-tab" data-navbar-overflow="never"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks <span class="tab-count">{{ "{:,}".format(fork_count) }}</span></span></a>
+            <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="never"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages <span class="tab-count">{{ zip_languages | length }}</span></span></a>
+            <a href="#results-end" data-scroll-jump data-navbar-action="jump" data-catalog-destination="scroll-jump" data-navbar-overflow="never" aria-label="Go to the bottom" title="Go to the bottom"><span data-navbar-icon data-icon="arrow-down"></span><span data-navbar-label>Bottom</span></a>
         </div>
         {% endif %}
-        <div data-navbar-section{% if two_rows %} data-navbar-row="2"{% endif %} aria-label="{{ 'Back' if selected or settings or admin else 'Catalog' }}">
-        {% if selected or settings or admin %}
-        <a href="{{ url() if selected else page }}" aria-label="Go back" data-catalog-destination="back" data-navbar-back data-navbar-overflow="never"><span data-navbar-icon data-icon="arrow-left"></span><span data-navbar-label>Back</span></a>
-        <a href="{{ url() if selected else page }}" aria-label="Catalog" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="boxes"></span><span data-navbar-label>Catalog</span></a>
-        {% else %}
-        <a href="{{ page }}" aria-label="Catalog" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="boxes"></span><span data-navbar-label>Catalog</span></a>
-        <a href="#catalog-search-input" aria-label="Search" data-catalog-destination="search" data-navbar-action="search"><span data-navbar-icon data-icon="search"></span><span data-navbar-label>Search</span></a>
-        <a href="#catalog-filters" aria-label="Filters" data-catalog-destination="filters" data-navbar-action="filters"><span data-navbar-icon data-icon="sliders-horizontal"></span><span data-navbar-label>Filters</span></a>
+        {% if (settings and settings not in ('suggest', 'news')) or admin %}
+            <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
+                <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            </div>
+            <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="preferences" aria-label="Preferences">
+                <a data-navbar-overflow="never" href="{{ page }}?settings=look" data-catalog-destination="look"{% if settings in ('look', 'account') %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
+                <a data-navbar-overflow="never" href="{{ page }}?settings=embeds" data-catalog-destination="embeds" aria-label="Embeds"{% if settings == 'embeds' %} aria-current="page"{% endif %}>
+                    <span data-navbar-icon aria-hidden="true">
+                        <svg class="lucide lucide-layers" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/>
+                            <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/>
+                            <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>
+                        </svg>
+                    </span>
+                    <span data-navbar-label>Embeds</span>
+                </a>
+                <a data-navbar-overflow="never" href="{{ page }}?settings=images" data-catalog-destination="images" aria-label="Images"{% if settings == 'images' %} aria-current="page"{% endif %}>
+                    <span data-navbar-icon aria-hidden="true">
+                        <svg class="lucide lucide-image" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                            <circle cx="9" cy="9" r="2"/>
+                            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                        </svg>
+                    </span>
+                    <span data-navbar-label>Images</span>
+                </a>
+            </div>
         {% endif %}
-        {% if two_rows or strip_kind %}<button type="button" aria-label="Hide the bars above" aria-expanded="true" data-bars-toggle data-catalog-destination="bars" data-navbar-overflow="never"><span data-navbar-icon data-icon="chevrons-down"></span><span data-navbar-label>Hide</span></button>{% endif %}
-        <a href="#top" aria-label="Back to top" data-scroll-top data-catalog-destination="top" data-navbar-overflow="never" hidden><span data-navbar-icon data-icon="arrow-up"></span><span data-navbar-label>Top</span></a>
-        </div>
         {% if selected %}
-        <div data-navbar-section{% if two_rows %} data-navbar-row="2"{% endif %} aria-label="Library">
-        {% for key in ['overview', 'activity', 'packages', 'addons', 'forks', 'edit'] + (['manage'] if owner else []) %}
-        {% if key == 'activity' %}
-        <a href="{{ url(library=selected.id, tab='issues') }}" aria-label="Activity: issues and pull requests" data-catalog-destination="activity"{% if on_activity %} aria-current="page"{% endif %}><span data-icon="circle-dot" data-navbar-icon></span><span data-navbar-label>Activity</span></a>
-        {% else %}
-        {% set title, icon = detail_tabs[key] %}
-        <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}" data-catalog-destination="{{ key }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
-        {% endif %}
+        <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
+        <a href="{{ url() }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+        </div>
+        <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="library-bar" aria-label="Library">
+        {% for key, title, short, icon in [('overview', 'Overview', 'Overview', 'book-open'), ('issues', 'Issues & PRs', 'Issues', 'git-pull-request'), ('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
+        {% set active = detail_tab == key or (key == 'issues' and detail_tab == 'pulls') %}
+        <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}" data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}" data-navbar-overflow="never" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ short }}</span></a>
         {% endfor %}
         </div>
-        {% endif %}
-        <div data-navbar-section{% if two_rows %} data-navbar-row="2"{% endif %} aria-label="More options">
-        {% if selected %}<a href="https://github.com/{{ selected.repository }}{% if detail_tab in ('issues', 'pulls') %}/{{ detail_tab }}{% endif %}" aria-label="Open on GitHub" data-catalog-destination="github" target="_blank" rel="noopener"><span data-navbar-icon data-icon="github"></span><span data-navbar-label>GitHub</span></a>{% endif %}
-        <a href="{{ page }}#suggest-library-repository" data-open-suggestion data-catalog-destination="suggest" aria-label="Suggest a library"><span data-navbar-icon data-icon="plus"></span><span data-navbar-label>Suggest a library</span></a>
-        <a href="{{ page }}?settings=true" aria-label="Settings" data-catalog-destination="settings"{% if settings or admin %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
+        {% elif settings == 'news' %}
+        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+        <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
+        <div data-navbar-section data-navbar-key="library-bar" aria-label="What's new">
+        {% for key, label, icon in [('releases', 'Releases', 'tag'), ('activity', 'Activity', 'refresh-cw'), ('catalog', 'New', 'plus')] %}
+        <a href="{{ page }}?settings=news{% if key != 'releases' %}&amp;section={{ key }}{% endif %}" aria-label="{{ 'New and removed' if key == 'catalog' else label }}" data-catalog-destination="news-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if news_section == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
+        {% endfor %}
+        </div>
+        {% elif settings == 'suggest' %}
+        <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
+        <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+        </div>
+        {% endif %}
+        {% if settings == 'suggest' %}
+        <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="more-options" {% if selected %}data-navbar-max-visible="0"{% else %}data-phone-cap="0"{% endif %} aria-label="More options">
+        {% if selected %}{% for key in ['edit'] + (['manage'] if owner else []) %}{% set title, icon = detail_tabs[key] %}<a href="{{ url(library=selected.id, tab=key) }}" aria-label="{{ title }}" data-catalog-destination="{{ key }}"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>{% endfor %}{% endif %}
+        <a href="{{ page }}?settings=suggest" data-catalog-destination="suggest" aria-label="Suggest a library"><span data-navbar-icon data-icon="plus"></span><span data-navbar-label>Suggest a library</span></a>
+        <a href="https://soheab.com/discord" aria-label="Discord hub" data-catalog-destination="hub"><span data-navbar-icon data-icon="external-link"></span><span data-navbar-label>Discord hub</span></a>
+        <a href="{{ page }}?settings=true" aria-label="Settings" data-catalog-destination="settings"{% if (settings and settings != 'suggest') or admin %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
+        </div>
+        {% endif %}
     </nav>
 </div>
 </body>

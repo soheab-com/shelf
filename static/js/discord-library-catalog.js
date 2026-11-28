@@ -1,4 +1,4 @@
-// node_modules/@soheab-com/liquid-glass-navbar/src/compact.ts
+// node_modules/@soheab-com/liquid-glass-navbar/dist/index.js
 function watchScrollDirection(options, onChange) {
   const resolve = typeof options.source === "function" ? options.source : () => options.source;
   const source = resolve() ?? window;
@@ -14,31 +14,33 @@ function watchScrollDirection(options, onChange) {
   let compact = false;
   let turn = read();
   let frame = 0;
-  source.addEventListener("scroll", () => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const top = read();
-      if (!compact) {
-        turn = Math.min(turn, top);
-        if (top - turn < threshold) return;
-        compact = true;
-      } else {
-        turn = Math.max(turn, top);
-        if (turn - top < threshold && top > 0) return;
-        compact = false;
-      }
-      turn = top;
-      onChange(compact);
-    });
-  }, { passive: true, signal: listeners.signal });
+  source.addEventListener(
+    "scroll",
+    () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const top = read();
+        if (!compact) {
+          turn = Math.min(turn, top);
+          if (top - turn < threshold) return;
+          compact = true;
+        } else {
+          turn = Math.max(turn, top);
+          if (turn - top < threshold && top > 0) return;
+          compact = false;
+        }
+        turn = top;
+        onChange(compact);
+      });
+    },
+    { passive: true, signal: listeners.signal }
+  );
   return () => {
     listeners.abort();
     cancelAnimationFrame(frame);
   };
 }
-
-// node_modules/@soheab-com/liquid-glass-navbar/src/contrast.ts
 function readBackdrop(nav, regions) {
   const box = nav.getBoundingClientRect();
   const area = box.width * box.height;
@@ -59,14 +61,106 @@ function readBackdrop(nav, regions) {
   }
   return { tone: dark >= 0.5 && dark > light ? "dark" : "light", busy };
 }
-
-// node_modules/@soheab-com/liquid-glass-navbar/src/spring.ts
+function createBackdropTint(nav, disposer, refraction) {
+  let transparency;
+  let contrast;
+  let backdropSignal;
+  let backdrop = { tone: "light", busy: false };
+  let appliedTint = null;
+  let contrastWatch;
+  let contrastFrame = 0;
+  function applyTint() {
+    const adaptive = contrast?.adaptiveTint;
+    const busyTint = typeof adaptive === "object" ? adaptive.busy ?? 34 : 34;
+    const value = adaptive && backdrop.busy ? Math.min(transparency ?? 60, busyTint) : transparency;
+    if (value === appliedTint) return;
+    appliedTint = value;
+    nav.classList.toggle("lg-navbar--custom-tint", value !== void 0);
+    nav.classList.toggle("lg-navbar--clear", value === 100);
+    refraction?.setTransparency(value);
+    if (value === void 0) nav.style.removeProperty("--lg-nav-tint");
+    else nav.style.setProperty("--lg-nav-tint", String(1 - value / 100));
+  }
+  function regions() {
+    const source = contrast?.regions ?? "[data-navbar-backdrop]";
+    return typeof source === "string" ? document.querySelectorAll(source) : source();
+  }
+  function update() {
+    if (!contrast && !backdropSignal) {
+      if (nav.hasAttribute("data-lg-navbar-backdrop")) nav.removeAttribute("data-lg-navbar-backdrop");
+      nav.classList.remove("lg-navbar--busy");
+      backdrop = { tone: "light", busy: false };
+      applyTint();
+      return;
+    }
+    const detected = contrast ? readBackdrop(nav, regions()) : { tone: "light", busy: false };
+    backdrop = { tone: backdropSignal?.tone ?? detected.tone, busy: backdropSignal?.busy ?? detected.busy };
+    if (nav.getAttribute("data-lg-navbar-backdrop") !== backdrop.tone)
+      nav.setAttribute("data-lg-navbar-backdrop", backdrop.tone);
+    nav.classList.toggle("lg-navbar--busy", backdrop.busy);
+    applyTint();
+  }
+  function schedule() {
+    if (!contrastFrame)
+      contrastFrame = disposer.frame(() => {
+        contrastFrame = 0;
+        update();
+      });
+  }
+  return {
+    setTransparency(percentage) {
+      if (percentage !== void 0 && (!Number.isFinite(percentage) || percentage < 0 || percentage > 100)) {
+        throw new RangeError("Navbar transparency must be between 0 and 100.");
+      }
+      transparency = percentage;
+      applyTint();
+    },
+    setContrast(value) {
+      contrast = value === true ? {} : value || void 0;
+      nav.classList.toggle("lg-navbar--no-halo", contrast?.halo === false);
+      nav.classList.toggle("lg-navbar--no-glow", contrast?.glow === false);
+      contrastWatch?.abort();
+      contrastWatch = void 0;
+      if (contrast) {
+        contrastWatch = new AbortController();
+        const watch = { passive: true, capture: true, signal: contrastWatch.signal };
+        addEventListener("scroll", schedule, watch);
+        addEventListener("resize", schedule, watch);
+      }
+      update();
+    },
+    setBackdrop(next) {
+      backdropSignal = next && (next.tone !== void 0 || next.busy !== void 0) ? { ...next } : void 0;
+      update();
+    },
+    update,
+    destroy() {
+      contrastWatch?.abort();
+    }
+  };
+}
 var reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+var moving = /* @__PURE__ */ new Set();
+var watchingVisibility = false;
+function settleWhenHidden(settle) {
+  moving.add(settle);
+  if (watchingVisibility || typeof document === "undefined") return;
+  watchingVisibility = true;
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    for (const settleSpring of [...moving]) settleSpring();
+  });
+}
 function createSpring(initial, onUpdate, { response = 0.35, dampingRatio = 1, precision = 0.1, onRest } = {}) {
   const stiffness = (2 * Math.PI / response) ** 2;
   const damping = 4 * Math.PI * dampingRatio / response;
   let value = initial, velocity = 0, target = initial, frame = 0, last = 0;
+  const settle = () => {
+    cancelAnimationFrame(frame);
+    rest();
+  };
   const rest = () => {
+    moving.delete(settle);
     value = target;
     velocity = 0;
     frame = 0;
@@ -101,9 +195,11 @@ function createSpring(initial, onUpdate, { response = 0.35, dampingRatio = 1, pr
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(step);
+        settleWhenHidden(settle);
       }
     },
     set(next) {
+      moving.delete(settle);
       cancelAnimationFrame(frame);
       frame = 0;
       value = target = next;
@@ -111,6 +207,7 @@ function createSpring(initial, onUpdate, { response = 0.35, dampingRatio = 1, pr
       onUpdate(value);
     },
     stop() {
+      moving.delete(settle);
       cancelAnimationFrame(frame);
       frame = 0;
       velocity = 0;
@@ -137,8 +234,652 @@ function rubberBanded(value, min, max, dimension) {
   if (value < min) return min - rubberBand(min - value, dimension);
   return value;
 }
-
-// node_modules/@soheab-com/liquid-glass-navbar/src/popover.ts
+var badgeSequence = 0;
+function createBadges(animate) {
+  const entries = /* @__PURE__ */ new Map();
+  function pop(node, from, to, onRest) {
+    if (!animate()) {
+      onRest?.();
+      return;
+    }
+    const spring = createSpring(
+      from,
+      (value) => {
+        node.style.scale = String(Math.max(0, value));
+      },
+      {
+        response: 0.38,
+        dampingRatio: 0.5,
+        precision: 2e-3,
+        onRest: () => {
+          node.style.removeProperty("scale");
+          onRest?.();
+        }
+      }
+    );
+    spring.set(from);
+    spring.to(to);
+  }
+  function set(item, badge) {
+    const existing = entries.get(item);
+    const shown = badge && !("count" in badge && badge.count <= 0) ? badge : null;
+    if (existing) {
+      existing.text.remove();
+      if (existing.describedBy === null) item.removeAttribute("aria-describedby");
+      else item.setAttribute("aria-describedby", existing.describedBy);
+      entries.delete(item);
+      if (!shown) {
+        const node2 = existing.badge;
+        pop(node2, 1, 0, () => node2.remove());
+      }
+    }
+    if (!shown) return;
+    const node = existing?.badge ?? document.createElement("span");
+    const before = node.textContent + (node.dataset.kind ?? "") + (node.dataset.tone ?? "");
+    node.className = "lg-navbar__badge";
+    node.setAttribute("aria-hidden", "true");
+    delete node.dataset.tone;
+    const text = document.createElement("span");
+    text.className = "lg-navbar__sr";
+    text.id = `lg-navbar-badge-${++badgeSequence}`;
+    if ("count" in shown) {
+      const max = shown.max ?? 99;
+      node.dataset.kind = "count";
+      node.textContent = shown.count > max ? `${max}+` : String(shown.count);
+      text.textContent = shown.label ?? `${shown.count} new`;
+    } else if ("dot" in shown) {
+      node.dataset.kind = "dot";
+      node.textContent = "";
+      text.textContent = shown.label ?? "New";
+    } else {
+      node.dataset.kind = "status";
+      node.dataset.tone = shown.status;
+      node.textContent = "";
+      text.textContent = shown.label;
+    }
+    const describedBy = item.getAttribute("aria-describedby");
+    if (!existing) item.append(node);
+    item.append(text);
+    item.setAttribute("aria-describedby", [describedBy, text.id].filter(Boolean).join(" "));
+    entries.set(item, { badge: node, text, describedBy });
+    if (!existing) pop(node, 0, 1);
+    else if (before !== node.textContent + (node.dataset.kind ?? "") + (node.dataset.tone ?? "")) pop(node, 1.35, 1);
+  }
+  return {
+    entries,
+    set,
+    forget: (item) => {
+      entries.delete(item);
+    },
+    destroy() {
+      for (const [item, entry] of entries) {
+        entry.badge.remove();
+        entry.text.remove();
+        if (entry.describedBy === null) item.removeAttribute("aria-describedby");
+        else item.setAttribute("aria-describedby", entry.describedBy);
+      }
+      entries.clear();
+    }
+  };
+}
+var ITEM_SELECTOR = ":scope > button, :scope > a[href]";
+var CONTEXT = "data-navbar-context";
+var ELLIPSIS = "M5 12h.01M12 12h.01M19 12h.01";
+var VERTICAL_ELLIPSIS = "M12 5h.01M12 12h.01M12 19h.01";
+var sectionSelector = ":scope > [data-navbar-section]";
+var buttonsIn = (section) => [...section.querySelectorAll(ITEM_SELECTOR)];
+var isAction = (button) => button.hasAttribute("data-navbar-action");
+var allowsSwipe = (button) => !button.closest("[data-navbar-no-swipe]");
+var isAvailable = (button) => !button.hidden && !(button instanceof HTMLButtonElement && button.disabled) && // Hidden by the page's own CSS (display: none), for example an item that moved into a "More" menu.
+!button.closest("[inert]") && button.getClientRects().length > 0 && !(button.hasAttribute("data-navbar-hide-icon") && button.hasAttribute("data-navbar-hide-label"));
+var rowOf = (element) => {
+  const value = Number(element.getAttribute("data-navbar-row"));
+  return Number.isFinite(value) && value > 0 ? value : void 0;
+};
+var px = (value) => parseFloat(value) || 0;
+function svgIcon(path) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(namespace, "svg");
+  for (const [name, value] of Object.entries({
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2.6",
+    "stroke-linecap": "round",
+    "aria-hidden": "true"
+  }))
+    svg.setAttribute(name, value);
+  svg.setAttribute("data-navbar-icon", "");
+  const line = document.createElementNS(namespace, "path");
+  line.setAttribute("d", path);
+  svg.append(line);
+  return svg;
+}
+function overflowSettings(value) {
+  if (!value) return void 0;
+  if (value === true) return { style: "menu" };
+  if (typeof value === "string") return { style: value };
+  return value;
+}
+function createContextActions(nav, colorVariables, deps) {
+  let context;
+  function show(nodes, contextOptions = {}) {
+    if (context) hide(false);
+    deps.closePopovers();
+    const focusInside = nav.contains(document.activeElement);
+    const placement = contextOptions.placement ?? "replace";
+    const target = placement instanceof HTMLElement ? placement : void 0;
+    if (target && (!nav.contains(target) || target === nav))
+      throw new Error("The placement must be a section or item of this navbar.");
+    const loose = target !== void 0 && !target.hasAttribute("data-navbar-section");
+    const restore = nodes.map((node) => ({ node, className: node.className, style: node.getAttribute("style") }));
+    let back;
+    if (contextOptions.back) {
+      const settings = contextOptions.back === true ? {} : contextOptions.back;
+      back = document.createElement("button");
+      back.type = "button";
+      back.className = "lg-navbar__back";
+      for (const name of ["data-navbar-action", "data-navbar-generated", "data-navbar-overflow"])
+        back.setAttribute(name, name === "data-navbar-overflow" ? "never" : "");
+      const icon = settings.icon ? settings.icon.cloneNode(true) : svgIcon("M15 5l-7 7 7 7");
+      icon.setAttribute("data-navbar-icon", "");
+      icon.setAttribute("aria-hidden", "true");
+      const text = document.createElement("span");
+      text.setAttribute("data-navbar-label", "");
+      text.textContent = settings.label ?? "Back";
+      back.append(icon, text);
+    }
+    const inserted = [];
+    const queue = back ? [back, ...nodes] : [...nodes];
+    if (loose) inserted.push(...queue);
+    else {
+      let run;
+      for (const node of queue) {
+        if (node.hasAttribute("data-navbar-section")) {
+          run = void 0;
+          inserted.push(node);
+          continue;
+        }
+        if (!run) {
+          run = document.createElement("div");
+          run.setAttribute("data-navbar-section", "");
+          run.setAttribute("data-navbar-generated", "");
+          inserted.push(run);
+        }
+        run.append(node);
+      }
+    }
+    const look = contextOptions.look;
+    for (const node of inserted) {
+      node.setAttribute(CONTEXT, "");
+      if (contextOptions.className) node.classList.add(...contextOptions.className.split(/\s+/).filter(Boolean));
+      if (!look) continue;
+      for (const [key, variable] of Object.entries(colorVariables)) {
+        const value = look.colors?.[key];
+        if (value) node.style.setProperty(variable, value);
+      }
+      if (look.background !== void 0 && CSS.supports("background", look.background))
+        node.style.setProperty("--lg-nav-background", look.background);
+      if (look.transparency !== void 0)
+        node.style.setProperty("--lg-nav-tint", String(1 - Math.min(100, Math.max(0, look.transparency)) / 100));
+    }
+    context = {
+      inserted,
+      restore,
+      back,
+      replace: placement === "replace",
+      hidden: target,
+      onBack: contextOptions.onBack,
+      current: deps.items().find((button) => button.getAttribute("aria-current") === "page"),
+      label: nav.getAttribute("aria-label")
+    };
+    if (placement === "replace") {
+      nav.append(...inserted);
+      nav.classList.add("lg-navbar--context");
+      nav.classList.remove("lg-navbar--multirow", "lg-navbar--wrap", "lg-navbar--split");
+      nav.style.removeProperty("--_lg-rows-width");
+    } else if (placement === "start") {
+      const first = [...nav.children].find((child) => child.matches("[data-navbar-section], button, a[href]"));
+      for (const node of inserted) nav.insertBefore(node, first ?? null);
+    } else if (placement === "end") {
+      nav.append(...inserted);
+    } else if (target) {
+      target.after(...inserted);
+      target.setAttribute("data-navbar-context-hidden", "");
+    }
+    if (contextOptions.label) nav.setAttribute("aria-label", contextOptions.label);
+    deps.sync();
+    if (focusInside)
+      (back ?? deps.items().find((item) => inserted.some((node) => node.contains(item)) && isAvailable(item)))?.focus({
+        preventScroll: true
+      });
+  }
+  function hide(focus = true) {
+    if (!context) return;
+    const { inserted, restore, current, label, hidden, back } = context;
+    const focusInside = inserted.some((node) => node.contains(document.activeElement));
+    for (const node of inserted) {
+      for (const marked of node.querySelectorAll('[aria-current="page"]')) marked.removeAttribute("aria-current");
+      if (node.getAttribute("aria-current") === "page") node.removeAttribute("aria-current");
+      node.remove();
+    }
+    back?.remove();
+    for (const { node, className, style } of restore) {
+      node.remove();
+      node.removeAttribute(CONTEXT);
+      node.className = className;
+      if (style === null) node.removeAttribute("style");
+      else node.setAttribute("style", style);
+    }
+    hidden?.removeAttribute("data-navbar-context-hidden");
+    context = void 0;
+    nav.classList.remove("lg-navbar--context");
+    if (label === null) nav.removeAttribute("aria-label");
+    else nav.setAttribute("aria-label", label);
+    if (current?.isConnected) deps.markCurrent(current);
+    deps.sync();
+    if (focus && focusInside)
+      (current && isAvailable(current) ? current : deps.lastMore() ?? deps.items().find(isAvailable))?.focus({
+        preventScroll: true
+      });
+  }
+  return {
+    get state() {
+      return context;
+    },
+    show,
+    hide
+  };
+}
+var groups = /* @__PURE__ */ new Map();
+function bindHoverNavigation(nav, options, itemAt, enabled, signal, hooks) {
+  const group = options.group ? groups.get(options.group) ?? /* @__PURE__ */ new Set() : void 0;
+  const bar = { itemAt, enabled, hooks };
+  if (group && options.group) {
+    if (options.swipe !== false) nav.classList.add("lg-navbar--hover-group");
+    group.add(bar);
+    groups.set(options.group, group);
+  }
+  function hit(target, dragging) {
+    const own = itemAt(target);
+    if (own || !dragging || !group) return own;
+    for (const other of group) {
+      if (other === bar || !other.enabled()) continue;
+      const item2 = other.itemAt(target);
+      if (item2) return item2;
+    }
+    return void 0;
+  }
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let start;
+  let touchPointer;
+  let finger;
+  let item;
+  let pending;
+  let origin;
+  let previewing = false;
+  let x = 0;
+  let y = 0;
+  let handedTo;
+  function handOff(next) {
+    const owner = next && group && !itemAt(next) ? [...group].find((other) => other !== bar && other.enabled() && other.itemAt(next)) : void 0;
+    if (handedTo && handedTo !== owner) handedTo.hooks?.handoff(void 0);
+    if (owner) owner.hooks?.handoff(next);
+    if (Boolean(owner) !== Boolean(handedTo)) hooks?.away(Boolean(owner));
+    handedTo = owner;
+  }
+  function end(restore) {
+    handOff(void 0);
+    clearTimeout(pending);
+    item = void 0;
+    const previous = origin;
+    origin = void 0;
+    if (!previewing) return;
+    previewing = false;
+    if (restore && !options.keep) {
+      for (const { scroller, x: x2, y: y2 } of previous ?? []) {
+        scroller.scrollTo({ left: x2, top: y2, behavior: reduced.matches ? "instant" : "smooth" });
+      }
+      options.onPreviewEnd?.();
+    }
+  }
+  function preview(next, dragging) {
+    if (options.onPreview) {
+      previewing = true;
+      options.onPreview(next);
+      return;
+    }
+    if (!(next instanceof HTMLAnchorElement)) return;
+    const destination = new URL(next.href);
+    const current = new URL(location.href);
+    if (!destination.hash || destination.origin !== current.origin || destination.pathname !== current.pathname || destination.search !== current.search)
+      return;
+    let id;
+    try {
+      id = decodeURIComponent(destination.hash.slice(1));
+    } catch {
+      return;
+    }
+    const target = document.getElementById(id);
+    if (!target) return;
+    origin ??= [{ scroller: window, x: scrollX, y: scrollY }];
+    for (let parent = target.parentElement; parent && parent !== document.scrollingElement; parent = parent.parentElement) {
+      if (!origin.some(({ scroller }) => scroller === parent) && (parent.scrollHeight > parent.clientHeight || parent.scrollWidth > parent.clientWidth)) {
+        origin.push({ scroller: parent, x: parent.scrollLeft, y: parent.scrollTop });
+      }
+    }
+    previewing = true;
+    target.scrollIntoView({ block: "start", behavior: dragging || reduced.matches ? "instant" : "smooth" });
+  }
+  function track(event, dragging = false) {
+    x = event.clientX;
+    y = event.clientY;
+    const next = enabled() ? hit(document.elementFromPoint(x, y), dragging) : void 0;
+    if (!next) {
+      end(true);
+      return;
+    }
+    if (dragging) handOff(next);
+    if (item === next) return;
+    clearTimeout(pending);
+    item = next;
+    const delay = Number.isFinite(options.delay) ? Math.max(0, options.delay ?? 0) : 0;
+    const dwell = () => {
+      if (enabled() && hit(document.elementFromPoint(x, y), dragging) === next) preview(next, dragging);
+    };
+    if (delay) pending = setTimeout(dwell, delay);
+    else dwell();
+  }
+  const hover = (event) => {
+    if (event.pointerType !== "touch" && !event.buttons) track(event);
+  };
+  nav.addEventListener("pointerover", hover, { signal });
+  nav.addEventListener("pointermove", hover, { signal });
+  nav.addEventListener(
+    "pointerleave",
+    () => {
+      if (!start && !finger) end(true);
+    },
+    { signal }
+  );
+  nav.addEventListener(
+    "pointerdown",
+    (event) => {
+      end(false);
+      if (options.swipe !== false && event.pointerType === "touch" && event.isPrimary) touchPointer = event.pointerId;
+      if (options.swipe !== false && event.pointerType !== "touch" && event.isPrimary && event.button === 0 && event.target instanceof Element && itemAt(event.target)) {
+        start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }
+    },
+    { signal }
+  );
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (start?.id === event.pointerId && Math.hypot(start.x - event.clientX, start.y - event.clientY) >= 8)
+        track(event, true);
+    },
+    { signal, passive: true }
+  );
+  window.addEventListener(
+    "pointerup",
+    (event) => {
+      if (start?.id !== event.pointerId && !(finger && touchPointer === event.pointerId)) return;
+      const point = document.elementFromPoint(event.clientX, event.clientY);
+      const own = itemAt(point);
+      const target = enabled() ? hit(point, true) : void 0;
+      const initial = start ?? finger;
+      start = void 0;
+      if (target && !own && initial && Math.hypot(event.clientX - initial.x, event.clientY - initial.y) >= 8) {
+        finger = void 0;
+        event.stopImmediatePropagation();
+        window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: event.pointerId }));
+        target.click();
+        end(false);
+      } else if (event.pointerType !== "touch") {
+        end(!own);
+      }
+    },
+    { capture: true, signal }
+  );
+  window.addEventListener(
+    "pointercancel",
+    (event) => {
+      if (start?.id !== event.pointerId) return;
+      start = void 0;
+      end(true);
+    },
+    { signal }
+  );
+  nav.addEventListener(
+    "touchstart",
+    (event) => {
+      if (options.swipe === false || !enabled() || event.touches.length !== 1 || !(event.target instanceof Element) || !itemAt(event.target))
+        return;
+      const touch = event.touches[0];
+      finger = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+    },
+    { signal, passive: true }
+  );
+  nav.addEventListener(
+    "touchmove",
+    (event) => {
+      const touch = event.touches.length === 1 ? event.touches[0] : void 0;
+      if (finger && touch?.identifier === finger.id && Math.hypot(touch.clientX - finger.x, touch.clientY - finger.y) >= 8)
+        track(touch, true);
+    },
+    { signal, passive: true }
+  );
+  nav.addEventListener(
+    "touchend",
+    (event) => {
+      if (!finger) return;
+      const touch = [...event.changedTouches].find((entry) => entry.identifier === finger?.id);
+      if (!touch) return;
+      const startTouch = finger;
+      finger = void 0;
+      const point = document.elementFromPoint(touch.clientX, touch.clientY);
+      const own = itemAt(point);
+      const target = enabled() ? hit(point, true) : void 0;
+      if (target && !own && Math.hypot(touch.clientX - startTouch.x, touch.clientY - startTouch.y) >= 8) {
+        if (touchPointer !== void 0)
+          window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: touchPointer }));
+        if (event.cancelable) event.preventDefault();
+        target.click();
+        end(false);
+      } else {
+        end(!own);
+      }
+      touchPointer = void 0;
+    },
+    { signal }
+  );
+  nav.addEventListener(
+    "touchcancel",
+    () => {
+      if (!finger) return;
+      finger = void 0;
+      end(true);
+    },
+    { signal }
+  );
+  window.addEventListener("wheel", () => end(false), { signal, passive: true });
+  nav.addEventListener("click", () => end(false), { signal, capture: true });
+  return () => {
+    start = finger = void 0;
+    end(false);
+    if (group && options.group) {
+      nav.classList.remove("lg-navbar--hover-group");
+      group.delete(bar);
+      if (!group.size) groups.delete(options.group);
+    }
+  };
+}
+function bindKeyboard(nav, signal, disposer, options, deps) {
+  function keyboardControls(from) {
+    const popover = from.closest(".lg-popover");
+    const scope = popover ?? nav;
+    return [...scope.querySelectorAll("button, a[href]")].filter((control) => {
+      if (control.closest("[inert]") || control.hidden || !control.getClientRects().length) return false;
+      if (control instanceof HTMLButtonElement && control.disabled) return false;
+      return Boolean(popover) || !control.closest(".lg-popover");
+    });
+  }
+  function readingOrder(controls, rtl) {
+    const boxes = controls.map((control) => ({ control, box: control.getBoundingClientRect() }));
+    boxes.sort((a2, b) => a2.box.top - b.box.top);
+    const rows = [];
+    for (const entry of boxes) {
+      const row = rows.at(-1);
+      const centre = entry.box.top + entry.box.height / 2;
+      if (row && centre < row[0].box.bottom) row.push(entry);
+      else rows.push([entry]);
+    }
+    return rows.map(
+      (row) => row.sort((a2, b) => rtl ? b.box.left - a2.box.left : a2.box.left - b.box.left).map(({ control }) => control)
+    );
+  }
+  nav.addEventListener(
+    "keydown",
+    (event) => {
+      if (options.keyboardNavigation === false || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+      const from = event.target instanceof HTMLElement ? event.target.closest("button, a[href]") : null;
+      if (!from || !nav.contains(from)) return;
+      const controls = keyboardControls(from);
+      if (!controls.includes(from)) return;
+      const rtl = getComputedStyle(nav).direction === "rtl";
+      const inMenu = Boolean(from.closest(".lg-popover"));
+      const columnar = inMenu || deps.vertical();
+      const rows = columnar ? [controls] : readingOrder(controls, rtl);
+      const flat = rows.flat();
+      let target;
+      if (event.key === "Home") target = flat[0];
+      else if (event.key === "End") target = flat.at(-1);
+      else if (columnar) {
+        const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+        if (!step) return;
+        target = flat[(flat.indexOf(from) + step + flat.length) % flat.length];
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const forward = event.key === "ArrowRight" !== rtl;
+        target = flat[(flat.indexOf(from) + (forward ? 1 : -1) + flat.length) % flat.length];
+      } else {
+        const rowIndex = rows.findIndex((row) => row.includes(from));
+        const next = rows[rowIndex + (event.key === "ArrowDown" ? 1 : -1)];
+        if (!next) return;
+        const box = from.getBoundingClientRect();
+        const centre = box.left + box.width / 2;
+        target = next.reduce((best, control) => {
+          const distance = (control2) => {
+            const other = control2.getBoundingClientRect();
+            return Math.abs(other.left + other.width / 2 - centre);
+          };
+          return distance(control) < distance(best) ? control : best;
+        });
+      }
+      if (!target || target === from) return;
+      event.preventDefault();
+      target.focus();
+    },
+    { signal }
+  );
+  let announcer;
+  function announce(message) {
+    if (!announcer) {
+      announcer = document.createElement("span");
+      announcer.className = "lg-navbar__sr";
+      announcer.setAttribute("role", "status");
+      announcer.setAttribute("aria-live", "polite");
+      nav.append(announcer);
+      disposer.add(() => announcer?.remove());
+    }
+    announcer.textContent = "";
+    disposer.frame(() => {
+      if (announcer) announcer.textContent = message;
+    });
+  }
+  nav.addEventListener(
+    "keydown",
+    (event) => {
+      if (!options.reorderable || !event.altKey) return;
+      const button = deps.buttonAt(event);
+      if (!button) return;
+      const rtl = !deps.vertical() && getComputedStyle(nav).direction === "rtl";
+      const visual = event.key === (deps.vertical() ? "ArrowUp" : "ArrowLeft") ? -1 : event.key === (deps.vertical() ? "ArrowDown" : "ArrowRight") ? 1 : 0;
+      const direction = rtl ? -visual : visual;
+      const available = deps.reorderPeers(button);
+      const target = available[available.indexOf(button) + direction];
+      if (!direction || !target) return;
+      event.preventDefault();
+      deps.moveTo(button, target);
+      const order = deps.reorderPeers(button);
+      const position = order.indexOf(button) + 1;
+      announce(
+        options.reorderAnnouncement?.(button, position, order.length) ?? `Moved ${button.getAttribute("aria-label") || button.textContent?.trim() || "item"} to position ${position} of ${order.length}`
+      );
+    },
+    { signal }
+  );
+}
+function createDisposer(signal) {
+  const teardowns = [];
+  const frames = /* @__PURE__ */ new Set();
+  let disposed = signal.aborted;
+  const run = () => {
+    disposed = true;
+    for (const id of frames) cancelAnimationFrame(id);
+    frames.clear();
+    for (const teardown of teardowns.splice(0).reverse()) {
+      try {
+        teardown();
+      } catch (error) {
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  };
+  if (!disposed) signal.addEventListener("abort", run, { once: true });
+  return {
+    add(teardown) {
+      if (disposed) teardown();
+      else teardowns.push(teardown);
+      return teardown;
+    },
+    frame(callback) {
+      if (disposed) return 0;
+      const id = requestAnimationFrame((time) => {
+        frames.delete(id);
+        callback(time);
+      });
+      frames.add(id);
+      return id;
+    },
+    observe(observer) {
+      if (disposed) observer.disconnect();
+      else teardowns.push(() => observer.disconnect());
+      return observer;
+    },
+    get disposed() {
+      return disposed;
+    }
+  };
+}
+function resolveVisibleLimit(limit, width) {
+  const value = typeof limit === "function" ? limit(width) : typeof limit === "object" ? Object.entries(limit).filter(([breakpoint]) => Number(breakpoint) <= width).sort(([a2], [b]) => Number(b) - Number(a2))[0]?.[1] : limit;
+  return value === void 0 || Number.isNaN(value) ? Infinity : Math.max(0, Math.floor(value));
+}
+function parseSectionLimit(value, width) {
+  const trimmed = value?.trim();
+  if (!trimmed) return Infinity;
+  if (!trimmed.includes(":")) return resolveVisibleLimit(Number(trimmed), width);
+  const limits = {};
+  for (const match of trimmed.matchAll(/(?:^|\s)(\d+):(\d+|none)(?=\s|$)/g)) {
+    limits[Number(match[1])] = match[2] === "none" ? Infinity : Number(match[2]);
+  }
+  return resolveVisibleLimit(limits, width);
+}
 var popoverSequence = 0;
 var reducedMotion2 = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 var focusable = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -173,7 +914,6 @@ function createAnchoredPopover(trigger, content, options = {}) {
   trigger.setAttribute("aria-controls", element.id);
   trigger.setAttribute("aria-expanded", "false");
   let open = false;
-  let motion;
   let frame = 0;
   function setContent(next) {
     body.replaceChildren(...next instanceof Node ? [next] : next);
@@ -232,10 +972,11 @@ function createAnchoredPopover(trigger, content, options = {}) {
     element.style.setProperty("--lg-popover-pointer-x", `${Math.max(inset, Math.min(width - inset, centre - left))}px`);
   }
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(() => {
-      frame = 0;
-      position();
-    });
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        position();
+      });
   }
   let openness;
   let bouncy;
@@ -246,26 +987,30 @@ function createAnchoredPopover(trigger, content, options = {}) {
       const from = openness?.value ?? 0;
       openness?.stop();
       bouncy = bounce;
-      openness = createSpring(from, (value) => {
-        if (!open && value < 0.04) return finishClosing();
-        const shift = element.dataset.side === "below" ? -6 : 6;
-        element.style.opacity = String(Math.max(0, Math.min(1, value)));
-        element.style.transform = `translateY(${(shift * (1 - value)).toFixed(2)}px) scale(${(0.9 + 0.1 * value).toFixed(4)})`;
-      }, {
-        response: bounce ? 0.34 : 0.26,
-        dampingRatio: bounce ? 0.72 : 1,
-        precision: 2e-3,
-        onRest: (value) => {
-          if (value < 0.5) return finishClosing();
-          element.style.removeProperty("opacity");
-          element.style.removeProperty("transform");
+      openness = createSpring(
+        from,
+        (value) => {
+          const shift = element.dataset.side === "below" ? -6 : 6;
+          element.style.opacity = String(Math.max(0, Math.min(1, value)));
+          element.style.transform = `translateY(${(shift * (1 - value)).toFixed(2)}px) scale(${(0.9 + 0.1 * value).toFixed(4)})`;
+        },
+        {
+          response: bounce ? 0.34 : 0.26,
+          dampingRatio: bounce ? 0.72 : 1,
+          precision: 2e-3,
+          onRest: (value) => {
+            if (value < 0.5) return finishClosing();
+            element.style.removeProperty("opacity");
+            element.style.removeProperty("transform");
+          }
         }
-      });
+      );
     }
     element.hidden = false;
     element.style.pointerEvents = show2 ? "" : "none";
     if (show2) element.removeAttribute("inert");
     else element.setAttribute("inert", "");
+    if (!openness.moving) openness.set(openness.value);
     openness.to(show2 ? 1 : 0);
   }
   function finishClosing() {
@@ -275,10 +1020,9 @@ function createAnchoredPopover(trigger, content, options = {}) {
     element.hidden = true;
   }
   function animate(show2) {
-    motion?.cancel();
-    motion = void 0;
-    if (reducedMotion2() || typeof element.animate !== "function") {
-      openness?.set(show2 ? 1 : 0);
+    if (reducedMotion2()) {
+      finishClosing();
+      openness = void 0;
       element.hidden = !show2;
       return;
     }
@@ -313,41 +1057,76 @@ function createAnchoredPopover(trigger, content, options = {}) {
     trigger.addEventListener("click", (event) => toggle({ focus: event.detail === 0 }), { signal });
   }
   let outsidePress;
-  document.addEventListener("pointerdown", (event) => {
-    if (!open || !(event.target instanceof Node)) return;
-    if (element.contains(event.target) || trigger.contains(event.target)) return;
-    if (options.closeOnScroll || event.pointerType === "mouse") hide({ reason: "outside" });
-    else outsidePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  }, { capture: true, signal });
-  document.addEventListener("pointermove", (event) => {
-    if (outsidePress?.id === event.pointerId && Math.hypot(event.clientX - outsidePress.x, event.clientY - outsidePress.y) > 10) outsidePress = void 0;
-  }, { capture: true, passive: true, signal });
-  document.addEventListener("pointercancel", () => {
-    outsidePress = void 0;
-  }, { capture: true, signal });
-  document.addEventListener("pointerup", (event) => {
-    if (outsidePress?.id !== event.pointerId) return;
-    outsidePress = void 0;
-    if (open) hide({ reason: "outside" });
-  }, { capture: true, signal });
-  addEventListener("scroll", (event) => {
-    if (outsidePress) outsidePress = void 0;
-    if (options.closeOnScroll && open && !(event.target instanceof Node && element.contains(event.target))) hide({ reason: "scroll" });
-  }, { passive: true, capture: true, signal });
-  document.addEventListener("keydown", (event) => {
-    if (!open || event.key !== "Escape") return;
-    const inside = element.contains(document.activeElement) || trigger === document.activeElement;
-    hide({ reason: "escape", restoreFocus: inside });
-  }, { signal });
-  element.addEventListener("focusout", (event) => {
-    const next = event.relatedTarget;
-    if (open && next instanceof Node && !element.contains(next) && !trigger.contains(next)) hide({ reason: "outside", restoreFocus: false });
-  }, { signal });
-  element.addEventListener("click", (event) => {
-    if (options.closeOnSelect === false || !(event.target instanceof Element)) return;
-    const control = event.target.closest("button, a[href]");
-    if (control && element.contains(control)) hide({ reason: "selection", restoreFocus: event.detail === 0 });
-  }, { signal });
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!open || !(event.target instanceof Node)) return;
+      if (element.contains(event.target) || trigger.contains(event.target)) return;
+      if (options.closeOnScroll || event.pointerType === "mouse") hide({ reason: "outside" });
+      else outsidePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    },
+    { capture: true, signal }
+  );
+  document.addEventListener(
+    "pointermove",
+    (event) => {
+      if (outsidePress?.id === event.pointerId && Math.hypot(event.clientX - outsidePress.x, event.clientY - outsidePress.y) > 10)
+        outsidePress = void 0;
+    },
+    { capture: true, passive: true, signal }
+  );
+  document.addEventListener(
+    "pointercancel",
+    () => {
+      outsidePress = void 0;
+    },
+    { capture: true, signal }
+  );
+  document.addEventListener(
+    "pointerup",
+    (event) => {
+      if (outsidePress?.id !== event.pointerId) return;
+      outsidePress = void 0;
+      if (open) hide({ reason: "outside" });
+    },
+    { capture: true, signal }
+  );
+  addEventListener(
+    "scroll",
+    (event) => {
+      if (outsidePress) outsidePress = void 0;
+      if (options.closeOnScroll && open && !(event.target instanceof Node && element.contains(event.target)))
+        hide({ reason: "scroll" });
+    },
+    { passive: true, capture: true, signal }
+  );
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (!open || event.key !== "Escape") return;
+      const inside = element.contains(document.activeElement) || trigger === document.activeElement;
+      hide({ reason: "escape", restoreFocus: inside });
+    },
+    { signal }
+  );
+  element.addEventListener(
+    "focusout",
+    (event) => {
+      const next = event.relatedTarget;
+      if (open && next instanceof Node && !element.contains(next) && !trigger.contains(next))
+        hide({ reason: "outside", restoreFocus: false });
+    },
+    { signal }
+  );
+  element.addEventListener(
+    "click",
+    (event) => {
+      if (options.closeOnSelect === false || !(event.target instanceof Element)) return;
+      const control = event.target.closest("button, a[href]");
+      if (control && element.contains(control)) hide({ reason: "selection", restoreFocus: event.detail === 0 });
+    },
+    { signal }
+  );
   addEventListener("resize", schedule, { passive: true, signal });
   addEventListener("scroll", schedule, { passive: true, capture: true, signal });
   const observer = new ResizeObserver(schedule);
@@ -369,18 +1148,19 @@ function createAnchoredPopover(trigger, content, options = {}) {
       listeners.abort();
       observer.disconnect();
       cancelAnimationFrame(frame);
-      motion?.cancel();
       openness?.stop();
       element.remove();
-      for (const [name, value] of [["aria-controls", original.controls], ["aria-expanded", original.expanded], ["aria-haspopup", original.popup]]) {
+      for (const [name, value] of [
+        ["aria-controls", original.controls],
+        ["aria-expanded", original.expanded],
+        ["aria-haspopup", original.popup]
+      ]) {
         if (value === null) trigger.removeAttribute(name);
         else trigger.setAttribute(name, value);
       }
     }
   };
 }
-
-// node_modules/@soheab-com/liquid-glass-navbar/src/refraction.ts
 var svgNamespace = "http://www.w3.org/2000/svg";
 var filterSequence = 0;
 function svgElement(name, attributes) {
@@ -395,21 +1175,37 @@ function rimShape(radius, clear) {
   }
   return { rim: Math.max(6, radius * 0.7), scale: Math.round(radius * 3), bevel: false };
 }
-function rimMap(width, height, corner, clear) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  const image = context.createImageData(width, height);
+function rimPixels(width, height, corner, clear) {
+  const data = new Uint8ClampedArray(width * height * 4);
   const radius = Math.max(4, Math.min(corner, width / 2, height / 2));
   const { rim, scale, bevel } = rimShape(radius, clear);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
+  const half = (offset, flat) => Math.sign(offset) * Math.max(0, Math.abs(offset) - flat);
+  const flatX = width / 2 - radius;
+  const flatY = height / 2 - radius;
+  const middleStart = Math.max(0, Math.ceil(radius - 0.5));
+  const put = (x, y, r, g) => {
+    const index = (y * width + x) * 4;
+    data[index] = r;
+    data[index + 1] = g;
+    data[index + 2] = 128;
+    data[index + 3] = 255;
+  };
+  for (let y = 0; y < Math.ceil(height / 2); y++) {
+    const dy = y + 0.5 - height / 2;
+    const ny = half(dy, flatY);
+    const mirrorY = height - 1 - y;
+    for (let x = 0; x < Math.ceil(width / 2); x++) {
+      if (x > middleStart) {
+        const from = (y * width + middleStart) * 4;
+        const fromMirror = (mirrorY * width + middleStart) * 4;
+        put(x, y, data[from], data[from + 1]);
+        put(width - 1 - x, y, data[from], data[from + 1]);
+        put(x, mirrorY, data[fromMirror], data[fromMirror + 1]);
+        put(width - 1 - x, mirrorY, data[fromMirror], data[fromMirror + 1]);
+        continue;
+      }
       const dx = x + 0.5 - width / 2;
-      const dy = y + 0.5 - height / 2;
-      const nx = Math.sign(dx) * Math.max(0, Math.abs(dx) - (width / 2 - radius));
-      const ny = Math.sign(dy) * Math.max(0, Math.abs(dy) - (height / 2 - radius));
+      const nx = half(dx, flatX);
       const length = Math.hypot(nx, ny);
       let outward;
       if (bevel) {
@@ -420,21 +1216,55 @@ function rimMap(width, height, corner, clear) {
         outward = -(1 - Math.sqrt(1 - edge * edge)) * scale / 2;
       }
       const unit = outward * 255 / scale / (length || 1);
-      const index = (y * width + x) * 4;
-      image.data[index] = Math.min(255, Math.max(0, 128 + nx * unit));
-      image.data[index + 1] = Math.min(255, Math.max(0, 128 + ny * unit));
-      image.data[index + 2] = 128;
-      image.data[index + 3] = 255;
+      const px2 = nx * unit;
+      const py = ny * unit;
+      const clamp = (value) => Math.min(255, Math.max(0, value));
+      put(x, y, clamp(128 + px2), clamp(128 + py));
+      put(width - 1 - x, y, clamp(128 - px2), clamp(128 + py));
+      put(x, mirrorY, clamp(128 + px2), clamp(128 - py));
+      put(width - 1 - x, mirrorY, clamp(128 - px2), clamp(128 - py));
     }
   }
+  return data;
+}
+var rimMaps = /* @__PURE__ */ new Map();
+var RIM_MAP_CACHE_SIZE = 24;
+function rimMap(width, height, corner, clear) {
+  const key = `${width}x${height}r${corner}${clear ? "c" : "t"}`;
+  const cached = rimMaps.get(key);
+  if (cached) {
+    rimMaps.delete(key);
+    rimMaps.set(key, cached);
+    return cached;
+  }
+  const url = drawRimMap(width, height, corner, clear);
+  if (url) {
+    rimMaps.set(key, url);
+    if (rimMaps.size > RIM_MAP_CACHE_SIZE) rimMaps.delete(rimMaps.keys().next().value);
+  }
+  return url;
+}
+function drawRimMap(width, height, corner, clear) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const image = context.createImageData(width, height);
+  image.data.set(rimPixels(width, height, corner, clear));
   context.putImageData(image, 0, 0);
   return canvas.toDataURL();
 }
 var filterProperty = "--lg-nav-refraction-filter";
 var blurProperty = "--lg-nav-blur";
+function rendersBackdropSvgFilters() {
+  const data = navigator.userAgentData;
+  if (data?.brands?.some(({ brand }) => brand === "Chromium")) return true;
+  return /Chrome\//.test(navigator.userAgent);
+}
 function refractionMode() {
-  if (/Chrome\//.test(navigator.userAgent) && CSS.supports("backdrop-filter", "url(#lg-navbar-test)")) return "backdrop";
-  if (/^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent) && CSS.supports("filter", "url(#lg-navbar-test)")) return "copy";
+  if (CSS.supports("backdrop-filter", "url(#lg-navbar-test)") && rendersBackdropSvgFilters()) return "backdrop";
+  if (CSS.supports("filter", "url(#lg-navbar-test)")) return "copy";
   return void 0;
 }
 function mountRefraction(nav, mode, chosen) {
@@ -448,7 +1278,12 @@ function mountRefraction(nav, mode, chosen) {
   function createLayer(target) {
     const id = `lg-navbar-refraction-${++filterSequence}`;
     const units = mode === "copy" ? "objectBoundingBox" : "userSpaceOnUse";
-    const filter = svgElement("filter", { id, filterUnits: units, primitiveUnits: units, "color-interpolation-filters": "sRGB" });
+    const filter = svgElement("filter", {
+      id,
+      filterUnits: units,
+      primitiveUnits: units,
+      "color-interpolation-filters": "sRGB"
+    });
     assets.append(filter);
     observer.observe(target);
     const layer = { filter, version: 0, width: 0, height: 0, radius: 0, clear: false };
@@ -485,7 +1320,9 @@ function mountRefraction(nav, mode, chosen) {
   }
   function sourceElements() {
     const found = typeof sources === "string" ? document.querySelectorAll(sources) : sources();
-    return [...found].filter((element) => !nav.contains(element) && (chosen !== void 0 || element.getAttribute("data-navbar-refract") === "scroll" || pinnedToViewport(element)));
+    return [...found].filter(
+      (element) => !nav.contains(element) && (chosen !== void 0 || element.getAttribute("data-navbar-refract") === "scroll" || pinnedToViewport(element))
+    );
   }
   const lensOf = (copy) => copy.firstElementChild;
   const frameOf = (copy) => lensOf(copy).firstElementChild;
@@ -550,7 +1387,7 @@ function mountRefraction(nav, mode, chosen) {
     const active = transparency === void 0 ? !reduced.matches : transparency > 0;
     const clear = transparency === 100;
     for (const [target, layer] of layers) {
-      if (!active) {
+      if (!active || layer.copy && !clones.get(layer.copy)?.length) {
         target.style.removeProperty(filterProperty);
         target.style.removeProperty(blurProperty);
         if (layer.copy) lensOf(layer.copy).style.removeProperty("filter");
@@ -560,7 +1397,9 @@ function mountRefraction(nav, mode, chosen) {
       const width = Math.round(rect.width);
       const height = Math.round(rect.height);
       if (width < 8 || height < 8) continue;
-      const radius = Math.round(Math.min(parseFloat(getComputedStyle(target).borderTopLeftRadius) || Infinity, width / 2, height / 2));
+      const radius = Math.round(
+        Math.min(parseFloat(getComputedStyle(target).borderTopLeftRadius) || Infinity, width / 2, height / 2)
+      );
       if (width !== layer.width || height !== layer.height || radius !== layer.radius || clear !== layer.clear) {
         const map = rimMap(width, height, radius, clear);
         if (!map) continue;
@@ -572,12 +1411,23 @@ function mountRefraction(nav, mode, chosen) {
         if (layer.copy) void buildCopyFilter(layer, map, width, height, scale);
         else {
           const pad = Math.ceil(radius * 1.7);
-          for (const [name, value] of Object.entries({ x: -pad, y: -pad, width: width + 2 * pad, height: height + 2 * pad })) {
+          for (const [name, value] of Object.entries({
+            x: -pad,
+            y: -pad,
+            width: width + 2 * pad,
+            height: height + 2 * pad
+          })) {
             layer.filter.setAttribute(name, String(value));
           }
           layer.filter.replaceChildren(
             svgElement("feImage", { href: map, x: 0, y: 0, width, height, preserveAspectRatio: "none", result: "rim" }),
-            svgElement("feDisplacementMap", { in: "SourceGraphic", in2: "rim", xChannelSelector: "R", yChannelSelector: "G", scale })
+            svgElement("feDisplacementMap", {
+              in: "SourceGraphic",
+              in2: "rim",
+              xChannelSelector: "R",
+              yChannelSelector: "G",
+              scale
+            })
           );
         }
       }
@@ -587,7 +1437,8 @@ function mountRefraction(nav, mode, chosen) {
     }
   }
   function hasOwnContent(element) {
-    if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLCanvasElement || element instanceof SVGSVGElement || element instanceof HTMLIFrameElement) return true;
+    if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLCanvasElement || element instanceof SVGSVGElement || element instanceof HTMLIFrameElement)
+      return true;
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return true;
     }
@@ -600,26 +1451,29 @@ function mountRefraction(nav, mode, chosen) {
       const image = new Image();
       if (new URL(url, location.href).origin !== location.origin) image.crossOrigin = "anonymous";
       image.src = url;
-      imageColors.set(url, image.decode().then(() => {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 8;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) throw new Error("no canvas");
-        context.drawImage(image, 0, 0, 8, 8);
-        const data = context.getImageData(0, 0, 8, 8).data;
-        let r = 0, g = 0, b = 0, weight = 0;
-        for (let k = 0; k < data.length; k += 4) {
-          const a2 = data[k + 3] / 255;
-          r += data[k] * a2;
-          g += data[k + 1] * a2;
-          b += data[k + 2] * a2;
-          weight += a2;
-        }
-        imageColors.set(url, weight ? [r / weight, g / weight, b / weight] : null);
-        scheduleCheck();
-      }).catch(() => {
-        imageColors.set(url, null);
-      }));
+      imageColors.set(
+        url,
+        image.decode().then(() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 8;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context) throw new Error("no canvas");
+          context.drawImage(image, 0, 0, 8, 8);
+          const data = context.getImageData(0, 0, 8, 8).data;
+          let r = 0, g = 0, b = 0, weight = 0;
+          for (let k = 0; k < data.length; k += 4) {
+            const a2 = data[k + 3] / 255;
+            r += data[k] * a2;
+            g += data[k + 1] * a2;
+            b += data[k + 2] * a2;
+            weight += a2;
+          }
+          imageColors.set(url, weight ? [r / weight, g / weight, b / weight] : null);
+          scheduleCheck();
+        }).catch(() => {
+          imageColors.set(url, null);
+        })
+      );
       return void 0;
     }
     return known instanceof Promise ? void 0 : known;
@@ -675,11 +1529,32 @@ function mountRefraction(nav, mode, chosen) {
   function scheduleCheck() {
     if (!checking) checking = requestAnimationFrame(checkBehind);
   }
+  let stale = false;
   function schedule() {
+    if (document.hidden) {
+      stale = true;
+      return;
+    }
     if (!pending) pending = requestAnimationFrame(paint);
     scheduleAlign();
     scheduleCheck();
   }
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) {
+        cancelAnimationFrame(pending);
+        cancelAnimationFrame(aligning);
+        cancelAnimationFrame(checking);
+        if (pending || aligning || checking) stale = true;
+        pending = aligning = checking = 0;
+      } else if (stale) {
+        stale = false;
+        schedule();
+      }
+    },
+    { signal: listeners.signal }
+  );
   async function buildCopyFilter(layer, map, width, height, scale) {
     const image = new Image();
     image.src = map;
@@ -692,7 +1567,8 @@ function mountRefraction(nav, mode, chosen) {
     const short = Math.min(width, height);
     const kx = short / width;
     const ky = short / height;
-    for (const [name, value] of Object.entries({ x: 0, y: 0, width: 1, height: 1 })) layer.filter.setAttribute(name, String(value));
+    for (const [name, value] of Object.entries({ x: 0, y: 0, width: 1, height: 1 }))
+      layer.filter.setAttribute(name, String(value));
     layer.filter.replaceChildren(
       svgElement("feImage", { href: map, x: 0, y: 0, width: 1, height: 1, preserveAspectRatio: "none", result: "raw" }),
       svgElement("feColorMatrix", {
@@ -701,7 +1577,13 @@ function mountRefraction(nav, mode, chosen) {
         result: "rim",
         values: `${kx} 0 0 0 ${(1 - kx) / 2} 0 ${ky} 0 0 ${(1 - ky) / 2} 0 0 1 0 0 0 0 0 1 0`
       }),
-      svgElement("feDisplacementMap", { in: "SourceGraphic", in2: "rim", xChannelSelector: "R", yChannelSelector: "G", scale: scale / short })
+      svgElement("feDisplacementMap", {
+        in: "SourceGraphic",
+        in2: "rim",
+        xChannelSelector: "R",
+        yChannelSelector: "G",
+        scale: scale / short
+      })
     );
     layer.filter.id = `${layer.filter.id.replace(/-v\d+$/, "")}-v${++layer.version}`;
     layer.twin?.remove();
@@ -749,7 +1631,7 @@ function mountRefraction(nav, mode, chosen) {
     /** Copy the source elements again, after their content changed. */
     refreshSources() {
       for (const layer of layers.values()) if (layer.copy) fillCopy(layer.copy);
-      scheduleAlign();
+      schedule();
     },
     setTransparency(value) {
       transparency = value;
@@ -766,56 +1648,64 @@ function mountRefraction(nav, mode, chosen) {
     }
   };
 }
-
-// node_modules/@soheab-com/liquid-glass-navbar/src/index.ts
-var ITEM_SELECTOR = ":scope > button, :scope > a[href]";
-var CONTEXT = "data-navbar-context";
-var ELLIPSIS = "M5 12h.01M12 12h.01M19 12h.01";
-var VERTICAL_ELLIPSIS = "M12 5h.01M12 12h.01M12 19h.01";
-var sectionSelector = ":scope > [data-navbar-section]";
-var buttonsIn = (section) => [...section.querySelectorAll(ITEM_SELECTOR)];
-var isAction = (button) => button.hasAttribute("data-navbar-action");
-var allowsSwipe = (button) => !button.closest("[data-navbar-no-swipe]");
-var isAvailable = (button) => !button.hidden && !(button instanceof HTMLButtonElement && button.disabled) && button.getClientRects().length > 0 && !(button.hasAttribute("data-navbar-hide-icon") && button.hasAttribute("data-navbar-hide-label"));
-var rowOf = (element) => {
-  const value = Number(element.getAttribute("data-navbar-row"));
-  return Number.isFinite(value) && value > 0 ? value : void 0;
-};
-var px = (value) => parseFloat(value) || 0;
-var badgeSequence = 0;
-function svgIcon(path) {
-  const namespace = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(namespace, "svg");
-  for (const [name, value] of Object.entries({
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": "2.6",
-    "stroke-linecap": "round",
-    "aria-hidden": "true"
-  })) svg.setAttribute(name, value);
-  svg.setAttribute("data-navbar-icon", "");
-  const line = document.createElementNS(namespace, "path");
-  line.setAttribute("d", path);
-  svg.append(line);
-  return svg;
+function defaultKey(element) {
+  if (element.dataset.navbarKey !== void 0) return `key:${element.dataset.navbarKey}`;
+  if (element.id) return `id:${element.id}`;
+  const row = element.getAttribute("data-navbar-row");
+  if (element.hasAttribute("data-navbar-section") && row) return `row:${row}`;
+  const href = element.getAttribute("href");
+  if (href !== null) return `href:${href}`;
+  return void 0;
 }
-function overflowSettings(value) {
-  if (!value) return void 0;
-  if (value === true) return { style: "menu" };
-  if (typeof value === "string") return { style: value };
-  return value;
+function findKeyedMatch(nodes, incoming, identify, authored) {
+  const same = [...nodes].filter((node) => node.tagName === incoming.tagName);
+  const identity = identify(incoming);
+  return same.find((node) => node === incoming) ?? (identity === void 0 ? same.find((node) => identify(node) === void 0 && authored(node, incoming)) : same.find((node) => identify(node) === identity));
+}
+function mountViewTransition(nav, name) {
+  if (!name || name === "none" || name === "auto" || name === "match-element" || !CSS.supports("view-transition-name", name))
+    return;
+  const properties = ["view-transition-name", "view-transition-class"];
+  const previous = properties.map(
+    (property) => [nav.style.getPropertyValue(property), nav.style.getPropertyPriority(property)]
+  );
+  nav.style.setProperty("view-transition-name", name);
+  nav.style.setProperty("view-transition-class", "lg-navbar-live");
+  const styles = document.createElement("style");
+  {
+    const selector = CSS.escape(name);
+    styles.textContent = `
+      ::view-transition-group(${selector}) { animation: none; }
+      ::view-transition-image-pair(${selector}) { isolation: auto; }
+      ::view-transition-old(${selector}) { display: none; }
+      ::view-transition-new(${selector}) { animation: none; mix-blend-mode: normal; opacity: 1; }
+    `;
+    document.head.append(styles);
+  }
+  return () => {
+    styles.remove();
+    properties.forEach((property, index) => nav.style.setProperty(property, ...previous[index]));
+  };
 }
 function mountLiquidGlassNavbar(nav, options) {
   const listeners = new AbortController();
   const { signal } = listeners;
+  const disposer = createDisposer(signal);
+  const authoredAttributes = /* @__PURE__ */ new WeakMap();
+  for (const element of [nav, ...nav.querySelectorAll("*")]) {
+    authoredAttributes.set(element, { class: element.hasAttribute("class"), style: element.hasAttribute("style") });
+  }
   const lens = document.createElement("span");
   lens.className = "lg-navbar__lens";
   lens.setAttribute("aria-hidden", "true");
   nav.classList.add("lg-navbar");
   nav.prepend(lens);
+  const removeTransition = mountViewTransition(nav, options.viewTransitionName);
+  if (removeTransition) disposer.add(removeTransition);
   const mode = refractionMode();
-  const refraction = mode ? mountRefraction(nav, mode, options.refractionSources) : void 0;
+  const refraction = mode && (mode !== "copy" || options.refractionSources !== false) ? mountRefraction(nav, mode, options.refractionSources || void 0) : void 0;
+  const tint = createBackdropTint(nav, disposer, refraction);
+  const badges = createBadges(() => motionOn("badges"));
   let placement = options.position;
   let reorderMode = false;
   let heldCompact;
@@ -825,24 +1715,44 @@ function mountLiquidGlassNavbar(nav, options) {
   let maxRows = options.maxRows;
   let overflow = overflowSettings(options.overflow);
   let compact = false;
-  let context;
   const generatedLabels = /* @__PURE__ */ new Set();
   const popovers = /* @__PURE__ */ new Map();
-  const badges = /* @__PURE__ */ new Map();
   const enabled = options.enabled ?? (() => true);
   const vertical = () => placement === "left" || placement === "right";
-  const inContext = (element) => !context?.replace || Boolean(element.closest(`[${CONTEXT}]`));
-  const sections = () => [nav, ...nav.querySelectorAll(sectionSelector)].filter((section) => section === nav || inContext(section));
-  const items = () => [...sections().flatMap(buttonsIn), ...more ? buttonsIn(more.host) : []].filter(inContext);
+  const inContext = (element) => !contextActions.state?.replace || Boolean(element.closest(`[${CONTEXT}]`));
+  const sections = () => [nav, ...nav.querySelectorAll(sectionSelector)].filter(
+    (section) => section === nav || inContext(section)
+  );
+  const items = () => [...sections().flatMap(buttonsIn), ...allMore().flatMap((entry) => buttonsIn(entry.host))].filter(inContext);
   const tabs = () => items().filter((button) => isAvailable(button) && !isAction(button));
   let lensSize = 0;
-  const reducedMotion4 = matchMedia("(prefers-reduced-motion: reduce)");
-  const spring = createSpring(0, (offset) => {
-    lens.style.translate = vertical() ? `0 ${offset}px` : `${offset}px 0`;
-    if (ink) paintInk();
-  }, { response: 0.38, dampingRatio: 0.78, onRest: () => {
-    if (!gesture?.dragging) clearInk();
-  } });
+  const reducedMotion32 = matchMedia("(prefers-reduced-motion: reduce)");
+  const spring = createSpring(
+    0,
+    (offset) => {
+      lens.style.translate = vertical() ? `0 ${offset}px` : `${offset}px 0`;
+      if (ink) paintInk();
+    },
+    { response: 0.38, dampingRatio: 0.78, onRest: settleInk }
+  );
+  let crossReference;
+  let crossOffset = 0;
+  const navTop = () => nav.getBoundingClientRect().top + nav.clientTop;
+  const crossOrigin = () => crossOffset + (crossReference === void 0 ? 0 : navTop() - crossReference);
+  const drawCross = (offset) => {
+    lens.style.top = `${offset - crossOrigin()}px`;
+  };
+  const crossSpring = createSpring(
+    0,
+    (offset) => {
+      drawCross(offset);
+      if (ink) paintInk();
+    },
+    { response: 0.38, dampingRatio: 0.9, onRest: settleInk }
+  );
+  function settleInk() {
+    if (!gesture?.dragging && !spring.moving && !crossSpring.moving) clearInk();
+  }
   let ink;
   const hiddenClip = "inset(0 100% 0 0)";
   const colourOf = (element) => element ? getComputedStyle(element).color : "";
@@ -852,8 +1762,7 @@ function mountLiquidGlassNavbar(nav, options) {
   });
   const plainTab = (item) => item.getAttribute("aria-current") !== "page" && !item.classList.contains("lg-navbar__preview");
   function inkable() {
-    const menu = more?.host.classList.contains("lg-navbar__overflow--menu") ? more.host : void 0;
-    return items().filter((item) => isAvailable(item) && !menu?.contains(item));
+    return items().filter((item) => isAvailable(item) && !inMoreMenu(item));
   }
   function placeOf(item, element) {
     if (!element.getClientRects().length) return void 0;
@@ -875,7 +1784,7 @@ function mountLiquidGlassNavbar(nav, options) {
   }
   function inkTabs(tabsToPaint, accent, unselected, haveReference) {
     const found = tabsToPaint.map((item) => {
-      const label = item.querySelector("[data-navbar-label]") ?? void 0;
+      const label = item === collapseToggle ? void 0 : item.querySelector("[data-navbar-label]") ?? void 0;
       const icon = item.querySelector("[data-navbar-icon]") ?? void 0;
       return { item, label, icon, labelPlace: label && placeOf(item, label), iconPlace: icon && placeOf(item, icon) };
     });
@@ -898,12 +1807,14 @@ function mountLiquidGlassNavbar(nav, options) {
       }
       return { element, copy, painted: "" };
     };
-    return found.map(({ item, label, icon, labelPlace, iconPlace }) => ({
-      item,
-      label: part(item, label, labelPlace, accent.label),
-      icon: part(item, icon, iconPlace, accent.icon),
-      base: haveReference && !plainTab(item) ? unselected : coloursOf(item)
-    }));
+    return found.map(
+      ({ item, label, icon, labelPlace, iconPlace }) => ({
+        item,
+        label: part(item, label, labelPlace, accent.label),
+        icon: part(item, icon, iconPlace, accent.icon),
+        base: haveReference && !plainTab(item) ? unselected : coloursOf(item)
+      })
+    );
   }
   function startInk() {
     if (ink || lens.hidden) return;
@@ -994,28 +1905,34 @@ function mountLiquidGlassNavbar(nav, options) {
   }
   let releaseVelocity;
   let samples = [];
-  function offsetOf(button) {
-    const outer = nav.getBoundingClientRect();
-    const inner = button.getBoundingClientRect();
-    return { left: inner.left - outer.left - nav.clientLeft, top: inner.top - outer.top - nav.clientTop };
-  }
   function boxOf(button) {
     const outer = nav.getBoundingClientRect();
     const inner = button.getBoundingClientRect();
-    return { left: inner.left - outer.left - nav.clientLeft, top: inner.top - outer.top - nav.clientTop, width: inner.width, height: inner.height };
+    const glide2 = glides.get(button);
+    const progress = glide2?.spring.value ?? 0;
+    return {
+      left: inner.left - outer.left - nav.clientLeft - (glide2?.dx ?? 0) * progress,
+      top: inner.top - outer.top - nav.clientTop - (glide2?.dy ?? 0) * progress,
+      width: inner.width,
+      height: inner.height
+    };
   }
   function measure(button) {
     const box = boxOf(button);
     return vertical() ? { start: box.top, size: box.height } : { start: box.left, size: box.width };
   }
-  function placeLens(button, size) {
+  function placeLens(button, size, animateRow = false) {
     const box = boxOf(button);
     const width = vertical() ? box.width : size ?? box.width;
     const height = vertical() ? size ?? box.height : box.height;
     lens.style.width = `${width}px`;
     lens.style.height = `${height}px`;
     lens.style.left = vertical() ? `${box.left}px` : "0";
-    lens.style.top = vertical() ? "0" : `${box.top}px`;
+    const lensTop = (vertical() ? 0 : box.top) + crossOrigin();
+    if (animateRow && !lens.hidden) {
+      if (Math.abs(crossSpring.target - lensTop) > 0.05) crossSpring.to(lensTop);
+      drawCross(crossSpring.value);
+    } else crossSpring.set(lensTop);
     lensSize = vertical() ? height : width;
     lens.hidden = false;
   }
@@ -1028,13 +1945,26 @@ function mountLiquidGlassNavbar(nav, options) {
       generatedLabels.add(button);
     }
   }
-  let more;
+  const moreByRow = /* @__PURE__ */ new Map();
+  const allMore = () => [...moreByRow.values()];
+  const moreFor = (button) => button && allMore().find((entry) => entry.button === button || entry.host.contains(button));
+  const inMoreMenu = (button) => Boolean(moreFor(button)?.host.matches(".lg-navbar__overflow--menu") && moreFor(button)?.host.contains(button));
+  const isMore = (button) => moreFor(button)?.button === button;
+  const openMore = () => allMore().find((entry) => entry.popover.open);
+  const hideMore = () => allMore().forEach((entry) => entry.popover.hide());
+  const rowOfItem = (button) => {
+    const home = homeOf(button);
+    return rowOf(home === nav ? button : home) ?? 1;
+  };
+  const homeOf = (button) => homes.get(button) ?? button.parentElement ?? nav;
   const homes = /* @__PURE__ */ new Map();
-  let sequence = [];
+  const anchors = /* @__PURE__ */ new Map();
+  const parkedItems = /* @__PURE__ */ new Map();
   const widths = /* @__PURE__ */ new WeakMap();
   let lastOverflow = [];
-  function ensureMore() {
-    if (more) return more;
+  function ensureMore(row) {
+    const existing = moreByRow.get(row);
+    if (existing) return existing;
     const settings = overflow ?? {};
     const style = settings.style ?? "menu";
     const button = document.createElement("button");
@@ -1045,7 +1975,7 @@ function mountLiquidGlassNavbar(nav, options) {
     button.setAttribute("data-navbar-overflow", "never");
     const dots = settings.trigger === "dots";
     const icon = settings.icon ? settings.icon.cloneNode(true) : svgIcon(dots ? VERTICAL_ELLIPSIS : ELLIPSIS);
-    if (dots) {
+    if (dots || settings.moreLabel === false) {
       button.setAttribute("data-navbar-hide-label", "");
       button.setAttribute("aria-label", settings.label ?? "More");
     }
@@ -1068,6 +1998,8 @@ function mountLiquidGlassNavbar(nav, options) {
       label: settings.label ?? "More",
       className: `lg-navbar__popover lg-navbar__popover--${style}`,
       bindTrigger: false,
+      // The navbar delegates activation to real menu items. Let it select before the menu becomes inert.
+      closeOnSelect: false,
       // Clear the pill around More rather than More itself.
       anchor: () => button.parentElement,
       gap: style === "expand" ? 12 : 10,
@@ -1080,43 +2012,51 @@ function mountLiquidGlassNavbar(nav, options) {
       onOpen: () => sync(),
       onClose: () => sync()
     });
-    more = { button, dot, host, popover };
-    return more;
+    const entry = { button, dot, host, popover };
+    moreByRow.set(row, entry);
+    return entry;
   }
-  function removeMore() {
-    if (!more) return;
-    restoreAll();
-    more.popover.destroy();
-    more.button.remove();
-    more = void 0;
+  function removeMore(row) {
+    for (const [key, entry] of moreByRow) {
+      if (row !== void 0 && row !== key) continue;
+      for (const item of buttonsIn(entry.host)) restore(item);
+      moreByRow.delete(key);
+      entry.popover.destroy();
+      releaseCollapseUnit(entry.button);
+      entry.button.remove();
+    }
   }
   function flowItems() {
-    const inBar = sections().flatMap(buttonsIn).filter((button) => button !== more?.button);
-    const away = more ? buttonsIn(more.host) : [];
-    if (!away.length) return inBar;
-    const order = [...sequence.filter((button) => inBar.includes(button) || away.includes(button))];
-    for (const button of [...inBar, ...away]) if (!order.includes(button)) order.push(button);
-    return order;
+    const read = (home) => {
+      const local = new Set(buttonsIn(home).filter((button) => !isMore(button) && inContext(button)));
+      return [...home.childNodes].flatMap((node) => {
+        const away = parkedItems.get(node);
+        if (away && inContext(away)) return [away];
+        if (local.has(node)) return [node];
+        return home === nav && node instanceof HTMLElement && node.hasAttribute("data-navbar-section") ? read(node) : [];
+      });
+    };
+    return read(nav);
   }
   function restore(button) {
-    const home = homes.get(button) ?? nav;
-    const after = sequence.slice(sequence.indexOf(button) + 1).find((next) => next.parentElement === home);
-    if (after) home.insertBefore(button, after);
-    else if (more?.button.parentElement === home) home.insertBefore(button, more.button);
-    else home.append(button);
+    const anchor = anchors.get(button);
+    if (anchor?.parentNode) anchor.replaceWith(button);
+    else (homes.get(button) ?? nav).append(button);
+    if (anchor) parkedItems.delete(anchor);
+    anchors.delete(button);
     homes.delete(button);
   }
   function restoreAll() {
-    if (!more) return;
-    for (const button of buttonsIn(more.host)) restore(button);
+    for (const entry of allMore()) for (const button of buttonsIn(entry.host)) restore(button);
   }
   function naturalWidth(button) {
     const style = getComputedStyle(button);
+    const collapseScale = button.closest(".lg-navbar__collapse-unit") ? 0.25 + 0.75 * Math.min(1, Math.max(0, collapseSpring.value)) : 1;
     let content = 0;
     for (const child of button.children) {
-      if (child.classList.contains("lg-navbar__badge") || child.classList.contains("lg-navbar__sr")) continue;
-      const rect = child.getBoundingClientRect();
-      content = Math.max(content, rect.width, child instanceof HTMLElement ? child.scrollWidth : 0);
+      if (child.matches(".lg-navbar__badge, .lg-navbar__sr, .lg-navbar__ink")) continue;
+      const width2 = child.getBoundingClientRect().width / collapseScale;
+      content = Math.max(content, width2, child instanceof HTMLElement ? child.scrollWidth : 0);
     }
     const width = content + px(style.paddingLeft) + px(style.paddingRight) + px(style.borderLeftWidth) + px(style.borderRightWidth);
     return Math.ceil(Math.max(px(style.minWidth), width) * 100) / 100;
@@ -1129,10 +2069,10 @@ function mountLiquidGlassNavbar(nav, options) {
     button.querySelector("[data-navbar-label]")?.textContent
   ].join("|");
   function widthOf(button) {
+    if (!isAvailableForLayout(button)) return 0;
     const cached = widths.get(button);
     const known = cached && cached.key === widthKey(button) ? cached.width : void 0;
-    if (button.parentElement && !more?.host.contains(button)) {
-      if (!isAvailableForLayout(button)) return 0;
+    if (button.parentElement && !moreFor(button)?.host.contains(button)) {
       if (compact) return known ?? naturalWidth(button);
       const width = naturalWidth(button);
       widths.set(button, { key: widthKey(button), width });
@@ -1141,9 +2081,11 @@ function mountLiquidGlassNavbar(nav, options) {
     return known;
   }
   function isAvailableForLayout(button) {
-    if (button.hidden) return false;
+    if (button.hidden || !homes.has(button) && button.closest("[hidden]")) return false;
+    const home = homes.get(button);
+    if (home?.hidden) return false;
     if (button.hasAttribute("data-navbar-hide-icon") && button.hasAttribute("data-navbar-hide-label")) return false;
-    return more?.host.contains(button) || button.getClientRects().length > 0;
+    return moreFor(button)?.host.contains(button) || button.getClientRects().length > 0;
   }
   function availableWidth() {
     if (placement === "top" || placement === "bottom") {
@@ -1160,7 +2102,8 @@ function mountLiquidGlassNavbar(nav, options) {
     if (position !== "fixed") return nav.offsetParent ?? document.documentElement;
     for (let node = nav.parentElement; node && node !== document.body; node = node.parentElement) {
       const style = getComputedStyle(node);
-      if (style.transform !== "none" || style.filter !== "none" || style.backdropFilter !== "none" || /paint|layout|strict|content/.test(style.contain) || style.containerType !== "normal") return node;
+      if (style.transform !== "none" || style.filter !== "none" || style.backdropFilter !== "none" || /paint|layout|strict|content/.test(style.contain) || style.containerType !== "normal")
+        return node;
     }
     return document.documentElement;
   }
@@ -1171,7 +2114,7 @@ function mountLiquidGlassNavbar(nav, options) {
       gap: px(style.columnGap)
     };
   };
-  function breakLines(units, room, gap, pad, single) {
+  function breakLines(units, room, gap, pad, single, authoredRows = false) {
     if (single) return units.length ? [units] : [];
     const lines = [];
     let line = [];
@@ -1180,7 +2123,7 @@ function mountLiquidGlassNavbar(nav, options) {
     for (const unit of units) {
       const add = (line.length ? gap : 0) + unit.width;
       const manualBreak = line.length > 0 && unit.row !== void 0 && unit.row !== row;
-      if (line.length && (manualBreak || used + add > room + 0.5)) {
+      if (line.length && (manualBreak || !authoredRows && used + add > room + 0.5)) {
         lines.push(line);
         line = [];
         used = pad;
@@ -1210,109 +2153,202 @@ function mountLiquidGlassNavbar(nav, options) {
     nav.style.removeProperty("--_lg-rows-width");
     nav.style.removeProperty("--_lg-equal-width");
   }
+  const equalSections = /* @__PURE__ */ new Set();
+  function clearSectionWidths() {
+    for (const section of equalSections) section.style.removeProperty("--_lg-section-equal-width");
+    equalSections.clear();
+  }
   function layoutPass() {
-    if (context) return;
+    if (contextActions.state) return;
     const multi = multiRowActive();
-    const split = multi && layout === "rows" && !sectioned();
+    const authoredRows = multi && layout === "rows" && collapseElements().some((element) => rowOf(element) !== void 0);
+    const isSectioned = sectioned();
+    const split = authoredRows && !isSectioned;
+    const usesOverflow = overflowActive();
+    const lockRows = usesOverflow && authoredRows;
+    const perRow = usesOverflow && multi && layout === "rows" && overflow?.perRow === true;
     nav.classList.toggle("lg-navbar--multirow", multi);
     nav.classList.toggle("lg-navbar--wrap", multi && layout === "wrap");
     nav.classList.toggle("lg-navbar--split", split);
-    if (!overflowActive()) {
-      if (more) removeMore();
-    }
-    if (!multi && !overflowActive()) {
-      clearRows();
-      return;
-    }
-    if (overflowActive()) ensureMore();
-    const room = availableWidth();
-    const isSectioned = sectioned();
-    const equal = nav.classList.contains("lg-navbar--equal") || equalWidth;
+    placeCollapseToggle();
+    clearSectionWidths();
+    const hiddenUnits = [...collapseUnits.keys()].filter(
+      (unit) => unit.classList.contains("lg-navbar__collapse-hidden")
+    );
+    hiddenUnits.forEach((unit) => unit.classList.remove("lg-navbar__collapse-hidden"));
     let flow = flowItems();
     let measured = flow.map(widthOf);
-    let moreWidth = more ? measureMore() : 0;
     if (measured.some((width) => width === void 0)) {
       restoreAll();
       flow = flowItems();
       measured = flow.map(widthOf);
     }
-    let natural = measured.map((width) => width ?? 0);
-    if (equal) {
-      const widest = Math.max(0, ...natural);
-      natural = natural.map((width) => width ? widest : 0);
-      moreWidth = Math.max(moreWidth, widest);
+    let widthsForLayout = measured.map((width) => width ?? 0);
+    const equal = nav.classList.contains("lg-navbar--equal") || equalWidth;
+    const widest = equal ? Math.max(0, ...widthsForLayout) : 0;
+    if (equal && multi) {
+      widthsForLayout = widthsForLayout.map((width) => width ? widest : 0);
       nav.style.setProperty("--_lg-equal-width", `${widest}px`);
     } else nav.style.removeProperty("--_lg-equal-width");
-    const widthFor = new Map(flow.map((button, index) => [button, natural[index] ?? 0]));
-    const homeOf = (button) => (more?.host.contains(button) ? homes.get(button) : button.parentElement) ?? nav;
-    const navSpace = horizontalSpace(nav);
-    const rowLimit = overflowActive() ? maxRows ?? (multi ? Infinity : 1) : Infinity;
-    const single = !multi;
-    function unitsFor(kept2, moreHost2) {
-      const visible = flow.filter((button) => kept2.has(button) && (widthFor.get(button) ?? 0) > 0);
-      if (!isSectioned) {
-        const units2 = visible.map((button) => ({ element: button, width: widthFor.get(button) ?? 0, row: rowOf(button) }));
-        if (moreHost2 && more) units2.push({ element: more.button, width: moreWidth, row: units2[units2.length - 1]?.row });
-        return sortByRow(units2);
-      }
+    const widthFor = new Map(flow.map((button, index) => [button, widthsForLayout[index] ?? 0]));
+    const active = flow.filter((button) => (widthFor.get(button) ?? 0) > 0);
+    const rowKeys = perRow ? [...new Set(active.map(rowOfItem))].sort((a2, b) => a2 - b) : usesOverflow ? [0] : [];
+    for (const row of moreByRow.keys()) if (!rowKeys.includes(row)) removeMore(row);
+    const room = availableWidth();
+    const space = horizontalSpace(nav);
+    const rowLimit = usesOverflow ? maxRows ?? (multi ? Infinity : 1) : Infinity;
+    function onRow(button) {
+      return authoredRows ? rowOfItem(button) : multi ? rowOf(homeOf(button) === nav ? button : homeOf(button)) : void 0;
+    }
+    function unitsFor(visible, entry, moreHome, triggerWidth = 0, row = 0) {
       const units = [];
+      const byHome = /* @__PURE__ */ new Map();
+      for (const button of visible) {
+        const home = homeOf(button);
+        const width = widthFor.get(button) ?? 0;
+        if (home === nav) units.push({ element: button, width, row: onRow(button) });
+        else {
+          const widths2 = byHome.get(home) ?? [];
+          widths2.push(width);
+          byHome.set(home, widths2);
+        }
+      }
+      const last = visible.at(-1);
+      const triggerRow = perRow ? row : collapseToggle ? mainRow() : last && onRow(last);
+      if (entry && moreHome === nav) units.push({ element: entry.button, width: triggerWidth, row: triggerRow });
+      else if (entry && moreHome) byHome.set(moreHome, [...byHome.get(moreHome) ?? [], triggerWidth]);
+      const adjustable = /* @__PURE__ */ new Map();
       for (const section of sections().slice(1)) {
-        const members = visible.filter((button) => homeOf(button) === section);
-        const hasMore = moreHost2 === section && more !== void 0;
-        if (!members.length && !hasMore) continue;
-        const space = horizontalSpace(section);
-        const memberWidths = members.map((button) => widthFor.get(button) ?? 0);
-        if (hasMore) memberWidths.push(moreWidth);
+        const members = byHome.get(section);
+        if (!members?.length) continue;
+        const sectionSpace = horizontalSpace(section);
+        const overhead = sectionSpace.pad + sectionSpace.gap * (members.length - 1);
+        const equalSection = section.hasAttribute("data-navbar-equal") && !vertical();
+        const natural = equalSection ? Math.max(...members) : 0;
+        if (equalSection) adjustable.set(section, { count: members.length, overhead, natural });
         units.push({
           element: section,
-          width: space.pad + memberWidths.reduce((sum, width) => sum + width, 0) + space.gap * Math.max(0, memberWidths.length - 1),
-          row: rowOf(section)
+          width: overhead + (equalSection ? natural * members.length : members.reduce((sum, width) => sum + width, 0)),
+          row: authoredRows ? rowOf(section) ?? 1 : multi ? rowOf(section) : void 0
         });
       }
-      return sortByRow(units);
-    }
-    function sortByRow(units) {
-      if (!units.some((unit) => unit.row !== void 0)) return units;
-      let row = 1;
-      const rows = units.map((unit) => row = unit.row ?? row);
-      return units.map((unit, index) => ({ unit, row: rows[index] ?? 1, index })).sort((a2, b) => a2.row - b.row || a2.index - b.index).map(({ unit, row: value }) => ({ ...unit, row: value }));
+      const rows = /* @__PURE__ */ new Map();
+      for (const unit of units) {
+        const row2 = unit.row ?? 1;
+        rows.set(row2, [...rows.get(row2) ?? [], unit]);
+      }
+      for (const line of rows.values()) {
+        const padded = space.pad + space.gap * Math.max(0, line.length - 1);
+        let fixed = padded;
+        let flexible = 0;
+        for (const unit of line) {
+          const section = adjustable.get(unit.element);
+          if (!section) fixed += unit.width;
+          else {
+            fixed += section.overhead;
+            flexible += section.natural * section.count;
+          }
+        }
+        const ratio = flexible ? Math.min(1, Math.max(0, (room - fixed) / flexible)) : 1;
+        for (const unit of line) {
+          const section = adjustable.get(unit.element);
+          if (!section) continue;
+          const width = Math.max(1, section.natural * ratio);
+          unit.width = section.overhead + section.count * width;
+          unit.equalItemWidth = width;
+        }
+      }
+      return units.sort((a2, b) => (a2.row ?? 1) - (b.row ?? 1));
     }
     const fits2 = (units) => {
-      const lines2 = breakLines(units, room, navSpace.gap, navSpace.pad, single);
-      return lines2.length <= rowLimit && lines2.every((line) => lineWidth(line, navSpace.gap, navSpace.pad) <= room + 0.5) ? lines2 : void 0;
+      const lines = breakLines(units, room, space.gap, space.pad, !multi, lockRows);
+      return lines.length <= rowLimit && lines.every((line) => lineWidth(line, space.gap, space.pad) <= room + 0.5);
     };
-    let kept = new Set(flow);
-    let moreHost;
-    let lines = fits2(unitsFor(kept, void 0));
-    const limit = overflow?.maxVisible;
-    const fixed = flow.filter((button) => button.getAttribute("data-navbar-overflow") === "never");
-    const movable = flow.filter((button) => !fixed.includes(button) && (widthFor.get(button) ?? 0) > 0);
-    const tooMany = limit !== void 0 && fixed.length + movable.length > limit;
-    if (overflowActive() && (!lines || tooMany)) {
-      lines = void 0;
-      for (let keep = movable.length - 1; keep >= 0; keep--) {
-        if (limit !== void 0 && fixed.length + keep > limit) continue;
-        kept = /* @__PURE__ */ new Set([...fixed, ...movable.slice(0, keep)]);
-        const lastKept = [...flow].reverse().find((button) => kept.has(button) && (widthFor.get(button) ?? 0) > 0);
-        moreHost = isSectioned ? lastKept ? homeOf(lastKept) : sections()[1] : nav;
-        lines = fits2(unitsFor(kept, moreHost));
-        if (lines) break;
+    const plans = [];
+    const arranged = [];
+    if (!usesOverflow) arranged.push(...unitsFor(active));
+    for (const row of rowKeys) {
+      const entry = ensureMore(row);
+      const members = perRow ? active.filter((button) => rowOfItem(button) === row) : active;
+      const home = members.at(-1) ? homeOf(members.at(-1)) : nav;
+      if (entry.button.parentElement !== home && !entry.button.parentElement?.isConnected) home.append(entry.button);
+      if (perRow && home === nav) entry.button.dataset.navbarRow = String(row);
+      else delete entry.button.dataset.navbarRow;
+      const moreWidth = Math.max(measureMore(entry), widest);
+      const movable = members.filter((button) => button.getAttribute("data-navbar-overflow") !== "never");
+      const candidates2 = collapseOptions && authoredRows && !perRow ? [...movable].sort((a2, b) => Number(collapsibleItem(a2)) - Number(collapsibleItem(b))) : movable;
+      const limit = resolveVisibleLimit2(
+        perRow ? overflow?.rowLimits?.[row] ?? overflow?.maxVisible : overflow?.maxVisible
+      );
+      const counts = /* @__PURE__ */ new Map();
+      const kept = new Set(
+        candidates2.filter((button) => {
+          const section = homeOf(button);
+          const count = counts.get(section) ?? 0;
+          if (count >= sectionLimit(section)) return false;
+          counts.set(section, count + 1);
+          return true;
+        }).slice(0, limit)
+      );
+      const fixed = new Set(members.filter((button) => !movable.includes(button)));
+      const visible = () => members.filter((button) => fixed.has(button) || kept.has(button));
+      const collapseHome = collapseToggle?.parentElement ?? void 0;
+      const host = !perRow && collapseHome ? collapseHome : home;
+      let units;
+      let needsMore;
+      while (true) {
+        needsMore = kept.size < movable.length;
+        units = unitsFor(visible(), needsMore ? entry : void 0, host, moreWidth, row);
+        if (fits2(units)) break;
+        if (!needsMore && kept.size) {
+          const withTrigger = unitsFor(visible(), entry, host, moreWidth, row);
+          units = withTrigger;
+        }
+        const overfull = breakLines(units, room, space.gap, space.pad, !multi, lockRows).find(
+          (line) => lineWidth(line, space.gap, space.pad) > room + 0.5
+        );
+        const offendingRow = overfull?.[0]?.row;
+        const remove = candidates2.findLast(
+          (button) => kept.has(button) && (offendingRow === void 0 || onRow(button) === offendingRow)
+        );
+        if (!remove) break;
+        kept.delete(remove);
       }
-      if (!lines) {
-        kept = new Set(fixed);
-        moreHost = isSectioned ? sections()[1] ?? nav : nav;
-        lines = breakLines(unitsFor(kept, moreHost), room, navSpace.gap, navSpace.pad, single);
-      }
+      const away = movable.filter((button) => !kept.has(button));
+      arranged.push(...unitsFor(visible(), needsMore ? entry : void 0, host, moreWidth, row));
+      plans.push(needsMore ? { entry, away, host } : { entry, away });
     }
-    applyOverflow(flow, kept, moreHost);
-    if (multi) applyRows(lines ?? breakLines(unitsFor(kept, moreHost), room, navSpace.gap, navSpace.pad, false), navSpace, split);
+    for (const [button] of homes) {
+      const plan = plans.find(({ away }) => away.includes(button));
+      if (!plan?.entry.host.contains(button)) restore(button);
+    }
+    hiddenUnits.forEach((unit) => unit.classList.add("lg-navbar__collapse-hidden"));
+    for (const plan of plans) applyOverflow(plan.entry, plan.away, plan.host);
+    const overflowed = flow.filter((button) => homes.has(button));
+    if (overflowed.length !== lastOverflow.length || overflowed.some((item, index) => lastOverflow[index] !== item)) {
+      lastOverflow = overflowed;
+      options.onOverflowChange?.([...overflowed]);
+    }
+    for (const { element, equalItemWidth } of arranged) {
+      if (equalItemWidth === void 0) continue;
+      equalSections.add(element);
+      element.style.setProperty("--_lg-section-equal-width", `${equalItemWidth}px`);
+    }
+    const displayed = arranged.filter(
+      ({ element, row }) => !(collapseSpring.value === 0 && isCollapsedUnit(element, row))
+    );
+    if (multi) applyRows(breakLines(displayed, room, space.gap, space.pad, false, lockRows), space, split);
     else clearRows();
+    paintCollapse();
   }
-  function measureMore() {
-    if (!more) return 0;
-    const { button } = more;
+  function resolveVisibleLimit2(limit) {
+    return resolveVisibleLimit(limit, window.innerWidth);
+  }
+  function sectionLimit(section) {
+    return section === nav ? Infinity : parseSectionLimit(section.dataset.navbarMaxVisible, window.innerWidth);
+  }
+  function measureMore({ button }) {
     const wasHidden = button.hidden;
-    if (!button.parentElement) (sections()[sections().length - 1] ?? nav).append(button);
     button.hidden = false;
     const cached = widths.get(button);
     const key = widthKey(button);
@@ -1321,35 +2357,27 @@ function mountLiquidGlassNavbar(nav, options) {
     button.hidden = wasHidden;
     return width;
   }
-  function applyOverflow(flow, kept, moreHost) {
-    if (!more) return;
+  function applyOverflow(entry, away, moreHost) {
     const focused = document.activeElement;
-    const leaving = flow.filter((button2) => !kept.has(button2) && !more.host.contains(button2));
-    const returning = flow.filter((button2) => kept.has(button2) && more.host.contains(button2));
-    if (leaving.length || returning.length) sequence = [...flow];
-    for (const button2 of returning) restore(button2);
-    for (const button2 of leaving) homes.set(button2, button2.parentElement);
-    const away = flow.filter((button2) => !kept.has(button2));
-    away.forEach((button2, index) => {
-      if (more.host.children[index] !== button2) more.host.insertBefore(button2, more.host.children[index] ?? null);
-    });
-    const { button } = more;
-    if (moreHost) {
-      if (button.parentElement !== moreHost || button.nextElementSibling) moreHost.append(button);
-      button.hidden = false;
-    } else {
-      button.hidden = true;
-      if (more.popover.open) more.popover.hide();
+    const { button, host, popover } = entry;
+    for (const [index, item] of away.entries()) {
+      if (!host.contains(item)) {
+        stopGlide(item);
+        const anchor = document.createComment("navbar overflow");
+        homes.set(item, homeOf(item));
+        item.before(anchor);
+        anchors.set(item, anchor);
+        parkedItems.set(anchor, item);
+      }
+      if (host.children[index] !== item) host.insertBefore(item, host.children[index] ?? null);
     }
-    if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected) {
-      if (more.host.contains(focused) && !more.popover.open) button.focus({ preventScroll: true });
-      else focused.focus({ preventScroll: true });
+    button.hidden = !moreHost;
+    if (moreHost && (button.parentElement !== moreHost || button.nextElementSibling)) moreHost.append(button);
+    if ((!moreHost || collapsed && isCollapsedUnit(moreHost)) && popover.open) popover.hide();
+    if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected && host.contains(focused)) {
+      (popover.open ? focused : button).focus({ preventScroll: true });
     }
-    more.dot.hidden = !away.some((item) => badges.has(item));
-    if (away.length !== lastOverflow.length || away.some((item, index) => lastOverflow[index] !== item)) {
-      lastOverflow = away;
-      options.onOverflowChange?.([...away]);
-    }
+    entry.dot.hidden = !away.some((item) => badges.entries.has(item));
   }
   function applyRows(lines, space, split) {
     const widest = Math.max(0, ...lines.map((line) => lineWidth(line, space.gap, space.pad)));
@@ -1374,11 +2402,13 @@ function mountLiquidGlassNavbar(nav, options) {
     breaks.forEach((node, index) => {
       node.style.order = String(index * 2 + 1);
     });
-    paintSurfaces(split ? lines.map((line) => line.map((unit) => unit.element)) : [], nav, space.pad / 2);
+    collapseLines = lines;
+    paintCollapse();
+    paintRowSurfaces(split ? lines : [], space.pad / 2);
   }
-  function paintSurfaces(groups, host, pad) {
+  function paintSurfaces(groups2, host, pad) {
     const pool = surfaces.filter((surface) => surface.parentElement === host);
-    while (pool.length < groups.length) {
+    while (pool.length < groups2.length) {
       const surface = document.createElement("span");
       surface.className = "lg-navbar__surface";
       surface.setAttribute("aria-hidden", "true");
@@ -1386,19 +2416,31 @@ function mountLiquidGlassNavbar(nav, options) {
       surfaces.push(surface);
       pool.push(surface);
     }
-    for (const surface of pool.splice(groups.length)) {
+    for (const surface of pool.splice(groups2.length)) {
       surface.remove();
       surfaces.splice(surfaces.indexOf(surface), 1);
     }
-    groups.forEach((group, index) => {
+    groups2.forEach((group, index) => {
       const surface = pool[index];
       if (!surface) return;
-      const boxes = group.map((element) => host === nav ? boxOf(element) : { left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight });
+      const boxes = group.map(
+        (element) => host === nav ? boxOf(element) : {
+          left: element.offsetLeft,
+          top: element.offsetTop,
+          width: element.offsetWidth,
+          height: element.offsetHeight
+        }
+      );
       const left = Math.min(...boxes.map((box) => box.left)) - pad;
       const top = Math.min(...boxes.map((box) => box.top)) - pad;
       const right = Math.max(...boxes.map((box) => box.left + box.width)) + pad;
       const bottom = Math.max(...boxes.map((box) => box.top + box.height)) + pad;
-      Object.assign(surface.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+      Object.assign(surface.style, {
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${right - left}px`,
+        height: `${bottom - top}px`
+      });
     });
   }
   function paintMixed(sectioned2) {
@@ -1419,16 +2461,18 @@ function mountLiquidGlassNavbar(nav, options) {
     if (direct.length > 1) direct[direct.length - 1]?.setAttribute("data-lg-navbar-run", "end");
     paintSurfaces([direct], nav, 4);
   }
-  function overflowOpen() {
-    return Boolean(more?.popover.open);
+  function openOverflow({ focus = false, row } = {}) {
+    const more = row === void 0 ? allMore().findLast(({ button }) => isAvailable(button)) : moreByRow.get(row);
+    if (more) showMore(more, focus);
   }
-  function openOverflow({ focus = false } = {}) {
-    if (!more || more.button.hidden) return;
+  function showMore(more, focus = false) {
+    if (!isAvailable(more.button)) return;
+    for (const entry of allMore()) if (entry !== more) entry.popover.hide();
     more.popover.show({ focus });
   }
   let animations = { reflow: false, popovers: false, tap: false, badges: false };
   let mounted = false;
-  const motionOn = (kind) => animations[kind] && !reducedMotion4.matches;
+  const motionOn = (kind) => animations[kind] && !reducedMotion32.matches;
   function setAnimations(value) {
     const all = value === true;
     const pick = typeof value === "object" ? value : {};
@@ -1444,12 +2488,13 @@ function mountLiquidGlassNavbar(nav, options) {
   const reflowing = () => mounted && motionOn("reflow") && !gesture?.dragging && !nav.classList.contains("lg-navbar--compacting") && enabled();
   function snapshot() {
     const rects = /* @__PURE__ */ new Map();
-    for (const item of items()) if (!more?.host.contains(item) && isAvailable(item)) rects.set(item, item.getBoundingClientRect());
+    for (const item of items())
+      if (!moreFor(item)?.host.contains(item) && isAvailable(item)) rects.set(item, item.getBoundingClientRect());
     return rects;
   }
   function glide(before) {
     for (const item of items()) {
-      if (more?.host.contains(item) || !isAvailable(item)) continue;
+      if (moreFor(item)?.host.contains(item) || !isAvailable(item)) continue;
       const now = item.getBoundingClientRect();
       const state = glides.get(item);
       const progress = state?.spring.value ?? 0;
@@ -1459,64 +2504,320 @@ function mountLiquidGlassNavbar(nav, options) {
       const dx = old ? old.left - left : 0;
       const dy = old ? old.top - top : 10;
       if (old && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-      const entry = state ?? { dx: 0, dy: 0, spring: createSpring(0, (value) => {
-        const glideState = glides.get(item);
-        if (!glideState) return;
-        item.style.translate = `${(glideState.dx * value).toFixed(2)}px ${(glideState.dy * value).toFixed(2)}px`;
-      }, { response: 0.42, dampingRatio: 0.86, precision: 2e-3, onRest: () => {
-        item.style.removeProperty("translate");
-        item.style.removeProperty("opacity");
-        if (item.getAttribute("style") === "") item.removeAttribute("style");
-        glides.delete(item);
-      } }) };
+      const entry = state ?? {
+        dx: 0,
+        dy: 0,
+        entering: !old,
+        translate: item.style.translate,
+        opacity: item.style.opacity,
+        spring: createSpring(
+          0,
+          (value) => {
+            const glideState = glides.get(item);
+            if (!glideState) return;
+            item.style.translate = `${(glideState.dx * value).toFixed(2)}px ${(glideState.dy * value).toFixed(2)}px`;
+            if (glideState.entering) item.style.opacity = String(Math.min(1, Math.max(0, 1 - value)));
+          },
+          { response: 0.42, dampingRatio: 0.86, precision: 2e-3, onRest: () => stopGlide(item) }
+        )
+      };
       entry.dx = dx;
       entry.dy = dy;
       glides.set(item, entry);
-      if (!old) item.animate?.({ opacity: [0, 1] }, { duration: 180, easing: "ease-out" });
       entry.spring.set(1);
       entry.spring.to(0);
     }
   }
+  const exits = /* @__PURE__ */ new Map();
+  function fadeOut(item, rect) {
+    if (!rect || reducedMotion32.matches || !enabled()) return;
+    clearExit(item);
+    const ghost = item.cloneNode(true);
+    for (const node of [ghost, ...ghost.querySelectorAll("[id]")]) node.removeAttribute("id");
+    for (const { name } of [...ghost.attributes])
+      if (name.startsWith("data-") || name === "aria-current") ghost.removeAttribute(name);
+    const { left, top } = nav.getBoundingClientRect();
+    const style = getComputedStyle(item);
+    Object.assign(ghost.style, {
+      position: "absolute",
+      left: `${rect.left - left - nav.clientLeft}px`,
+      top: `${rect.top - top - nav.clientTop}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      boxSizing: "border-box",
+      color: style.color,
+      pointerEvents: "none",
+      order: "",
+      translate: "none",
+      display: style.display,
+      justifyItems: style.justifyItems,
+      alignContent: style.alignContent,
+      gap: style.gap,
+      padding: style.padding,
+      background: "transparent",
+      border: "0",
+      font: style.font
+    });
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.setAttribute("data-navbar-generated", "");
+    const overlay = document.createElement("span");
+    overlay.style.display = "contents";
+    overlay.append(ghost);
+    nav.append(overlay);
+    const motion = createSpring(
+      1,
+      (value) => {
+        ghost.style.opacity = String(value);
+        ghost.style.translate = `0 ${(1 - value) * 8}px`;
+      },
+      { precision: 2e-3, onRest: () => clearExit(item) }
+    );
+    exits.set(item, { overlay, motion });
+    motion.to(0);
+  }
+  function clearExit(item) {
+    const exit = exits.get(item);
+    if (!exit) return;
+    exit.motion.stop();
+    exit.overlay.remove();
+    exits.delete(item);
+  }
+  function stopGlide(item) {
+    const state = glides.get(item);
+    if (!state) return;
+    state.spring.stop();
+    item.style.translate = state.translate;
+    item.style.opacity = state.opacity;
+    if (item.getAttribute("style") === "") item.removeAttribute("style");
+    glides.delete(item);
+  }
+  function requireItem(item) {
+    if (!items().includes(item)) throw new Error("The button does not belong to this navbar.");
+  }
+  const runtimeVisibility = /* @__PURE__ */ new WeakSet();
+  function setItemHidden(item, hidden) {
+    requireItem(item);
+    runtimeVisibility.add(item);
+    if (item.hidden === hidden) return;
+    if (!hidden) clearExit(item);
+    const before = !reducedMotion32.matches && enabled() && !gesture?.dragging && !collapseSpring.moving ? snapshot() : void 0;
+    if (hidden) {
+      fadeOut(item, before?.get(item));
+      if (item.contains(document.activeElement)) {
+        const next = items().find((other) => other !== item && nav.contains(other) && isAvailable(other));
+        next?.focus({ preventScroll: true });
+      }
+      popovers.get(item)?.hide();
+      stopGlide(item);
+    }
+    item.hidden = hidden;
+    syncNow(false);
+    if (before) glide(before);
+  }
+  let updating = false;
+  function update(replacement, settings = {}) {
+    const { key, animate = true } = settings;
+    if (signal.aborted || replacement === nav || nav.contains(replacement)) return;
+    contextActions.hide(false);
+    const focused = document.activeElement;
+    const before = animate && !reducedMotion32.matches && enabled() ? snapshot() : void 0;
+    const focusWasInside = focused instanceof HTMLElement && nav.contains(focused);
+    hideMore();
+    restoreAll();
+    clearInk();
+    updating = true;
+    try {
+      reconcile(replacement, key, before);
+      if (settings.layout !== void 0) layout = settings.layout;
+      if (settings.maxRows !== void 0) maxRows = settings.maxRows ?? void 0;
+      if (settings.collapsible !== void 0) configureCollapse(settings.collapsible);
+    } finally {
+      updating = false;
+    }
+    syncNow(!before);
+    if (before) glide(before);
+    if (focusWasInside && focused instanceof HTMLElement) {
+      const target = focused.isConnected && !focused.closest("[inert]") && focused.getClientRects().length ? focused : lensTarget() ?? collapseToggle ?? allMore().at(-1)?.button;
+      target?.focus({ preventScroll: true });
+    }
+  }
+  function reconcile(replacement, key, before) {
+    const old = new Set(items().filter((item) => item !== collapseToggle && !isMore(item)));
+    for (const item of old) stopGlide(item);
+    const oldSections = sections().slice(1);
+    const adopt = replacement.ownerDocument !== document || !replacement.isConnected;
+    const identify = (element) => key?.(element) ?? defaultKey(element);
+    const match = (nodes, incoming) => findKeyedMatch(nodes, incoming, identify, authored);
+    function patch(node, incoming, managed) {
+      if (node === incoming) return;
+      for (const { name } of [...node.attributes]) {
+        if (!managed.has(name) && !incoming.hasAttribute(name)) node.removeAttribute(name);
+      }
+      for (const { name, value } of incoming.attributes) {
+        if (!managed.has(name) && node.getAttribute(name) !== value) node.setAttribute(name, value);
+      }
+    }
+    const sectionStyles = [
+      "--lg-nav-refraction-filter",
+      "--lg-nav-blur",
+      "--lg-nav-rim",
+      "--lg-nav-highlight",
+      "--lg-nav-shadow"
+    ];
+    const busyClass = "lg-navbar__glass--busy";
+    const authored = (node, incoming) => {
+      const clone = node.cloneNode(true);
+      clone.style.removeProperty("order");
+      clone.removeAttribute("data-lg-navbar-run");
+      if (clone.getAttribute("style") === "") clone.removeAttribute("style");
+      if (node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement) {
+        if (generatedLabels.has(node)) clone.removeAttribute("aria-label");
+        for (const generated of clone.querySelectorAll(".lg-navbar__badge, .lg-navbar__sr")) generated.remove();
+      }
+      if (node.hasAttribute("data-navbar-section")) {
+        clone.classList.remove(busyClass);
+        if (!clone.className && !incoming.hasAttribute("class")) clone.removeAttribute("class");
+        for (const property of sectionStyles) {
+          if (!incoming.style.getPropertyValue(property)) clone.style.removeProperty(property);
+        }
+        if (!clone.getAttribute("style")) clone.removeAttribute("style");
+        return clone.cloneNode(false).isEqualNode(incoming.cloneNode(false));
+      }
+      return clone.isEqualNode(incoming);
+    };
+    function reconcileItem(incoming) {
+      const item = match(old, incoming);
+      if (!item) {
+        const added = adopt ? incoming : incoming.cloneNode(true);
+        if (added.getAttribute("data-navbar-hidden") === "false") added.hidden = false;
+        return added;
+      }
+      old.delete(item);
+      releaseCollapseUnit(item);
+      if (generatedLabels.delete(item)) item.removeAttribute("aria-label");
+      const badge = badges.entries.get(item);
+      const managed = /* @__PURE__ */ new Set(["data-lg-navbar-run"]);
+      if (badge) managed.add("aria-describedby");
+      if (popovers.has(item)) ["aria-controls", "aria-expanded", "aria-haspopup"].forEach((name) => managed.add(name));
+      const explicitVisibility = incoming.getAttribute("data-navbar-hidden");
+      if (incoming.hidden || explicitVisibility === "false") runtimeVisibility.delete(item);
+      if (runtimeVisibility.has(item)) managed.add("hidden");
+      patch(item, incoming, managed);
+      if (explicitVisibility === "false") item.hidden = false;
+      const content = Array.from(item.childNodes).filter((child) => child !== badge?.badge && child !== badge?.text);
+      if (content.length !== incoming.childNodes.length || content.some((child, index) => !child.isEqualNode(incoming.childNodes[index]))) {
+        for (const child of content) child.parentNode?.removeChild(child);
+        item.prepend(...Array.from(incoming.childNodes, (child) => child.cloneNode(true)));
+      }
+      widths.delete(item);
+      return item;
+    }
+    for (const incoming of replacement.querySelectorAll(`${sectionSelector}, ${ITEM_SELECTOR}`)) {
+      if (!incoming.hasAttribute("data-navbar-section")) {
+        nav.append(reconcileItem(incoming));
+        continue;
+      }
+      const reused = match(oldSections, incoming);
+      const section = reused ?? (adopt ? incoming : incoming.cloneNode(false));
+      if (reused) {
+        oldSections.splice(oldSections.indexOf(reused), 1);
+        releaseCollapseUnit(reused);
+        const busy = reused.classList.contains(busyClass);
+        const glass = sectionStyles.map((property) => [property, reused.style.getPropertyValue(property)]);
+        patch(reused, incoming, /* @__PURE__ */ new Set());
+        if (busy) reused.classList.add(busyClass);
+        for (const [property, value] of glass) {
+          if (value && !reused.style.getPropertyValue(property)) reused.style.setProperty(property, value);
+        }
+      }
+      const controls = section === incoming ? null : section.querySelector(":scope > [data-navbar-generated]");
+      for (const item of buttonsIn(incoming)) {
+        const next = reconcileItem(item);
+        if (section !== incoming) section.insertBefore(next, controls);
+        else if (next !== item) item.replaceWith(next);
+      }
+      nav.append(section);
+    }
+    for (const item of old) {
+      fadeOut(item, before?.get(item));
+      popovers.get(item)?.destroy();
+      const badge = badges.entries.get(item);
+      if (badge) {
+        badge.badge.remove();
+        badge.text.remove();
+        if (badge.describedBy === null) item.removeAttribute("aria-describedby");
+        else item.setAttribute("aria-describedby", badge.describedBy);
+        badges.forget(item);
+      }
+      if (generatedLabels.delete(item)) item.removeAttribute("aria-label");
+      releaseCollapseUnit(item);
+      item.remove();
+      homes.delete(item);
+      presses.get(item)?.stop();
+      presses.delete(item);
+      magnifySprings.get(item)?.stop();
+      magnifySprings.delete(item);
+    }
+    oldSections.forEach((section) => {
+      releaseCollapseUnit(section);
+      section.remove();
+    });
+  }
+  let syncing = false;
   function sync(immediate = false) {
-    const before = reflowing() ? snapshot() : void 0;
+    if (updating || signal.aborted || syncing) return;
+    const before = reflowing() && !collapseSpring.moving ? snapshot() : void 0;
     syncNow(before ? false : immediate);
     if (before) glide(before);
   }
   function syncNow(immediate) {
-    if (signal.aborted) return;
-    if (ink && !spring.moving && !gesture?.dragging) clearInk();
+    if (signal.aborted || syncing) return;
+    syncing = true;
+    try {
+      paintLayout(immediate);
+    } finally {
+      syncing = false;
+    }
+  }
+  function paintLayout(immediate) {
+    if (ink && !spring.moving && !crossSpring.moving && !gesture?.dragging) clearInk();
     const isEnabled = enabled();
     nav.classList.toggle("lg-navbar--enabled", isEnabled);
     labelItems();
+    const groups2 = sections().slice(1);
+    nav.classList.toggle("lg-navbar--sectioned", groups2.length > 0);
     if (!(compact && nav.classList.contains("lg-navbar--compacting"))) layoutPass();
-    const groups = sections().slice(1);
-    nav.classList.toggle("lg-navbar--sectioned", groups.length > 0);
-    paintMixed(groups.length > 0);
+    paintMixed(groups2.length > 0);
     const split = nav.classList.contains("lg-navbar--split");
-    const glass = groups.length ? groups : split ? surfaces.filter((surface) => surface.parentElement === nav) : [nav];
-    if (more && overflowOpen()) {
+    const glass = groups2.length ? groups2 : split ? surfaces.filter((surface) => surface.parentElement === nav) : [nav];
+    const more = openMore();
+    if (more) {
       if (more.host.classList.contains("lg-navbar__overflow--individual")) {
-        paintSurfaces(buttonsIn(more.host).map((button) => [button]), more.host, 0);
+        paintSurfaces(
+          buttonsIn(more.host).map((button) => [button]),
+          more.host,
+          0
+        );
       }
       if (more.host.classList.contains("lg-navbar__overflow--shared")) glass.push(more.host);
-      else if (more.host.classList.contains("lg-navbar__overflow--individual")) glass.push(...surfaces.filter((surface) => surface.parentElement === more.host));
+      else if (more.host.classList.contains("lg-navbar__overflow--individual"))
+        glass.push(...surfaces.filter((surface) => surface.parentElement === more.host));
     }
     refraction?.sync(isEnabled ? glass : []);
     fitEqualWidth();
     nav.classList.toggle("lg-navbar--free", freeSwipe());
-    updateContrast();
-    const active = items().find((button) => button.getAttribute("aria-current") === "page");
-    const behindMore = Boolean(active && more?.host.contains(active));
-    more?.button.toggleAttribute("data-navbar-overflow-current", behindMore);
-    const expanded = more?.host.classList.contains("lg-navbar__overflow--expand") && overflowOpen();
-    const target = active && behindMore ? expanded && isAvailable(active) ? active : more?.button : active && isAvailable(active) ? active : void 0;
-    if (!target || target === more?.button && !isAvailable(target)) {
+    tint.update();
+    if (followCollapsePreview()) return;
+    const target = lensTarget();
+    if (!target) {
       lens.hidden = true;
       spring.stop();
+      crossSpring.stop();
       clearInk();
       return;
     }
-    placeLens(target);
+    placeLens(target, void 0, !immediate && isEnabled);
     const { start } = measure(target);
     const velocity = releaseVelocity && performance.now() - releaseVelocity.at < 600 ? releaseVelocity.value : void 0;
     releaseVelocity = void 0;
@@ -1524,13 +2825,14 @@ function mountLiquidGlassNavbar(nav, options) {
       if (!gesture?.dragging) clearInk();
       spring.set(start);
     } else {
-      if (Math.abs(spring.value - start) > 0.5 || spring.moving) startInk();
-      spring.to(start, velocity);
+      if (Math.abs(spring.value - start) > 0.5 || spring.moving || crossSpring.moving) startInk();
+      if (Math.abs(spring.target - start) > 0.05 || !spring.moving && Math.abs(spring.value - start) > 0.05 || velocity !== void 0)
+        spring.to(start, velocity);
     }
   }
   function freeSwipe() {
     if (vertical() || reorderMode) return false;
-    return nav.classList.contains("lg-navbar--multirow") || Boolean(more && !more.button.hidden) || popovers.size > 0;
+    return nav.classList.contains("lg-navbar--multirow") || allMore().some(({ button }) => !button.hidden) || popovers.size > 0;
   }
   function buttonAt(event) {
     const button = event.target instanceof Element ? event.target.closest("button, a[href]") : null;
@@ -1550,21 +2852,25 @@ function mountLiquidGlassNavbar(nav, options) {
   function reorder(order) {
     if (order.length === 0) return;
     const section = order[0].parentElement;
-    const original = peers(order[0]).filter((button) => button !== more?.button);
+    const original = peers(order[0]).filter((button) => !isMore(button));
     if (!section || order.length !== original.length || new Set(order).size !== order.length || order.some((button) => !original.includes(button) || !items().includes(button))) {
       throw new Error("Pass every button in one navbar section exactly once.");
     }
     const focused = document.activeElement;
-    section.append(...order);
-    if (more?.button.parentElement === section) section.append(more.button);
-    sequence = flowItems();
-    if ((focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement) && order.includes(focused)) focused.focus({ preventScroll: true });
+    const slots = original.map((button) => {
+      const slot = document.createComment("navbar reorder");
+      button.before(slot);
+      return slot;
+    });
+    slots.forEach((slot, index) => slot.replaceWith(order[index]));
+    if ((focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement) && order.includes(focused))
+      focused.focus({ preventScroll: true });
     options.onReorder?.([...order], section);
     sync(true);
   }
   function moveTo(button, target) {
     if (button === target) return;
-    const order = peers(button).filter((peer) => peer !== more?.button);
+    const order = peers(button).filter((peer) => !isMore(peer));
     const index = order.indexOf(target);
     if (index < 0) return;
     order.splice(order.indexOf(button), 1);
@@ -1575,10 +2881,14 @@ function mountLiquidGlassNavbar(nav, options) {
   function pressSpring(item) {
     let spring2 = presses.get(item);
     if (!spring2) {
-      spring2 = createSpring(0, (value) => {
-        if (Math.abs(value) < 1e-3) item.style.removeProperty("--_lg-press");
-        else item.style.setProperty("--_lg-press", value.toFixed(4));
-      }, { response: 0.28, dampingRatio: 0.55, precision: 2e-3 });
+      spring2 = createSpring(
+        0,
+        (value) => {
+          if (Math.abs(value) < 1e-3) item.style.removeProperty("--_lg-press");
+          else item.style.setProperty("--_lg-press", value.toFixed(4));
+        },
+        { response: 0.28, dampingRatio: 0.55, precision: 2e-3 }
+      );
       presses.set(item, spring2);
     }
     return spring2;
@@ -1593,10 +2903,14 @@ function mountLiquidGlassNavbar(nav, options) {
     if (!icon) return;
     let spring2 = bounces.get(icon);
     if (!spring2) {
-      spring2 = createSpring(0, (value) => {
-        if (Math.abs(value) < 1e-3) icon.style.removeProperty("--_lg-bounce");
-        else icon.style.setProperty("--_lg-bounce", value.toFixed(4));
-      }, { response: 0.5, dampingRatio: 0.42, precision: 2e-3 });
+      spring2 = createSpring(
+        0,
+        (value) => {
+          if (Math.abs(value) < 1e-3) icon.style.removeProperty("--_lg-bounce");
+          else icon.style.setProperty("--_lg-bounce", value.toFixed(4));
+        },
+        { response: 0.5, dampingRatio: 0.42, precision: 2e-3 }
+      );
       bounces.set(icon, spring2);
     }
     spring2.set(1);
@@ -1612,15 +2926,20 @@ function mountLiquidGlassNavbar(nav, options) {
     options.onSelect?.(button);
   }
   function activate(button, { keyboard = false, swipe = false, keepOpen = false } = {}) {
-    if (more && button === more.button) {
-      if (keepOpen) openOverflow();
-      else if (overflowOpen()) more.popover.hide({ reason: "trigger" });
-      else openOverflow({ focus: keyboard });
+    if (button === collapseToggle) {
+      activateCollapse();
       return;
     }
+    const overflowEntry = moreFor(button);
+    if (overflowEntry?.button === button) {
+      if (!keepOpen && overflowEntry.popover.open) overflowEntry.popover.hide({ reason: "trigger" });
+      else showMore(overflowEntry, keyboard);
+      return;
+    }
+    const context = contextActions.state;
     if (context?.back && button === context.back) {
       const { onBack } = context;
-      hideContextActions(keyboard);
+      contextActions.hide(keyboard);
       onBack?.();
       return;
     }
@@ -1630,11 +2949,11 @@ function mountLiquidGlassNavbar(nav, options) {
       else popover.toggle({ focus: keyboard });
       return;
     }
-    const fromOverflow = Boolean(more?.host.contains(button));
+    const fromOverflow = overflowEntry?.host.contains(button);
     if (isAction(button)) options.onAction?.(button);
     else if (swipe && button instanceof HTMLAnchorElement) button.click();
     else select(button);
-    if (fromOverflow) more?.popover.hide({ reason: "selection", restoreFocus: keyboard });
+    if (fromOverflow) overflowEntry?.popover.hide({ reason: "selection", restoreFocus: keyboard });
   }
   function blendedSize(spans, position) {
     const centres = spans.map(({ start, size }) => start + size / 2);
@@ -1654,8 +2973,9 @@ function mountLiquidGlassNavbar(nav, options) {
     return seconds > 0 ? (last.position - first.position) / seconds : 0;
   }
   function candidates() {
-    if (gesture?.draggedItem) return peers(gesture.draggedItem).filter((button) => isAvailable(button) && button !== more?.button);
-    return items().filter((button) => isAvailable(button) && allowsSwipe(button));
+    if (gesture?.draggedItem)
+      return peers(gesture.draggedItem).filter((button) => isAvailable(button) && !isMore(button));
+    return items().filter((button) => isAvailable(button) && (allowsSwipe(button) || button === collapseToggle));
   }
   function closest(buttons, position) {
     return buttons.reduce((best, next) => {
@@ -1684,119 +3004,178 @@ function mountLiquidGlassNavbar(nav, options) {
     const box = boxOf(button);
     return vertical() ? point.y >= box.top && point.y <= box.top + box.height : point.x >= box.left && point.x <= box.left + box.width;
   };
-  const inRow = (button, point) => {
-    const box = boxOf(button);
-    return vertical() ? point.x >= box.left && point.x <= box.left + box.width : point.y >= box.top && point.y <= box.top + box.height;
-  };
   const near = (element, point, margin) => {
     const box = boxOf(element);
     return point.x >= box.left - margin && point.x <= box.left + box.width + margin && point.y >= box.top - margin && point.y <= box.top + box.height + margin;
   };
   function finish(event, cancelled = false) {
     if (!gesture || gesture.id !== event.pointerId) return;
-    const { dragging, draggedItem, free, openedOverflow } = gesture;
-    const target = dragging && !cancelled ? free ? freeTarget(candidates(), pointOf(event)) : closest(candidates(), eventPosition(event)) : void 0;
+    const { dragging, draggedItem, free, openedOverflow, collapseBeforePreview } = gesture;
+    const point = pointOf(event);
+    let target = dragging && !cancelled ? free ? freeTarget(candidates(), point) : closest(candidates(), eventPosition(event)) : void 0;
+    if (target && (isMore(target) || target === collapseToggle) && !near(target, point, 4)) target = void 0;
+    if (target && moreFor(target)?.host.contains(target) && !near(target, point, 4)) target = void 0;
     gesture = void 0;
     if (dragging) releaseVelocity = { value: velocityOf(samples), at: performance.now() };
     samples = [];
     nav.classList.remove("lg-navbar--pressed", "lg-navbar--dragging", "lg-navbar--lens-away");
+    handedOff = false;
     items().forEach((button) => button.classList.remove("lg-navbar__preview"));
     if (nav.hasPointerCapture(event.pointerId)) nav.releasePointerCapture(event.pointerId);
-    if (target) {
-      suppressClick = true;
-      if (draggedItem) moveTo(draggedItem, target);
-      else activate(target, { swipe: true, keepOpen: openedOverflow && target === more?.button });
+    if (dragging) suppressClick = true;
+    const committedPreview = collapseBeforePreview !== void 0 && target !== void 0 && (target === collapseToggle || collapseBeforePreview && collapsibleItem(target) && near(target, point, 4));
+    if (collapseBeforePreview !== void 0) {
+      if (committedPreview) commitCollapse(collapsed);
+      else {
+        applyCollapse(collapseBeforePreview);
+        if (target && collapsibleItem(target) && collapseBeforePreview) target = void 0;
+      }
     }
-    if (openedOverflow && more && target !== more.button && !(target && more.host.contains(target))) {
-      more.popover.hide({ reason: "selection" });
+    if (target && !(committedPreview && target === collapseToggle)) {
+      if (draggedItem) moveTo(draggedItem, target);
+      else activate(target, { swipe: true, keepOpen: openedOverflow?.button === target });
+    }
+    if (openedOverflow && target !== openedOverflow.button && !(target && openedOverflow.host.contains(target))) {
+      openedOverflow.popover.hide({ reason: "selection" });
     }
     sync();
     if (heldCompact !== void 0) setCompact(heldCompact);
   }
-  nav.addEventListener("dragstart", (event) => {
-    if (enabled() && buttonAt(event)) event.preventDefault();
-  }, { signal });
-  nav.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
-    suppressClick = false;
-    const button = buttonAt(event);
-    if (!button || !enabled() || !reorderMode && !allowsSwipe(button)) return;
-    gesture = {
-      id: event.pointerId,
-      start: vertical() ? event.clientY : event.clientX,
-      crossStart: vertical() ? event.clientX : event.clientY,
-      origin: { x: event.clientX, y: event.clientY },
-      free: freeSwipe(),
-      dragging: false,
-      draggedItem: reorderMode ? button : null,
-      openedOverflow: false
-    };
-    nav.classList.add("lg-navbar--pressed");
-  }, { signal });
-  window.addEventListener("pointermove", (event) => {
-    if (!gesture || gesture.id !== event.pointerId) return;
-    let buttons = candidates();
-    const canReveal = Boolean(more && !more.button.hidden && buttons.includes(more.button));
-    if (buttons.length < 2 && !canReveal) return;
-    if (!gesture.dragging) {
-      if (gesture.free) {
-        if (Math.hypot(event.clientX - gesture.origin.x, event.clientY - gesture.origin.y) < 6) return;
-      } else {
-        const delta = Math.abs((vertical() ? event.clientY : event.clientX) - gesture.start);
-        const crossDelta = Math.abs((vertical() ? event.clientX : event.clientY) - gesture.crossStart);
-        if (delta < 6 || delta < crossDelta) return;
+  nav.addEventListener(
+    "dragstart",
+    (event) => {
+      if (enabled() && buttonAt(event)) event.preventDefault();
+    },
+    { signal }
+  );
+  nav.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      suppressClick = false;
+      const button = buttonAt(event);
+      if (!button || !enabled() || !reorderMode && !allowsSwipe(button)) return;
+      gesture = {
+        id: event.pointerId,
+        start: vertical() ? event.clientY : event.clientX,
+        crossStart: vertical() ? event.clientX : event.clientY,
+        origin: { x: event.clientX, y: event.clientY },
+        free: freeSwipe(),
+        dragging: false,
+        draggedItem: reorderMode ? button : null
+      };
+      nav.classList.add("lg-navbar--pressed");
+    },
+    { signal }
+  );
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!gesture || gesture.id !== event.pointerId) return;
+      let buttons = candidates();
+      const canReveal = buttons.some(isMore);
+      if (buttons.length < 2 && !canReveal) return;
+      if (!gesture.dragging) {
+        if (gesture.free) {
+          if (Math.hypot(event.clientX - gesture.origin.x, event.clientY - gesture.origin.y) < 6) return;
+        } else {
+          const delta = Math.abs((vertical() ? event.clientY : event.clientX) - gesture.start);
+          const crossDelta = Math.abs((vertical() ? event.clientX : event.clientY) - gesture.crossStart);
+          if (delta < 6 || delta < crossDelta) return;
+        }
+        gesture.dragging = true;
+        try {
+          nav.setPointerCapture(event.pointerId);
+        } catch {
+        }
+        startInk();
+        release();
+        nav.classList.add("lg-navbar--dragging");
       }
-      gesture.dragging = true;
-      try {
-        nav.setPointerCapture(event.pointerId);
-      } catch {
-      }
-      startInk();
-      release();
-      nav.classList.add("lg-navbar--dragging");
-    }
-    if (gesture.free) return dragFree(event, buttons);
-    const position = eventPosition(event);
-    const target = closest(buttons, position);
-    if (!target) return;
-    samples = [...samples.filter((sample) => event.timeStamp - sample.time < 100), { position, time: event.timeStamp }];
-    buttons = buttons.filter((button) => !more?.host.contains(button));
-    const spans = buttons.map(measure).sort((a2, b) => a2.start - b.start);
-    const size = blendedSize(spans, position);
-    const offset = position - size / 2;
-    const min = spans[0].start, max = spans[spans.length - 1].start + spans[spans.length - 1].size - size;
-    placeLens(target, size);
-    spring.set(rubberBanded(offset, min, max, size));
-    items().forEach((button) => button.classList.toggle("lg-navbar__preview", button === target));
-  }, { passive: true, signal });
+      if (handedOff) return;
+      if (gesture.free) return dragFree(event, buttons);
+      const position = eventPosition(event);
+      const target = closest(buttons, position);
+      if (!target) return;
+      samples = [
+        ...samples.filter((sample) => event.timeStamp - sample.time < 100),
+        { position, time: event.timeStamp }
+      ];
+      buttons = buttons.filter((button) => !moreFor(button)?.host.contains(button));
+      const spans = buttons.map(measure).sort((a2, b) => a2.start - b.start);
+      const size = blendedSize(spans, position);
+      const offset = position - size / 2;
+      const min = spans[0].start, max = spans[spans.length - 1].start + spans[spans.length - 1].size - size;
+      placeLens(target, size);
+      spring.set(rubberBanded(offset, min, max, size));
+      items().forEach((button) => button.classList.toggle("lg-navbar__preview", button === target));
+    },
+    { passive: true, signal }
+  );
   function freeTarget(buttons, point) {
-    if (more && overflowOpen() && !near(more.host, point, 12)) {
+    const more = openMore();
+    if (more && !near(more.host, point, 12)) {
       const inBar = buttons.filter((button) => !more.host.contains(button));
       if (inBar.length) return closestTo(inBar, point);
     }
     return closestTo(buttons, point);
   }
+  function towardRevealedRows(point) {
+    if (!collapseToggle) return false;
+    const trigger = boxOf(collapseToggle);
+    return collapseElements().some((element) => {
+      if (!isCollapsedUnit(element) || !element.getClientRects().length) return false;
+      const row = boxOf(element);
+      if (near(element, point, 12)) return true;
+      return row.top < trigger.top && point.y >= row.top && point.y <= trigger.top + trigger.height / 3 && point.x >= Math.min(row.left, trigger.left) - 12 && point.x <= Math.max(row.left + row.width, trigger.left + trigger.width) + 12;
+    });
+  }
   function dragFree(event, buttons) {
     if (!gesture) return;
-    const point = pointOf(event);
-    const target = freeTarget(buttons, point);
+    let point = pointOf(event);
+    let target = freeTarget(buttons, point);
     if (!target) return;
-    if (more && target === more.button && !overflowOpen() && inColumn(target, point)) {
-      openOverflow();
-      gesture.openedOverflow = true;
+    const overToggle = collapseToggle && target === collapseToggle && near(collapseToggle, point, 4);
+    if (overToggle && gesture.collapseBeforePreview === void 0) {
+      gesture.collapseBeforePreview = collapsed;
+      applyCollapse(!collapsed);
+      buttons = candidates();
+      point = pointOf(event);
+    } else if (!overToggle && gesture.collapseBeforePreview !== void 0) {
+      const intoRevealedRows = gesture.collapseBeforePreview && towardRevealedRows(point);
+      if (!intoRevealedRows) {
+        const previous = gesture.collapseBeforePreview;
+        delete gesture.collapseBeforePreview;
+        applyCollapse(previous);
+        buttons = candidates();
+        point = pointOf(event);
+        target = freeTarget(buttons, point);
+        if (!target) return;
+      }
+    }
+    const more = moreFor(target);
+    const overTrigger = more?.button === target && inColumn(target, point);
+    const opened = gesture.openedOverflow;
+    const overMenu = opened?.host.contains(target) && near(opened.host, point, 12);
+    if (overTrigger && !more.popover.open) {
+      showMore(more);
+      if (more.popover.open) gesture.openedOverflow = more;
       reink();
-    } else if (more && gesture.openedOverflow && overflowOpen() && target !== more.button && !more.host.contains(target) && inColumn(target, point) && (inRow(target, point) || !near(more.host, point, 12))) {
-      more.popover.hide({ reason: "selection" });
+    } else if (opened?.popover.open && !overTrigger && !overMenu) {
+      opened.popover.hide({ reason: "selection" });
       reink();
     }
-    samples = [...samples.filter((sample) => event.timeStamp - sample.time < 100), { position: point.x, time: event.timeStamp }];
+    samples = [
+      ...samples.filter((sample) => event.timeStamp - sample.time < 100),
+      { position: point.x, time: event.timeStamp }
+    ];
     items().forEach((button) => button.classList.toggle("lg-navbar__preview", button === target));
-    const inMenu = Boolean(more?.host.classList.contains("lg-navbar__overflow--menu") && more.host.contains(target));
+    const inMenu = inMoreMenu(target);
     nav.classList.toggle("lg-navbar--lens-away", inMenu);
     if (inMenu) return;
     const box = boxOf(target);
     const row = buttons.filter((button) => {
-      if (more?.host.contains(button) !== more?.host.contains(target)) return false;
+      if (moreFor(button)?.host.contains(button) !== more?.host.contains(target)) return false;
       return Math.abs(boxOf(button).top - box.top) < 4;
     });
     const spans = row.map((button) => ({ start: boxOf(button).left, size: boxOf(button).width })).sort((a2, b) => a2.start - b.start);
@@ -1805,40 +3184,47 @@ function mountLiquidGlassNavbar(nav, options) {
     placeLens(target, size);
     spring.set(rubberBanded(point.x - size / 2, min, max, size));
   }
-  nav.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary || event.button !== 0 || !motionOn("tap")) return;
-    const item = buttonAt(event);
-    if (item) pressSpring(item).to(1);
-  }, { signal });
+  nav.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!event.isPrimary || event.button !== 0 || !motionOn("tap")) return;
+      const item = buttonAt(event);
+      if (item) pressSpring(item).to(1);
+    },
+    { signal }
+  );
   window.addEventListener("pointerup", release, { signal });
   window.addEventListener("pointercancel", release, { signal });
   window.addEventListener("pointerup", (event) => finish(event), { signal });
   window.addEventListener("pointercancel", (event) => finish(event, true), { signal });
-  nav.addEventListener("lostpointercapture", (event) => {
-    if (event.target === nav) finish(event, true);
-  }, { signal });
-  nav.addEventListener("click", (event) => {
-    if (suppressClick && event.detail > 0) {
-      suppressClick = false;
-      event.stopPropagation();
-      return;
-    }
-    const button = buttonAt(event);
-    if (!button || reorderMode) return;
-    activate(button, { keyboard: event.detail === 0 });
-    sync();
-  }, { signal });
-  nav.addEventListener("keydown", (event) => {
-    if (!options.reorderable || !event.altKey) return;
-    const button = buttonAt(event);
-    if (!button) return;
-    const direction = event.key === (vertical() ? "ArrowUp" : "ArrowLeft") ? -1 : event.key === (vertical() ? "ArrowDown" : "ArrowRight") ? 1 : 0;
-    const available = peers(button).filter((peer) => isAvailable(peer) && peer !== more?.button);
-    const target = available[available.indexOf(button) + direction];
-    if (!direction || !target) return;
-    event.preventDefault();
-    moveTo(button, target);
-  }, { signal });
+  nav.addEventListener(
+    "lostpointercapture",
+    (event) => {
+      if (event.target === nav) finish(event, true);
+    },
+    { signal }
+  );
+  nav.addEventListener(
+    "click",
+    (event) => {
+      if (suppressClick && event.detail > 0) {
+        suppressClick = false;
+        event.stopPropagation();
+        return;
+      }
+      const button = buttonAt(event);
+      if (!button || reorderMode) return;
+      activate(button, { keyboard: event.detail === 0 });
+      sync();
+    },
+    { signal }
+  );
+  bindKeyboard(nav, signal, disposer, options, {
+    vertical,
+    buttonAt,
+    reorderPeers: (button) => peers(button).filter((peer) => isAvailable(peer) && !isMore(peer)),
+    moveTo
+  });
   function setPosition(position) {
     placement = position;
     if (position) nav.dataset.lgNavbarPosition = position;
@@ -1852,14 +3238,16 @@ function mountLiquidGlassNavbar(nav, options) {
     nav.classList.toggle("lg-navbar--equal", equalWidth);
     nav.classList.toggle("lg-navbar--equal-truncate", equalWidth && equalOverflow === "truncate");
     nav.classList.toggle("lg-navbar--equal-grow", equalWidth && equalOverflow === "grow");
-    if (equalWidth && equalOverflow === "natural" && !nav.classList.contains("lg-navbar--multirow") && items().some((button) => isAvailable(button) && !more?.host.contains(button) && !fits(button))) {
+    if (equalWidth && equalOverflow === "natural" && !nav.classList.contains("lg-navbar--multirow") && items().some((button) => isAvailable(button) && !moreFor(button)?.host.contains(button) && !fits(button))) {
       nav.classList.remove("lg-navbar--equal");
     }
   }
   function fits(button) {
     const style = getComputedStyle(button);
     const room = button.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    return [...button.children].every((child) => child.classList.contains("lg-navbar__badge") || child.classList.contains("lg-navbar__sr") || child.getBoundingClientRect().width <= room + 1);
+    return [...button.children].every(
+      (child) => child.classList.contains("lg-navbar__badge") || child.classList.contains("lg-navbar__sr") || child.getBoundingClientRect().width <= room + 1
+    );
   }
   function setEqualWidth(equal, overflowMode = equalOverflow) {
     equalWidth = equal;
@@ -1871,9 +3259,36 @@ function mountLiquidGlassNavbar(nav, options) {
     sync(true);
   }
   function setBackground(background) {
-    if (background !== void 0 && !CSS.supports("background", background)) throw new Error("Invalid navbar background.");
+    if (background !== void 0 && !CSS.supports("background", background))
+      throw new Error("Invalid navbar background.");
     if (background === void 0) nav.style.removeProperty("--lg-nav-background");
     else nav.style.setProperty("--lg-nav-background", background);
+  }
+  function setLens({ style, accent, background, radius, blur, pressScale, dragScale } = {}) {
+    function cssScale(scale) {
+      if (scale === void 0) return void 0;
+      const axes = typeof scale === "number" ? [scale] : scale;
+      if (axes.some((axis) => !Number.isFinite(axis) || axis <= 0))
+        throw new RangeError("Lens scales must be positive finite numbers.");
+      return axes.join(" ");
+    }
+    if (blur !== void 0 && (!Number.isFinite(blur) || blur < 0))
+      throw new RangeError("Lens blur must be a non-negative finite number.");
+    const pressed = cssScale(pressScale);
+    const dragging = cssScale(dragScale);
+    if (style) lens.dataset.navbarLens = style;
+    else delete lens.dataset.navbarLens;
+    for (const [property, value] of [
+      ["--lg-nav-lens-accent", accent],
+      ["--lg-nav-lens-background", background],
+      ["--lg-nav-lens-radius", radius],
+      ["--lg-nav-lens-blur", blur === void 0 ? void 0 : `${blur}px`],
+      ["--lg-nav-lens-press-scale", pressed],
+      ["--lg-nav-lens-drag-scale", dragging]
+    ]) {
+      if (value === void 0) lens.style.removeProperty(property);
+      else lens.style.setProperty(property, value);
+    }
   }
   const COLOR_VARIABLES = {
     selected: "--lg-nav-accent",
@@ -1883,10 +3298,22 @@ function mountLiquidGlassNavbar(nav, options) {
     unselectedIcon: "--lg-nav-icon-color",
     unselectedLabel: "--lg-nav-label-color"
   };
-  const originalColors = new Map(Object.values(COLOR_VARIABLES).map((variable) => [
-    variable,
-    { value: nav.style.getPropertyValue(variable), priority: nav.style.getPropertyPriority(variable) }
-  ]));
+  const contextActions = createContextActions(nav, COLOR_VARIABLES, {
+    items,
+    closePopovers: () => {
+      hideMore();
+      for (const popover of popovers.values()) popover.hide();
+    },
+    markCurrent,
+    sync: () => sync(true),
+    lastMore: () => allMore().at(-1)?.button
+  });
+  const originalColors = new Map(
+    Object.values(COLOR_VARIABLES).map((variable) => [
+      variable,
+      { value: nav.style.getPropertyValue(variable), priority: nav.style.getPropertyPriority(variable) }
+    ])
+  );
   function setColors(colors = {}) {
     for (const [key, variable] of Object.entries(COLOR_VARIABLES)) {
       const value = colors[key];
@@ -1897,149 +3324,385 @@ function mountLiquidGlassNavbar(nav, options) {
         else nav.style.removeProperty(variable);
       }
     }
+    refreshColors();
   }
-  let transparency;
-  let contrast;
-  let backdropSignal;
-  let backdrop = { tone: "light", busy: false };
-  let appliedTint = null;
-  let contrastWatch;
-  let contrastFrame = 0;
-  function setTransparency(percentage) {
-    if (percentage !== void 0 && (!Number.isFinite(percentage) || percentage < 0 || percentage > 100)) {
-      throw new RangeError("Navbar transparency must be between 0 and 100.");
+  function refreshColors() {
+    if (!ink) return;
+    clearInk();
+    startInk();
+    paintInk();
+  }
+  let collapseOptions = options.collapsible === true ? {} : options.collapsible || void 0;
+  let collapsed = collapseOptions?.initial === "collapsed";
+  let committedCollapsed = collapsed;
+  let collapseEndPending = false;
+  let collapsePress = false;
+  let pendingOverflow;
+  const collapsePressSpring = createSpring(0, () => {
+  }, {
+    response: 0.48,
+    dampingRatio: 1,
+    precision: 3e-3,
+    onRest: () => {
+      collapsePress = false;
+      sync();
     }
-    transparency = percentage;
-    applyTint();
-  }
-  function applyTint() {
-    const adaptive = contrast?.adaptiveTint;
-    const busyTint = typeof adaptive === "object" ? adaptive.busy ?? 34 : 34;
-    const value = adaptive && backdrop.busy ? Math.min(transparency ?? 60, busyTint) : transparency;
-    if (value === appliedTint) return;
-    appliedTint = value;
-    nav.classList.toggle("lg-navbar--custom-tint", value !== void 0);
-    nav.classList.toggle("lg-navbar--clear", value === 100);
-    refraction?.setTransparency(value);
-    if (value === void 0) nav.style.removeProperty("--lg-nav-tint");
-    else nav.style.setProperty("--lg-nav-tint", String(1 - value / 100));
-  }
-  function regions() {
-    const source = contrast?.regions ?? "[data-navbar-backdrop]";
-    return typeof source === "string" ? document.querySelectorAll(source) : source();
-  }
-  function updateContrast() {
-    if (!contrast && !backdropSignal) {
-      if (nav.hasAttribute("data-lg-navbar-backdrop")) nav.removeAttribute("data-lg-navbar-backdrop");
-      nav.classList.remove("lg-navbar--busy");
-      backdrop = { tone: "light", busy: false };
-      applyTint();
-      return;
+  });
+  let collapseLines = [];
+  let collapseToggle;
+  let restoreCollapseToggle;
+  const collapseUnits = /* @__PURE__ */ new Map();
+  let collapseGap = 0;
+  const collapseSpring = createSpring(
+    collapsed ? 0 : 1,
+    () => {
+      paintCollapse();
+      if (nav.classList.contains("lg-navbar--split")) paintRowSurfaces(collapseLines, horizontalSpace(nav).pad / 2);
+      if (!followCollapsePreview()) followActive(true);
+    },
+    {
+      response: 0.4,
+      dampingRatio: 1,
+      ...collapseOptions?.spring,
+      precision: 1e-3,
+      onRest: finishCollapse
     }
-    const detected = contrast ? readBackdrop(nav, regions()) : { tone: "light", busy: false };
-    backdrop = { tone: backdropSignal?.tone ?? detected.tone, busy: backdropSignal?.busy ?? detected.busy };
-    if (nav.getAttribute("data-lg-navbar-backdrop") !== backdrop.tone) nav.setAttribute("data-lg-navbar-backdrop", backdrop.tone);
-    nav.classList.toggle("lg-navbar--busy", backdrop.busy);
-    applyTint();
+  );
+  function finishCollapse() {
+    crossOffset = crossOrigin();
+    crossReference = void 0;
+    if (pendingOverflow && gesture?.collapseBeforePreview === void 0) {
+      const { value } = pendingOverflow;
+      pendingOverflow = void 0;
+      replaceOverflow(value);
+    } else syncNow(reducedMotion32.matches);
+    if (gesture?.collapseBeforePreview !== void 0 || !collapseEndPending) return;
+    collapseEndPending = false;
+    options.onCollapseEnd?.(committedCollapsed);
   }
-  function scheduleContrast() {
-    if (!contrastFrame) contrastFrame = requestAnimationFrame(() => {
-      contrastFrame = 0;
-      updateContrast();
+  let warnedCurrent = [];
+  function currentItem() {
+    const current = flowItems().filter((item) => item.getAttribute("aria-current") === "page");
+    if (options.warnOnMultipleCurrent && current.length > 1 && (current.length !== warnedCurrent.length || current.some((item, index) => item !== warnedCurrent[index]))) {
+      console.warn(
+        'Liquid Glass Navbar: multiple items have aria-current="page". The highest row wins, then markup order.',
+        nav
+      );
+    }
+    warnedCurrent = current;
+    return current.reduce(
+      (best, item) => !best || layout === "rows" && rowOfItem(item) > rowOfItem(best) ? item : best,
+      void 0
+    );
+  }
+  function lensTarget() {
+    const active = currentItem();
+    const activeMore = moreFor(active);
+    for (const { button } of allMore())
+      button.toggleAttribute("data-navbar-overflow-current", activeMore?.button === button);
+    const opened = openMore();
+    if (opened && isAvailable(opened.button)) return opened.button;
+    const toggle = collapseToggle instanceof HTMLButtonElement || collapseToggle instanceof HTMLAnchorElement ? collapseToggle : void 0;
+    if (collapsePress && toggle && nav.contains(toggle) && isAvailable(toggle)) return toggle;
+    if (active && collapsibleItem(active) && (collapsed || !isAvailable(activeMore?.button ?? active))) {
+      const returning = activeMore?.button ?? active;
+      if (!collapsed && collapseSpring.value > 0.35 && returning.getClientRects().length && !returning.hidden)
+        return returning;
+      return flowItems().find(
+        (item) => item.hasAttribute("data-navbar-collapsed-current") && !collapsibleItem(item) && isAvailable(item) && !homes.has(item)
+      ) ?? (toggle && nav.contains(toggle) && isAvailable(toggle) ? toggle : void 0) ?? (activeMore && isAvailable(activeMore.button) ? activeMore.button : void 0) ?? tabs().find((item) => !collapsibleItem(item) && !homes.has(item));
+    }
+    const target = activeMore?.button ?? active;
+    return target && isAvailable(target) ? target : void 0;
+  }
+  function followCollapsePreview() {
+    if (!gesture?.dragging || gesture.collapseBeforePreview === void 0) return false;
+    const preview = items().find((item) => item.classList.contains("lg-navbar__preview") && isAvailable(item));
+    if (preview && !moreFor(preview)?.host.contains(preview)) {
+      placeLens(preview, lensSize);
+      if (preview === collapseToggle) {
+        const { start, size } = measure(preview);
+        spring.set(start + (size - lensSize) / 2);
+      }
+    }
+    return true;
+  }
+  function paintRowSurfaces(lines, pad) {
+    paintSurfaces(
+      lines.map((line) => line.map(({ element }) => element)),
+      nav,
+      pad
+    );
+    if (!collapseOptions) return;
+    const rowSurfaces = surfaces.filter((surface) => surface.parentElement === nav);
+    const last = mainRow();
+    lines.forEach((line, index) => {
+      const collapsing = line.every(({ element, row }) => isCollapsedUnit(element, row, last));
+      rowSurfaces[index]?.style.setProperty("opacity", collapsing ? String(collapseSpring.value) : "1");
     });
   }
-  function setContrast(value) {
-    contrast = value === true ? {} : value || void 0;
-    contrastWatch?.abort();
-    contrastWatch = void 0;
-    if (contrast) {
-      contrastWatch = new AbortController();
-      const watch = { passive: true, capture: true, signal: contrastWatch.signal };
-      addEventListener("scroll", scheduleContrast, watch);
-      addEventListener("resize", scheduleContrast, watch);
-    }
-    updateContrast();
+  function collapseElements() {
+    const away = [...homes.keys()].filter((item) => homes.get(item) === nav);
+    return [...nav.querySelectorAll(sectionSelector), ...buttonsIn(nav), ...away].filter(
+      (element) => element !== collapseToggle && !isMore(element)
+    );
   }
-  function popBadge(node, from, to, onRest) {
-    if (!motionOn("badges")) {
-      onRest?.();
+  function mainRow() {
+    return Math.max(1, ...collapseElements().map((element) => rowOf(element) ?? 1));
+  }
+  function isCollapsedUnit(element, row = rowOf(element) ?? 1, last = mainRow()) {
+    return Boolean(
+      collapseOptions && multiRowActive() && layout === "rows" && element !== collapseToggle && (!isMore(element) || overflow?.perRow === true) && !element.contains(collapseToggle ?? null) && (collapseOptions.rows?.includes(row) ?? row < last)
+    );
+  }
+  function placeCollapseToggle() {
+    if (!collapseOptions || !collapseToggle?.hasAttribute("data-navbar-generated")) return;
+    const last = mainRow();
+    const host = [...nav.querySelectorAll(sectionSelector)].reverse().find((section) => !section.hidden && (rowOf(section) ?? 1) === last) ?? nav;
+    const moreButton = allMore().find(({ button }) => button.parentElement === host)?.button ?? null;
+    if (collapseToggle.parentElement !== host || host !== nav && collapseToggle.nextElementSibling !== moreButton) {
+      host.insertBefore(collapseToggle, moreButton);
+    }
+    if (host === nav) collapseToggle.dataset.navbarRow = String(last);
+    else delete collapseToggle.dataset.navbarRow;
+    collapseToggle.hidden = !multiRowActive() || layout !== "rows" || !collapseElements().some((element) => isCollapsedUnit(element, rowOf(element) ?? 1, last));
+  }
+  function releaseCollapseUnit(element) {
+    const previous = collapseUnits.get(element);
+    if (!previous) return;
+    element.inert = previous.inert;
+    element.classList.remove("lg-navbar__collapse-unit", "lg-navbar__collapse-hidden");
+    element.style.removeProperty("--_lg-collapse-height");
+    element.style.removeProperty("--_lg-collapse-padding");
+    element.style.removeProperty("--_lg-collapse-x");
+    element.style.removeProperty("--_lg-collapse-y");
+    collapseUnits.delete(element);
+  }
+  function paintCollapse(remeasure = false) {
+    const progress = Math.min(1, Math.max(0, collapseSpring.value));
+    const animating = progress > 0 && progress < 1;
+    const active = Boolean(collapseOptions && multiRowActive() && layout === "rows" && !contextActions.state);
+    const last = mainRow();
+    const units = active ? [
+      ...collapseElements(),
+      ...allMore().filter(({ button }) => button.parentElement === nav && !button.hidden).map(({ button }) => button)
+    ].filter(
+      (element) => !moreFor(element)?.host.contains(element) && isCollapsedUnit(element, rowOf(element) ?? 1, last)
+    ) : [];
+    for (const element of collapseUnits.keys())
+      if (!units.includes(element) || !animating && !collapsed && progress === 1) releaseCollapseUnit(element);
+    if (!active) {
+      nav.classList.remove("lg-navbar--collapsing");
       return;
     }
-    const spring2 = createSpring(from, (value) => {
-      node.style.scale = String(Math.max(0, value));
-    }, {
-      response: 0.38,
-      dampingRatio: 0.5,
-      precision: 2e-3,
-      onRest: () => {
-        node.style.removeProperty("scale");
-        onRest?.();
+    if (animating && !nav.classList.contains("lg-navbar--collapsing")) {
+      collapseGap = px(getComputedStyle(nav).rowGap) * 2;
+    }
+    nav.classList.toggle("lg-navbar--collapsing", animating);
+    nav.style.setProperty("--_lg-collapse-progress", String(progress));
+    const needsMeasurement = progress > 0 && units.some((element) => remeasure || !element.style.getPropertyValue("--_lg-collapse-height"));
+    const toggleBox = needsMeasurement ? collapseToggle?.getBoundingClientRect() : void 0;
+    for (const element of units) {
+      if (!collapsed && progress === 1) continue;
+      if (!collapseUnits.has(element)) collapseUnits.set(element, { inert: element.inert });
+      if ((remeasure || !element.style.getPropertyValue("--_lg-collapse-height")) && progress > 0) {
+        element.classList.remove("lg-navbar__collapse-unit", "lg-navbar__collapse-hidden");
+        const style = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        element.style.setProperty("--_lg-collapse-height", `${box.height}px`);
+        if (toggleBox) {
+          element.style.setProperty(
+            "--_lg-collapse-x",
+            `${toggleBox.left + (toggleBox.width - box.width) / 2 - box.left}px`
+          );
+          const towardToggle = Math.sign(toggleBox.top - box.top) * Math.min(20, Math.abs(toggleBox.top - box.top));
+          element.style.setProperty("--_lg-collapse-y", `${towardToggle}px`);
+        }
+        element.style.setProperty("--_lg-collapse-padding", style.paddingTop);
       }
+      element.inert = true;
+      element.classList.toggle("lg-navbar__collapse-hidden", progress === 0);
+      element.classList.toggle("lg-navbar__collapse-unit", animating);
+    }
+    breaks.forEach((line, index) => {
+      const adjacent = [collapseLines[index], collapseLines[index + 1]];
+      const shrinks = adjacent.some((group) => group?.every(({ element, row }) => isCollapsedUnit(element, row, last)));
+      if (animating) line.style.height = `${collapseGap * (shrinks ? progress : 1)}px`;
+      else line.style.removeProperty("height");
     });
-    spring2.set(from);
-    spring2.to(to);
   }
-  function setBadge(item, badge) {
-    if (!items().includes(item) && !item.closest(".lg-navbar__overflow")) throw new Error("The button does not belong to this navbar.");
-    const existing = badges.get(item);
-    const shown = badge && !("count" in badge && badge.count <= 0) ? badge : null;
-    if (existing) {
-      existing.text.remove();
-      if (existing.describedBy === null) item.removeAttribute("aria-describedby");
-      else item.setAttribute("aria-describedby", existing.describedBy);
-      badges.delete(item);
-      if (!shown) {
-        const node = existing.badge;
-        popBadge(node, 1, 0, () => node.remove());
-      }
+  function collapsibleItem(item) {
+    const home = homes.get(item) ?? item.closest("[data-navbar-section]");
+    return isCollapsedUnit(home && home !== nav ? home : item);
+  }
+  function setCollapsed(value) {
+    if (!collapseOptions || signal.aborted) return;
+    if (gesture) delete gesture.collapseBeforePreview;
+    const changed = committedCollapsed !== value;
+    if (changed) collapseEndPending = true;
+    committedCollapsed = value;
+    applyCollapse(value);
+    if (changed) options.onCollapse?.(value);
+    if (!collapseSpring.moving) finishCollapse();
+  }
+  function commitCollapse(value) {
+    if (committedCollapsed !== value) {
+      collapseEndPending = true;
+      committedCollapsed = value;
+      options.onCollapse?.(value);
     }
-    if (shown) {
-      const node = existing?.badge ?? document.createElement("span");
-      const before = node.textContent + (node.dataset.kind ?? "") + (node.dataset.tone ?? "");
-      node.className = "lg-navbar__badge";
-      node.setAttribute("aria-hidden", "true");
-      delete node.dataset.tone;
-      const text = document.createElement("span");
-      text.className = "lg-navbar__sr";
-      text.id = `lg-navbar-badge-${++badgeSequence}`;
-      if ("count" in shown) {
-        const max = shown.max ?? 99;
-        node.dataset.kind = "count";
-        node.textContent = shown.count > max ? `${max}+` : String(shown.count);
-        text.textContent = shown.label ?? `${shown.count} new`;
-      } else if ("dot" in shown) {
-        node.dataset.kind = "dot";
-        node.textContent = "";
-        text.textContent = shown.label ?? "New";
-      } else {
-        node.dataset.kind = "status";
-        node.dataset.tone = shown.status;
-        node.textContent = "";
-        text.textContent = shown.label;
-      }
-      const describedBy = item.getAttribute("aria-describedby");
-      if (!existing) item.append(node);
-      item.append(text);
-      item.setAttribute("aria-describedby", [describedBy, text.id].filter(Boolean).join(" "));
-      badges.set(item, { badge: node, text, describedBy });
-      if (!existing) popBadge(node, 0, 1);
-      else if (before !== node.textContent + (node.dataset.kind ?? "") + (node.dataset.tone ?? "")) popBadge(node, 1.35, 1);
+    if (!collapseSpring.moving) finishCollapse();
+  }
+  function activateCollapse() {
+    if (!reducedMotion32.matches && enabled()) {
+      collapsePress = true;
+      collapsePressSpring.set(0);
+      collapsePressSpring.to(1);
     }
-    sync(true);
+    setCollapsed(!collapsed);
+    sync();
+  }
+  function applyCollapse(value) {
+    if (!collapseOptions || value === collapsed || signal.aborted) return;
+    if (value && document.activeElement instanceof HTMLElement) {
+      const focused = document.activeElement;
+      const home = items().find((item) => item === focused || item.contains(focused));
+      const unit = home && (homes.get(home) ?? home.closest("[data-navbar-section]") ?? home);
+      if (unit && isCollapsedUnit(unit))
+        (collapseToggle ?? tabs().find((tab) => !isCollapsedUnit(tab.closest("[data-navbar-section]") ?? tab)))?.focus({ preventScroll: true });
+    }
+    collapsed = value;
+    hideMore();
+    labelCollapseToggle();
+    if (reducedMotion32.matches || !enabled() || layout !== "rows" || vertical()) {
+      collapseSpring.set(value ? 0 : 1);
+      syncNow(true);
+    } else {
+      crossReference ??= navTop();
+      if (!value && collapseSpring.value === 0) {
+        for (const element of collapseUnits.keys()) releaseCollapseUnit(element);
+        collapseSpring.set(1e-4);
+        syncNow(false);
+        paintCollapse(true);
+      } else if (!collapseSpring.moving) paintCollapse(true);
+      collapseSpring.to(value ? 0 : 1);
+    }
+  }
+  function labelCollapseToggle() {
+    if (!collapseToggle || !collapseOptions) return;
+    collapseToggle.setAttribute("aria-expanded", String(!collapsed));
+    if (!collapseToggle.classList.contains("lg-navbar__collapse-toggle")) return;
+    const label = collapsed ? collapseOptions.showLabel ?? "Show" : collapseOptions.hideLabel ?? "Hide";
+    collapseToggle.setAttribute("aria-label", label);
+    const visible = collapseToggle.querySelector("[data-navbar-label]:not(.lg-navbar__collapse-sizing)");
+    if (visible) visible.textContent = label;
+    const sizing = collapseToggle.querySelector(".lg-navbar__collapse-sizing");
+    if (sizing)
+      sizing.dataset.label = collapsed ? collapseOptions.hideLabel ?? "Hide" : collapseOptions.showLabel ?? "Show";
+  }
+  function mountCollapse() {
+    if (!collapseOptions || collapseOptions.toggle === false) return;
+    if (collapseOptions.toggle instanceof HTMLElement) {
+      collapseToggle = collapseOptions.toggle;
+      const toggle = collapseToggle;
+      const toggleListeners = new AbortController();
+      const attrs = ["data-navbar-action", "data-navbar-overflow", "aria-expanded"];
+      const previous = attrs.map((name) => toggle.getAttribute(name));
+      restoreCollapseToggle = () => {
+        toggleListeners.abort();
+        attrs.forEach((name, index) => {
+          const value = previous[index];
+          if (value === null) toggle.removeAttribute(name);
+          else toggle.setAttribute(name, value);
+        });
+      };
+      toggle.addEventListener(
+        "click",
+        (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          activateCollapse();
+        },
+        { signal: toggleListeners.signal }
+      );
+    } else {
+      const button = document.createElement("button");
+      collapseToggle = button;
+      button.type = "button";
+      button.className = "lg-navbar__collapse-toggle";
+      button.setAttribute("data-navbar-generated", "");
+      button.setAttribute("data-navbar-no-swipe", "");
+      const icon = svgIcon("M6 9l6 6 6-6");
+      icon.setAttribute("data-navbar-icon", "");
+      icon.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.setAttribute("data-navbar-label", "");
+      const sizing = label.cloneNode();
+      sizing.className = "lg-navbar__collapse-sizing";
+      sizing.setAttribute("aria-hidden", "true");
+      button.append(icon, label, sizing);
+    }
+    collapseToggle.setAttribute("data-navbar-action", "");
+    collapseToggle.setAttribute("data-navbar-overflow", "never");
+    labelCollapseToggle();
+  }
+  function unmountCollapseToggle() {
+    if (collapseToggle?.hasAttribute("data-navbar-generated")) collapseToggle.remove();
+    restoreCollapseToggle?.();
+    restoreCollapseToggle = void 0;
+    collapseToggle = void 0;
+  }
+  function configureCollapse(next) {
+    const previous = collapseOptions;
+    collapseOptions = next === true ? {} : next || void 0;
+    if (!previous || !collapseOptions || (previous.toggle ?? "auto") !== (collapseOptions.toggle ?? "auto")) {
+      unmountCollapseToggle();
+      mountCollapse();
+    }
+    const state = collapseOptions ? previous ? committedCollapsed : collapseOptions.initial === "collapsed" : false;
+    if (!collapseOptions || !previous) {
+      collapsed = committedCollapsed = state;
+      collapseEndPending = false;
+      collapseSpring.set(state ? 0 : 1);
+    }
+    labelCollapseToggle();
+    paintCollapse(true);
+  }
+  function replaceOverflow(next) {
+    const nextOptions = overflowSettings(next);
+    if (nextOptions?.style !== overflow?.style || nextOptions?.surface !== overflow?.surface || nextOptions?.trigger !== overflow?.trigger || nextOptions?.label !== overflow?.label || nextOptions?.icon !== overflow?.icon || nextOptions?.moreLabel !== overflow?.moreLabel || nextOptions?.boundary !== overflow?.boundary)
+      removeMore();
+    overflow = nextOptions;
+    sync(false);
   }
   let stopScroll;
   const compactLabels = /* @__PURE__ */ new Set();
-  const compactSpring = createSpring(0, (value) => {
-    nav.style.setProperty("--_lg-compact", value.toFixed(4));
-    followActive();
-  }, { response: 0.34, dampingRatio: 1, precision: 2e-3, onRest: (value) => finishCompact(value > 0.5) });
-  function followActive() {
-    const active = items().find((button) => button.getAttribute("aria-current") === "page");
-    const target = active && more?.host.contains(active) && !overflowOpen() ? more.button : active;
-    if (!target || !isAvailable(target) || gesture?.dragging) return;
-    placeLens(target);
-    spring.set(measure(target).start);
-    clearInk();
+  const compactSpring = createSpring(
+    0,
+    (value) => {
+      nav.style.setProperty("--_lg-compact", value.toFixed(4));
+      followActive();
+    },
+    { response: 0.34, dampingRatio: 1, precision: 2e-3, onRest: (value) => finishCompact(value > 0.5) }
+  );
+  function followActive(collapseFrame = false) {
+    const target = lensTarget();
+    if (gesture?.dragging) return;
+    if (!target?.getClientRects().length) {
+      lens.hidden = true;
+      return;
+    }
+    placeLens(target, void 0, collapseFrame && !reducedMotion32.matches);
+    const start = measure(target).start;
+    if (collapseFrame && !reducedMotion32.matches) {
+      if (Math.abs(start - spring.target) > 0.05) {
+        startInk();
+        spring.to(start);
+      }
+    } else {
+      spring.set(start);
+      clearInk();
+    }
   }
   function finishCompact(value) {
     nav.classList.toggle("lg-navbar--compact", value);
@@ -2051,6 +3714,7 @@ function mountLiquidGlassNavbar(nav, options) {
     }
     compactLabels.clear();
     sync(true);
+    if (collapseSpring.moving) paintCollapse(true);
   }
   function setCompact(value) {
     if (gesture?.dragging) {
@@ -2061,7 +3725,7 @@ function mountLiquidGlassNavbar(nav, options) {
     if (value === compact) return;
     compact = value;
     options.onCompactChange?.(value);
-    if (reducedMotion4.matches || !enabled()) {
+    if (reducedMotion32.matches || !enabled()) {
       compactSpring.set(value ? 1 : 0);
       finishCompact(value);
       return;
@@ -2087,117 +3751,6 @@ function mountLiquidGlassNavbar(nav, options) {
     if (!value) return;
     stopScroll = watchScrollDirection(value === true ? {} : value, setCompact);
   }
-  function showContextActions(nodes, contextOptions = {}) {
-    if (context) hideContextActions(false);
-    more?.popover.hide();
-    for (const popover of popovers.values()) popover.hide();
-    const focusInside = nav.contains(document.activeElement);
-    const placement2 = contextOptions.placement ?? "replace";
-    const target = placement2 instanceof HTMLElement ? placement2 : void 0;
-    if (target && (!nav.contains(target) || target === nav)) throw new Error("The placement must be a section or item of this navbar.");
-    const loose = target !== void 0 && !target.hasAttribute("data-navbar-section");
-    const restore2 = nodes.map((node) => ({ node, className: node.className, style: node.getAttribute("style") }));
-    let back;
-    if (contextOptions.back) {
-      const settings = contextOptions.back === true ? {} : contextOptions.back;
-      back = document.createElement("button");
-      back.type = "button";
-      back.className = "lg-navbar__back";
-      for (const name of ["data-navbar-action", "data-navbar-generated", "data-navbar-overflow"]) back.setAttribute(name, name === "data-navbar-overflow" ? "never" : "");
-      const icon = settings.icon ? settings.icon.cloneNode(true) : svgIcon("M15 5l-7 7 7 7");
-      icon.setAttribute("data-navbar-icon", "");
-      icon.setAttribute("aria-hidden", "true");
-      const text = document.createElement("span");
-      text.setAttribute("data-navbar-label", "");
-      text.textContent = settings.label ?? "Back";
-      back.append(icon, text);
-    }
-    const inserted = [];
-    const queue = back ? [back, ...nodes] : [...nodes];
-    if (loose) inserted.push(...queue);
-    else {
-      let run;
-      for (const node of queue) {
-        if (node.hasAttribute("data-navbar-section")) {
-          run = void 0;
-          inserted.push(node);
-          continue;
-        }
-        if (!run) {
-          run = document.createElement("div");
-          run.setAttribute("data-navbar-section", "");
-          run.setAttribute("data-navbar-generated", "");
-          inserted.push(run);
-        }
-        run.append(node);
-      }
-    }
-    const look = contextOptions.look;
-    for (const node of inserted) {
-      node.setAttribute(CONTEXT, "");
-      if (contextOptions.className) node.classList.add(...contextOptions.className.split(/\s+/).filter(Boolean));
-      if (!look) continue;
-      for (const [key, variable] of Object.entries(COLOR_VARIABLES)) {
-        const value = look.colors?.[key];
-        if (value) node.style.setProperty(variable, value);
-      }
-      if (look.background !== void 0 && CSS.supports("background", look.background)) node.style.setProperty("--lg-nav-background", look.background);
-      if (look.transparency !== void 0) node.style.setProperty("--lg-nav-tint", String(1 - Math.min(100, Math.max(0, look.transparency)) / 100));
-    }
-    context = {
-      inserted,
-      restore: restore2,
-      back,
-      replace: placement2 === "replace",
-      hidden: target,
-      onBack: contextOptions.onBack,
-      current: items().find((button) => button.getAttribute("aria-current") === "page"),
-      label: nav.getAttribute("aria-label")
-    };
-    if (placement2 === "replace") {
-      nav.append(...inserted);
-      nav.classList.add("lg-navbar--context");
-      nav.classList.remove("lg-navbar--multirow", "lg-navbar--wrap", "lg-navbar--split");
-      nav.style.removeProperty("--_lg-rows-width");
-    } else if (placement2 === "start") {
-      const first = [...nav.children].find((child) => child.matches("[data-navbar-section], button, a[href]"));
-      for (const node of inserted) nav.insertBefore(node, first ?? null);
-    } else if (placement2 === "end") {
-      nav.append(...inserted);
-    } else if (target) {
-      target.after(...inserted);
-      target.setAttribute("data-navbar-context-hidden", "");
-    }
-    if (contextOptions.label) nav.setAttribute("aria-label", contextOptions.label);
-    sync(true);
-    if (focusInside) (back ?? items().find((item) => inserted.some((node) => node.contains(item)) && isAvailable(item)))?.focus({ preventScroll: true });
-  }
-  function hideContextActions(focus = true) {
-    if (!context) return;
-    const { inserted, restore: restore2, current, label, hidden, back } = context;
-    const focusInside = inserted.some((node) => node.contains(document.activeElement));
-    for (const node of inserted) {
-      for (const marked of node.querySelectorAll('[aria-current="page"]')) marked.removeAttribute("aria-current");
-      if (node.getAttribute("aria-current") === "page") node.removeAttribute("aria-current");
-      node.remove();
-    }
-    back?.remove();
-    for (const { node, className, style } of restore2) {
-      node.remove();
-      node.removeAttribute(CONTEXT);
-      node.className = className;
-      if (style === null) node.removeAttribute("style");
-      else node.setAttribute("style", style);
-    }
-    hidden?.removeAttribute("data-navbar-context-hidden");
-    context = void 0;
-    nav.classList.remove("lg-navbar--context");
-    if (label === null) nav.removeAttribute("aria-label");
-    else nav.setAttribute("aria-label", label);
-    if (current?.isConnected) markCurrent(current);
-    sync(true);
-    if (focus && focusInside) (current && isAvailable(current) ? current : more?.button ?? items().find(isAvailable))?.focus({ preventScroll: true });
-  }
   let magnify;
   const magnifySprings = /* @__PURE__ */ new Map();
   let magnifyPoint;
@@ -2205,10 +3758,14 @@ function mountLiquidGlassNavbar(nav, options) {
   function magnifySpring(item) {
     let spring2 = magnifySprings.get(item);
     if (!spring2) {
-      spring2 = createSpring(0, (value) => {
-        if (value < 1e-3) item.style.removeProperty("--_lg-magnify");
-        else item.style.setProperty("--_lg-magnify", value.toFixed(4));
-      }, { response: 0.28, dampingRatio: 1, precision: 1e-3 });
+      spring2 = createSpring(
+        0,
+        (value) => {
+          if (value < 1e-3) item.style.removeProperty("--_lg-magnify");
+          else item.style.setProperty("--_lg-magnify", value.toFixed(4));
+        },
+        { response: 0.28, dampingRatio: 1, precision: 1e-3 }
+      );
       magnifySprings.set(item, spring2);
     }
     return spring2;
@@ -2220,7 +3777,7 @@ function mountLiquidGlassNavbar(nav, options) {
     const range = magnify.range;
     for (const item of items()) {
       let amount = 0;
-      const inMenu = Boolean(more?.host.contains(item) && more.host.classList.contains("lg-navbar__overflow--menu"));
+      const inMenu = inMoreMenu(item);
       if (point && isAvailable(item) && !inMenu) {
         const box = boxOf(item);
         const dx = point.x - (box.left + box.width / 2);
@@ -2236,13 +3793,13 @@ function mountLiquidGlassNavbar(nav, options) {
     }
   }
   function magnifyAt(point) {
-    if (!magnify || reducedMotion4.matches) return;
+    if (!magnify || reducedMotion32.matches) return;
     magnifyPoint = point;
     if (!point) {
       applyMagnify();
       return;
     }
-    if (!magnifyFrame) magnifyFrame = requestAnimationFrame(applyMagnify);
+    if (!magnifyFrame) magnifyFrame = disposer.frame(applyMagnify);
   }
   function clearMagnify() {
     cancelAnimationFrame(magnifyFrame);
@@ -2266,37 +3823,97 @@ function mountLiquidGlassNavbar(nav, options) {
       clearMagnify();
     }
   }
-  nav.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse" && !gesture) magnifyAt(pointOf(event));
-  }, { signal, passive: true });
-  nav.addEventListener("pointerleave", (event) => {
-    if (event.pointerType === "mouse" && !gesture) magnifyAt(void 0);
-  }, { signal });
-  window.addEventListener("pointermove", (event) => {
-    if (!gesture || gesture.id !== event.pointerId) return;
-    const point = pointOf(event);
-    if (gesture.dragging && !lens.hidden && !nav.classList.contains("lg-navbar--lens-away")) {
-      const box = boxOf(lens);
-      if (vertical()) point.x = box.left + box.width / 2;
-      else point.y = box.top + box.height / 2;
-    }
-    magnifyAt(point);
-  }, { signal, passive: true });
-  window.addEventListener("pointerup", (event) => {
-    if (event.pointerType !== "mouse") magnifyAt(void 0);
-  }, { signal });
+  nav.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType === "mouse" && !gesture) magnifyAt(pointOf(event));
+    },
+    { signal, passive: true }
+  );
+  nav.addEventListener(
+    "pointerleave",
+    (event) => {
+      if (event.pointerType === "mouse" && !gesture) magnifyAt(void 0);
+    },
+    { signal }
+  );
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!gesture || gesture.id !== event.pointerId) return;
+      const point = pointOf(event);
+      if (gesture.dragging && !lens.hidden && !nav.classList.contains("lg-navbar--lens-away")) {
+        const box = boxOf(lens);
+        if (vertical()) point.x = box.left + box.width / 2;
+        else point.y = box.top + box.height / 2;
+      }
+      magnifyAt(point);
+    },
+    { signal, passive: true }
+  );
+  window.addEventListener(
+    "pointerup",
+    (event) => {
+      if (event.pointerType !== "mouse") magnifyAt(void 0);
+    },
+    { signal }
+  );
   window.addEventListener("pointercancel", () => magnifyAt(void 0), { signal });
-  reducedMotion4.addEventListener("change", () => {
-    if (reducedMotion4.matches) clearMagnify();
-  }, { signal });
-  const observer = new ResizeObserver(() => {
-    if (!gesture?.dragging && !nav.classList.contains("lg-navbar--compacting")) sync(true);
-  });
+  reducedMotion32.addEventListener(
+    "change",
+    () => {
+      if (!reducedMotion32.matches) return;
+      clearMagnify();
+      if (collapseSpring.moving) {
+        collapseSpring.set(collapsed ? 0 : 1);
+        finishCollapse();
+      }
+      if (compactSpring.moving) {
+        compactSpring.stop();
+        finishCompact(compact);
+      }
+      if (spring.moving || crossSpring.moving) syncNow(true);
+      for (const item of glides.keys()) stopGlide(item);
+      for (const item of exits.keys()) clearExit(item);
+    },
+    { signal }
+  );
+  let observed = false;
+  let resizeFrame = 0;
+  let reportedSize;
+  const observer = disposer.observe(
+    new ResizeObserver(() => {
+      if (signal.aborted) return;
+      if (resizeFrame) return;
+      resizeFrame = disposer.frame(() => {
+        resizeFrame = 0;
+        if (!gesture?.dragging && !collapseSpring.moving && !nav.classList.contains("lg-navbar--compacting")) {
+          if (!observed) syncNow(true);
+          else sync(true);
+        }
+        observed = true;
+        const { width, height } = nav.getBoundingClientRect();
+        if (!reportedSize || reportedSize.width !== width || reportedSize.height !== height) {
+          reportedSize = { width, height };
+          options.onResize?.({ width, height });
+        }
+      });
+    })
+  );
   observer.observe(nav);
   if (nav.parentElement) observer.observe(nav.parentElement);
-  addEventListener("resize", () => {
-    if ((equalWidth || overflow || layout !== "row") && !gesture?.dragging) sync(true);
-  }, { signal, passive: true });
+  let windowFrame = 0;
+  addEventListener(
+    "resize",
+    () => {
+      if (windowFrame) return;
+      windowFrame = disposer.frame(() => {
+        windowFrame = 0;
+        if ((equalWidth || overflow || layout !== "row") && !gesture?.dragging) sync(true);
+      });
+    },
+    { signal, passive: true }
+  );
   document.fonts?.addEventListener?.("loadingdone", () => sync(true), { signal });
   equalWidth = options.equalWidth ?? false;
   equalOverflow = options.equalWidthOverflow ?? "natural";
@@ -2304,13 +3921,63 @@ function mountLiquidGlassNavbar(nav, options) {
   nav.classList.toggle("lg-navbar--compact", compact);
   nav.classList.toggle("lg-navbar--no-labels", !(options.labels ?? true));
   setBackground(options.background);
-  setTransparency(options.transparency);
+  tint.setTransparency(options.transparency);
   setColors(options.colors);
-  setContrast(options.contrast);
+  let handedOff = false;
+  let remote;
+  function showHandoff(item) {
+    if (item === remote) return;
+    remote?.classList.remove("lg-navbar__preview");
+    remote = item;
+    if (item) {
+      nav.classList.add("lg-navbar--dragging");
+      startInk();
+      placeLens(item);
+      spring.to(measure(item).start);
+      item.classList.add("lg-navbar__preview");
+    } else {
+      nav.classList.remove("lg-navbar--dragging");
+      clearInk();
+      sync();
+    }
+  }
+  function stepAway(away) {
+    handedOff = away;
+    nav.classList.toggle("lg-navbar--lens-away", away);
+    if (away) {
+      for (const item of items()) item.classList.remove("lg-navbar__preview");
+      clearInk();
+    } else if (gesture?.dragging) startInk();
+  }
+  const stopHoverNavigation = options.hoverNavigation && bindHoverNavigation(
+    nav,
+    options.hoverNavigation === true ? {} : options.hoverNavigation,
+    (element) => {
+      const item = element?.closest("button, a[href]");
+      return item && items().includes(item) && isAvailable(item) && !isAction(item) && allowsSwipe(item) && !item.closest("[data-navbar-no-hover]") ? item : void 0;
+    },
+    () => enabled() && !reorderMode,
+    signal,
+    { handoff: showHandoff, away: stepAway }
+  );
+  setLens(options.lens);
+  tint.setContrast(options.contrast);
   setScrollCompact(options.scrollCompact);
   setMagnify(options.magnify);
   setAnimations(options.animations);
+  const initiallyCollapsed = collapsed;
+  if (initiallyCollapsed) {
+    collapsed = false;
+    collapseSpring.set(1);
+  }
+  mountCollapse();
   setPosition(placement);
+  if (initiallyCollapsed) {
+    collapsed = true;
+    labelCollapseToggle();
+    collapseSpring.set(0);
+    syncNow(true);
+  }
   mounted = true;
   return {
     sync: () => sync(),
@@ -2318,9 +3985,17 @@ function mountLiquidGlassNavbar(nav, options) {
     setLabels,
     setEqualWidth,
     setBackground,
-    setTransparency,
+    setTransparency: tint.setTransparency,
     refreshRefraction: () => refraction?.refreshSources(),
     setColors,
+    refreshColors,
+    setLens,
+    setCollapsed,
+    get collapsed() {
+      return gesture?.collapseBeforePreview ?? collapsed;
+    },
+    setItemHidden,
+    update,
     setItemVisibility(button, { icon, label }) {
       if (!items().includes(button)) throw new Error("The button does not belong to this navbar.");
       if (icon !== void 0) button.toggleAttribute("data-navbar-hide-icon", !icon);
@@ -2344,32 +4019,33 @@ function mountLiquidGlassNavbar(nav, options) {
       sync(true);
     },
     setOverflow(next) {
-      removeMore();
-      overflow = overflowSettings(next);
-      sync(true);
+      if (collapseSpring.moving) pendingOverflow = { value: next };
+      else replaceOverflow(next);
     },
     get overflowItems() {
-      return more ? buttonsIn(more.host) : [];
+      return [...lastOverflow];
     },
     openOverflow,
     closeOverflow() {
-      more?.popover.hide();
+      hideMore();
     },
-    setBadge,
+    setBadge(item, badge) {
+      if (!items().includes(item) && !item.closest(".lg-navbar__overflow"))
+        throw new Error("The button does not belong to this navbar.");
+      badges.set(item, badge);
+      sync(true);
+    },
     setCompact,
     setScrollCompact,
     get compact() {
       return compact;
     },
-    setContrast,
-    setBackdrop(next) {
-      backdropSignal = next && (next.tone !== void 0 || next.busy !== void 0) ? { ...next } : void 0;
-      updateContrast();
-    },
-    showContextActions,
-    hideContextActions: () => hideContextActions(),
+    setContrast: tint.setContrast,
+    setBackdrop: tint.setBackdrop,
+    showContextActions: (nodes, settings) => contextActions.show(nodes, settings),
+    hideContextActions: () => contextActions.hide(),
     get contextActive() {
-      return context !== void 0;
+      return contextActions.state !== void 0;
     },
     setMagnify,
     setAnimations,
@@ -2397,23 +4073,13 @@ function mountLiquidGlassNavbar(nav, options) {
       return registered;
     },
     destroy() {
-      hideContextActions(false);
+      if (stopHoverNavigation) stopHoverNavigation();
+      contextActions.hide(false);
       for (const popover of [...popovers.values()]) popover.destroy();
-      for (const item of [...badges.keys()]) {
-        const entry = badges.get(item);
-        if (!entry) continue;
-        entry.badge.remove();
-        entry.text.remove();
-        if (entry.describedBy === null) item.removeAttribute("aria-describedby");
-        else item.setAttribute("aria-describedby", entry.describedBy);
-      }
-      badges.clear();
+      badges.destroy();
       clearInk();
-      for (const [item, { spring: spring2 }] of glides) {
-        spring2.stop();
-        item.style.removeProperty("translate");
-      }
-      glides.clear();
+      for (const item of glides.keys()) stopGlide(item);
+      for (const item of exits.keys()) clearExit(item);
       for (const [item, spring2] of presses) {
         spring2.stop();
         item.style.removeProperty("--_lg-press");
@@ -2425,8 +4091,14 @@ function mountLiquidGlassNavbar(nav, options) {
       }
       bounces.clear();
       listeners.abort();
-      contrastWatch?.abort();
-      cancelAnimationFrame(contrastFrame);
+      collapseSpring.stop();
+      crossSpring.stop();
+      spring.stop();
+      for (const element of collapseUnits.keys()) releaseCollapseUnit(element);
+      nav.style.removeProperty("--_lg-collapse-progress");
+      collapsePressSpring.stop();
+      unmountCollapseToggle();
+      tint.destroy();
       stopScroll?.();
       compactSpring.stop();
       for (const label of compactLabels) {
@@ -2439,8 +4111,8 @@ function mountLiquidGlassNavbar(nav, options) {
       nav.style.removeProperty("--_lg-magnify-lift");
       removeMore();
       clearRows();
+      clearSectionWidths();
       refraction?.destroy();
-      observer.disconnect();
       spring.stop();
       if (gesture && nav.hasPointerCapture(gesture.id)) nav.releasePointerCapture(gesture.id);
       items().forEach((button) => button.classList.remove("lg-navbar__preview"));
@@ -2450,13 +4122,20 @@ function mountLiquidGlassNavbar(nav, options) {
       nav.style.removeProperty("--lg-nav-background");
       nav.style.removeProperty("--lg-nav-tint");
       setColors();
-      for (const name of [...nav.classList]) if (name === "lg-navbar" || name.startsWith("lg-navbar--")) nav.classList.remove(name);
+      for (const name of [...nav.classList])
+        if (name === "lg-navbar" || name.startsWith("lg-navbar--")) nav.classList.remove(name);
       lens.remove();
+      for (const element of [nav, ...nav.querySelectorAll("*")]) {
+        const authored = authoredAttributes.get(element);
+        for (const name of ["class", "style"]) {
+          if (!authored?.[name] && element.getAttribute(name)?.trim() === "") element.removeAttribute(name);
+        }
+      }
     }
   };
 }
 
-// node_modules/@soheab-com/liquid-glass-navbar/src/navbar.css
+// node_modules/@soheab-com/liquid-glass-navbar/dist/navbar.css
 var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   border: 1px solid transparent;
   border-radius: 999px;
@@ -2528,33 +4207,57 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   left: 0;
   z-index: 1;
   pointer-events: none;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--lg-nav-highlight, white) calc(45% * var(--lg-nav-tint, .4)), transparent);
-  box-shadow: inset 0 1px 0 var(--lg-nav-highlight, rgb(255 255 255 / .9)), inset 0 0 0 1px var(--lg-nav-rim, rgb(255 255 255 / .7)), 0 2px 6px var(--lg-nav-shadow, rgb(22 37 56 / .24));
+  --_lg-lens-icon-color: var(--lg-nav-icon-accent, var(--lg-nav-accent, #2152a5));
+  --_lg-lens-accent: var(--lg-nav-lens-accent, color-mix(in oklab, var(--_lg-lens-icon-color) 85%, white));
+  --_lg-lens-rim: var(--lg-nav-lens-accent, color-mix(in oklab, var(--_lg-lens-icon-color) 75%, var(--lg-nav-highlight, white)));
+  --_lg-lens-drag-rim: var(--lg-nav-lens-accent, color-mix(in oklab, var(--_lg-lens-icon-color) 70%, white));
+  border-radius: var(--lg-nav-lens-radius, 999px);
+  background: var(--lg-nav-lens-background, var(--_lg-lens-fill,
+    color-mix(in srgb, var(--_lg-lens-accent) calc(45% * var(--lg-nav-tint, .4)), transparent)));
+  box-shadow: inset 0 1px 0 var(--lg-nav-highlight, rgb(255 255 255 / .9)), inset 0 0 0 var(--_lg-lens-rim-width, 1px) var(--_lg-lens-rim), 0 2px 6px var(--lg-nav-shadow, rgb(22 37 56 / .24));
   transition: scale .32s var(--lg-nav-spring, cubic-bezier(.2, 1.4, .4, 1)), box-shadow .2s var(--lg-nav-ease, ease);
 }
 .lg-navbar--enabled.lg-navbar--pressed .lg-navbar__lens {
-  scale: 1.08 1.05;
-  box-shadow: inset 0 1px 0 var(--lg-nav-highlight, rgb(255 255 255 / .9)), inset 0 0 0 1px var(--lg-nav-rim, rgb(255 255 255 / .7)), 0 6px 16px var(--lg-nav-shadow, rgb(22 37 56 / .24));
+  scale: var(--lg-nav-lens-press-scale, 1.08 1.05);
+  box-shadow: inset 0 1px 0 var(--lg-nav-highlight, rgb(255 255 255 / .9)), inset 0 0 0 var(--_lg-lens-rim-width, 1px) var(--_lg-lens-rim), 0 6px 16px var(--lg-nav-shadow, rgb(22 37 56 / .24));
 }
 .lg-navbar--enabled.lg-navbar--dragging .lg-navbar__lens {
   /* iOS: while dragged, the lens swells past the bar into a clear bubble with a faint rainbow rim. */
-  scale: 1.22 1.38;
-  background:
+  scale: var(--lg-nav-lens-drag-scale, 1.22 1.38);
+  background: var(--lg-nav-lens-background, var(--_lg-lens-fill,
     radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / .22), transparent 60%),
-    color-mix(in srgb, var(--lg-nav-surface, rgb(245 249 255 / .78)) 18%, transparent);
+    color-mix(in srgb, var(--_lg-lens-accent) 18%, transparent)));
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / .85),
-    inset 0 0 0 1px rgb(255 255 255 / .45),
+    inset 0 0 0 var(--_lg-lens-rim-width, 1px) var(--_lg-lens-drag-rim),
     inset 2px 0 3px -1px rgb(255 60 170 / .45),
     inset -2px 0 3px -1px rgb(40 200 255 / .5),
     inset 0 -2px 3px -1px rgb(120 255 190 / .35),
     0 8px 22px var(--lg-nav-shadow, rgb(22 37 56 / .24));
-  -webkit-backdrop-filter: blur(1.5px) saturate(1.6) brightness(1.08);
-  backdrop-filter: blur(1.5px) saturate(1.6) brightness(1.08);
+  -webkit-backdrop-filter: blur(var(--lg-nav-lens-blur, 1.5px)) saturate(1.6) brightness(1.08);
+  backdrop-filter: blur(var(--lg-nav-lens-blur, 1.5px)) saturate(1.6) brightness(1.08);
+}
+.lg-navbar--enabled[data-lg-navbar-backdrop="dark"] .lg-navbar__lens:not([hidden]) {
+  --_lg-lens-icon-color: var(--lg-nav-icon-accent, var(--lg-nav-on-dark-accent, var(--lg-nav-accent, #a9d1ff)));
+}
+.lg-navbar__lens[data-navbar-lens="tinted"] {
+  --_lg-lens-fill: color-mix(in srgb, var(--_lg-lens-accent) 27%, transparent);
+}
+.lg-navbar__lens[data-navbar-lens="outline"] {
+  --_lg-lens-fill: transparent;
+  --_lg-lens-rim-width: 2px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg-navbar--enabled.lg-navbar--dragging .lg-navbar__lens {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-navbar__lens[data-navbar-lens="tinted"] {
+    --_lg-lens-fill: color-mix(in srgb, var(--_lg-lens-accent) 24%, var(--lg-nav-tint-surface, var(--lg-nav-opaque, #f5f9ff)));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lg-navbar--enabled .lg-navbar__lens { scale: 1; transition: none; }
+  .lg-navbar--enabled .lg-navbar__lens:not([hidden]) { scale: 1; transition: none; }
 }
 
 :where(.lg-navbar) {
@@ -2624,7 +4327,7 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   backdrop-filter: var(--lg-nav-refraction-filter, none);
 }
 .lg-navbar--clear.lg-navbar--enabled .lg-navbar__lens:not([hidden]) {
-  background: none;
+  background: var(--lg-nav-lens-background, var(--_lg-lens-fill, none));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -2632,7 +4335,8 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
 /* Equal width: every item takes the widest item's size, so the lens is the same everywhere. The script drops the
    class when a label would no longer fit (setEqualWidth). */
 .lg-navbar--equal:not(.lg-navbar--sectioned),
-.lg-navbar--equal > [data-navbar-section] {
+.lg-navbar--equal > [data-navbar-section],
+.lg-navbar > [data-navbar-section][data-navbar-equal] {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -2713,6 +4417,12 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   width: var(--_lg-rows-width, max-content);
   max-width: none;
 }
+/* The widest row sets the navbar box. Let gestures beside shorter rows reach the page. */
+.lg-navbar.lg-navbar--enabled.lg-navbar--multirow { pointer-events: none; }
+.lg-navbar--enabled.lg-navbar--multirow > :is(button, a, .lg-popover),
+.lg-navbar--enabled.lg-navbar--multirow > [data-navbar-section] > :is(button, a) {
+  pointer-events: auto;
+}
 .lg-navbar--multirow > .lg-navbar__break { flex-basis: 100%; height: 0; }
 .lg-navbar.lg-navbar--enabled.lg-navbar--wrap:not(.lg-navbar--sectioned) {
   padding: 6px;
@@ -2736,14 +4446,10 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   width: var(--_lg-equal-width, auto);
 }
 .lg-navbar--equal.lg-navbar--multirow > [data-navbar-section] { display: flex; }
-@media (prefers-reduced-motion: no-preference) {
-  .lg-navbar--multirow .lg-navbar__lens:not([hidden]),
-  .lg-navbar--free .lg-navbar__lens:not([hidden]) {
-    transition: scale .32s var(--lg-nav-spring, cubic-bezier(.2, 1.4, .4, 1)), box-shadow .2s var(--lg-nav-ease, ease), top .14s ease-out, height .14s ease-out;
-  }
-}
 /* Gestures that move between rows need vertical movement too. */
 .lg-navbar--enabled.lg-navbar--free { touch-action: none; }
+/* A paired hover bar can also receive a swipe along the cross axis. */
+.lg-navbar--enabled.lg-navbar--hover-group :is(button, a[href]) { touch-action: none; }
 .lg-navbar--lens-away .lg-navbar__lens { visibility: hidden; }
 
 /* More */
@@ -2885,10 +4591,9 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 
-/* Compact: icons only. Compact-capable bars skip effects that leave a stale copy of the glyph in Safari while
-   the tabs resize. */
+/* Skip icon filters while the tabs resize to avoid stale glyphs in Safari. */
 .lg-navbar--compact :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *):has([data-navbar-icon]):not([data-navbar-hide-icon]) [data-navbar-label] { display: none; }
-.lg-navbar--compactable.lg-navbar--enabled :is(button, a) [data-navbar-icon] { filter: none; }
+.lg-navbar--compacting.lg-navbar--enabled :is(button, a) [data-navbar-icon] { filter: none; }
 
 /* Context actions replace the navigation until the app leaves context mode. */
 .lg-navbar--context > :not([data-navbar-context], .lg-navbar__lens, .lg-navbar__refraction-assets) { display: none !important; }
@@ -2901,23 +4606,23 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
 
 /* Adaptive contrast: a readable foreground over dark content, also with clear glass. */
 .lg-navbar--enabled[data-lg-navbar-backdrop="dark"] :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) {
-  color: var(--lg-nav-on-dark-color, #f3f8ff);
-  --_lg-item-icon: var(--lg-nav-on-dark-color, #f3f8ff);
-  --_lg-item-label: var(--lg-nav-on-dark-color, #f3f8ff);
+  color: var(--lg-nav-on-dark-color, var(--lg-nav-muted, #f3f8ff));
+  --_lg-item-icon: var(--lg-nav-icon-color, inherit);
+  --_lg-item-label: var(--lg-nav-label-color, inherit);
 }
 .lg-navbar--enabled[data-lg-navbar-backdrop="dark"]:not(.lg-navbar--dragging) :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *)[aria-current="page"],
 .lg-navbar--enabled[data-lg-navbar-backdrop="dark"] :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *).lg-navbar__preview,
 .lg-navbar--enabled[data-lg-navbar-backdrop="dark"] .lg-navbar__more[data-navbar-overflow-current] {
-  color: var(--lg-nav-on-dark-accent, #a9d1ff);
-  --_lg-item-icon: var(--lg-nav-on-dark-accent, #a9d1ff);
-  --_lg-item-label: var(--lg-nav-on-dark-accent, #a9d1ff);
+  color: var(--lg-nav-on-dark-accent, var(--lg-nav-accent, #a9d1ff));
+  --_lg-item-icon: var(--lg-nav-icon-accent, inherit);
+  --_lg-item-label: var(--lg-nav-label-accent, inherit);
 }
 .lg-navbar--enabled[data-lg-navbar-backdrop="dark"] {
   --lg-nav-rim: var(--lg-nav-on-dark-rim, rgb(255 255 255 / .4));
   --lg-nav-highlight: var(--lg-nav-on-dark-highlight, rgb(255 255 255 / .45));
   --lg-nav-tint-surface: var(--lg-nav-on-dark-surface, #263a52);
 }
-.lg-navbar--enabled[data-lg-navbar-backdrop="light"] :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *) {
+.lg-navbar--enabled[data-lg-navbar-backdrop="light"] :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *):not([aria-current="page"], .lg-navbar__preview, [data-navbar-overflow-current]) {
   color: var(--lg-nav-on-light-color, var(--lg-nav-muted, inherit));
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -3003,384 +4708,127 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   .lg-navbar--enabled .lg-navbar__surface::before,
   .lg-navbar--enabled .lg-navbar__overflow--shared::before { transition: border-color .35s ease, box-shadow .35s ease; }
 }
+
+/* Collapsible rows keep their inline size while the spring clips their block size. */
+.lg-navbar.lg-navbar--multirow.lg-navbar--enabled.lg-navbar--collapsing { row-gap: 0; }
+.lg-navbar .lg-navbar__collapse-unit {
+  box-sizing: border-box;
+  min-height: 0 !important;
+  max-height: calc(var(--_lg-collapse-height, 0px) * var(--_lg-collapse-progress));
+  padding-block: calc(var(--_lg-collapse-padding, 0px) * var(--_lg-collapse-progress));
+  overflow: clip;
+  opacity: var(--_lg-collapse-progress);
+  transform: translate(
+    calc(var(--_lg-collapse-x, 0px) * (1 - var(--_lg-collapse-progress))),
+    calc(var(--_lg-collapse-y, 0px) * (1 - var(--_lg-collapse-progress)))
+  ) scaleX(calc(.25 + .75 * var(--_lg-collapse-progress)));
+}
+.lg-navbar .lg-navbar__collapse-hidden,
+.lg-navbar > [data-navbar-section][hidden] { display: none !important; }
+/* Only the real glyphs occupy grid cells. The lens copies use button-relative coordinates. */
+.lg-navbar__collapse-toggle [data-navbar-icon]:not(.lg-navbar__ink) { grid-area: 1 / 1; }
+.lg-navbar__collapse-toggle [data-navbar-icon] > path {
+  /* Rotate the glyph inside its icon box. Magnify anchors the outer SVG to the edge of the bar. */
+  transform-origin: center;
+  rotate: calc(180deg * (1 - var(--_lg-collapse-progress, 1)));
+}
+
+.lg-navbar.lg-navbar--no-glow :is(button, a),
+.lg-navbar.lg-navbar--no-glow :is(button, a) [data-navbar-label] { text-shadow: none; }
+.lg-navbar.lg-navbar--no-halo :is(button, a) :is([data-navbar-icon], svg) { filter: none; }
+
+.lg-navbar__collapse-toggle [data-navbar-label] { text-align: center; }
+.lg-navbar__collapse-toggle [data-navbar-label]:not(.lg-navbar__ink) {
+  grid-area: 2 / 1;
+  justify-self: stretch;
+}
+.lg-navbar__collapse-toggle .lg-navbar__collapse-sizing,
+.lg-navbar__more--reserved { visibility: hidden; }
+.lg-navbar--vertical > [data-navbar-section][data-navbar-equal] {
+  grid-auto-flow: row;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-columns: auto;
+}
+
+.lg-navbar__collapse-sizing::before { content: attr(data-label); }
+
+.lg-navbar:not(.lg-navbar--vertical) > [data-navbar-section][data-navbar-equal] {
+  display: grid;
+  grid-auto-columns: var(--_lg-section-equal-width, minmax(0, 1fr));
+}
+.lg-navbar:not(.lg-navbar--vertical) > [data-navbar-section][data-navbar-equal] > :is(button, a) {
+  min-width: 0;
+  padding-inline: min(10px, calc(var(--_lg-section-equal-width, 100px) / 6));
+  grid-template-columns: minmax(0, 1fr);
+}
+.lg-navbar > [data-navbar-section][data-navbar-equal] [data-navbar-label] {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The live new snapshot follows springs without a second layout animation or additive blending. */
+::view-transition-group(.lg-navbar-live) { animation: none; }
+::view-transition-image-pair(.lg-navbar-live) { isolation: auto; }
+::view-transition-old(.lg-navbar-live) { display: none; }
+::view-transition-new(.lg-navbar-live) { animation: none; mix-blend-mode: normal; opacity: 1; }
+
+/* Keyboard focus: a ring inside the item, so it stays clear of its neighbours and readable on any glass tint. */
+.lg-navbar--enabled :is(button, a):where(.lg-navbar > *, .lg-navbar > [data-navbar-section] > *, .lg-navbar__overflow--expand > *):focus-visible {
+  outline: 2px solid var(--lg-nav-focus, var(--lg-nav-accent, #2152a5));
+  outline-offset: -2px;
+}
+
+/* Increase Contrast: an almost opaque surface, a solid rim, a stronger lens ring and full-strength labels. */
+@media (prefers-contrast: more) {
+  .lg-navbar--enabled {
+    --lg-nav-tint: 1;
+    --lg-nav-rim: color-mix(in srgb, currentColor 55%, transparent);
+    --lg-nav-surface: var(--lg-nav-opaque, rgb(245 249 255 / .97));
+    --lg-nav-muted: currentColor;
+  }
+  .lg-navbar--enabled .lg-navbar__lens:not([hidden]) { --_lg-lens-rim-width: 2px; }
+  .lg-navbar--enabled :is(button, a)[aria-current="page"] [data-navbar-label] { text-decoration: underline 2px; text-underline-offset: 3px; }
+}
+
+/* Forced colours (Windows High Contrast and similar): the system palette replaces every colour, and backgrounds and
+   shadows are dropped, so glass, tint and lens fill would vanish. Draw the bar and the lens with system colours. */
+@media (forced-colors: active) {
+  .lg-navbar--enabled:not(.lg-navbar--sectioned)::before,
+  .lg-navbar--enabled > [data-navbar-section]::before,
+  .lg-navbar--enabled .lg-navbar__surface::before,
+  .lg-navbar--enabled .lg-navbar__overflow--shared::before {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-navbar--enabled .lg-navbar__lens:not([hidden]) {
+    forced-color-adjust: none;
+    background: Highlight;
+    box-shadow: none;
+    border: 2px solid CanvasText;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-navbar--enabled {
+    --lg-nav-accent: HighlightText;
+    --lg-nav-icon-accent: HighlightText;
+    --lg-nav-label-accent: HighlightText;
+    --lg-nav-on-dark-accent: HighlightText;
+  }
+  .lg-navbar--enabled :is(button, a):is([aria-current="page"], .lg-navbar__preview),
+  .lg-navbar--enabled :is(button, a):is([aria-current="page"], .lg-navbar__preview) :is([data-navbar-label], [data-navbar-icon]) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    text-shadow: none;
+    filter: none;
+  }
+  .lg-navbar__ink { display: none; }
+  .lg-navbar--enabled :is(button, a):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
 `;
-
-// frontend/ts/motion.ts
-var RUBBER_BAND_COEFFICIENT2 = 0.55;
-function rubberBand2(pull, dimension, coefficient = RUBBER_BAND_COEFFICIENT2) {
-  if (dimension <= 0 || pull === 0) return 0;
-  const offset = (1 - 1 / (coefficient * Math.abs(pull) / dimension + 1)) * dimension;
-  return pull < 0 ? -offset : offset;
-}
-function rubberBanded2(value, min, max, dimension) {
-  if (value > max) return max + rubberBand2(value - max, dimension);
-  if (value < min) return min - rubberBand2(min - value, dimension);
-  return value;
-}
-function reducedMotion3() {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
-}
-function createSpring2(initial, onUpdate, { response = 0.35, dampingRatio = 1, precision = 0.1, onRest } = {}) {
-  const stiffness = (2 * Math.PI / response) ** 2;
-  const damping = 4 * Math.PI * dampingRatio / response;
-  let value = initial, velocity = 0, target = initial, frame = 0, last = 0;
-  const rest = () => {
-    value = target;
-    velocity = 0;
-    frame = 0;
-    onUpdate(value);
-    onRest?.(value);
-  };
-  const step = (now) => {
-    const dt = Math.min((now - last) / 1e3, 0.1);
-    last = now;
-    const substeps = Math.max(4, Math.ceil(dt * 240));
-    for (let i = 0; i < substeps; i++) {
-      const h = dt / substeps;
-      velocity += (-stiffness * (value - target) - damping * velocity) * h;
-      value += velocity * h;
-    }
-    if (Math.abs(velocity) < precision * 10 && Math.abs(value - target) < precision) {
-      rest();
-      return;
-    }
-    onUpdate(value);
-    frame = requestAnimationFrame(step);
-  };
-  return {
-    to(next, releaseVelocity) {
-      target = next;
-      if (reducedMotion3()) {
-        cancelAnimationFrame(frame);
-        rest();
-        return;
-      }
-      if (releaseVelocity !== void 0) velocity = releaseVelocity;
-      if (!frame) {
-        last = performance.now();
-        frame = requestAnimationFrame(step);
-      }
-    },
-    set(next) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      value = target = next;
-      velocity = 0;
-      onUpdate(value);
-    },
-    stop() {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      velocity = 0;
-    },
-    get value() {
-      return value;
-    },
-    get target() {
-      return target;
-    },
-    get moving() {
-      return frame !== 0;
-    }
-  };
-}
-
-// frontend/ts/components/bottom-sheet.ts
-var activeSheet = null;
-var BottomSheet = class {
-  element;
-  options;
-  points;
-  media;
-  ratio;
-  active;
-  drag;
-  frame;
-  destroyed;
-  listeners;
-  originalAttributes;
-  originalHandleLabel;
-  originalHeight;
-  opener = null;
-  bodyOverflow = "";
-  isolated = /* @__PURE__ */ new Map();
-  ignoreClick = false;
-  pendingHeight = 0;
-  closeTask = null;
-  closeResolve = null;
-  slideDistance = 0;
-  /** Height in px while a snap is settling; at rest the height goes back to dvh. */
-  heightSpring;
-  /** How far the sheet is slid down: 0 is open, slideDistance is off screen. */
-  slide;
-  constructor(element, options) {
-    const points = options.snapPoints ?? [0.65, 0.92, 1];
-    if (!points.length || points.some((point) => !Number.isFinite(point) || point < 0.4 || point > 1)) {
-      throw new RangeError("snapPoints must contain ratios between 0.4 and 1.");
-    }
-    this.element = element;
-    this.options = options;
-    this.points = [...new Set(points)].sort((a2, b) => a2 - b);
-    this.media = matchMedia(options.breakpoint ?? "(max-width: 600px)");
-    this.ratio = typeof options.initialSnap === "number" && this.points.includes(options.initialSnap) ? options.initialSnap : this.points[Math.max(0, this.points.length - 2)];
-    this.active = false;
-    this.drag = null;
-    this.frame = 0;
-    this.destroyed = false;
-    this.listeners = new AbortController();
-    this.originalAttributes = new Map(["role", "aria-modal", "aria-labelledby"].map((name) => [name, element.getAttribute(name)]));
-    this.originalHandleLabel = options.handle.getAttribute("aria-label");
-    this.originalHeight = element.style.getPropertyValue("--bottom-sheet-height");
-    element.classList.add("bottom-sheet");
-    options.handle.classList.add("bottom-sheet-handle");
-    options.backdrop.classList.add("bottom-sheet-backdrop");
-    options.backdrop.hidden = true;
-    this.heightSpring = createSpring2(0, (height) => element.style.setProperty("--bottom-sheet-height", `${height}px`), {
-      onRest: () => element.style.setProperty("--bottom-sheet-height", `${this.ratio * 100}dvh`)
-    });
-    this.slide = createSpring2(0, (y) => {
-      element.style.transform = y ? `translateY(${Math.max(0, y)}px)` : "";
-      options.backdrop.style.opacity = y && this.slideDistance ? String(Math.max(0, Math.min(1, 1 - y / this.slideDistance))) : "";
-    }, { onRest: (y) => {
-      if (this.closeTask && y) this.finishClose();
-    } });
-    const signal = this.listeners.signal;
-    this.media.addEventListener("change", () => this.sync(), { signal });
-    options.backdrop.addEventListener("click", () => this.dismiss(), { signal });
-    options.handle.addEventListener("pointerdown", (event) => this.startDrag(event), { signal });
-    options.handle.addEventListener("pointermove", (event) => this.moveDrag(event), { signal, passive: true });
-    options.handle.addEventListener("pointerup", (event) => this.endDrag(event), { signal });
-    options.handle.addEventListener("pointercancel", (event) => this.endDrag(event), { signal });
-    options.handle.addEventListener("click", () => {
-      if (this.ignoreClick) {
-        this.ignoreClick = false;
-        return;
-      }
-      this.setSnap(this.ratio === this.points[this.points.length - 1] ? this.points[0] : this.points[this.points.length - 1], { animate: true });
-    }, { signal });
-    options.handle.addEventListener("keydown", (event) => {
-      if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
-      event.preventDefault();
-      const index = this.points.indexOf(this.ratio) + (event.key === "ArrowUp" ? 1 : -1);
-      this.setSnap(this.points[Math.max(0, Math.min(this.points.length - 1, index))], { animate: true });
-    }, { signal });
-    element.addEventListener("keydown", (event) => this.keydown(event), { signal });
-    this.setSnap(this.ratio, { notify: false });
-    this.sync();
-  }
-  get dragging() {
-    return this.drag !== null;
-  }
-  /** Slide up from below. Interrupting it (a close, a drag) carries on from where it is. */
-  animateEntrance() {
-    if (reducedMotion3()) return;
-    this.slideDistance = this.element.getBoundingClientRect().height;
-    if (!this.slide.moving) this.slide.set(this.slideDistance);
-    this.slide.to(0);
-  }
-  cancelClose() {
-    const resolve = this.closeResolve;
-    this.closeTask = null;
-    this.closeResolve = null;
-    resolve?.();
-  }
-  finishClose() {
-    this.slide.set(0);
-    this.element.hidden = true;
-    this.sync();
-    this.cancelClose();
-  }
-  open() {
-    const turnRound = this.closeTask !== null;
-    this.cancelClose();
-    this.element.hidden = false;
-    this.sync();
-    if (turnRound) this.slide.to(0);
-  }
-  close({ animate = true, velocity } = {}) {
-    if (this.closeTask && animate) return this.closeTask;
-    this.cancelDrag(false);
-    if (!animate || !this.active || reducedMotion3()) {
-      this.finishClose();
-      return Promise.resolve();
-    }
-    this.slideDistance = this.element.getBoundingClientRect().height;
-    this.closeTask = new Promise((resolve) => {
-      this.closeResolve = resolve;
-    });
-    this.slide.to(this.slideDistance, velocity);
-    return this.closeTask;
-  }
-  dismiss(options = {}) {
-    return this.close(options).then(() => {
-      if (!this.destroyed && this.element.hidden) this.options.onDismiss?.();
-    });
-  }
-  /** Synchronize after the host changes element.hidden. Desktop stays inline. */
-  sync() {
-    if (this.destroyed) return;
-    const active = this.media.matches && !this.element.hidden;
-    if (active === this.active) return;
-    if (active && activeSheet && activeSheet !== this) activeSheet.dismiss({ animate: false });
-    this.active = active;
-    this.element.classList.toggle("bottom-sheet-active", active);
-    this.options.backdrop.hidden = !active;
-    if (active) {
-      activeSheet = this;
-      this.opener = document.activeElement;
-      this.bodyOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      this.isolated = /* @__PURE__ */ new Map();
-      let branch = this.element;
-      while (branch.parentElement) {
-        for (const sibling of branch.parentElement.children) {
-          if (sibling !== branch && sibling !== this.options.backdrop && sibling instanceof HTMLElement) {
-            this.isolated.set(sibling, sibling.inert);
-            sibling.inert = true;
-          }
-        }
-        branch = branch.parentElement;
-        if (branch === document.body) break;
-      }
-      this.element.setAttribute("role", "dialog");
-      this.element.setAttribute("aria-modal", "true");
-      this.element.setAttribute("aria-labelledby", this.options.labelledBy);
-      (this.options.initialFocus ?? this.options.handle).focus({ preventScroll: true });
-      this.animateEntrance();
-    } else {
-      this.slide.set(0);
-      this.cancelDrag();
-      document.body.style.overflow = this.bodyOverflow;
-      for (const [element, inert] of this.isolated) element.inert = inert;
-      for (const [name, value] of this.originalAttributes) {
-        if (value === null) this.element.removeAttribute(name);
-        else this.element.setAttribute(name, value);
-      }
-      if (this.opener instanceof HTMLElement && this.opener.isConnected) this.opener.focus({ preventScroll: true });
-      if (activeSheet === this) activeSheet = null;
-    }
-  }
-  /** Set a configured snap ratio; notification can be suppressed during state restoration. */
-  setSnap(ratio, { animate = false, notify = true, velocity } = {}) {
-    if (!this.points.includes(ratio)) throw new RangeError("Unknown sheet snap point.");
-    const from = this.active ? this.element.getBoundingClientRect().height : 0;
-    this.ratio = ratio;
-    this.element.classList.toggle("bottom-sheet-full", ratio === 1);
-    if (animate && from) {
-      if (!this.heightSpring.moving) this.heightSpring.set(from);
-      this.heightSpring.to(ratio * innerHeight, velocity);
-    } else {
-      this.heightSpring.stop();
-      this.element.style.setProperty("--bottom-sheet-height", `${ratio * 100}dvh`);
-    }
-    this.options.handle.setAttribute("aria-label", `Sheet at ${Math.round(ratio * 100)} percent. Drag up or down to resize; pull down farther to dismiss. Tap to ${ratio === this.points[this.points.length - 1] ? "shrink" : "expand"}.`);
-    if (notify) this.options.onSnap?.(ratio);
-  }
-  startDrag(event) {
-    if (!this.active || this.closeTask || !event.isPrimary || event.pointerType === "mouse" && event.button !== 0) return;
-    this.cancelDrag(false);
-    this.heightSpring.stop();
-    this.drag = {
-      pointer: event.pointerId,
-      y: event.clientY,
-      height: this.element.getBoundingClientRect().height,
-      lastY: event.clientY,
-      lastTime: performance.now(),
-      velocity: 0,
-      moved: false
-    };
-    this.ignoreClick = false;
-    this.options.handle.setPointerCapture(event.pointerId);
-  }
-  moveDrag(event) {
-    if (!this.drag || event.pointerId !== this.drag.pointer) return;
-    const now = performance.now();
-    const delta = event.clientY - this.drag.y;
-    if (Math.abs(delta) > 5) this.drag.moved = true;
-    this.drag.velocity = this.drag.velocity * 0.4 + (event.clientY - this.drag.lastY) / Math.max(1, now - this.drag.lastTime) * 0.6;
-    this.drag.lastY = event.clientY;
-    this.drag.lastTime = now;
-    this.pendingHeight = Math.max(80, rubberBanded2(this.drag.height - delta, 0, this.points[this.points.length - 1] * innerHeight, innerHeight));
-    if (!this.frame) this.frame = requestAnimationFrame(() => {
-      this.frame = 0;
-      this.element.style.setProperty("--bottom-sheet-height", `${this.pendingHeight}px`);
-    });
-  }
-  cancelDrag(reset = true) {
-    cancelAnimationFrame(this.frame);
-    this.frame = 0;
-    if (this.drag && this.options.handle.hasPointerCapture(this.drag.pointer)) this.options.handle.releasePointerCapture(this.drag.pointer);
-    this.drag = null;
-    if (reset) {
-      this.heightSpring.stop();
-      this.element.style.setProperty("--bottom-sheet-height", `${this.ratio * 100}dvh`);
-    }
-  }
-  endDrag(event) {
-    if (!this.drag || event.pointerId !== this.drag.pointer) return;
-    const drag = this.drag;
-    this.cancelDrag(false);
-    this.ignoreClick = drag.moved;
-    if (event.type === "pointercancel" || !drag.moved) {
-      this.setSnap(this.ratio, { notify: false });
-      return;
-    }
-    const delta = event.clientY - drag.y;
-    const height = drag.height - delta;
-    const velocity = performance.now() - drag.lastTime < 100 ? drag.velocity : 0;
-    if (height < innerHeight * 0.4 || delta > 100 && velocity > 1.2) {
-      this.dismiss({ velocity: velocity * 1e3 });
-      return;
-    }
-    const projected = (height - velocity * 100) / innerHeight;
-    this.setSnap(this.points.reduce((best, stop) => Math.abs(stop - projected) < Math.abs(best - projected) ? stop : best), { animate: true, velocity: -velocity * 1e3 });
-  }
-  keydown(event) {
-    if (!this.active) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.dismiss();
-      return;
-    }
-    if (event.key !== "Tab" || event.defaultPrevented) return;
-    const focusable2 = [...this.element.querySelectorAll("button, a[href], textarea, input, select, summary, [tabindex]")].filter((element) => !element.matches(":disabled") && element.tabIndex >= 0 && !element.closest("[inert]") && element.getClientRects().length);
-    const first = focusable2[0], last = focusable2.at(-1);
-    if (!first || !last) {
-      event.preventDefault();
-      this.options.handle.focus();
-      return;
-    }
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-  /** Release listeners, focus isolation, timers and component-owned styles. */
-  destroy() {
-    if (this.destroyed) return;
-    this.cancelClose();
-    if (this.active) {
-      this.element.hidden = true;
-      this.sync();
-    }
-    this.cancelDrag();
-    this.heightSpring.stop();
-    this.slide.set(0);
-    this.listeners.abort();
-    this.element.classList.remove("bottom-sheet", "bottom-sheet-active", "bottom-sheet-full");
-    this.element.style.setProperty("--bottom-sheet-height", this.originalHeight);
-    this.options.handle.classList.remove("bottom-sheet-handle");
-    if (this.originalHandleLabel === null) this.options.handle.removeAttribute("aria-label");
-    else this.options.handle.setAttribute("aria-label", this.originalHandleLabel);
-    this.options.backdrop.classList.remove("bottom-sheet-backdrop");
-    this.options.backdrop.hidden = true;
-    this.destroyed = true;
-  }
-};
 
 // node_modules/simple-icons/index.mjs
 var c = '<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>';
@@ -3561,11 +5009,26 @@ var chevrons_down_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg
 // node_modules/lucide-static/icons/chevrons-up.svg
 var chevrons_up_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-chevrons-up"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m17 11-5-5-5 5" />\n  <path d="m17 18-5-5-5 5" />\n</svg>\n';
 
+// node_modules/lucide-static/icons/house.svg
+var house_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-house"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />\n  <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />\n</svg>\n';
+
 // node_modules/lucide-static/icons/tag.svg
 var tag_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-tag"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />\n  <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />\n</svg>\n';
 
 // node_modules/lucide-static/icons/arrow-up.svg
 var arrow_up_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-arrow-up"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m5 12 7-7 7 7" />\n  <path d="M12 19V5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/arrow-down.svg
+var arrow_down_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-arrow-down"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 5v14" />\n  <path d="m19 12-7 7-7-7" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/history.svg
+var history_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-history"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />\n  <path d="M3 3v5h5" />\n  <path d="M12 7v5l4 2" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/ellipsis.svg
+var ellipsis_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-ellipsis"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="1" />\n  <circle cx="19" cy="12" r="1" />\n  <circle cx="5" cy="12" r="1" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/chevron-left.svg
+var chevron_left_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-chevron-left"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m15 18-6-6 6-6" />\n</svg>\n';
 
 // node_modules/lucide-static/icons/arrow-right.svg
 var arrow_right_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-arrow-right"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 12h14" />\n  <path d="m12 5 7 7-7 7" />\n</svg>\n';
@@ -3636,7 +5099,12 @@ var icons = {
   "rotate-ccw": rotate_ccw_default,
   "arrow-right": arrow_right_default,
   "arrow-up": arrow_up_default,
+  "arrow-down": arrow_down_default,
+  history: history_default,
+  ellipsis: ellipsis_default,
+  "chevron-left": chevron_left_default,
   tag: tag_default,
+  house: house_default,
   "chevrons-down": chevrons_down_default,
   "chevrons-up": chevrons_up_default,
   code: code_xml_default,
@@ -3680,13 +5148,84 @@ var languages = {
   typescript: siTypescript,
   zig: siZig
 };
+var languageColors = { java: "E76F00" };
 function renderIcons(root = document) {
   for (const slot of root.querySelectorAll("[data-icon], [data-language-icon]")) {
     const language = slot.dataset.languageIcon;
     const brand = language && languages[language.toLowerCase()];
     slot.innerHTML = language ? brand ? brand.svg : code_xml_default : icons[slot.dataset.icon ?? ""] ?? "";
     slot.setAttribute("aria-hidden", "true");
+    if (brand) slot.closest(".language-pill, .info-language")?.style.setProperty("--language-color", `#${languageColors[language.toLowerCase()] ?? brand.hex}`);
   }
+}
+
+// frontend/ts/motion.ts
+function reducedMotion3() {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+}
+function createSpring2(initial, onUpdate, { response = 0.35, dampingRatio = 1, precision = 0.1, onRest } = {}) {
+  const stiffness = (2 * Math.PI / response) ** 2;
+  const damping = 4 * Math.PI * dampingRatio / response;
+  let value = initial, velocity = 0, target = initial, frame = 0, last = 0;
+  const rest = () => {
+    value = target;
+    velocity = 0;
+    frame = 0;
+    onUpdate(value);
+    onRest?.(value);
+  };
+  const step = (now) => {
+    const dt = Math.min((now - last) / 1e3, 0.1);
+    last = now;
+    const substeps = Math.max(4, Math.ceil(dt * 240));
+    for (let i = 0; i < substeps; i++) {
+      const h = dt / substeps;
+      velocity += (-stiffness * (value - target) - damping * velocity) * h;
+      value += velocity * h;
+    }
+    if (Math.abs(velocity) < precision * 10 && Math.abs(value - target) < precision) {
+      rest();
+      return;
+    }
+    onUpdate(value);
+    frame = requestAnimationFrame(step);
+  };
+  return {
+    to(next, releaseVelocity) {
+      target = next;
+      if (reducedMotion3()) {
+        cancelAnimationFrame(frame);
+        rest();
+        return;
+      }
+      if (releaseVelocity !== void 0) velocity = releaseVelocity;
+      if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(step);
+      }
+    },
+    set(next) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      value = target = next;
+      velocity = 0;
+      onUpdate(value);
+    },
+    stop() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      velocity = 0;
+    },
+    get value() {
+      return value;
+    },
+    get target() {
+      return target;
+    },
+    get moving() {
+      return frame !== 0;
+    }
+  };
 }
 
 // frontend/ts/discord-library-catalog.ts
@@ -3697,12 +5236,29 @@ document.head.append(stylesheet);
 var navbars = /* @__PURE__ */ new Map();
 var viewTransitions = () => "startViewTransition" in document && !reducedMotion3();
 async function smoothly(update) {
+  const clear = () => {
+    delete document.documentElement.dataset.navDirection;
+  };
   if (!viewTransitions()) {
     update();
+    clear();
     return;
   }
   const transition = document.startViewTransition(update);
+  void transition.finished.finally(clear);
   await transition.updateCallbackDone.catch(() => void 0);
+}
+function tabPosition(url) {
+  const params = url.searchParams;
+  if (params.has("library") || params.has("admin")) return void 0;
+  const settings = params.get("settings");
+  if (settings === "news") return ["news", ["releases", "activity", "catalog"].indexOf(params.get("section") || "releases")];
+  if (settings) {
+    const index2 = ["look", "embeds", "images", "about", "news"].indexOf(settings === "true" || settings === "account" ? "look" : settings);
+    return index2 < 0 ? void 0 : ["settings", index2];
+  }
+  const index = params.get("view") === "language" ? 4 : params.get("fork") === "fork" ? 3 : params.get("kind") === "addon" ? 2 : params.get("kind") === "wrapper" ? 1 : 0;
+  return ["catalog", index];
 }
 var switchSprings = /* @__PURE__ */ new WeakMap();
 function springSwitches(root = document) {
@@ -3761,13 +5317,6 @@ function springSegmented(root = document) {
 var colorScheme = matchMedia("(prefers-color-scheme: dark)");
 var floatingNav = document.querySelector(".catalog-floating-navigation");
 var modes = ["device", "light", "dark"];
-var palettes = ["default", "discord", "blurple", "nord", "solarized", "rose-pine", "midnight"];
-var navbarThemes = {
-  "default-dark": ["#1a2438", { selected: "#e2eaff", unselected: "#bdc9dd" }],
-  "default-light": [void 0, void 0],
-  "discord-dark": ["#2b2d31", { selected: "#ffffff", unselected: "#b5bac1" }],
-  "discord-light": ["#ffffff", { selected: "#060607", unselected: "#4e5058" }]
-};
 function stored(key, choices, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -3777,78 +5326,30 @@ function stored(key, choices, fallback) {
   }
 }
 var currentMode = () => stored("discord-libraries-mode", modes, "device");
-var currentPalette = () => stored("discord-libraries-palette", palettes, "default");
-var isDark = () => currentMode() === "dark" || currentMode() === "device" && colorScheme.matches;
-var fonts = ["theme", "discord", "system", "rounded", "humanist", "geometric", "serif", "mono"];
-var themeFonts = {
-  default: "discord",
-  discord: "discord",
-  blurple: "discord",
-  nord: "humanist",
-  solarized: "mono",
-  "rose-pine": "rounded",
-  midnight: "geometric"
-};
-var currentFont = () => stored("catalog-font", fonts, "theme");
-function applyFont() {
-  const font = currentFont();
-  document.documentElement.dataset.catalogFont = font === "theme" ? themeFonts[currentPalette()] : font;
-}
-var themeCorners = {
-  default: "default",
-  discord: "default",
-  blurple: "extra",
-  nord: "sharp",
-  solarized: "sharp",
-  "rose-pine": "round",
-  midnight: "round"
-};
-var currentCorners = () => stored("catalog-corners", ["theme", "sharp", "default", "round", "extra"], "theme");
-function applyCorners() {
-  const choice = currentCorners();
-  const corners = choice === "theme" ? themeCorners[currentPalette()] : choice;
-  if (corners === "default") delete document.documentElement.dataset.corners;
-  else document.documentElement.dataset.corners = corners;
+try {
+  for (const key of ["discord-libraries-palette", "catalog-font", "catalog-corners", "catalog-keep-position"]) localStorage.removeItem(key);
+} catch {
 }
 function applyTheme() {
   const mode = currentMode();
-  const palette = currentPalette();
   const root = document.documentElement;
-  if (palette === "default" && mode === "device") delete root.dataset.theme;
-  else root.dataset.theme = palette === "default" ? mode : `${palette}-${isDark() ? "dark" : "light"}`;
-  if (palette === "default") delete root.dataset.palette;
-  else root.dataset.palette = palette;
-  applyFont();
-  applyCorners();
+  if (mode === "device") delete root.dataset.theme;
+  else root.dataset.theme = mode;
+  delete root.dataset.palette;
+  delete root.dataset.corners;
+  root.dataset.catalogFont = "system";
   applyAccent();
   navbars.forEach(themeNavbar);
 }
-function resolveColor(expression) {
-  const probe = document.createElement("span");
-  probe.style.color = expression;
-  probe.hidden = true;
-  document.body.append(probe);
-  const color = getComputedStyle(probe).color;
-  probe.remove();
-  return color;
-}
 function themeNavbar(navbar) {
-  const palette = currentPalette();
-  const preset = navbarThemes[`${palette}-${isDark() ? "dark" : "light"}`];
-  const style = getComputedStyle(document.documentElement);
-  const read = (name) => style.getPropertyValue(name).trim();
-  const [background, colors] = preset ?? (palette === "default" ? [void 0, void 0] : [read("--surface"), void 0]);
-  navbar.setBackground(background);
-  navbar.setColors({
-    selected: resolveColor("color-mix(in srgb, var(--accent) 78%, var(--text))"),
-    unselected: colors?.unselected ?? read("--muted")
-  });
+  navbar.setBackground(void 0);
+  navbar.setColors({ selected: "var(--c-glass-accent)", unselected: "var(--c-text)" });
 }
-var ACCENT = /^#[0-9a-f]{6}$/i;
+var ACCENTS = ["#5865f2", "#3ba55d", "#eb459e", "#ed4245", "#00a8fc", "#9b84ff"];
 function currentAccent() {
   try {
-    const value = localStorage.getItem("discord-libraries-accent") ?? "";
-    return ACCENT.test(value) ? value.toLowerCase() : "";
+    const value = (localStorage.getItem("discord-libraries-accent") ?? "").toLowerCase();
+    return ACCENTS.includes(value) ? value : "";
   } catch {
     return "";
   }
@@ -3873,30 +5374,22 @@ function setAccent(accent) {
 }
 function applyAccent() {
   setAccent(currentAccent());
-  navbars.forEach(themeNavbar);
+  navbars.forEach((navbar) => navbar.refreshColors());
 }
 function syncThemeControl() {
-  for (const radio of document.querySelectorAll('input[name="catalog-corners"]')) radio.checked = radio.value === currentCorners();
-  const keep = document.querySelector("#catalog-keep-position");
-  if (keep) keep.checked = keepsPosition();
   const accent = currentAccent();
-  let matched = false;
-  for (const radio of document.querySelectorAll('input[name="catalog-accent"]')) {
-    radio.checked = radio.value.toLowerCase() === accent;
-    matched ||= radio.checked;
-  }
-  const custom = document.querySelector("#catalog-accent-custom");
-  if (custom) {
-    custom.value = accent || "#5865f2";
-    custom.parentElement?.style.setProperty("--swatch", accent && !matched ? accent : "");
-    custom.parentElement?.classList.toggle("is-selected", Boolean(accent) && !matched);
-  }
-  for (const [name, value] of [["catalog-mode", currentMode()], ["catalog-palette", currentPalette()]]) {
-    for (const radio of document.querySelectorAll(`input[name="${name}"]`)) radio.checked = radio.value === value;
-  }
+  for (const radio of document.querySelectorAll('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
+  for (const radio of document.querySelectorAll('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
 }
 var relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 function renderRelativeTimes(root = document) {
+  const today = /* @__PURE__ */ new Date();
+  const key = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const yesterday = new Date(today.getTime() - 864e5);
+  for (const time of root.querySelectorAll("time[data-relative-day]")) {
+    if (time.dateTime === key(today)) time.textContent = "Today";
+    else if (time.dateTime === key(yesterday)) time.textContent = "Yesterday";
+  }
   const steps = [
     ["year", 31536e3],
     ["month", 2592e3],
@@ -3922,63 +5415,49 @@ function saveChoice(key, value, fallback) {
   }
 }
 colorScheme.addEventListener("change", applyTheme);
+var keepsPosition = () => true;
 var barsCollapsed = () => stored("catalog-bars", ["open", "collapsed"], "open") === "collapsed";
-function applyBars() {
-  if (!floatingNav) return;
-  const collapsed = barsCollapsed();
-  const strip = floatingNav.querySelector("[data-filter-strip]");
+function syncStripToCollapse(collapsed) {
+  const strip = floatingNav?.querySelector("[data-filter-strip]");
   if (strip) strip.hidden = collapsed;
-  for (const [element, navbar] of navbars) {
-    if (!floatingNav.contains(element) || element.hasAttribute("data-filter-strip")) continue;
-    let changed = false;
-    for (const section of element.querySelectorAll('[data-navbar-row="1"]')) {
-      if (section.hidden !== collapsed) {
-        section.hidden = collapsed;
-        changed = true;
-      }
-    }
-    const toggle = element.querySelector("[data-bars-toggle]");
-    if (toggle) {
-      toggle.setAttribute("aria-expanded", String(!collapsed));
-      toggle.setAttribute("aria-label", collapsed ? "Show the bars above" : "Hide the bars above");
-      const icon = toggle.querySelector("[data-icon]");
-      const label = toggle.querySelector("[data-navbar-label]");
-      if (icon && icon.dataset.icon !== (collapsed ? "chevrons-up" : "chevrons-down")) {
-        icon.dataset.icon = collapsed ? "chevrons-up" : "chevrons-down";
-        renderIcons(toggle);
-      }
-      if (label) label.textContent = collapsed ? "Show" : "Hide";
-    }
-    if (changed) navbar.sync();
+}
+var topShown = false;
+var jumpsDown;
+function updateScrollJump(force = false) {
+  const down = scrollY < innerHeight * 0.5;
+  if (down === jumpsDown && !force) return;
+  jumpsDown = down;
+  for (const element of navbars.keys()) {
+    const jump = element.querySelector("[data-scroll-jump]");
+    if (!jump) continue;
+    const icon = jump.querySelector("[data-navbar-icon]");
+    if (icon) icon.dataset.icon = down ? "arrow-down" : "arrow-up";
+    renderIcons(jump);
+    const text = down ? "Go to the bottom" : "Back to the top";
+    jump.setAttribute("aria-label", text);
+    jump.title = text;
+    const label = jump.querySelector("[data-navbar-label]");
+    if (label) label.textContent = down ? "Bottom" : "Top";
   }
-  document.body.style.setProperty("--catalog-navigation-space", `${floatingNav.offsetHeight + 28}px`);
 }
 document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element) || !event.target.closest("[data-bars-toggle]")) return;
+  if (!(event.target instanceof Element) || !event.target.closest("[data-scroll-jump]")) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  saveChoice("catalog-bars", barsCollapsed() ? "open" : "collapsed", "open");
-  void smoothly(applyBars);
+  const top = jumpsDown ? document.documentElement.scrollHeight : 0;
+  scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }, { capture: true });
-var keepsPosition = () => stored("catalog-keep-position", ["on", "off"], "on") === "on";
-document.addEventListener("change", (event) => {
-  if (event.target instanceof HTMLInputElement && event.target.id === "catalog-keep-position") {
-    saveChoice("catalog-keep-position", event.target.checked ? "on" : "off", "on");
-  }
-});
-var topShown = false;
-function updateTopButton() {
+function updateTopButton(force = false) {
+  updateScrollJump(force);
   const show = scrollY > innerHeight * 0.9;
-  if (show === topShown && document.querySelector("[data-scroll-top]")?.hasAttribute("hidden") !== show) return;
+  if (show === topShown && !force) return;
   topShown = show;
   for (const [element, navbar] of navbars) {
     const button = element.querySelector("[data-scroll-top]");
-    if (!button || button.hidden === !show) continue;
-    button.hidden = !show;
-    navbar.sync();
+    if (button) navbar.setItemHidden(button, !show);
   }
 }
-addEventListener("scroll", () => requestAnimationFrame(updateTopButton), { passive: true });
+addEventListener("scroll", () => requestAnimationFrame(() => updateTopButton()), { passive: true });
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !event.target.closest("[data-scroll-top]")) return;
   event.preventDefault();
@@ -3991,29 +5470,17 @@ document.addEventListener("change", (event) => {
   const input = document.querySelector("#catalog-search-input");
   if (input) input.placeholder = toggle.checked ? input.dataset.tabPlaceholder ?? input.placeholder : "Search everything\u2026";
 });
-document.addEventListener("input", (event) => {
-  if (event.target instanceof HTMLInputElement && event.target.id === "catalog-accent-custom") {
-    setAccent(event.target.value);
-    navbars.forEach(themeNavbar);
-  }
-});
 document.addEventListener("change", (event) => {
   const target = event.target;
-  if (target instanceof HTMLInputElement && (target.name === "catalog-accent" || target.id === "catalog-accent-custom")) {
+  if (target instanceof HTMLInputElement && target.name === "catalog-accent") {
     saveChoice("discord-libraries-accent", target.value, "");
     applyAccent();
     syncThemeControl();
     return;
   }
   if (!(target instanceof HTMLInputElement) || target.type !== "radio") return;
-  if (target.name === "catalog-corners") {
-    saveChoice("catalog-corners", target.value, "theme");
-    void smoothly(applyCorners);
-    return;
-  }
-  if (target.name === "catalog-mode") saveChoice("discord-libraries-mode", target.value, "device");
-  else if (target.name === "catalog-palette") saveChoice("discord-libraries-palette", target.value, "default");
-  else return;
+  if (target.name !== "catalog-mode") return;
+  saveChoice("discord-libraries-mode", target.value, "device");
   void smoothly(applyTheme);
 });
 addEventListener("pageshow", () => syncThemeControl());
@@ -4042,6 +5509,27 @@ document.addEventListener("click", (event) => {
     else document.querySelector("#catalog-filters")?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 }, { capture: true });
+var phone = matchMedia("(max-width: 899px)");
+function applyPhoneCaps(root) {
+  for (const section of root.querySelectorAll("[data-phone-cap]")) {
+    if (phone.matches) section.dataset.navbarMaxVisible = section.dataset.phoneCap;
+    else delete section.dataset.navbarMaxVisible;
+  }
+}
+phone.addEventListener("change", () => {
+  for (const [element, navbar] of navbars) {
+    applyPhoneCaps(element);
+    navbar.sync();
+  }
+});
+var NAVBAR_LOOK = {
+  magnify: false,
+  animations: { reflow: true, popovers: true, tap: false, badges: false },
+  lens: { pressScale: [1.02, 1.02], dragScale: [1.04, 1.04] },
+  contrast: { halo: false, glow: false },
+  // Plain backdrop blur everywhere: no copied or SVG-displaced refraction.
+  refractionSources: false
+};
 function mountNavbars(root) {
   for (const [element, navbar] of navbars) {
     if (!element.isConnected) {
@@ -4051,43 +5539,47 @@ function mountNavbars(root) {
   }
   for (const element of root.querySelectorAll("[data-catalog-navbar]")) {
     if (navbars.has(element)) continue;
+    let navbar;
     if (element.hasAttribute("data-settings-nav")) {
-      const tabs = mountLiquidGlassNavbar(element, { layout: "row", magnify: true, animations: true });
-      navbars.set(element, tabs);
-      themeNavbar(tabs);
-      continue;
-    }
-    if (element.hasAttribute("data-filter-strip")) {
-      const strip = mountLiquidGlassNavbar(element, {
+      navbar = mountLiquidGlassNavbar(element, { layout: "row", ...NAVBAR_LOOK });
+    } else if (element.hasAttribute("data-filter-strip")) {
+      navbar = mountLiquidGlassNavbar(element, {
         layout: "row",
-        overflow: { maxVisible: matchMedia("(min-width: 900px)").matches ? 9 : 4 },
-        magnify: true,
-        animations: true,
-        scrollCompact: { threshold: 24 }
+        ...NAVBAR_LOOK,
+        scrollCompact: { threshold: 24 },
+        overflow: { maxVisible: { 0: 4, 900: 9 }, moreLabel: false }
       });
-      navbars.set(element, strip);
-      themeNavbar(strip);
-      continue;
+      element.hidden = barsCollapsed();
+    } else {
+      const rows = element.hasAttribute("data-navbar-rows");
+      const library = element.hasAttribute("data-library-nav");
+      const collapsed = rows && barsCollapsed();
+      applyPhoneCaps(element);
+      navbar = mountLiquidGlassNavbar(element, {
+        layout: rows ? "rows" : "row",
+        ...rows ? { maxRows: 2 } : {},
+        ...NAVBAR_LOOK,
+        scrollCompact: { threshold: 24 },
+        overflow: {},
+        // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
+        ...rows && element.hasAttribute("data-navbar-collapsible") ? {
+          collapsible: { rows: [1], initial: collapsed ? "collapsed" : "open", hideLabel: "Hide", showLabel: "Show" },
+          onCollapse: (value) => {
+            saveChoice("catalog-bars", value ? "collapsed" : "open", "open");
+            syncStripToCollapse(value);
+          }
+        } : {},
+        onResize: ({ width, height }) => {
+          document.body.style.setProperty("--catalog-navigation-space", `${height + 28 + (floatingNav?.querySelector("[data-filter-strip]:not([hidden])")?.offsetHeight ?? 0)}px`);
+          document.body.style.setProperty("--catalog-tabs-width", `${width}px`);
+          document.body.style.setProperty("--catalog-tabs-height", `${height}px`);
+        }
+      });
     }
-    const rows = element.hasAttribute("data-navbar-rows");
-    const navbar = mountLiquidGlassNavbar(element, {
-      layout: rows ? "rows" : "row",
-      ...rows ? { maxRows: 2 } : {},
-      overflow: { maxVisible: matchMedia("(min-width: 900px)").matches ? 16 : element.hasAttribute("data-library-nav") ? rows ? 7 : 5 : rows ? 8 : 3 },
-      magnify: true,
-      animations: true,
-      scrollCompact: { threshold: 24 }
-    });
     navbars.set(element, navbar);
-    if (rows) {
-      const remeasure = () => {
-        dispatchEvent(new Event("resize"));
-      };
-      for (const delay of [120, 700]) setTimeout(remeasure, delay);
-      void document.fonts.ready.then(remeasure);
-    }
     themeNavbar(navbar);
   }
+  updateTopButton(true);
 }
 if (floatingNav) {
   new ResizeObserver(() => {
@@ -4098,14 +5590,9 @@ var disposePage;
 function initializePage() {
   disposePage?.();
   const listeners = new AbortController();
-  let filterSheet;
-  disposePage = () => {
-    listeners.abort();
-    filterSheet?.destroy();
-  };
+  disposePage = () => listeners.abort();
   renderIcons();
   mountNavbars(document);
-  applyBars();
   syncThemeControl();
   renderRelativeTimes();
   springSwitches();
@@ -4113,40 +5600,124 @@ function initializePage() {
   const panel = document.getElementById("catalog-filters");
   const opener = document.getElementById("open-catalog-filters");
   const close = document.getElementById("close-catalog-filters");
-  const handle = document.getElementById("catalog-filter-handle");
-  const backdrop = document.getElementById("catalog-filter-backdrop");
-  if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && handle instanceof HTMLButtonElement && backdrop instanceof HTMLButtonElement) {
-    const breakpoint = "(max-width: 720px)";
-    const media = matchMedia(breakpoint);
-    panel.hidden = media.matches;
-    handle.hidden = false;
-    const sheet = new BottomSheet(panel, {
-      breakpoint,
-      handle,
-      backdrop,
-      labelledBy: "catalog-filter-title",
-      initialFocus: close,
-      snapPoints: [0.42, 0.66, 0.92, 1],
-      initialSnap: 0.42
-    });
-    filterSheet = sheet;
-    const updateLayout = () => {
-      opener.hidden = !media.matches;
-      close.hidden = !media.matches;
-      if (media.matches) {
-        void sheet.close({ animate: false });
-      } else {
-        sheet.open();
+  const header = document.querySelector("[data-catalog-controls]");
+  if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
+    const place = () => panel.style.setProperty("--filters-top", `${Math.round(header.getBoundingClientRect().bottom)}px`);
+    const setExpanded = () => opener.setAttribute("aria-expanded", String(!panel.hidden));
+    const openFilters = () => {
+      place();
+      panel.hidden = false;
+      setExpanded();
+      const heading = panel.querySelector("#catalog-filter-title");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
       }
     };
-    updateLayout();
-    media.addEventListener("change", updateLayout, { signal: listeners.signal });
-    opener.addEventListener("click", () => {
-      sheet.setSnap(0.42, { notify: false });
-      sheet.open();
-      sheet.animateEntrance();
+    const closeFilters = () => {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      setExpanded();
+      opener.focus({ preventScroll: true });
+    };
+    const toggle = () => panel.hidden ? openFilters() : closeFilters();
+    panel.hidden = true;
+    setExpanded();
+    opener.addEventListener("click", toggle, { signal: listeners.signal });
+    for (const trigger of document.querySelectorAll("[data-open-filters]")) {
+      trigger.addEventListener("click", toggle, { signal: listeners.signal });
+    }
+    close.addEventListener("click", closeFilters, { signal: listeners.signal });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !panel.hidden) closeFilters();
+    }, { signal: listeners.signal });
+    document.addEventListener("pointerdown", (event) => {
+      if (panel.hidden || !(event.target instanceof Element)) return;
+      if (!event.target.closest("#catalog-filters, #open-catalog-filters, [data-open-filters]")) closeFilters();
+    }, { signal: listeners.signal });
+    const follow = () => {
+      if (!panel.hidden) requestAnimationFrame(place);
+    };
+    addEventListener("scroll", follow, { passive: true, signal: listeners.signal });
+    addEventListener("resize", follow, { signal: listeners.signal });
+    new ResizeObserver(follow).observe(header);
+  }
+  for (const menu of document.querySelectorAll("#catalog-menu, #library-menu")) {
+    const menuButton = document.querySelector(`[popovertarget="${menu.id}"]`);
+    if (!menuButton) continue;
+    menu.addEventListener("beforetoggle", (event) => {
+      if (event.newState !== "open") return;
+      const box = menuButton.getBoundingClientRect();
+      const viewport = document.documentElement.clientWidth;
+      const width = Math.min(menu.offsetWidth || 240, viewport - 24);
+      const left = Math.min(Math.max(12, box.right - width), viewport - width - 12);
+      menu.style.setProperty("--menu-top", `${Math.round(box.bottom + 8)}px`);
+      menu.style.setProperty("--menu-left", `${Math.round(left)}px`);
+      menu.style.transformOrigin = `${Math.round(box.left + box.width / 2 - left)}px top`;
+    }, { signal: listeners.signal });
+  }
+  const controls = document.querySelector("[data-catalog-controls]");
+  if (controls) {
+    const reserve = () => {
+      if (controls.hasAttribute("data-compact")) return;
+      controls.style.minHeight = "";
+      controls.style.minHeight = `${Math.ceil(controls.getBoundingClientRect().height)}px`;
+    };
+    reserve();
+    const count = controls.querySelector("[data-filter-count]");
+    const active = controls.querySelectorAll(".catalog-controls__chips > .glass--chip:not([data-open-filters])").length;
+    if (count) {
+      count.textContent = String(active);
+      count.hidden = active === 0;
+      document.getElementById("open-catalog-filters")?.setAttribute("aria-label", active ? `Filters, ${active} active` : "Filters");
+    }
+    const chipsRow = controls.querySelector(".catalog-controls__chips");
+    const sizes = new ResizeObserver(reserve);
+    if (chipsRow) sizes.observe(chipsRow);
+    listeners.signal.addEventListener("abort", () => sizes.disconnect());
+    const pieces = () => [...controls.querySelectorAll(".catalog-controls__row, .catalog-search, #open-catalog-filters, .catalog-controls__chips")];
+    const setCompact = (compact) => {
+      if (compact === controls.hasAttribute("data-compact")) return;
+      const glide = !reducedMotion3();
+      const before = glide ? new Map(pieces().map((piece) => [piece, piece.getBoundingClientRect()])) : void 0;
+      controls.toggleAttribute("data-compact", compact);
+      if (!compact) controls.removeAttribute("data-search-open");
+      if (!before) return;
+      const timing = { duration: 380, easing: "cubic-bezier(.22, 1, .36, 1)" };
+      for (const [piece, from] of before) {
+        const to = piece.getBoundingClientRect();
+        if (piece.classList.contains("catalog-controls__chips")) {
+          if (to.width) piece.animate([{ opacity: 0, transform: `translateY(${compact ? 6 : -6}px)` }, { opacity: 1, transform: "none" }], timing);
+          continue;
+        }
+        if (from.width && to.width && Math.abs(from.width - to.width) > 1) {
+          piece.animate([
+            { width: `${from.width}px`, flexBasis: `${from.width}px` },
+            { width: `${to.width}px`, flexBasis: `${to.width}px` }
+          ], timing);
+        }
+      }
+      if (!compact) {
+        for (const element of controls.querySelectorAll(".catalog-search input, .catalog-search .glass--primary, .glass__label")) {
+          element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 90, easing: "ease-out", fill: "backwards" });
+        }
+      }
+    };
+    const stopWatching = watchScrollDirection({ threshold: 24 }, (compact) => {
+      if (compact) reserve();
+      setCompact(compact);
     });
-    close.addEventListener("click", () => void sheet.dismiss());
+    listeners.signal.addEventListener("abort", stopWatching);
+    const field = controls.querySelector(".catalog-search");
+    const input = field?.querySelector('input[type="search"]');
+    field?.addEventListener("click", () => {
+      if (!controls.hasAttribute("data-compact") || controls.hasAttribute("data-search-open")) return;
+      controls.setAttribute("data-search-open", "");
+      input?.focus();
+    }, { signal: listeners.signal });
+    input?.addEventListener("blur", () => {
+      if (!input.value) controls.removeAttribute("data-search-open");
+    }, { signal: listeners.signal });
   }
   const searchInput = document.querySelector("#catalog-search-input");
   const suggestions = document.getElementById("catalog-suggestions");
@@ -4236,7 +5807,6 @@ function initializePage() {
     });
     suggestions.addEventListener("click", hide);
   }
-  const fontSelect = document.querySelector("#catalog-font");
   const artworkToggle = document.querySelector("#catalog-artwork");
   let savedArtwork = null;
   try {
@@ -4244,19 +5814,12 @@ function initializePage() {
   } catch {
   }
   document.documentElement.dataset.catalogArtwork = savedArtwork === "off" ? "off" : "on";
-  applyFont();
-  if (fontSelect && artworkToggle) {
-    fontSelect.value = currentFont();
+  if (artworkToggle) {
     artworkToggle.checked = savedArtwork !== "off";
-    const apply = () => {
-      saveChoice("catalog-font", fontSelect.value, "theme");
+    artworkToggle.addEventListener("change", () => {
       saveChoice("catalog-artwork", artworkToggle.checked ? "on" : "off", "on");
       document.documentElement.dataset.catalogArtwork = artworkToggle.checked ? "on" : "off";
-      applyFont();
-    };
-    fontSelect.addEventListener("change", apply);
-    springSwitches();
-    artworkToggle.addEventListener("change", apply);
+    }, { signal: listeners.signal });
   }
   for (const avatar of document.querySelectorAll(".repo-avatar")) {
     const useFallback = () => {
@@ -4266,34 +5829,20 @@ function initializePage() {
     avatar.addEventListener("error", useFallback, { once: true });
     if (avatar.complete && !avatar.naturalWidth) useFallback();
   }
-  const additionForm = document.querySelector("#suggest-library");
-  if (additionForm) {
-    const revealSuggestion = () => {
-      if (location.hash === "#suggest-library-repository") additionForm.open = true;
-    };
-    revealSuggestion();
-    window.addEventListener("hashchange", revealSuggestion, { signal: listeners.signal });
-    document.querySelector("[data-open-suggestion]")?.addEventListener("click", () => {
-      additionForm.open = true;
-    }, { signal: listeners.signal });
-  }
 }
-function updateStrip(next) {
+var navbarKey = (element) => element.dataset.catalogDestination ?? element.getAttribute("aria-label") ?? void 0;
+function updateBar(selector, next, prepend = false) {
   if (!floatingNav) return;
-  const current = floatingNav.querySelector("[data-filter-strip]");
-  const replacement = next.querySelector(".catalog-floating-navigation [data-filter-strip]");
+  const current = floatingNav.querySelector(selector);
+  const replacement = next.querySelector(`.catalog-floating-navigation ${selector}`);
   const instance = current ? navbars.get(current) : void 0;
-  const hrefsOf = (nav, extra = []) => [...new Set([...nav.querySelectorAll("a"), ...extra].map((link) => link.getAttribute("data-catalog-destination") ?? ""))].sort();
-  if (current && replacement && instance && hrefsOf(current, instance.overflowItems).join() === hrefsOf(replacement).join()) {
-    const selected = replacement.querySelector("a[aria-current]")?.getAttribute("data-catalog-destination");
-    const links = [.../* @__PURE__ */ new Set([...current.querySelectorAll("a"), ...instance.overflowItems.filter((item) => item instanceof HTMLAnchorElement)])];
-    for (const link of links) {
-      const next2 = replacement.querySelector(`a[data-catalog-destination="${CSS.escape(link.dataset.catalogDestination ?? "")}"]`);
-      if (next2) link.href = next2.href;
-      link.toggleAttribute("aria-current", link.dataset.catalogDestination === selected);
-      if (link.dataset.catalogDestination === selected) link.setAttribute("aria-current", "page");
-    }
-    instance.sync();
+  const sameShape = current && replacement && instance && current.hasAttribute("data-navbar-rows") === replacement.hasAttribute("data-navbar-rows") && current.hasAttribute("data-library-nav") === replacement.hasAttribute("data-library-nav");
+  if (sameShape) {
+    renderIcons(replacement);
+    applyPhoneCaps(replacement);
+    const top = replacement.querySelector("[data-scroll-top]");
+    if (top) top.hidden = !topShown;
+    instance.update(replacement, { key: navbarKey });
     return;
   }
   if (current) {
@@ -4302,41 +5851,16 @@ function updateStrip(next) {
     current.remove();
   }
   if (replacement) {
-    floatingNav.prepend(replacement);
+    if (prepend) floatingNav.prepend(replacement);
+    else floatingNav.append(replacement);
     renderIcons(replacement);
     mountNavbars(floatingNav);
   }
 }
 function updateNavbars(next) {
-  if (!floatingNav) return;
-  updateStrip(next);
-  const current = floatingNav.querySelector("[data-catalog-navbar]:not([data-filter-strip])");
-  const replacement = next.querySelector(".catalog-floating-navigation [data-catalog-navbar]:not([data-filter-strip])");
-  const instance = current ? navbars.get(current) : void 0;
-  const currentLinks = current ? [
-    ...current.querySelectorAll("a[data-catalog-destination]"),
-    ...instance?.overflowItems.filter((item) => item instanceof HTMLAnchorElement) ?? []
-  ] : [];
-  const nextLinks = replacement?.querySelectorAll("a[data-catalog-destination]") ?? [];
-  const byDestination = new Map(currentLinks.map((link) => [link.dataset.catalogDestination, link]));
-  if (current && replacement && byDestination.size === nextLinks.length && Array.from(nextLinks).every((link) => byDestination.get(link.dataset.catalogDestination)?.getAttribute("href") === link.getAttribute("href"))) {
-    for (const link of nextLinks) {
-      const previous = byDestination.get(link.dataset.catalogDestination);
-      if (!previous) continue;
-      if (link.hasAttribute("aria-current")) previous.setAttribute("aria-current", "page");
-      else previous.removeAttribute("aria-current");
-    }
-    instance?.sync();
-    return;
-  }
-  if (current) {
-    instance?.destroy();
-    navbars.delete(current);
-    if (replacement) current.replaceWith(replacement);
-    else current.remove();
-  } else if (replacement) floatingNav.append(replacement);
-  renderIcons(floatingNav);
-  mountNavbars(floatingNav);
+  updateBar("[data-filter-strip]", next, true);
+  updateBar("[data-catalog-navbar]:not([data-filter-strip])", next);
+  syncStripToCollapse(barsCollapsed());
 }
 var pendingVisit;
 var pollId;
@@ -4345,6 +5869,28 @@ var catalogPath = location.pathname;
 function readPage(html) {
   return new DOMParser().parseFromString(html, "text/html");
 }
+var TAB_ORDER = ["overview", "issues", "packages", "addons", "forks", "edit", "manage"];
+var tabIndex = (detail) => {
+  const tab = (detail.dataset.detailContent ?? "").split("-").pop() ?? "";
+  return TAB_ORDER.indexOf(tab === "pulls" ? "issues" : tab);
+};
+function switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail) {
+  const from = tabIndex(currentDetail);
+  const to = tabIndex(nextDetail);
+  const tabs = currentLibrary.querySelector(".library-tabs [data-catalog-navbar]");
+  const nextTabs = nextLibrary.querySelector(".library-tabs [data-catalog-navbar]");
+  if (tabs && nextTabs) {
+    renderIcons(nextTabs);
+    navbars.get(tabs)?.update(nextTabs, { key: navbarKey });
+  }
+  if (!reducedMotion3()) {
+    nextDetail.style.setProperty("--tab-shift", from < 0 || to < 0 || from === to ? "0px" : to > from ? "18px" : "-18px");
+    nextDetail.classList.add("catalog-tab-in");
+    nextDetail.addEventListener("animationend", () => nextDetail.classList.remove("catalog-tab-in"), { once: true });
+  }
+  currentDetail.replaceWith(nextDetail);
+  initializePage();
+}
 function replacePage(next) {
   const currentMain = document.querySelector("main");
   const nextMain = next.querySelector("main");
@@ -4352,6 +5898,15 @@ function replacePage(next) {
   const currentDetail = currentMain.querySelector("[data-detail-content]");
   const nextDetail = nextMain.querySelector("[data-detail-content]");
   const sameDetail = Boolean(currentDetail && nextDetail && currentDetail.dataset.detailContent === nextDetail.dataset.detailContent);
+  const currentLibrary = currentMain.querySelector(".library-page[data-library]");
+  const nextLibrary = nextMain.querySelector(".library-page[data-library]");
+  if (!sameDetail && currentDetail && nextDetail && currentLibrary && nextLibrary && currentLibrary.dataset.library === nextLibrary.dataset.library) {
+    switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail);
+    document.title = next.title;
+    updateNavbars(next);
+    updateTopButton(true);
+    return true;
+  }
   if (sameDetail && currentDetail && nextDetail) {
     if (!viewTransitions()) nextDetail.classList.add("catalog-swapped");
     currentDetail.replaceWith(nextDetail);
@@ -4372,10 +5927,8 @@ function replacePage(next) {
   document.title = next.title;
   document.body.toggleAttribute("data-catalog-busy", next.body.hasAttribute("data-catalog-busy"));
   updateNavbars(next);
-  applyBars();
   syncThemeControl();
-  topShown = !topShown;
-  updateTopButton();
+  updateTopButton(true);
   return sameDetail;
 }
 function scheduleScanCheck() {
@@ -4387,7 +5940,10 @@ function scheduleScanCheck() {
 async function checkScan() {
   const current = location.href;
   try {
-    const response = await fetch(current, { cache: "no-store" });
+    const response = await fetch(current, {
+      cache: "no-store",
+      headers: { "X-Catalog-Background": "scan-poll" }
+    });
     if (response.ok && location.href === current && !pendingVisit) {
       const next = readPage(await response.text());
       if (!next.body.hasAttribute("data-catalog-busy") && location.href === current && !pendingVisit) {
@@ -4431,6 +5987,7 @@ async function visit(url, mode, body) {
       return !params.has("library") && !params.has("settings") && !params.has("admin") && !params.has("review");
     };
     const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
+    const previous = location.href;
     if (mode === "push") {
       scrollHistory.set(location.href, scrollY);
       const target = new URL(response.url);
@@ -4448,12 +6005,24 @@ async function visit(url, mode, body) {
           const heading = document.querySelector("main h1");
           heading?.setAttribute("tabindex", "-1");
           heading?.focus({ preventScroll: true });
-        } else if (scrollY > 0) {
-          document.querySelector("[data-detail-content]")?.scrollIntoView({ block: "start" });
+        } else {
+          const detail = document.querySelector("[data-detail-content]");
+          if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: "start" });
         }
       }
     };
-    await smoothly(swap);
+    const here = document.querySelector(".library-page[data-library]")?.dataset.library;
+    const sameLibrary = here !== void 0 && here === next.querySelector(".library-page[data-library]")?.dataset.library;
+    delete document.documentElement.dataset.navDirection;
+    if (sameLibrary) swap();
+    else {
+      const from = tabPosition(new URL(previous));
+      const to = tabPosition(url);
+      if (from && to && from[0] === to[0] && from[1] !== to[1]) {
+        document.documentElement.dataset.navDirection = to[1] > from[1] ? "forward" : "back";
+      }
+      await smoothly(swap);
+    }
   } catch {
     if (!controller.signal.aborted) {
       if (!body) location.assign(url);

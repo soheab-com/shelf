@@ -40,8 +40,13 @@ import pause from 'lucide-static/icons/pause.svg';
 import rotateCcw from 'lucide-static/icons/rotate-ccw.svg';
 import chevronsDown from 'lucide-static/icons/chevrons-down.svg';
 import chevronsUp from 'lucide-static/icons/chevrons-up.svg';
+import house from 'lucide-static/icons/house.svg';
 import tag from 'lucide-static/icons/tag.svg';
 import arrowUp from 'lucide-static/icons/arrow-up.svg';
+import arrowDown from 'lucide-static/icons/arrow-down.svg';
+import history from 'lucide-static/icons/history.svg';
+import ellipsis from 'lucide-static/icons/ellipsis.svg';
+import chevronLeft from 'lucide-static/icons/chevron-left.svg';
 import arrowRight from 'lucide-static/icons/arrow-right.svg';
 import arrowLeft from 'lucide-static/icons/arrow-left.svg';
 import externalLink from 'lucide-static/icons/external-link.svg';
@@ -61,7 +66,7 @@ const icons: Record<string, string> = {
   'pull-open': pullOpened, 'pull-closed': pullClosed,
   'pull-merged': pullMerged, 'pull-draft': pullDraft,
   'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
-  'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, tag, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
+  'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, 'arrow-down': arrowDown, history, ellipsis, 'chevron-left': chevronLeft, tag, house, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
   search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, 'list-filter': filter,
 };
 const languages: Record<string, SimpleIcon> = {
@@ -72,11 +77,16 @@ const languages: Record<string, SimpleIcon> = {
   typescript: siTypescript, zig: siZig,
 };
 
+// Where the icon's brand colour isn't the language's own: OpenJDK's mark is black, Java's cup is orange.
+const languageColors: Record<string, string> = { java: 'E76F00' };
+
 export function renderIcons(root: ParentNode = document): void {
   for (const slot of root.querySelectorAll<HTMLElement>('[data-icon], [data-language-icon]')) {
     const language = slot.dataset.languageIcon;
     const brand = language && languages[language.toLowerCase()];
     slot.innerHTML = language ? (brand ? brand.svg : code) : icons[slot.dataset.icon ?? ''] ?? '';
     slot.setAttribute('aria-hidden', 'true');
+    // Language labels take the colour of their logo (the stylesheet keeps it readable on the theme).
+    if (brand) slot.closest<HTMLElement>('.language-pill, .info-language')?.style.setProperty('--language-color', `#${languageColors[language.toLowerCase()] ?? brand.hex}`);
   }
 }
