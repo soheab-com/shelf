@@ -53,6 +53,16 @@ import externalLink from 'lucide-static/icons/external-link.svg';
 import github from '@primer/octicons/build/svg/mark-github-16.svg';
 import settings from 'lucide-static/icons/settings.svg';
 import commit from 'lucide-static/icons/git-commit-horizontal.svg';
+import sparkles from 'lucide-static/icons/sparkles.svg';
+import heartPulse from 'lucide-static/icons/heart-pulse.svg';
+import calendarClock from 'lucide-static/icons/calendar-clock.svg';
+import thumbsUp from 'lucide-static/icons/thumbs-up.svg';
+import thumbsDown from 'lucide-static/icons/thumbs-down.svg';
+import gauge from 'lucide-static/icons/gauge.svg';
+import trendingUp from 'lucide-static/icons/trending-up.svg';
+import users from 'lucide-static/icons/users.svg';
+import activity from 'lucide-static/icons/activity.svg';
+import shieldCheck from 'lucide-static/icons/shield-check.svg';
 
 import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg';
 import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg';
@@ -67,6 +77,7 @@ const icons: Record<string, string> = {
   'pull-merged': pullMerged, 'pull-draft': pullDraft,
   'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
   'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, 'arrow-down': arrowDown, history, ellipsis, 'chevron-left': chevronLeft, tag, house, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
+  'heart-pulse': heartPulse, sparkles, 'calendar-clock': calendarClock, 'thumbs-up': thumbsUp, 'thumbs-down': thumbsDown, gauge, 'trending-up': trendingUp, users, activity, 'shield-check': shieldCheck,
   search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, 'list-filter': filter,
 };
 const languages: Record<string, SimpleIcon> = {

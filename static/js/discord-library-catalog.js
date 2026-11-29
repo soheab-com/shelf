@@ -5048,6 +5048,36 @@ var settings_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  c
 // node_modules/lucide-static/icons/git-commit-horizontal.svg
 var git_commit_horizontal_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-git-commit-horizontal"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="3" />\n  <line x1="3" x2="9" y1="12" y2="12" />\n  <line x1="15" x2="21" y1="12" y2="12" />\n</svg>\n';
 
+// node_modules/lucide-static/icons/sparkles.svg
+var sparkles_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-sparkles"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />\n  <path d="M20 2v4" />\n  <path d="M22 4h-4" />\n  <circle cx="4" cy="20" r="2" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/heart-pulse.svg
+var heart_pulse_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-heart-pulse"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" />\n  <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/calendar-clock.svg
+var calendar_clock_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-calendar-clock"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M16 2v3" />\n  <path d="M17 15.5v1.7l1 .625" />\n  <path d="M21 8.936V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h3.935" />\n  <path d="M3 9h9.873" />\n  <path d="M8 2v3" />\n  <circle cx="17" cy="17" r="5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/thumbs-up.svg
+var thumbs_up_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-thumbs-up"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />\n  <path d="M7 10v12" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/thumbs-down.svg
+var thumbs_down_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-thumbs-down"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />\n  <path d="M17 14V2" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/gauge.svg
+var gauge_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-gauge"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m12 14 4-4" />\n  <path d="M3.34 19a10 10 0 1 1 17.32 0" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/trending-up.svg
+var trending_up_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-trending-up"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M16 7h6v6" />\n  <path d="m22 7-8.5 8.5-5-5L2 17" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/users.svg
+var users_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-users"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />\n  <path d="M16 3.128a4 4 0 0 1 0 7.744" />\n  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />\n  <circle cx="9" cy="7" r="4" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/activity.svg
+var activity_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-activity"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/shield-check.svg
+var shield_check_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-shield-check"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />\n  <path d="m9 12 2 2 4-4" />\n</svg>\n';
+
 // node_modules/@primer/octicons/build/svg/issue-opened-16.svg
 var issue_opened_16_default = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg>';
 
@@ -5111,6 +5141,16 @@ var icons = {
   github: mark_github_16_default,
   "external-link": external_link_default,
   "git-commit": git_commit_horizontal_default,
+  "heart-pulse": heart_pulse_default,
+  sparkles: sparkles_default,
+  "calendar-clock": calendar_clock_default,
+  "thumbs-up": thumbs_up_default,
+  "thumbs-down": thumbs_down_default,
+  gauge: gauge_default,
+  "trending-up": trending_up_default,
+  users: users_default,
+  activity: activity_default,
+  "shield-check": shield_check_default,
   search: search_default,
   star: star_default,
   calendar: calendar_default,
@@ -5920,6 +5960,18 @@ function initializePage() {
     });
     suggestions.addEventListener("click", hide);
   }
+  for (const toggle of document.querySelectorAll("input[data-health-setting]")) {
+    const key = `catalog-health-${toggle.dataset.healthSetting}`;
+    try {
+      toggle.checked = localStorage.getItem(key) !== "off";
+    } catch {
+    }
+    toggle.addEventListener("change", () => {
+      saveChoice(key, toggle.checked ? "on" : "off", "on");
+      document.documentElement.toggleAttribute(`data-health-${toggle.dataset.healthSetting}`, !toggle.checked);
+      if (!toggle.checked) document.documentElement.setAttribute(`data-health-${toggle.dataset.healthSetting}`, "off");
+    });
+  }
   const artworkToggle = document.querySelector("#catalog-artwork");
   let savedArtwork = null;
   try {
@@ -5953,6 +6005,7 @@ function updateBar(selector, next, prepend = false) {
   if (sameShape) {
     renderIcons(replacement);
     applyPhoneCaps(replacement);
+    showWhatsNewTour(replacement);
     const top = replacement.querySelector("[data-scroll-top]");
     if (top) top.hidden = !topShown;
     instance.update(replacement, { key: navbarKey });
@@ -6000,7 +6053,7 @@ function switchLibraryTab(currentDetail, nextDetail) {
 }
 function rememberActivityTab(page) {
   const tab = page.querySelector("[data-detail-content]")?.dataset.detailContent?.split("-").pop();
-  const tabs = ["issues", "pulls", "commits", "changes"];
+  const tabs = ["issues", "pulls", "commits", "stars", "changes"];
   try {
     const key = "catalog-activity-tab";
     if (tab && tabs.includes(tab)) localStorage.setItem(key, tab);
@@ -6196,3 +6249,127 @@ window.addEventListener("popstate", () => void visit(new URL(location.href), "po
 rememberActivityTab(document);
 initializePage();
 scheduleScanCheck();
+function placeHealthPeek(button, panel) {
+  const box = button.getBoundingClientRect();
+  const width = panel.offsetWidth;
+  const left = Math.min(Math.max(8, box.left + box.width / 2 - width / 2), innerWidth - width - 8);
+  const below = box.bottom + 12 + panel.offsetHeight <= innerHeight;
+  panel.style.left = `${left}px`;
+  panel.style.top = `${below ? box.bottom + 12 : Math.max(8, box.top - 12 - panel.offsetHeight)}px`;
+  panel.style.setProperty("--peek-arrow-x", `${Math.min(Math.max(16, box.left + box.width / 2 - left), width - 16)}px`);
+  panel.dataset.side = below ? "below" : "above";
+}
+function closeHealthPeeks(except) {
+  for (const panel of document.querySelectorAll(".health-peek:popover-open")) {
+    if (except instanceof Node && (panel.contains(except) || document.querySelector(`[popovertarget="${panel.id}"]`)?.contains(except))) continue;
+    panel.hidePopover();
+  }
+}
+document.addEventListener("pointerdown", (event) => closeHealthPeeks(event.target), true);
+addEventListener("scroll", () => closeHealthPeeks(), { passive: true, capture: true });
+addEventListener("resize", () => closeHealthPeeks());
+document.addEventListener("toggle", (event) => {
+  const panel = event.target;
+  if (!(panel instanceof HTMLElement) || !panel.classList.contains("health-peek") || !panel.matches(":popover-open")) return;
+  const button = document.querySelector(`[popovertarget="${panel.id}"]`);
+  if (button) placeHealthPeek(button, panel);
+}, true);
+var hoverable = matchMedia("(hover: hover) and (pointer: fine)");
+var peekTimer = 0;
+document.addEventListener("pointerover", (event) => {
+  if (!hoverable.matches) return;
+  const button = event.target.closest("[data-health-peek]");
+  if (!button) return;
+  clearTimeout(peekTimer);
+  peekTimer = window.setTimeout(() => {
+    const panel = document.getElementById(button.getAttribute("popovertarget") ?? "");
+    if (panel && !panel.matches(":popover-open")) panel.showPopover();
+  }, 250);
+});
+document.addEventListener("pointerout", (event) => {
+  if (!hoverable.matches) return;
+  const from = event.target.closest("[data-health-peek], .health-peek");
+  const to = event.relatedTarget?.closest("[data-health-peek], .health-peek");
+  if (!from || to) return;
+  clearTimeout(peekTimer);
+  peekTimer = window.setTimeout(() => {
+    for (const panel of document.querySelectorAll(".health-peek:popover-open")) {
+      if (!panel.matches(":hover")) panel.hidePopover();
+    }
+  }, 200);
+});
+function showWhatsNewTour(root = document) {
+  const tour = root.querySelector("[data-whats-new-tour]");
+  if (!tour || tour.dataset.bound) return;
+  tour.dataset.bound = "1";
+  const latest = tour.dataset.latest ?? "";
+  const slides = tour.querySelector("[data-tour-slides]");
+  const count = tour.querySelector("[data-tour-count]");
+  const back = tour.querySelector('[data-tour-step="-1"]');
+  const next = tour.querySelector('[data-tour-step="1"]');
+  const total = slides.children.length;
+  let index = 0;
+  let moving2 = 0;
+  const fromScroll = () => Math.min(total - 1, Math.max(0, Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth))));
+  const sync = () => {
+    count.textContent = `${index + 1} of ${total}`;
+    back.disabled = index === 0;
+    next.textContent = index === total - 1 ? next.dataset.doneLabel : next.dataset.nextLabel;
+  };
+  const close = () => {
+    saveChoice("catalog-whats-new-seen", latest, "");
+    tour.hidden = true;
+    document.documentElement.removeAttribute("data-tour-showing");
+  };
+  const go = (step) => {
+    const target = index + step;
+    if (target >= total) return close();
+    index = Math.max(0, target);
+    sync();
+    moving2 = Date.now();
+    slides.scrollTo({ left: index * slides.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  let settle = 0;
+  slides.addEventListener("scroll", () => {
+    clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      if (Date.now() - moving2 < 700) return;
+      index = fromScroll();
+      tour.querySelector("[data-tour-hint]")?.setAttribute("data-swiped", "");
+      sync();
+    }, 120);
+  }, { passive: true });
+  back.addEventListener("click", () => go(-1));
+  next.addEventListener("click", () => go(1));
+  for (const control of tour.querySelectorAll("[data-tour-close], [data-tour-done]")) control.addEventListener("click", close);
+  tour.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+    else if (event.key === "ArrowRight") go(1);
+    else if (event.key === "ArrowLeft") go(-1);
+  });
+  const open = () => {
+    renderIcons(tour);
+    tour.hidden = false;
+    document.documentElement.setAttribute("data-tour-showing", "");
+    index = 0;
+    slides.scrollTo({ left: 0 });
+    sync();
+    next.focus({ preventScroll: true });
+  };
+  tour.addEventListener("tour:open", open);
+  let seen = false;
+  try {
+    seen = localStorage.getItem("catalog-whats-new-seen") === latest;
+  } catch {
+    seen = true;
+  }
+  if (tour.hasAttribute("data-autoshow") && !seen) open();
+}
+showWhatsNewTour();
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("[data-tour-open]")) return;
+  const tour = document.querySelector("[data-whats-new-tour]");
+  if (!tour) return;
+  showWhatsNewTour(tour.parentElement ?? document);
+  tour.dispatchEvent(new Event("tour:open"));
+});

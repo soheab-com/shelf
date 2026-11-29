@@ -16,20 +16,22 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
-from .catalog import ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save
-from . import suggestions
+from .catalog import ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
+from . import health as health_checks, suggestions
+from .whats_new import FEATURES, LATEST
 from .package_view import package_views
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
 PAGE_SIZES = (12, 24, 48)
 PREVIEW_LIMIT = 5
 SORTS = {
-    "stars": "Stars", "updated": "Last push", "name": "Name",
+    "stars": "Stars", "health": "Health", "updated": "Last push", "name": "Name",
     "forks": "Forks", "released": "Release date", "created": "Creation date",
 }
 SORT_DIRECTIONS = {"asc": "Ascending", "desc": "Descending"}
 SORT_LABELS = {
     "stars": ("Fewest stars", "Most stars"),
+    "health": ("Least healthy", "Healthiest"),
     "updated": ("Oldest push", "Latest push"),
     "name": ("Name A–Z", "Name Z–A"),
     "forks": ("Fewest forks", "Most forks"),
@@ -42,13 +44,14 @@ VIEWS = {
 }
 DETAIL_TABS = {
     "overview": ("Overview", "book-open"),
+    "health": ("Health", "heart-pulse"),
     "packages": ("Packages", "package"),
     "addons": ("Add-ons", "blocks"), "forks": ("Forks", "git-fork"),
     "issues": ("Issues", "circle-dot"), "pulls": ("Pull requests", "git-pull-request"),
-    "commits": ("Commits", "git-commit"), "changes": ("Catalog changes", "history"),
+    "commits": ("Commits", "git-commit"), "stars": ("Stars", "star"), "changes": ("Catalog changes", "history"),
     "edit": ("Suggest an edit", "message-square-plus"), "manage": ("Edit", "pencil"),
 }
-TAB_ORDER = ["overview", "issues", "packages", "addons", "forks", "edit"]
+TAB_ORDER = ["overview", "health", "issues", "packages", "addons", "forks", "edit"]
 HEADERS = {
     "Cache-Control": "private, no-store",
     "Vary": "Cookie",
@@ -66,7 +69,12 @@ def redirect(library_id: int = 0, *, tab: str = "", background: BackgroundTask |
 FIELD_NAMES = {
     "name": "Display name", "description": "Description", "documentation": "Documentation URL",
     "changelog": "Changelog URL", "maintainers": "Maintainers", "features": "Features",
-    "parents": "Parent libraries",
+    "parents": "Parent libraries", "health": "Health report",
+}
+HEALTH_TOPICS = {
+    "score": "The score seems wrong", "status": "The status or verdict is wrong",
+    "reasons": "A reason is wrong or missing", "releases": "Release info is wrong",
+    "stars": "The star trend is wrong", "other": "Something else",
 }
 
 
@@ -134,6 +142,41 @@ def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> d
     ]
     catalog_events.sort(key=lambda event: event["when"], reverse=True)
     return {"runs": runs[:10], "release_days": list(days.items()), "catalog_events": catalog_events}
+
+
+def star_weeks_view(row: dict[str, Any]) -> dict[str, Any]:
+    """GitHub's weekly star history, newest first, with each day's bar height (0..1) and date."""
+    weeks = [item if isinstance(item, dict) else {"week": item[0], "total": item[1], "days": item[2] if len(item) > 2 else []}
+             for item in row.get("star_weeks") or []]
+    weeks.sort(key=lambda item: item["week"], reverse=True)
+    peak = max((day for item in weeks for day in item["days"]), default=0) or 1
+    today = datetime.now(UTC).date()
+    view = []
+    for item in weeks:
+        start = datetime.fromisoformat(item["week"]).date()
+        days = [
+            {"date": (start + timedelta(days=offset)).isoformat(), "count": count, "height": count / peak,
+             "future": start + timedelta(days=offset) > today}
+            for offset, count in enumerate(item["days"])
+        ]
+        view.append({"week": item["week"], "total": item["total"], "days": days})
+    total = sum(item["total"] for item in weeks)
+    best = max(weeks, key=lambda item: item["total"], default=None)
+    return {"weeks": view, "total": total, "best": best, "count": len(weeks)}
+
+
+TOUR_POOL = 20  # The tour picks at random among this many of the most-starred libraries.
+
+
+def pick_tour_libraries(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any] | None]:
+    """A random library for the What's new mockups on every load, from the most-starred originals."""
+    pool = sorted(
+        (row for row in rows if row["avatar"] and not row["fork"] and row["description"]),
+        key=lambda row: row["stars"], reverse=True,
+    )[:TOUR_POOL]
+    # Any of them, healthy or not, so the tour shows a different library (and verdict) each time.
+    pick = choice(pool) if pool else None
+    return {"health": pick, "stars": pick, "pages": pick}
 
 
 def is_owner(request: Request) -> bool:
@@ -267,7 +310,7 @@ class DiscordLibrariesController(Controller):
         fork: FromQuery[str] = "", status: FromQuery[str] = "", license: FromQuery[str] = "",
         feature: FromQuery[str] = "", resources: FromQuery[str] = "",
         activity: FromQuery[int] = 0, min_stars: FromQuery[str] = "",
-        parent: FromQuery[str] = "", dependency: FromQuery[str] = "",
+        parent: FromQuery[str] = "", dependency: FromQuery[str] = "", health: FromQuery[str] = "",
         view: FromQuery[str] = "catalog", group: FromQuery[str] = "", group_view: FromQuery[str] = "",
         p: FromQuery[int] = 1, size: FromQuery[int] = 12, surprise: FromQuery[bool] = False,
         addon_page: FromQuery[int] = 1, catalog_fork_page: FromQuery[int] = 1, top_fork_page: FromQuery[int] = 1,
@@ -280,7 +323,7 @@ class DiscordLibrariesController(Controller):
             # The search bar's "only this tab" toggle was off: search the whole catalog.
             kind = fork = parent = upstream = ""
             view = "catalog"
-        settings = "look" if settings == "true" else settings if settings in ("look", "account", "about", "embeds", "images", "suggest", "news") else ""
+        settings = "look" if settings == "true" else settings if settings in ("look", "account", "health", "features", "about", "embeds", "images", "suggest", "news") else ""
         admin = "review" if review or admin == "true" else admin if admin in ("review", "updates", "tools") else ""
         if not owner and (admin or excluded):
             raise PermissionDeniedException()
@@ -291,6 +334,7 @@ class DiscordLibrariesController(Controller):
             lock.close()
         catalog = load()
         rows = [display(lib, catalog.edits.get(lib.id, {})) for lib in catalog.libraries.values()]
+        health_checks.assess_catalog(rows, await asyncio.to_thread(star_history))
         selected = next((row for row in rows if row["id"] == library), None)
         if library and (selected is None or (library in catalog.excluded and not owner)):
             raise NotFoundException("Library not found.")
@@ -331,6 +375,7 @@ class DiscordLibrariesController(Controller):
             q=q, language=language, kind=kind, fork=fork, status=status, license=license,
             feature=feature, resources=resources, activity=activity, min_stars=stars_threshold,
             parent=parent, dependency=dependency, upstream=upstream,
+            health=health if health in health_checks.HEALTH_FILTERS else "",
         )
         terms = q.casefold().split()
         cutoff = (datetime.now(UTC) - timedelta(days=activity)).date().isoformat() if activity in (30, 90, 365) else ""
@@ -375,6 +420,7 @@ class DiscordLibrariesController(Controller):
                 and (resources not in ("documentation", "changelog", "release") or bool(row[resources]))
                 and (not cutoff or row["pushed"][:10] >= cutoff)
                 and row["stars"] >= filters["min_stars"]
+                and (not filters["health"] or health_checks.matches(row["health"], filters["health"]))
                 and (not parent or parent.casefold() in (item.casefold() for item in row["parents"]))
                 and (not upstream or fork_library(row).casefold() == upstream.casefold())
                 and (not dependency or any(
@@ -388,7 +434,9 @@ class DiscordLibrariesController(Controller):
         search_rows = [(row, searchable_text(row)) for row in scoped_rows]
         visible = [row for row, text in search_rows if all(term in text for term in terms)]
         visible.sort(key=lambda row: row["name"].casefold(), reverse=sort == "name" and descending)
-        if sort in ("stars", "forks"):
+        if sort == "health":
+            visible.sort(key=lambda row: (row["health"]["score"], row["stars"]), reverse=descending)
+        elif sort in ("stars", "forks"):
             key = "stars" if sort == "stars" else "fork_count"
             # Ties go to the most recently active in either direction.
             visible.sort(key=lambda row: row["pushed"], reverse=True)
@@ -482,6 +530,20 @@ class DiscordLibrariesController(Controller):
             for run in catalog.history if run.finished
             for change in run.changes if change.id == library and change.items
         ] if selected and tab == "changes" else []
+        if library_changes and selected.get("star_weeks"):
+            # GitHub's daily star counts replace the catalog's own "+N stars" lines, so stars aren't counted twice.
+            library_changes = [
+                (finished, kept, release) for finished, items, release in library_changes
+                if (kept := [item for item in items if not item.endswith((" star", " stars"))])
+            ]
+        if selected and tab == "changes":
+            oldest = min([finished[:10] for finished, _, _ in library_changes] + [(datetime.now(UTC) - timedelta(days=30)).date().isoformat()])
+            for week in star_weeks_view(selected)["weeks"]:
+                for day in week["days"]:
+                    if day["count"] and day["date"] >= oldest:
+                        label = f"+{day['count']} star{'s' if day['count'] != 1 else ''} on GitHub"
+                        library_changes.append((day["date"] + "T23:59:59+00:00", [label], ""))
+            library_changes.sort(key=lambda entry: entry[0], reverse=True)
 
         # Open first and by default; "all" is the last filter. Counts are of the recent items the catalog keeps.
         activity_states = {"open": "Open", "closed": "Closed"}
@@ -568,6 +630,13 @@ class DiscordLibrariesController(Controller):
                 "package_views": package_views(selected.get("packages") or []) if selected and tab == "packages" else [],
                 "detail_tab": tab, "detail_tabs": DETAIL_TABS, "activity_state": activity_state,
                 "library_changes": library_changes,
+                "star_weeks": star_weeks_view(selected) if selected and tab == "stars" else None,
+                "health_filters": health_checks.HEALTH_FILTERS, "health_topics": HEALTH_TOPICS,
+                "feature_updates": FEATURES, "features_latest": LATEST,
+                "preview_tools": os.environ.get("CATALOG_PREVIEW_TOOLS") == "1",
+                "tour_picks": (tour_picks := pick_tour_libraries(active_rows)),
+                "tour_star_weeks": star_weeks_view(tour_picks["stars"])["weeks"] if tour_picks["stars"] else [],
+                "health_alternatives": health_checks.alternatives(selected, active_rows) if selected and tab == "health" else [],
                 "activity_available": items is not None, "activity_rows": activity_rows, "activity_states": activity_states, "activity_counts": activity_counts,
                 "suggestions": suggestions.pending() if admin == "review" else [],
                 "overrides": catalog.edits.get(library, {}),
@@ -605,6 +674,19 @@ class DiscordLibrariesController(Controller):
                     raise ValidationException("This repository is already in the catalog.")
                 field = ""
                 value = edit_value("parents", form.get("parents", ""), repository)
+            elif kind == "health":
+                identifier = str(form.get("library", ""))
+                library_id = int(identifier) if identifier.isdecimal() and len(identifier) <= 16 else 0
+                library = catalog.libraries.get(library_id)
+                if not library or library_id in catalog.excluded:
+                    library_id = 0
+                    raise ValidationException("Choose an included library to report.")
+                topic = str(form.get("topic", ""))
+                if topic not in HEALTH_TOPICS:
+                    raise ValidationException("Choose what looks wrong.")
+                if len(note) < 5:
+                    raise ValidationException("Tell us a little about what's wrong.")
+                repository, field, value = library.repository, "health", HEALTH_TOPICS[topic]
             elif kind == "edit":
                 identifier = str(form.get("library", ""))
                 library_id = int(identifier) if identifier.isdecimal() and len(identifier) <= 16 else 0
@@ -624,9 +706,10 @@ class DiscordLibrariesController(Controller):
             except ValueError as exc:
                 raise ValidationException(str(exc)) from exc
         except ValidationException as exc:
-            query = urlencode({"suggestion_error": exc.detail, **({"library": library_id, "tab": "edit"} if library_id else {"settings": "suggest"})})
+            back = "health" if kind == "health" else "edit"
+            query = urlencode({"suggestion_error": exc.detail, **({"library": library_id, "tab": back} if library_id else {"settings": "suggest"})})
             return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
-        query = urlencode({"submitted": "true", **({"library": library_id, "tab": "edit"} if library_id else {"settings": "suggest"})})
+        query = urlencode({"submitted": "true", **({"library": library_id, "tab": "health" if kind == "health" else "edit"} if library_id else {"settings": "suggest"})})
         return Redirect(f"{PAGE}?{query}", status_code=303, headers=HEADERS)
 
     @staticmethod
@@ -695,7 +778,9 @@ class DiscordLibrariesController(Controller):
                 item = suggestions.get_pending(int(identifier)) if identifier.isdecimal() and len(identifier) <= 16 else None
                 if not item:
                     raise NotFoundException("Suggestion not found.")
-                if action == "approve":
+                if action == "approve" and item.field == "health":
+                    pass  # A health report changes nothing by itself; approving marks it as handled.
+                elif action == "approve":
                     if item.library:
                         if item.library not in catalog.libraries:
                             raise NotFoundException("Library not found.")

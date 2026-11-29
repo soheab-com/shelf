@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TextIO
+from collections import Counter
 from collections.abc import AsyncIterator, Callable, Iterable
 from urllib.parse import quote, urljoin, urlsplit
 
@@ -147,6 +148,38 @@ class Fork(msgspec.Struct):
 
 
 FORK_LIMIT = 20
+RELEASE_SAMPLE = 20
+BOT_AUTHOR = re.compile(r"\[bot\]$|^(?:dependabot|renovate|github-actions|pre-commit-ci|allcontributors|snyk-bot)\b", re.I)
+
+
+class StarWeek(msgspec.Struct, array_like=True):
+    """New stars in one week (Sunday start, YYYY-MM-DD), from GitHub's stargazer history."""
+    week: str
+    total: int
+    # New stars on each day of the week, Sunday first.
+    days: list[int] = msgspec.field(default_factory=list)
+
+
+class Pulse(msgspec.Struct):
+    """Activity numbers behind the health indicator, from the same GraphQL request as the rest."""
+    checked: str
+    commits_quarter: int
+    commits_year: int
+    # Unique people among the newest (up to 100) commits of the past year; bots are left out.
+    committers_year: int
+    top_committer_share: float
+    bot_share: float
+    # Publish dates of the newest stable releases, newest first.
+    releases: list[str]
+    release_total: int
+    closed_issues: int | None
+    merged_pulls: int
+    closed_pulls: int
+    # People in the last 3 months, and the fewest people behind 80% of the past year's sampled commits.
+    committers_quarter: int | None = None
+    core_team: int | None = None
+    # Where `releases` came from: "releases", "tags" or "changelog" ("" when none had dates).
+    release_dates_from: str = ""
 
 
 class Library(msgspec.Struct):
@@ -190,6 +223,9 @@ class Library(msgspec.Struct):
     latest_commit: Commit | None = None
     top_forks: list[Fork] | None = None
     recent_commits: list[Commit] | None = None
+    pulse: Pulse | None = None
+    # Up to 30 weeks of new stars, newest first. GitHub no longer lists stargazers, only these totals.
+    star_weeks: list[StarWeek] | None = None
 
 
 class Change(msgspec.Struct):
@@ -272,6 +308,24 @@ def load() -> Catalog:
         )
 
 
+def star_history(days: int = 400) -> dict[int, list[tuple[str, int]]]:
+    """Daily star counts per library, oldest first, as the catalog recorded them."""
+    if not CATALOG.is_file():
+        return {}
+    since = (datetime.now(UTC) - timedelta(days=days)).date().isoformat()
+    history: dict[int, list[tuple[str, int]]] = {}
+    with closing(sqlite3.connect(CATALOG)) as db:
+        try:
+            rows = db.execute(
+                "SELECT repository_id, day, stars FROM star_counts WHERE day >= ? ORDER BY repository_id, day", (since,),
+            ).fetchall()
+        except sqlite3.OperationalError:  # Not created until the first save with this version.
+            return {}
+    for key, day, stars in rows:
+        history.setdefault(key, []).append((day, stars))
+    return history
+
+
 def save(catalog: Catalog) -> None:
     CATALOG.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(CATALOG)) as db, db:
@@ -287,6 +341,10 @@ def save(catalog: Catalog) -> None:
                 repository_id INTEGER PRIMARY KEY REFERENCES repositories(id)
             );
             CREATE TABLE IF NOT EXISTS scan_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS star_counts (
+                repository_id INTEGER NOT NULL, day TEXT NOT NULL, stars INTEGER NOT NULL,
+                PRIMARY KEY (repository_id, day)
+            ) WITHOUT ROWID;
         """)
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM edits")
@@ -296,6 +354,11 @@ def save(catalog: Catalog) -> None:
             "INSERT INTO repositories VALUES (?, ?, ?)",
             ((lib.id, lib.repository, msgspec.json.encode(lib)) for lib in catalog.libraries.values()),
         )
+        # One star count per library per day (the day's last save wins), for the health trend.
+        day = datetime.now(UTC).date().isoformat()
+        db.executemany("INSERT OR REPLACE INTO star_counts VALUES (?, ?, ?)", (
+            (lib.id, day, lib.stars) for lib in catalog.libraries.values()
+        ))
         db.executemany("INSERT INTO edits VALUES (?, ?)", (
             (key, msgspec.json.encode(value)) for key, value in catalog.edits.items()
         ))
@@ -441,6 +504,138 @@ GRAPHQL_DETAILS = """
     docs: object(expression: "HEAD:docs") { ... on Tree { entries { name } } }
     github: object(expression: "HEAD:.github") { ... on Tree { entries { name } } }
 """ + GRAPHQL_README_FIELDS
+CHANGELOG_PATHS = (
+    "CHANGELOG.md", "CHANGELOG.rst", "CHANGELOG", "CHANGES.md", "CHANGES.rst", "HISTORY.md", "HISTORY.rst",
+    "NEWS.md", "docs/changelog.md", "docs/changelog.rst", "docs/CHANGELOG.md", "docs/whats_new.rst",
+    "docs/whats-new.md", "docs/changes.rst", "docs/history.rst",
+)
+CHANGELOG_FIELDS = " ".join(
+    f'changelog{index}: object(expression: "HEAD:{path}") {{ ... on Blob {{ text isTruncated }} }}'
+    for index, path in enumerate(CHANGELOG_PATHS)
+)
+STABLE_TAG = re.compile(r"(?:^|[^0-9a-z])v?(\d+\.\d+(?:\.\d+){0,2})$", re.I)
+CHANGELOG_DATE = re.compile(
+    r"\b(20\d\d)[-./](0[1-9]|1[0-2])[-./](0[1-9]|[12]\d|3[01])\b"
+    r"|\b(\d{1,2})(?:st|nd|rd|th)? (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (20\d\d)\b"
+    r"|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?,? (20\d\d)\b", re.I,
+)
+CHANGELOG_VERSION = re.compile(r"\bv?\d+\.\d+(?:\.\d+)?\b")
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+
+def tag_dates(refs: dict[str, Any] | None) -> list[str]:
+    """Dates of stable version tags (annotated tag date, else the tagged commit's), newest first."""
+    dates = []
+    for node in (refs or {}).get("nodes") or []:
+        if not node or not STABLE_TAG.search(node["name"]):
+            continue
+        target = node.get("target") or {}
+        stamp = (target.get("tagger") or {}).get("date") or target.get("committedDate") or (target.get("target") or {}).get("committedDate")
+        if stamp:
+            dates.append(stamp[:10])
+    return sorted(set(dates), reverse=True)
+
+
+def changelog_dates(text: str) -> list[str]:
+    """Dates on changelog lines that also name a version, e.g. "## [2.1.0] - 2024-05-02"."""
+    dates = set()
+    for line in text[:400_000].splitlines():
+        if len(line) > 160 or not CHANGELOG_VERSION.search(line):
+            continue
+        match = CHANGELOG_DATE.search(line)
+        if not match:
+            continue
+        g = match.groups()
+        if g[0]:
+            year, month, day = g[0], g[1], g[2]
+        elif g[3]:
+            year, month, day = g[5], f"{MONTHS.index(g[4][:3].lower()) + 1:02}", f"{int(g[3]):02}"
+        else:
+            year, month, day = g[8], f"{MONTHS.index(g[6][:3].lower()) + 1:02}", f"{int(g[7]):02}"
+        try:
+            dates.add(datetime(int(year), int(month), int(day)).date().isoformat())
+        except ValueError:
+            continue
+    return sorted(dates, reverse=True)
+
+
+GRAPHQL_PULSE = f"""
+    pulseQuarter: defaultBranchRef {{ target {{ ... on Commit {{ history(since: $quarter, first: 100) {{
+      totalCount nodes {{ author {{ email name user {{ login }} }} }}
+    }} }} }} }}
+    pulseYear: defaultBranchRef {{ target {{ ... on Commit {{ history(since: $year, first: 100) {{
+      totalCount nodes {{ author {{ email name user {{ login }} }} }}
+    }} }} }} }}
+    releaseLog: releases(first: {RELEASE_SAMPLE}, orderBy: {{field: CREATED_AT, direction: DESC}}) {{
+      totalCount nodes {{ publishedAt isDraft isPrerelease }}
+    }}
+    tagLog: refs(refPrefix: "refs/tags/", first: 40, orderBy: {{field: TAG_COMMIT_DATE, direction: DESC}}) {{
+      totalCount nodes {{ name target {{
+        ... on Commit {{ committedDate }}
+        ... on Tag {{ tagger {{ date }} target {{ ... on Commit {{ committedDate }} }} }}
+      }} }}
+    }}
+    {CHANGELOG_FIELDS}
+    closedIssues: issues(states: [CLOSED]) @include(if: $issues) {{ totalCount }}
+    mergedPulls: pullRequests(states: [MERGED]) {{ totalCount }}
+    closedPulls: pullRequests(states: [CLOSED]) {{ totalCount }}
+"""
+
+
+def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
+    """The health numbers from a repository query, or None when GitHub left any of them out."""
+    def history(alias: str) -> dict[str, Any] | None:
+        return ((repo.get(alias) or {}).get("target") or {}).get("history")
+
+    quarter, year = history("pulseQuarter"), history("pulseYear")
+    releases = repo.get("releaseLog")
+    merged, closed = repo.get("mergedPulls"), repo.get("closedPulls")
+    if not (quarter and year and releases and merged and closed):
+        return None
+    def authors(nodes: list[Any]) -> tuple[list[str], int]:
+        people, bots = [], 0
+        for node in nodes:
+            author = (node or {}).get("author") or {}
+            login = (author.get("user") or {}).get("login") or ""
+            identity = login or author.get("email") or author.get("name") or ""
+            if BOT_AUTHOR.search(login or author.get("name") or ""):
+                bots += 1
+            elif identity:
+                people.append(identity.casefold())
+        return people, bots
+
+    people, bots = authors(year.get("nodes") or [])
+    recent, _ = authors(quarter.get("nodes") or [])
+    sampled = len(people) + bots
+    counts = sorted(Counter(people).values(), reverse=True)
+    core, covered = 0, 0
+    for count in counts:
+        if covered >= 0.8 * len(people):
+            break
+        core, covered = core + 1, covered + count
+    closed_issues = repo.get("closedIssues")
+    release_dates = [
+        node["publishedAt"][:10] for node in releases.get("nodes") or []
+        if node and node.get("publishedAt") and not node["isDraft"] and not node["isPrerelease"]
+    ]
+    release_count, source = releases["totalCount"], "releases" if release_dates else ""
+    if not release_dates and (tags := tag_dates(repo.get("tagLog"))):
+        release_dates, release_count, source = tags[:RELEASE_SAMPLE], len(tags), "tags"
+    if not release_dates:
+        for index in range(len(CHANGELOG_PATHS)):
+            blob = repo.get(f"changelog{index}") or {}
+            if blob.get("text") and (found := changelog_dates(blob["text"])):
+                release_dates, release_count, source = found[:RELEASE_SAMPLE], len(found), "changelog"
+                break
+    return Pulse(
+        checked=now(), commits_quarter=quarter["totalCount"], commits_year=year["totalCount"],
+        committers_year=len(counts), top_committer_share=round(counts[0] / len(people), 3) if people else 0.0,
+        bot_share=round(bots / sampled, 3) if sampled else 0.0,
+        releases=release_dates, release_total=release_count, release_dates_from=source,
+        closed_issues=closed_issues["totalCount"] if closed_issues else None,
+        merged_pulls=merged["totalCount"], closed_pulls=closed["totalCount"],
+        committers_quarter=len(set(recent)), core_team=core,
+    )
 
 
 class GitHub:
@@ -620,6 +815,22 @@ class GitHub:
             return None
         return body.decode("utf-8", errors="replace") if raw else msgspec.json.decode(body)
 
+    async def star_weeks(self, path: str) -> list[StarWeek] | None:
+        """GitHub's weekly star counts (the first page, about seven months). Unstars aren't subtracted."""
+        try:
+            page = await self.get(path + "/stargazers/history", optional=True)
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return None
+        if not isinstance(page, list):
+            return None
+        return [
+            StarWeek(
+                datetime.fromtimestamp(item["week"], UTC).date().isoformat(), int(item.get("total") or 0),
+                [int(day) for day in item.get("days") or []][:7],
+            )
+            for item in page if isinstance(item, dict) and isinstance(item.get("week"), int)
+        ]
+
     async def open_pull_total(self, path: str) -> int | None:
         """Query one open pull request per page and read the last page from Link."""
         try:
@@ -679,7 +890,7 @@ class GitHub:
             return {}
         owner, name = repository.split("/", 1)
         query = """
-          query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!) {
+          query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!, $quarter: GitTimestamp!, $year: GitTimestamp!) {
             rateLimit { cost }
             repository(owner: $owner, name: $name) {
               __DETAILS__
@@ -698,15 +909,19 @@ class GitHub:
               recentMerged: pullRequests(first: $count, states: [MERGED], orderBy: {field: UPDATED_AT, direction: DESC}) {
                 nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
               }
+              __PULSE__
             }
           }
         """
-        query = query.replace("__DETAILS__", GRAPHQL_DETAILS if details else "")
+        query = query.replace("__DETAILS__", GRAPHQL_DETAILS if details else "").replace("__PULSE__", GRAPHQL_PULSE)
+        today = datetime.now(UTC).replace(microsecond=0)
         try:
             async with self.request(
                 "POST", "/graphql", headers=self.authorization, allow_redirects=False,
                 json={"query": query, "variables": {
                     "owner": owner, "name": name, "count": ACTIVITY_LIMIT, "issues": issues_enabled,
+                    "quarter": (today - timedelta(days=90)).isoformat(),
+                    "year": (today - timedelta(days=365)).isoformat(),
                 }},
             ) as response:
                 response.raise_for_status()
@@ -1007,6 +1222,7 @@ class GitHub:
         if commits is None:
             commits = await self.recent_commits(path, repo["default_branch"])
         forks = await self.top_forks(path) if repo.get("forks_count") else []
+        star_weeks = await self.star_weeks(path)
         if open_pull_count is None:
             open_pull_count = await self.open_pull_total(path)
         if not issues_enabled:
@@ -1045,6 +1261,7 @@ class GitHub:
             recent_issues=issues, recent_pulls=pulls, recent_commits=commits,
             latest_commit=commits[0] if commits else None, top_forks=forks,
             open_issue_count=open_issue_count, open_pull_count=open_pull_count,
+            pulse=graphql_pulse(graphql) if graphql else None, star_weeks=star_weeks,
         )
 
     async def discover(self, catalog: Catalog) -> tuple[bool, int]:
@@ -1095,6 +1312,10 @@ class GitHub:
                 refreshed.open_pull_count = library.open_pull_count
             if refreshed.top_forks is None:
                 refreshed.top_forks = library.top_forks
+            if refreshed.pulse is None:
+                refreshed.pulse = library.pulse
+            if refreshed.star_weeks is None:
+                refreshed.star_weeks = library.star_weeks
             if refreshed.recent_commits is None and refreshed.default_branch == library.default_branch:
                 refreshed.recent_commits = library.recent_commits
                 refreshed.latest_commit = library.latest_commit

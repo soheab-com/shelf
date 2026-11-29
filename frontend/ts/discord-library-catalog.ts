@@ -752,6 +752,16 @@ function initializePage(): void {
     suggestions.addEventListener('click', hide);
   }
 
+  // Health parts each have their own switch; the head script applies them before first paint.
+  for (const toggle of document.querySelectorAll<HTMLInputElement>('input[data-health-setting]')) {
+    const key = `catalog-health-${toggle.dataset.healthSetting}`;
+    try { toggle.checked = localStorage.getItem(key) !== 'off'; } catch { /* Default on. */ }
+    toggle.addEventListener('change', () => {
+      saveChoice(key, toggle.checked ? 'on' : 'off', 'on');
+      document.documentElement.toggleAttribute(`data-health-${toggle.dataset.healthSetting}`, !toggle.checked);
+      if (!toggle.checked) document.documentElement.setAttribute(`data-health-${toggle.dataset.healthSetting}`, 'off');
+    });
+  }
   const artworkToggle = document.querySelector<HTMLInputElement>('#catalog-artwork');
   let savedArtwork: string | null = null;
   try {
@@ -792,6 +802,7 @@ function updateBar(selector: string, next: Document, prepend = false): void {
   if (sameShape) {
     renderIcons(replacement);
     applyPhoneCaps(replacement);
+    showWhatsNewTour(replacement);
     // The incoming markup always has Top visible; carry over the live state so the update doesn't
     // briefly show it (which also pushes Filters into More and back).
     const top = replacement.querySelector<HTMLElement>('[data-scroll-top]');
@@ -848,7 +859,7 @@ function switchLibraryTab(currentDetail: HTMLElement, nextDetail: HTMLElement): 
 
 function rememberActivityTab(page: Document): void {
   const tab = page.querySelector<HTMLElement>('[data-detail-content]')?.dataset.detailContent?.split('-').pop();
-  const tabs = ['issues', 'pulls', 'commits', 'changes'];
+  const tabs = ['issues', 'pulls', 'commits', 'stars', 'changes'];
   try {
     const key = 'catalog-activity-tab';
     if (tab && tabs.includes(tab)) localStorage.setItem(key, tab);
@@ -1057,3 +1068,134 @@ window.addEventListener('popstate', () => void visit(new URL(location.href), 'po
 rememberActivityTab(document);
 initializePage();
 scheduleScanCheck();
+
+
+// Card hearts: a health summary in a popover, opened by tap or click, or by hovering with a mouse.
+function placeHealthPeek(button: HTMLElement, panel: HTMLElement): void {
+  const box = button.getBoundingClientRect();
+  const width = panel.offsetWidth;
+  const left = Math.min(Math.max(8, box.left + box.width / 2 - width / 2), innerWidth - width - 8);
+  const below = box.bottom + 12 + panel.offsetHeight <= innerHeight;
+  panel.style.left = `${left}px`;
+  panel.style.top = `${below ? box.bottom + 12 : Math.max(8, box.top - 12 - panel.offsetHeight)}px`;
+  // The arrow points at the heart that opened it.
+  panel.style.setProperty('--peek-arrow-x', `${Math.min(Math.max(16, box.left + box.width / 2 - left), width - 16)}px`);
+  panel.dataset.side = below ? 'below' : 'above';
+}
+function closeHealthPeeks(except?: EventTarget | null): void {
+  for (const panel of document.querySelectorAll<HTMLElement>('.health-peek:popover-open')) {
+    if (except instanceof Node && (panel.contains(except) || document.querySelector(`[popovertarget="${panel.id}"]`)?.contains(except))) continue;
+    panel.hidePopover();
+  }
+}
+// Close on a tap or click anywhere else, on scroll and on resize (popover light dismiss isn't reliable on every phone).
+document.addEventListener('pointerdown', event => closeHealthPeeks(event.target), true);
+addEventListener('scroll', () => closeHealthPeeks(), { passive: true, capture: true });
+addEventListener('resize', () => closeHealthPeeks());
+document.addEventListener('toggle', event => {
+  const panel = event.target as HTMLElement;
+  if (!(panel instanceof HTMLElement) || !panel.classList.contains('health-peek') || !panel.matches(':popover-open')) return;
+  const button = document.querySelector<HTMLElement>(`[popovertarget="${panel.id}"]`);
+  if (button) placeHealthPeek(button, panel);
+}, true);
+const hoverable = matchMedia('(hover: hover) and (pointer: fine)');
+let peekTimer = 0;
+document.addEventListener('pointerover', event => {
+  if (!hoverable.matches) return;
+  const button = (event.target as Element).closest<HTMLElement>('[data-health-peek]');
+  if (!button) return;
+  clearTimeout(peekTimer);
+  peekTimer = window.setTimeout(() => {
+    const panel = document.getElementById(button.getAttribute('popovertarget') ?? '');
+    if (panel && !panel.matches(':popover-open')) panel.showPopover();
+  }, 250);
+});
+document.addEventListener('pointerout', event => {
+  if (!hoverable.matches) return;
+  const from = (event.target as Element).closest('[data-health-peek], .health-peek');
+  const to = (event.relatedTarget as Element | null)?.closest('[data-health-peek], .health-peek');
+  if (!from || to) return;
+  clearTimeout(peekTimer);
+  peekTimer = window.setTimeout(() => {
+    for (const panel of document.querySelectorAll<HTMLElement>('.health-peek:popover-open')) {
+      if (!panel.matches(':hover')) panel.hidePopover();
+    }
+  }, 200);
+});
+
+
+// The What's new tour on the catalog home: shown until the newest entry has been seen.
+function showWhatsNewTour(root: ParentNode = document): void {
+  const tour = root.querySelector<HTMLElement>('[data-whats-new-tour]');
+  if (!tour || tour.dataset.bound) return;
+  tour.dataset.bound = '1';
+  const latest = tour.dataset.latest ?? '';
+  const slides = tour.querySelector<HTMLElement>('[data-tour-slides]')!;
+  const count = tour.querySelector<HTMLElement>('[data-tour-count]')!;
+  const back = tour.querySelector<HTMLButtonElement>('[data-tour-step="-1"]')!;
+  const next = tour.querySelector<HTMLButtonElement>('[data-tour-step="1"]')!;
+  const total = slides.children.length;
+  // The slide number is kept here; scrolling (a swipe) only updates it once it settles.
+  let index = 0;
+  let moving = 0;
+  const fromScroll = (): number => Math.min(total - 1, Math.max(0, Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth))));
+  const sync = (): void => {
+    count.textContent = `${index + 1} of ${total}`;
+    back.disabled = index === 0;
+    next.textContent = index === total - 1 ? next.dataset.doneLabel! : next.dataset.nextLabel!;
+  };
+  const close = (): void => {
+    saveChoice('catalog-whats-new-seen', latest, '');
+    tour.hidden = true;
+    document.documentElement.removeAttribute('data-tour-showing');
+  };
+  const go = (step: number): void => {
+    const target = index + step;
+    if (target >= total) return close();
+    index = Math.max(0, target);
+    sync();
+    moving = Date.now();
+    slides.scrollTo({ left: index * slides.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  let settle = 0;
+  slides.addEventListener('scroll', () => {
+    clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      // Ignore the button's own smooth scroll; follow the user's swipes.
+      if (Date.now() - moving < 700) return;
+      index = fromScroll();
+      tour.querySelector('[data-tour-hint]')?.setAttribute('data-swiped', '');
+      sync();
+    }, 120);
+  }, { passive: true });
+  back.addEventListener('click', () => go(-1));
+  next.addEventListener('click', () => go(1));
+  for (const control of tour.querySelectorAll('[data-tour-close], [data-tour-done]')) control.addEventListener('click', close);
+  tour.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
+    else if (event.key === 'ArrowRight') go(1);
+    else if (event.key === 'ArrowLeft') go(-1);
+  });
+  const open = (): void => {
+    renderIcons(tour);
+    tour.hidden = false;
+    document.documentElement.setAttribute('data-tour-showing', '');
+    index = 0;
+    slides.scrollTo({ left: 0 });
+    sync();
+    next.focus({ preventScroll: true });
+  };
+  tour.addEventListener('tour:open', open);
+  let seen = false;
+  try { seen = localStorage.getItem('catalog-whats-new-seen') === latest; } catch { seen = true; }
+  if (tour.hasAttribute('data-autoshow') && !seen) open();
+}
+showWhatsNewTour();
+// Buttons that open the tour, seen or not: Settings → What's new, and the preview's floating button.
+document.addEventListener('click', event => {
+  if (!(event.target as Element).closest('[data-tour-open]')) return;
+  const tour = document.querySelector<HTMLElement>('[data-whats-new-tour]');
+  if (!tour) return;
+  showWhatsNewTour(tour.parentElement ?? document);
+  tour.dispatchEvent(new Event('tour:open'));
+});

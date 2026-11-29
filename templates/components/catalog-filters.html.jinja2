@@ -70,9 +70,10 @@
                     <label>Group by<select name="view">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
                 </div>
             </fieldset>
-            <details class="advanced-filters"{% if filters.status or filters.license or filters.feature or filters.resources or filters.activity or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>
+            <details class="advanced-filters"{% if filters.health or filters.status or filters.license or filters.feature or filters.resources or filters.activity or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>
             <summary>More filters</summary>
             <div class="filter-grid">
+<span class="health-filter">{{ choices('health', 'Health', health_filters.items(), 'Any health') }}</span>
                 {{ choices('status', 'Status', [('active','Not archived'),('archived','Archived')], 'Any status') }}
                 {{ choices('license', 'License', zip_licenses, 'Any license') }}
                 {{ choices('feature', 'Feature', zip_features, 'Any feature') }}
