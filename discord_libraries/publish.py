@@ -23,6 +23,12 @@ def git(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
     )
 
 
+def has_http_cache(database: sqlite3.Connection) -> bool:
+    return database.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'github_http_cache'"
+    ).fetchone() is not None
+
+
 def publish() -> None:
     if not CATALOG.is_file() or CATALOG == SNAPSHOT:
         raise SystemExit("Set CATALOG_DATABASE to the live database outside the Git checkout.")
@@ -32,6 +38,11 @@ def publish() -> None:
         with closing(sqlite3.connect(CATALOG.as_uri() + "?mode=ro", uri=True)) as source:
             with closing(sqlite3.connect(copy)) as destination:
                 source.backup(destination)
+                # REST response bodies are useful at runtime only. Repack the copy to remove their pages.
+                if has_http_cache(destination):
+                    with destination:
+                        destination.execute("DROP TABLE github_http_cache")
+                    destination.execute("VACUUM")
                 if destination.execute("PRAGMA quick_check").fetchone() != ("ok",):
                     raise RuntimeError("SQLite backup failed its integrity check.")
                 tables = ("repositories", "edits", "exclusions", "scan_state")
@@ -39,7 +50,7 @@ def publish() -> None:
                     with closing(sqlite3.connect(SNAPSHOT.as_uri() + "?mode=ro", uri=True)) as prior:
                         # Run history and status text change on every run; only library data counts.
                         volatile = "WHERE key NOT IN ('history', 'message', 'updated', 'schedule_anchor')"
-                        unchanged = all(
+                        unchanged = not has_http_cache(prior) and all(
                             destination.execute(query).fetchall() == prior.execute(query).fetchall()
                             for table in tables
                             for query in [f"SELECT * FROM {table} {volatile if table == 'scan_state' else ''} ORDER BY 1"]
