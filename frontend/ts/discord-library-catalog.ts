@@ -465,10 +465,23 @@ function initializePage(): void {
   if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
     // The desktop panel follows the header. On phones, CSS anchors it above the bottom bar.
     const place = (): void => panel.style.setProperty('--filters-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
-    const setExpanded = (): void => opener.setAttribute('aria-expanded', String(!panel.hidden));
+    const triggers = [opener, ...document.querySelectorAll<HTMLElement>('[data-open-filters]')];
+    const setExpanded = (): void => {
+      for (const trigger of triggers) trigger.setAttribute('aria-expanded', String(!panel.hidden));
+    };
+    const background: HTMLElement[] = [];
+    let returnFocus: HTMLElement = opener;
     const root = document.documentElement;
     let pageScroll = 0;
-    const openFilters = (): void => {
+    const openFilters = (trigger: HTMLElement): void => {
+      returnFocus = trigger;
+      for (let node: HTMLElement = panel; node.parentElement && node !== document.body; node = node.parentElement) {
+        for (const sibling of node.parentElement.children) {
+          if (!(sibling instanceof HTMLElement) || sibling === node || sibling.inert || sibling.matches('.filter-backdrop, script')) continue;
+          sibling.inert = true;
+          background.push(sibling);
+        }
+      }
       pageScroll = window.scrollY;
       root.style.setProperty('--catalog-filters-scroll-top', `-${pageScroll}px`);
       root.setAttribute('data-catalog-filters-open', '');
@@ -489,21 +502,22 @@ function initializePage(): void {
       root.style.removeProperty('--catalog-filters-scroll-top');
       window.scrollTo({ top: pageScroll, behavior: 'instant' });
       setExpanded();
-      if (restoreFocus) opener.focus({ preventScroll: true });
+      for (const element of background.splice(0)) element.inert = false;
+      if (restoreFocus) returnFocus.focus({ preventScroll: true });
     };
     unlockFiltersForNavigation = () => closeFilters(false);
     listeners.signal.addEventListener('abort', () => {
       closeFilters(false);
       unlockFiltersForNavigation = undefined;
     }, { once: true });
-    const toggle = (): void => (panel.hidden ? openFilters() : closeFilters());
+    const toggle = (trigger: HTMLElement): void => (panel.hidden ? openFilters(trigger) : closeFilters());
     panel.hidden = true;
     setExpanded();
     let lastOpenerSwipe = -Infinity;
     listenForVerticalSwipe(opener, (direction) => {
       if (direction !== -1 || !panel.hidden) return;
       lastOpenerSwipe = performance.now();
-      openFilters();
+      openFilters(opener);
     }, { signal: listeners.signal });
     const swipeHandle = panel.querySelector<HTMLElement>('[data-filter-swipe-handle]');
     if (swipeHandle) listenForVerticalSwipe(swipeHandle, (direction) => {
@@ -511,14 +525,28 @@ function initializePage(): void {
     }, { signal: listeners.signal });
     opener.addEventListener('click', (event) => {
       // Touch swipes can produce a trailing click. Keyboard clicks still toggle the panel.
-      if (event.detail === 0 || performance.now() - lastOpenerSwipe > 400) toggle();
+      if (event.detail === 0 || performance.now() - lastOpenerSwipe > 400) toggle(opener);
     }, { signal: listeners.signal });
-    for (const trigger of document.querySelectorAll<HTMLElement>('[data-open-filters]')) {
-      trigger.addEventListener('click', toggle, { signal: listeners.signal });
+    for (const trigger of triggers.slice(1)) {
+      trigger.addEventListener('click', () => toggle(trigger), { signal: listeners.signal });
     }
     close.addEventListener('click', () => closeFilters(), { signal: listeners.signal });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !panel.hidden) closeFilters();
+      if (panel.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeFilters();
+      } else if (event.key === 'Tab') {
+        const focusable = [...panel.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary')]
+          .filter(field => field.getClientRects().length && (!(field instanceof HTMLInputElement) || field.type !== 'radio' || field.checked));
+        const first = focusable[0];
+        const last = focusable.at(-1);
+        const focused = document.activeElement;
+        if (first && last && ((event.shiftKey && (focused === first || !(focused instanceof HTMLElement && focusable.includes(focused)))) || (!event.shiftKey && focused === last))) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
     }, { signal: listeners.signal });
     document.addEventListener('pointerdown', (event) => {
       if (panel.hidden || !(event.target instanceof Element)) return;
@@ -627,6 +655,7 @@ function initializePage(): void {
     lang: string;
     href: string;
     stars: number;
+    search: string;
   }
 
   const searchInput = document.querySelector<HTMLInputElement>('#catalog-search-input');
@@ -666,8 +695,7 @@ function initializePage(): void {
       const matches = entries.flatMap(entry => {
         const name = entry.name.toLowerCase();
         const repo = entry.repo.toLowerCase();
-        const haystack = `${name} ${repo} ${entry.lang.toLowerCase()}`;
-        if (!terms.every(term => haystack.includes(term))) return [];
+        if (!terms.every(term => entry.search.includes(term))) return [];
         return [{ entry, score: name === value ? 4 : name.startsWith(value) ? 3 : repo.startsWith(value) ? 2 : 1 }];
       }).sort((a, b) => b.score - a.score || b.entry.stars - a.entry.stars).slice(0, 7);
       if (!matches.length) return hide();
@@ -802,19 +830,13 @@ function readPage(html: string): Document {
 const TAB_ORDER = ['overview', 'issues', 'packages', 'addons', 'forks', 'edit', 'manage'];
 const tabIndex = (detail: HTMLElement): number => {
   const tab = (detail.dataset.detailContent ?? '').split('-').pop() ?? '';
-  return TAB_ORDER.indexOf(tab === 'pulls' ? 'issues' : tab);
+  return TAB_ORDER.indexOf(['pulls', 'commits', 'changes'].includes(tab) ? 'issues' : tab);
 };
 
-/** Same library, another tab: keep the header and tab bar, glide the tab lens and slide the new content in. */
-function switchLibraryTab(currentLibrary: HTMLElement, nextLibrary: HTMLElement, currentDetail: HTMLElement, nextDetail: HTMLElement): void {
+/** Same library, another tab: keep the header and slide the new content in. */
+function switchLibraryTab(currentDetail: HTMLElement, nextDetail: HTMLElement): void {
   const from = tabIndex(currentDetail);
   const to = tabIndex(nextDetail);
-  const tabs = currentLibrary.querySelector<HTMLElement>('.library-tabs [data-catalog-navbar]');
-  const nextTabs = nextLibrary.querySelector<HTMLElement>('.library-tabs [data-catalog-navbar]');
-  if (tabs && nextTabs) {
-    renderIcons(nextTabs);
-    navbars.get(tabs)?.update(nextTabs, { key: navbarKey });
-  }
   if (!reducedMotion()) {
     nextDetail.style.setProperty('--tab-shift', from < 0 || to < 0 || from === to ? '0px' : to > from ? '18px' : '-18px');
     nextDetail.classList.add('catalog-tab-in');
@@ -826,7 +848,7 @@ function switchLibraryTab(currentLibrary: HTMLElement, nextLibrary: HTMLElement,
 
 function rememberActivityTab(page: Document): void {
   const tab = page.querySelector<HTMLElement>('[data-detail-content]')?.dataset.detailContent?.split('-').pop();
-  const tabs = ['issues', 'pulls', 'commits'];
+  const tabs = ['issues', 'pulls', 'commits', 'changes'];
   try {
     const key = 'catalog-activity-tab';
     if (tab && tabs.includes(tab)) localStorage.setItem(key, tab);
@@ -856,7 +878,7 @@ function replacePage(next: Document): boolean {
   const nextLibrary = nextMain.querySelector<HTMLElement>('.library-page[data-library]');
   if (!sameDetail && currentDetail && nextDetail && currentLibrary && nextLibrary
     && currentLibrary.dataset.library === nextLibrary.dataset.library) {
-    switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail);
+    switchLibraryTab(currentDetail, nextDetail);
     document.title = next.title;
     updateNavbars(next);
     updateTopButton(true);

@@ -29,18 +29,6 @@
 {% macro share_button(row) %}
     <a class="button library-share" href="{{ page }}?settings=embeds&amp;share_library={{ row.id }}" aria-label="Share {{ row.name }}">Share</a>
 {% endmacro %}
-{% macro library_tabs() %}
-    <div class="settings-tabs library-tabs">
-        <nav class="site-navbar" data-catalog-navbar data-settings-nav aria-label="Library pages">
-            <div data-navbar-section data-navbar-key="library-pages" aria-label="Library pages">
-            {% for key, title, icon in [('overview', 'Overview', 'book-open'), ('issues', 'Activities', 'git-pull-request'), ('packages', 'Packages', 'package'), ('addons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'git-fork')] %}
-            {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits')) %}
-            <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}" data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}"{% if active %} aria-current="page"{% endif %}><span data-icon="{{ icon }}" data-navbar-icon></span><span data-navbar-label>{{ title }}</span></a>
-            {% endfor %}
-            </div>
-        </nav>
-    </div>
-{% endmacro %}
 {% macro row(label) %}<div class="info-row"><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
 {% set surprise_pool = 'fork' if filters.fork == 'fork' else 'add-on' if filters.kind == 'addon' else 'library' if filters.kind == 'wrapper' else 'result' %}
 <main{% if not selected and not settings and not admin %} class="catalog-home"{% endif %}>
@@ -315,9 +303,23 @@
         {% endif %}
     </section>
     {% endif %}
-    {% if detail_tab in ('issues', 'pulls', 'commits') %}
+    {% if detail_tab in ('issues', 'pulls', 'commits', 'changes') %}
     <section class="surface detail activity-section">
-        {% if detail_tab == 'commits' %}
+        {% if detail_tab == 'changes' %}
+        <h2 class="info-title"><span data-icon="history"></span>Catalog changes</h2>
+        {% if library_changes %}
+        <ol class="library-changes activity-list">
+            {% for finished, items, release in library_changes %}
+            <li>
+                <time datetime="{{ finished }}" data-relative-time>{{ finished[:10] }}</time>
+                <ul>{% for item in items %}<li>{% if release and release in item %}{{ release_text(item) }}{% else %}{{ item }}{% endif %}</li>{% endfor %}</ul>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        <p class="info-empty">No changes recorded for this library in the recent catalog checks.</p>
+        {% endif %}
+        {% elif detail_tab == 'commits' %}
         {% set history_url = 'https://github.com/' ~ selected.repository ~ '/commits' %}
         {% if selected.default_branch %}
         {% set history_url = history_url ~ '/' ~ (selected.default_branch | urlencode | replace('/', '%2F')) %}
@@ -827,8 +829,6 @@
         </div>
     </article>
     {% endmacro %}
-    {# Every active filter as a pill; × removes just that one. Sort always shows so the order is clear. #}
-    {% macro pill(key, label, remove=none, icon='') %}<span class="filter-pill">{% if icon %}<span data-icon="{{ icon }}"></span>{% endif %}<span class="filter-pill__key">{{ key }}</span><span>{{ label }}</span>{% if remove %}<a href="{{ remove }}" aria-label="Remove filter {{ key }}: {{ label }}">×</a>{% endif %}</span>{% endmacro %}
     {% set tab_name = 'add-ons' if filters.kind == 'addon' else 'libraries' if filters.kind == 'wrapper' else 'forks' if filters.fork == 'fork' else 'languages' if view == 'language' else '' %}
     <div class="catalog-controls" data-catalog-controls>
         <div class="catalog-controls__row">
@@ -871,7 +871,7 @@
             {% if excluded %}{{ chip('Showing', 'excluded', url(excluded='', p=0)) }}{% endif %}
         {% endset %}
         <div class="catalog-controls__chips" aria-label="Sort and active filters">
-            <button type="button" class="glass glass--chip" data-open-filters><span data-icon="list-filter"></span><span class="chip__key">Sort</span> {{ sort_label }}</button>
+            <button type="button" class="glass glass--chip" data-open-filters aria-controls="catalog-filters" aria-expanded="false"><span data-icon="list-filter"></span><span class="chip__key">Sort</span> {{ sort_label }}</button>
             {{ active_filter_chips }}
         </div>
     </div>
@@ -948,7 +948,7 @@
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}?settings=suggest">Suggest one</a></p>
     {% endif %}
 </main>
-{% set on_activity = selected and detail_tab in ('issues', 'pulls', 'commits') %}
+{% set on_activity = selected and detail_tab in ('issues', 'pulls', 'commits', 'changes') %}
 {% set on_catalog = not selected and not settings and not admin %}
 {% set two_rows = owner and ((settings and settings not in ('suggest', 'news')) or admin) %}
 <div class="catalog-floating-navigation">
@@ -1003,7 +1003,7 @@
             <a href="{{ url(library=selected.id) }}" aria-label="Back to library overview" data-catalog-destination="overview" data-navbar-overflow="never"><span data-navbar-icon data-icon="arrow-left"></span><span data-navbar-label>Back</span></a>
         </div>
         <div data-navbar-section data-navbar-key="activity-tabs" aria-label="Activity tabs">
-            {% for key, label in [('issues', 'Issues'), ('pulls', 'PRs'), ('commits', 'Commits')] %}
+            {% for key, label in [('issues', 'Issues'), ('pulls', 'PRs'), ('commits', 'Commits'), ('changes', 'Changes')] %}
             {% set total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
             {% set title = detail_tabs[key][0] %}
             <a href="{{ url(library=selected.id, tab=key) }}" aria-label="{{ title }}{% if total is not none %}, {{ '{:,}'.format(total) }} open{% endif %}" data-catalog-destination="activity-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ detail_tabs[key][1] }}"></span><span data-navbar-label>{{ label }}{% if total is not none %} <span class="tab-count" aria-hidden="true">{{ '{:,}'.format(total) }}</span>{% endif %}</span></a>
@@ -1015,7 +1015,7 @@
         </div>
         <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="library-bar" aria-label="Library">
         {% for key, title, short, icon in [('overview', 'Overview', 'Overview', 'book-open'), ('issues', 'Activities', 'Activities', 'git-pull-request'), ('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
-        {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits')) %}
+        {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits', 'changes')) %}
         <a href="{{ url(library=selected.id, tab=key if key != 'overview' else '') }}" aria-label="{{ title }}" data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}" data-navbar-overflow="never" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ short }}</span></a>
         {% endfor %}
         </div>

@@ -3019,3 +3019,8 @@ a.news-card:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 
 @media (prefers-reduced-motion: reduce) {
     .surprise-notice { animation: none; }
 }
+
+.library-changes > li { display: grid; gap: .35rem; padding-block: .8rem; }
+.library-changes > li > time { color: var(--muted); font-size: .85rem; }
+.library-changes ul { padding-inline-start: 1.2rem; margin: 0; }
+.library-changes ul li + li { margin-top: .25rem; }

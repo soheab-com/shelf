@@ -5665,10 +5665,23 @@ function initializePage() {
   const header = document.querySelector("[data-catalog-controls]");
   if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
     const place = () => panel.style.setProperty("--filters-top", `${Math.round(header.getBoundingClientRect().bottom)}px`);
-    const setExpanded = () => opener.setAttribute("aria-expanded", String(!panel.hidden));
+    const triggers = [opener, ...document.querySelectorAll("[data-open-filters]")];
+    const setExpanded = () => {
+      for (const trigger of triggers) trigger.setAttribute("aria-expanded", String(!panel.hidden));
+    };
+    const background = [];
+    let returnFocus = opener;
     const root = document.documentElement;
     let pageScroll = 0;
-    const openFilters = () => {
+    const openFilters = (trigger) => {
+      returnFocus = trigger;
+      for (let node = panel; node.parentElement && node !== document.body; node = node.parentElement) {
+        for (const sibling of node.parentElement.children) {
+          if (!(sibling instanceof HTMLElement) || sibling === node || sibling.inert || sibling.matches(".filter-backdrop, script")) continue;
+          sibling.inert = true;
+          background.push(sibling);
+        }
+      }
       pageScroll = window.scrollY;
       root.style.setProperty("--catalog-filters-scroll-top", `-${pageScroll}px`);
       root.setAttribute("data-catalog-filters-open", "");
@@ -5688,35 +5701,49 @@ function initializePage() {
       root.style.removeProperty("--catalog-filters-scroll-top");
       window.scrollTo({ top: pageScroll, behavior: "instant" });
       setExpanded();
-      if (restoreFocus) opener.focus({ preventScroll: true });
+      for (const element of background.splice(0)) element.inert = false;
+      if (restoreFocus) returnFocus.focus({ preventScroll: true });
     };
     unlockFiltersForNavigation = () => closeFilters(false);
     listeners.signal.addEventListener("abort", () => {
       closeFilters(false);
       unlockFiltersForNavigation = void 0;
     }, { once: true });
-    const toggle = () => panel.hidden ? openFilters() : closeFilters();
+    const toggle = (trigger) => panel.hidden ? openFilters(trigger) : closeFilters();
     panel.hidden = true;
     setExpanded();
     let lastOpenerSwipe = -Infinity;
     listenForVerticalSwipe(opener, (direction) => {
       if (direction !== -1 || !panel.hidden) return;
       lastOpenerSwipe = performance.now();
-      openFilters();
+      openFilters(opener);
     }, { signal: listeners.signal });
     const swipeHandle = panel.querySelector("[data-filter-swipe-handle]");
     if (swipeHandle) listenForVerticalSwipe(swipeHandle, (direction) => {
       if (direction === 1) closeFilters();
     }, { signal: listeners.signal });
     opener.addEventListener("click", (event) => {
-      if (event.detail === 0 || performance.now() - lastOpenerSwipe > 400) toggle();
+      if (event.detail === 0 || performance.now() - lastOpenerSwipe > 400) toggle(opener);
     }, { signal: listeners.signal });
-    for (const trigger of document.querySelectorAll("[data-open-filters]")) {
-      trigger.addEventListener("click", toggle, { signal: listeners.signal });
+    for (const trigger of triggers.slice(1)) {
+      trigger.addEventListener("click", () => toggle(trigger), { signal: listeners.signal });
     }
     close.addEventListener("click", () => closeFilters(), { signal: listeners.signal });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !panel.hidden) closeFilters();
+      if (panel.hidden) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeFilters();
+      } else if (event.key === "Tab") {
+        const focusable2 = [...panel.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary')].filter((field) => field.getClientRects().length && (!(field instanceof HTMLInputElement) || field.type !== "radio" || field.checked));
+        const first = focusable2[0];
+        const last = focusable2.at(-1);
+        const focused = document.activeElement;
+        if (first && last && (event.shiftKey && (focused === first || !(focused instanceof HTMLElement && focusable2.includes(focused))) || !event.shiftKey && focused === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
     }, { signal: listeners.signal });
     document.addEventListener("pointerdown", (event) => {
       if (panel.hidden || !(event.target instanceof Element)) return;
@@ -5839,8 +5866,7 @@ function initializePage() {
       const matches = entries.flatMap((entry) => {
         const name = entry.name.toLowerCase();
         const repo = entry.repo.toLowerCase();
-        const haystack = `${name} ${repo} ${entry.lang.toLowerCase()}`;
-        if (!terms.every((term) => haystack.includes(term))) return [];
+        if (!terms.every((term) => entry.search.includes(term))) return [];
         return [{ entry, score: name === value ? 4 : name.startsWith(value) ? 3 : repo.startsWith(value) ? 2 : 1 }];
       }).sort((a2, b) => b.score - a2.score || b.entry.stars - a2.entry.stars).slice(0, 7);
       if (!matches.length) return hide();
@@ -5959,17 +5985,11 @@ function readPage(html) {
 var TAB_ORDER = ["overview", "issues", "packages", "addons", "forks", "edit", "manage"];
 var tabIndex = (detail) => {
   const tab = (detail.dataset.detailContent ?? "").split("-").pop() ?? "";
-  return TAB_ORDER.indexOf(tab === "pulls" ? "issues" : tab);
+  return TAB_ORDER.indexOf(["pulls", "commits", "changes"].includes(tab) ? "issues" : tab);
 };
-function switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail) {
+function switchLibraryTab(currentDetail, nextDetail) {
   const from = tabIndex(currentDetail);
   const to = tabIndex(nextDetail);
-  const tabs = currentLibrary.querySelector(".library-tabs [data-catalog-navbar]");
-  const nextTabs = nextLibrary.querySelector(".library-tabs [data-catalog-navbar]");
-  if (tabs && nextTabs) {
-    renderIcons(nextTabs);
-    navbars.get(tabs)?.update(nextTabs, { key: navbarKey });
-  }
   if (!reducedMotion3()) {
     nextDetail.style.setProperty("--tab-shift", from < 0 || to < 0 || from === to ? "0px" : to > from ? "18px" : "-18px");
     nextDetail.classList.add("catalog-tab-in");
@@ -5980,7 +6000,7 @@ function switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail
 }
 function rememberActivityTab(page) {
   const tab = page.querySelector("[data-detail-content]")?.dataset.detailContent?.split("-").pop();
-  const tabs = ["issues", "pulls", "commits"];
+  const tabs = ["issues", "pulls", "commits", "changes"];
   try {
     const key = "catalog-activity-tab";
     if (tab && tabs.includes(tab)) localStorage.setItem(key, tab);
@@ -6005,7 +6025,7 @@ function replacePage(next) {
   const currentLibrary = currentMain.querySelector(".library-page[data-library]");
   const nextLibrary = nextMain.querySelector(".library-page[data-library]");
   if (!sameDetail && currentDetail && nextDetail && currentLibrary && nextLibrary && currentLibrary.dataset.library === nextLibrary.dataset.library) {
-    switchLibraryTab(currentLibrary, nextLibrary, currentDetail, nextDetail);
+    switchLibraryTab(currentDetail, nextDetail);
     document.title = next.title;
     updateNavbars(next);
     updateTopButton(true);

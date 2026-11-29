@@ -1012,11 +1012,12 @@ class GitHub:
         if not issues_enabled:
             issues = []
             open_issue_count = 0
-        elif open_issue_count is None and open_pull_count is not None and repo.get("open_issues_count") is not None:
-            # GitHub's open_issues_count includes pull requests.
-            open_issue_count = max(0, repo["open_issues_count"] - open_pull_count)
-        elif issues is None:
-            issues = await self.recent_activity(path, pulls=False)
+        else:
+            if open_issue_count is None and open_pull_count is not None and repo.get("open_issues_count") is not None:
+                # GitHub's open_issues_count includes pull requests.
+                open_issue_count = max(0, repo["open_issues_count"] - open_pull_count)
+            if issues is None:
+                issues = await self.recent_activity(path, pulls=False)
         if pulls is None:
             pulls = await self.recent_activity(path, pulls=True)
         return Library(

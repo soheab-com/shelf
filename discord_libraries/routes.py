@@ -45,7 +45,7 @@ DETAIL_TABS = {
     "packages": ("Packages", "package"),
     "addons": ("Add-ons", "blocks"), "forks": ("Forks", "git-fork"),
     "issues": ("Issues", "circle-dot"), "pulls": ("Pull requests", "git-pull-request"),
-    "commits": ("Commits", "git-commit"),
+    "commits": ("Commits", "git-commit"), "changes": ("Catalog changes", "history"),
     "edit": ("Suggest an edit", "message-square-plus"), "manage": ("Edit", "pencil"),
 }
 TAB_ORDER = ["overview", "issues", "packages", "addons", "forks", "edit"]
@@ -91,7 +91,11 @@ def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> d
             stale = bool(change.release) and not (row and row["released"] and row["released"] > previous)
             if not stale:
                 return change.items, change.release
-            return [item for item in change.items if "→" not in item and not item.startswith("First release")], ""
+            # The release entry is recorded first. Other change descriptions can also use arrows.
+            first, *rest = change.items or [""]
+            if first == f"First release {change.release}" or first.endswith(f" → {change.release}"):
+                return rest, ""
+            return change.items, ""
         changes = []
         for change in run.changes:
             if change.id in excluded:
@@ -353,15 +357,16 @@ class DiscordLibrariesController(Controller):
                 return datetime.strptime(name, "%Y-%m").strftime("%B %Y")
             return name
 
-        def matches(row: dict[str, Any]) -> bool:
-            searchable = " ".join((
+        def searchable_text(row: dict[str, Any]) -> str:
+            return " ".join((
                 row["repository"], row["name"], row["description"], row["language"],
                 row["fork_parent"], row["fork_source"], *row["topics"],
                 *row["features"], *row["maintainers"], *row["parents"],
             )).casefold()
+
+        def matches_filters(row: dict[str, Any]) -> bool:
             return (
-                all(term in searchable for term in terms)
-                and (not language or row["language"] == language)
+                (not language or row["language"] == language)
                 and (kind not in ("wrapper", "addon") or bool(row["parents"]) == (kind == "addon"))
                 and (fork not in ("original", "fork") or row["fork"] == (fork == "fork"))
                 and (status not in ("active", "archived") or row["archived"] == (status == "archived"))
@@ -379,7 +384,9 @@ class DiscordLibrariesController(Controller):
                 and (not group or group_name(row).casefold() == group.casefold())
             )
 
-        visible = [row for row in rows if matches(row)]
+        scoped_rows = [row for row in rows if matches_filters(row)]
+        search_rows = [(row, searchable_text(row)) for row in scoped_rows]
+        visible = [row for row, text in search_rows if all(term in text for term in terms)]
         visible.sort(key=lambda row: row["name"].casefold(), reverse=sort == "name" and descending)
         if sort in ("stars", "forks"):
             key = "stars" if sort == "stars" else "fork_count"
@@ -470,6 +477,12 @@ class DiscordLibrariesController(Controller):
             pages[field] = number
             return url(library=library, tab=tab, **{key: page for key, page in pages.items() if page > 1})
 
+        library_changes = [
+            (run.finished, change.items, change.release)
+            for run in catalog.history if run.finished
+            for change in run.changes if change.id == library and change.items
+        ] if selected and tab == "changes" else []
+
         # Open first and by default; "all" is the last filter. Counts are of the recent items the catalog keeps.
         activity_states = {"open": "Open", "closed": "Closed"}
         if tab == "pulls":
@@ -526,8 +539,8 @@ class DiscordLibrariesController(Controller):
                 "surprise_count": len(surprise_candidates),
                 "search_index": [
                     {"name": row["name"], "repo": row["repository"], "lang": row["language"],
-                     "href": url(library=row["id"]), "stars": row["stars"]}
-                    for row in rows
+                     "href": url(library=row["id"]), "stars": row["stars"], "search": text}
+                    for row, text in search_rows
                 ] if not selected else [],
                 "total": len(rows), "result_start": start + 1 if visible else 0,
                 "result_end": min(start + size, len(visible)), "page_number": p,
@@ -554,6 +567,7 @@ class DiscordLibrariesController(Controller):
                 "suggestion_error": suggestion_error[:200],
                 "package_views": package_views(selected.get("packages") or []) if selected and tab == "packages" else [],
                 "detail_tab": tab, "detail_tabs": DETAIL_TABS, "activity_state": activity_state,
+                "library_changes": library_changes,
                 "activity_available": items is not None, "activity_rows": activity_rows, "activity_states": activity_states, "activity_counts": activity_counts,
                 "suggestions": suggestions.pending() if admin == "review" else [],
                 "overrides": catalog.edits.get(library, {}),
