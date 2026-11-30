@@ -1723,15 +1723,7 @@ main :is(
 .dep-list li:first-child { border-top: 0; }
 .dep-name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .dep-version { flex: none; max-width: 50%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; color: var(--muted); text-align: end; overflow-wrap: anywhere; }
-.dep-group + .dep-group { margin-top: .7rem; }
-.dep-group h4 { margin: .5rem 0 0; font-size: .85rem; font-weight: 650; color: var(--text); }
-.dep-tooling summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; cursor: pointer; list-style: none; }
-.dep-tooling summary::-webkit-details-marker { display: none; }
-.dep-tooling summary .info-subtitle { margin: 0; }
-.dep-tooling summary::after { content: "›"; font-size: 1.2rem; line-height: 1; color: var(--muted); transition: transform .2s ease; }
-.dep-tooling[open] summary::after { transform: rotate(90deg); }
 .dep-count { margin-inline-start: auto; font-size: .8rem; color: var(--muted); }
-.dep-tooling summary:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: .3rem; }
 .package-card > .dep-section:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 
 /* ---------- Spacing system: one card padding, one stack gap, headers aligned to card content ---------- */
@@ -1795,13 +1787,11 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 
 .dep-name { display: grid; gap: .1rem; }
 .dep-note { font-size: .78rem; font-weight: 500; color: var(--muted); }
-.dep-extra h4 { font-size: .95rem; }
 .dep-install {
     display: block; margin-top: .35rem; padding: .45rem .6rem; border-radius: .55rem;
     background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text);
     font-size: .78rem; overflow-wrap: anywhere; user-select: all;
 }
-.dep-extra + .dep-extra { margin-top: 1rem; }
 
 /* Overview: plain page title, then the library card (with its background back) */
 :root main .library-heading.library-card-heading {
@@ -1819,7 +1809,6 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 .info-row dd a { color: var(--link); }
 .info-status { display: inline-block; width: .55rem; height: .55rem; margin-inline-end: .45rem; border-radius: 50%; background: #1f9d55; vertical-align: .05rem; }
 .info-status[data-archived="true"] { background: #d97706; }
-.dep-extra h4 { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; }
 
 /* Experiment: library page tabs sit under the page title */
 :root main .library-tabs { margin: 0 0 var(--stack-gap); }
@@ -3513,3 +3502,81 @@ html[data-tour-showing] { overflow: hidden; }
 :root:root main .detection-check__step--fail [data-icon] { color: #d93f3f; }
 :root:root main .detection-check__step--skip [data-icon] { color: var(--c-secondary); }
 .detection-check__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* Packages tab: each manifest section under its own name, with the manifest's key beside it */
+.dep-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); min-width: 0; }
+.dep-source { font-size: var(--size-caption, .75rem); color: var(--c-secondary); background: none; padding: 0; overflow-wrap: anywhere; }
+:root:root main .package-head { padding-bottom: var(--space-1); }
+:root:root main .package-head .package-meta a { overflow-wrap: anywhere; }
+
+/* Packages tab: shared header facts */
+.package-flag { display: inline-block; vertical-align: middle; margin-inline-start: var(--space-1); padding: 1px 8px; border-radius: var(--radius-capsule); background: var(--c-muted-tint); color: var(--c-secondary); font-size: var(--size-caption, .75rem); font-weight: 600; }
+.package-language { font-weight: 600; color: var(--c-text); }
+.package-requires { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.package-requires li { padding: 2px 10px; border-radius: var(--radius-capsule); background: var(--c-accent-soft); color: var(--c-accent-text); font-size: var(--size-caption, .75rem); font-weight: 600; }
+.package-traits { margin: var(--space-2) 0 0; font-size: var(--size-meta); color: var(--c-secondary); }
+.package-summary { margin: 0 0 var(--space-3); font-size: var(--size-meta); color: var(--c-secondary); }
+
+
+/* Packages tab: links back to the manifest, and the empty state */
+a.dep-source { text-decoration: none; }
+a.dep-source code { color: var(--c-accent-text); }
+a.dep-source:hover code { text-decoration: underline; }
+.package-none { margin: var(--space-3) 0 0; font-size: var(--size-meta); color: var(--c-secondary); }
+.empty-state { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; border-radius: var(--radius-card); border: 1px dashed var(--c-separator); }
+:root:root main .empty-state__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--c-muted-tint); color: var(--c-secondary); }
+:root:root main .empty-state__icon svg { width: 24px; }
+.empty-state h2 { margin: var(--space-1) 0 0; font-size: var(--size-body); }
+.empty-state p { margin: 0; max-width: 42ch; font-size: var(--size-meta); color: var(--c-secondary); line-height: 1.5; }
+.empty-state__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-2) !important; }
+.package-stack, .package-card { min-width: 0; max-width: 100%; }
+
+/* Packages tab: the overview bar and group filters */
+.dep-overview { margin-top: var(--space-3); --g-runtime: var(--c-accent); --g-optional: #2f9e8f; --g-peer: #8a63d2; --g-dev: #d28a00; --g-test: #d9534f; --g-build: #6b7a8f; --g-indirect: #9aa3ad; --g-other: #b6bcc4; }
+.dep-overview__bar { display: flex; gap: 2px; height: 10px; border-radius: var(--radius-capsule); overflow: hidden; background: var(--c-muted-tint); }
+.dep-overview__part { min-width: 4px; flex-basis: 0; }
+.dep-overview__part--runtime { background: var(--g-runtime); } .dep-overview__part--optional { background: var(--g-optional); }
+.dep-overview__part--peer { background: var(--g-peer); } .dep-overview__part--dev { background: var(--g-dev); }
+.dep-overview__part--test { background: var(--g-test); } .dep-overview__part--build { background: var(--g-build); }
+.dep-overview__part--indirect { background: var(--g-indirect); } .dep-overview__part--other { background: var(--g-other); }
+.dep-overview__filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-3); }
+.dep-filter { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: var(--radius-capsule); border: 1px solid var(--c-separator); font-size: var(--size-meta); font-weight: 600; cursor: pointer; }
+.dep-filter input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dep-filter i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--c-secondary)); }
+.dep-filter--runtime { --dot: var(--g-runtime); } .dep-filter--optional { --dot: var(--g-optional); } .dep-filter--peer { --dot: var(--g-peer); }
+.dep-filter--dev { --dot: var(--g-dev); } .dep-filter--test { --dot: var(--g-test); } .dep-filter--build { --dot: var(--g-build); }
+.dep-filter--indirect { --dot: var(--g-indirect); } .dep-filter--other { --dot: var(--g-other); }
+.dep-filter:has(input:checked) { background: var(--c-text); border-color: var(--c-text); color: var(--c-surface); }
+.dep-filter:has(input:checked) .dep-count { color: inherit; opacity: .75; }
+.dep-filter:has(input:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+
+
+/* Packages tab: each section as a group of pills */
+.dep-mix__section { margin-top: var(--space-4); }
+.dep-mix__heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); margin: 0; font-size: var(--size-meta); font-weight: 700; }
+.dep-mix__heading i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--c-secondary)); }
+.dep-mix__heading .dep-count { margin-inline-start: auto; }
+.dep-mix__section--runtime { --dot: var(--g-runtime); } .dep-mix__section--optional { --dot: var(--g-optional); } .dep-mix__section--peer { --dot: var(--g-peer); }
+.dep-mix__section--dev { --dot: var(--g-dev); } .dep-mix__section--test { --dot: var(--g-test); } .dep-mix__section--build { --dot: var(--g-build); }
+.dep-mix__section--indirect { --dot: var(--g-indirect); } .dep-mix__section--other { --dot: var(--g-other); }
+.dep-mix:has(.dep-filter input[value="runtime"]:checked) .dep-mix__section:not([data-group="runtime"]),
+.dep-mix:has(.dep-filter input[value="optional"]:checked) .dep-mix__section:not([data-group="optional"]),
+.dep-mix:has(.dep-filter input[value="peer"]:checked) .dep-mix__section:not([data-group="peer"]),
+.dep-mix:has(.dep-filter input[value="dev"]:checked) .dep-mix__section:not([data-group="dev"]),
+.dep-mix:has(.dep-filter input[value="test"]:checked) .dep-mix__section:not([data-group="test"]),
+.dep-mix:has(.dep-filter input[value="build"]:checked) .dep-mix__section:not([data-group="build"]),
+.dep-mix:has(.dep-filter input[value="indirect"]:checked) .dep-mix__section:not([data-group="indirect"]),
+.dep-mix:has(.dep-filter input[value="other"]:checked) .dep-mix__section:not([data-group="other"]) { display: none; }
+
+.dep-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.dep-chip { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 5px 10px; border-radius: var(--radius-inner); border: 1px solid color-mix(in srgb, var(--dot, var(--c-secondary)) 35%, var(--c-separator)); font-size: var(--size-meta); }
+.dep-chip:hover { border-color: var(--dot, var(--c-accent)); background: color-mix(in srgb, var(--dot, var(--c-accent)) 6%, transparent); }
+.dep-chip__name { font-weight: 600; color: var(--c-text); text-decoration: none; overflow-wrap: anywhere; }
+a.dep-chip__name:hover { text-decoration: underline; }
+.dep-chip__version { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--size-caption, .75rem); color: var(--c-secondary); text-decoration: none; overflow-wrap: anywhere; }
+a.dep-chip__version { border-bottom: 1px dotted color-mix(in srgb, currentColor 45%, transparent); }
+a.dep-chip__version:hover { color: var(--c-accent-text); border-bottom-color: currentColor; }
+.dep-chip__note { color: var(--c-accent-text); }
+.dep-mix__section--features { --dot: var(--c-secondary); }
+code.dep-chip__name { font-size: var(--size-meta); background: none; padding: 0; white-space: nowrap; overflow-wrap: normal; }
+

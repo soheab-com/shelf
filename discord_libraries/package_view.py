@@ -1,147 +1,245 @@
-"""Shape manifest data for the Packages tab: what a library needs, what it can add, and its tooling."""
+"""Shape stored manifest data for the Packages tab: each package's dependencies, section by section,
+under the name the manifest itself uses, with links to each registry page and to the line it came from."""
 
 from __future__ import annotations
 
 import re
 from typing import Any, TypedDict
+from urllib.parse import quote
 
-# Optional groups that only matter to people working on the library itself.
-TOOLING = {
-    "build", "changelog", "ci", "codemod", "coverage", "dev", "docs", "examples", "format", "lint",
-    "maintainer", "mkdocs", "nox", "profiling", "pytest", "release", "ruff", "slotscheck", "test",
-    "tests", "tools", "tox", "typecheck", "types", "typing",
-}
-_GROUP = re.compile(r"\s*\(([^()]*)\)$")
-_PYTHON = re.compile(r"^([A-Za-z0-9_.\-]+(?:\[[^\]]*\])?)\s*(.*)$")
+from .manifests import Manifest, Requirements, VersionCatalog, CentralPackages, parser_for, python_marker
 
 
-class Dependency(TypedDict):
+class DependencyView(TypedDict):
     name: str
     version: str
     note: str
+    url: str
+    source: str
+    line: int
 
 
-class Extra(TypedDict):
+class SectionView(TypedDict):
     key: str
     title: str
-    install: str
-    items: list[Dependency]
+    source: str
+    source_url: str
+    group: str
+    items: list[DependencyView]
+
+
+class FeatureView(TypedDict):
+    name: str
+    enables: str
 
 
 class PackageView(TypedDict):
     title: str
     version: str
     file: str
+    file_url: str
+    language: str
     license: str
     authors: list[str]
-    requires: list[Dependency]
-    features: list[Extra]
-    tooling: list[tuple[str, list[Dependency]]]
+    requires: list[str]
+    features: list[FeatureView]
+    traits: list[str]
+    private: bool
+    sections: list[SectionView]
+    count: int
 
 
-_MARKER = re.compile(r"\b(python_version|python_full_version|sys_platform|platform_system|os_name|platform_python_implementation|implementation_name|extra)\b")
-_PLATFORMS = {"win32": "Windows", "windows": "Windows", "linux": "Linux", "darwin": "macOS", "nt": "Windows", "posix": "Linux and macOS"}
-_PYTHON_FILES = ("pyproject.toml", "setup.py", "setup.cfg")
+GROUP_ORDER = ("runtime", "optional", "peer", "dev", "test", "build", "indirect", "other")
 
 
-def _condition(marker: str) -> str:
-    """Turn one PEP 508 marker into plain words; unknown shapes stay as written."""
-    parts = []
-    for clause in re.split(r"\s+and\s+", marker.strip()):
-        match = re.fullmatch(r"(\w+)\s*(==|!=|<=|>=|<|>)\s*['\"]([^'\"]+)['\"]", clause.strip())
-        if not match:
-            return marker.strip()
-        name, op, value = match.groups()
-        if name in ("sys_platform", "platform_system", "os_name"):
-            place = _PLATFORMS.get(value.casefold(), value)
-            parts.append(f"{place} only" if op == "==" else f"not on {place}")
-        elif name in ("python_version", "python_full_version"):
-            parts.append({"<": f"Python below {value}", "<=": f"Python {value} and older", ">": f"Python above {value}",
-                          ">=": f"Python {value} and newer", "==": f"Python {value} only", "!=": f"not on Python {value}"}[op])
-        elif name in ("platform_python_implementation", "implementation_name"):
-            parts.append(f"{value} only" if op == "==" else f"not on {value}")
-        else:
-            return marker.strip()
-    return ", ".join(parts)
-
-
-def _split(entry: str, note: str = "") -> Dependency | None:
-    entry = entry.strip()
-    if not entry or "\n" in entry or len(entry) > 160:
-        return None
-    if " " in entry:
-        name, version = entry.split(" ", 1)
-    elif entry.count(":") == 2 and "//" not in entry:
-        group, artifact, version = entry.split(":")
-        name = f"{group}:{artifact}"
-    elif match := _PYTHON.match(entry):
-        name, version = match.groups()
-    else:
-        name, version = entry, ""
-    version = version.strip()
-    version = "" if version in ("*", "") else re.sub(r",\s*", ", ", version)
-    return {"name": name, "version": _readable(version), "note": note}
-
-
-def _readable(version: str) -> str:
-    """Python specifiers in plain symbols: ">=1.2, <2" reads as "≥ 1.2, < 2", "==1.2" as "1.2"."""
+def readable_version(version: str) -> str:
+    """Specifiers in plain symbols: ">=1.2,<2" reads as "≥ 1.2, < 2" and "==1.2" as "1.2"."""
+    if version.startswith("workspace:"):
+        return "workspace"
+    version = re.sub(r",\s*", ", ", version)
     for operator, symbol in ((">=", "≥ "), ("<=", "≤ "), ("==", ""), ("~=", "~"), ("!=", "≠ ")):
         version = version.replace(operator, symbol)
-    return re.sub(r"(?<![≥≤≠])([<>])(?=\d)", r"\1 ", version)
+    return re.sub(r"(?<![≥≤≠])([<>])(?=\d)", r"\1 ", version).strip()
 
 
-def _entries(values: list[str]) -> list[tuple[str, Dependency]]:
-    out: list[tuple[str, Dependency]] = []
-    for value in values:
-        group = ""
-        if match := _GROUP.search(value):
-            group, value = match.group(1).strip(), value[: match.start()]
-        requirement, _, marker = value.partition(";")
-        if marker and _MARKER.search(marker):
-            parts = [(requirement, _condition(marker))]
+class PackageReader:
+    """Turns one stored package into its view, using the manifest class that read it."""
+
+    def __init__(self, package: dict[str, Any], blob: str) -> None:
+        self.package = package
+        self.file = str(package.get("file") or "")
+        self.parser: type[Manifest] = parser_for(self.file) or Manifest
+        self.blob = blob
+
+    def line_url(self, line: int) -> str:
+        if not self.blob:
+            return ""
+        url = f"{self.blob}/{quote(self.file)}"
+        return f"{url}#L{line}" if line else url
+
+    def entries(self) -> list[dict[str, Any]]:
+        stored = self.package.get("entries")
+        if stored:
+            return [dict(entry) for entry in stored]
+        return list(self.legacy_entries())
+
+    def legacy_entries(self) -> Any:
+        """Packages saved before entries existed: "name version" strings, others ending in "(section)"."""
+        for text in self.package.get("dependencies") or []:
+            name, version = self.split(str(text))
+            yield {"name": name, "version": version, "section": "", "group": "runtime", "label": "", "note": "", "line": 0}
+        python = self.parser.language == "Python"
+        for text in self.package.get("development") or []:
+            text = str(text)
+            section = ""
+            if match := re.search(r"\s*\(([^()]*)\)$", text):
+                section, text = match[1].strip(), text[: match.start()]
+            requirement, _, marker = text.partition(";")
+            name, version = self.split(requirement)
+            kind, _, label_name = section.partition(":")
+            if kind == "extra":
+                label = f"Extra “{label_name}”"
+            elif section:
+                label = f"“{section}” group" if python else section
+            else:
+                label = "Optional dependencies" if python else "Development and optional dependencies"
+            yield {"name": name, "version": version, "section": section or "other", "group": "dev" if not section else "optional",
+                   "label": label, "note": python_marker(marker), "line": 0}
+
+    @staticmethod
+    def split(text: str) -> tuple[str, str]:
+        text = text.strip()
+        if " " in text:
+            name, version = text.split(" ", 1)
+        elif text.count(":") == 2 and "//" not in text:
+            group, artifact, version = text.split(":")
+            name = f"{group}:{artifact}"
+        elif match := re.match(r"^([A-Za-z0-9_.\-]+(?:\[[^\]]*\])?)\s*(.*)$", text):
+            name, version = match.groups()
         else:
-            parts = [(part, "") for part in value.split(";")]
-        for part, note in parts:
-            if dependency := _split(part, note):
-                out.append((group, dependency))
-    return out
+            name, version = text, ""
+        return name, version.strip()
 
-
-def _is_tooling(group: str) -> bool:
-    return not group or group.split(".")[0].casefold() in TOOLING
-
-
-def package_views(packages: list[dict[str, Any]]) -> list[PackageView]:
-    views: list[PackageView] = []
-    for package in packages:
-        features: dict[str, list[Dependency]] = {}
-        tooling: dict[str, list[Dependency]] = {}
-        for group, dependency in _entries(package.get("development") or []):
-            target = tooling if _is_tooling(group) else features
-            target.setdefault(group.split(".")[-1] if group else "Other", []).append(dependency)
+    def view(self) -> PackageView:
+        package = self.package
+        filename = self.file.rsplit("/", 1)[-1]
+        # Sections with the same meaning (Gradle's testImplementation and testRuntimeOnly) share one list.
+        sections: dict[str, SectionView] = {}
+        for entry in self.entries():
+            section = entry.get("section") or ""
+            group = entry.get("group") or "runtime"
+            title = entry.get("label") or ("Dependencies" if not section else section)
+            source = section or self.parser.runtime_key
+            if title not in sections:
+                sections[title] = {
+                    "key": re.sub(r"\W+", "-", section or "runtime").strip("-").casefold(), "title": title,
+                    "source": source, "source_url": "", "group": group, "items": [],
+                }
+            elif source not in sections[title]["source"].split(", "):
+                sections[title]["source"] += f", {source}"
+            line = int(entry.get("line") or 0)
+            if line and not sections[title]["source_url"]:
+                sections[title]["source_url"] = self.line_url(line)
+            version = str(entry.get("version") or "")
+            sections[title]["items"].append({
+                "name": str(entry["name"]), "version": readable_version(version), "note": str(entry.get("note") or ""),
+                "url": self.parser.registry_url(str(entry["name"]), version), "source": self.line_url(line) if line else "",
+                "line": line,
+            })
+        ordered = sorted(sections.values(), key=lambda item: GROUP_ORDER.index(item["group"]) if item["group"] in GROUP_ORDER else 99)
         version = str(package.get("version") or "")
-        if version in ("0.0.0", "0.0.0-dev") or ":" in version or " " in version:
+        if version in ("0.0.0", "0.0.0-dev") or " " in version:
             version = ""
-        file = str(package.get("file") or "")
-        name = str(package.get("name") or "")
-        python = file.rsplit("/", 1)[-1] in _PYTHON_FILES
-        extras: list[Extra] = [
-            {
-                "key": key,
-                "title": key,
-                "install": f'pip install "{name}[{key}]"' if python and name and key != "Other" else "",
-                "items": items,
-            }
-            for key, items in features.items()
-        ]
-        views.append({
-            "title": str(package.get("name") or file.rsplit("/", 1)[-1]),
-            "version": version,
-            "file": file,
+        features = []
+        for item in package.get("features") or []:
+            flag, _, enables = str(item).partition(":")
+            features.append({"name": flag.strip(), "enables": enables.strip()})
+        return {
+            "title": str(package.get("name") or filename), "version": version, "file": self.file,
+            "file_url": self.line_url(0), "language": self.parser.language,
             "license": str(package.get("license") or ""),
             "authors": [str(author) for author in package.get("authors") or [] if author][:4],
-            "requires": [dependency for _, dependency in _entries(package.get("dependencies") or [])],
-            "features": extras,
-            "tooling": list(tooling.items()),
-        })
-    return views
+            "requires": [str(item) for item in package.get("requires") or []],
+            "features": features, "traits": [str(item) for item in package.get("traits") or []],
+            "private": bool(package.get("private")), "sections": ordered,
+            "count": sum(len(section["items"]) for section in ordered),
+        }
+
+
+def _alias(name: str) -> str:
+    return re.sub(r"[-_.]", ".", name.casefold())
+
+
+def package_views(packages: list[dict[str, Any]], blob: str = "") -> list[PackageView]:
+    """Every package file's view, after folding helper files into the packages that use them.
+    `blob` is the repository's file URL prefix, like https://github.com/owner/repo/blob/main."""
+    readers = [PackageReader(package, blob) for package in packages]
+    views = [reader.view() for reader in readers]
+    kinds = {id(view): reader.parser for view, reader in zip(views, readers)}
+
+    # Requirements files belong to the Python package beside them: requirements.txt holds its runtime
+    # dependencies when the pyproject loads them dynamically, the others become extra sections.
+    requirement_views = [view for view in views if kinds[id(view)] is Requirements]
+    target = next((view for view in views if kinds[id(view)].language == "Python" and kinds[id(view)] is not Requirements), None)
+    if requirement_views:
+        target = target or requirement_views[0]
+        if target["title"] == target["file"].rsplit("/", 1)[-1] and kinds[id(target)] is Requirements:
+            target["title"] = "Python requirements"
+        has_runtime = any(section["group"] == "runtime" for section in target["sections"])
+        for view in requirement_views:
+            if view is target:
+                continue
+            for section in view["sections"]:
+                if section["group"] == "runtime":
+                    if has_runtime:
+                        section = {**section, "title": f"From {view['file']}", "group": "optional", "key": "requirements"}
+                    else:
+                        has_runtime = True
+                        section = {**section, "source": view["file"]}
+                target["sections"].append(section)
+            target["traits"] += [trait for trait in view["traits"] if trait not in target["traits"]]
+            views.remove(view)
+        target["sections"].sort(key=lambda item: GROUP_ORDER.index(item["group"]) if item["group"] in GROUP_ORDER else 99)
+
+    # Gradle builds name dependencies by version-catalog alias (libs.jackson.core): show the real coordinates.
+    catalog = next((view for view in views if kinds[id(view)] is VersionCatalog), None)
+    if catalog and catalog["sections"]:
+        items = catalog["sections"][0]["items"]
+        known = {_alias(item["note"][6:]): item for item in items if item["note"].startswith("alias ")}
+        bundles = {_alias(item["name"][8:]): item["note"][7:].split(", ") for item in items if item["note"].startswith("bundle ")}
+        used = False
+        for view in views:
+            for section in view["sections"]:
+                resolved = []
+                for item in section["items"]:
+                    alias = _alias(item["name"][5:]) if item["name"].startswith("libs.") else ""
+                    if alias.startswith("bundles.") and alias[8:] in bundles:
+                        # A bundle stands for several libraries at once.
+                        members = [known[_alias(member)] for member in bundles[alias[8:]] if _alias(member) in known]
+                        resolved += [{**member, "note": f"from bundle {alias[8:]}", "source": item["source"], "line": item["line"]} for member in members]
+                        used = True
+                    elif alias in known:
+                        resolved.append({**known[alias], "note": item["note"], "source": item["source"], "line": item["line"]})
+                        used = True
+                    else:
+                        resolved.append(item)
+                section["items"] = resolved
+        if used:
+            views.remove(catalog)
+
+    # .NET central package management: the versions live in Directory.Packages.props.
+    central = next((view for view in views if kinds[id(view)] is CentralPackages), None)
+    if central and central["sections"] and any(view["language"] == ".NET" and view is not central for view in views):
+        versions = {item["name"].casefold(): item["version"] for item in central["sections"][0]["items"]}
+        for view in views:
+            for section in view["sections"]:
+                for item in section["items"]:
+                    if not item["version"]:
+                        item["version"] = versions.get(item["name"].casefold(), "")
+        views.remove(central)
+
+    for view in views:
+        view["count"] = sum(len(section["items"]) for section in view["sections"])
+    # Files that say nothing (a dune-project beside its .opam) only add noise next to ones that do.
+    useful = [view for view in views if view["count"] or view["requires"] or view["features"] or view["version"]]
+    return useful or views

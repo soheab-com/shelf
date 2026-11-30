@@ -739,7 +739,10 @@ class DiscordLibrariesController(Controller):
                 "check": await detection_check(check[:200], catalog) if admin == "tools" and check.strip() else None,
                 "tab_order": TAB_ORDER + (["manage"] if owner else []),
                 "suggestion_error": suggestion_error[:200],
-                "package_views": package_views(selected.get("packages") or []) if selected and tab == "packages" else [],
+                "package_views": package_views(
+                    selected.get("packages") or [],
+                    f"https://github.com/{selected['repository']}/blob/{quote(selected.get('default_branch') or 'HEAD', safe='')}",
+                ) if selected and tab == "packages" else [],
                 "detail_tab": tab, "detail_tabs": DETAIL_TABS, "activity_state": activity_state,
                 "library_changes": library_changes,
                 "star_weeks": star_weeks_view(selected) if selected and tab == "stars" else None,
