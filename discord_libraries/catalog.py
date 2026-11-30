@@ -990,7 +990,7 @@ class GitHub:
             repository(owner: $owner, name: $name) {
               __DETAILS__
               defaultBranchRef { name target { ... on Commit { history(first: $count) { nodes {
-                oid messageHeadline committedDate url additions deletions
+                oid message committedDate url additions deletions
                 author { name avatarUrl user { login } }
               } } } } }
               issues(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) @include(if: $issues) {
@@ -1123,7 +1123,7 @@ class GitHub:
                     continue
                 author = node.get("author") or {}
                 commits.append(Commit(
-                    sha=node["oid"], message=node.get("messageHeadline") or "",
+                    sha=node["oid"], message=(node.get("message") or "").split("\n", 1)[0].strip(),
                     author=author.get("name") or "", login=(author.get("user") or {}).get("login") or "",
                     date=node.get("committedDate") or "", url=safe_url(node.get("url") or ""),
                     avatar=safe_url(author.get("avatarUrl") or ""),
