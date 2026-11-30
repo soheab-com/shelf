@@ -602,50 +602,82 @@ function initializePage(): void {
     // Collapsing and expanding glide: measure each piece, switch the state, then animate from the old box
     // to the new one (no overshoot, so neighbours never collide mid-way). Reduce Motion just switches.
     const pieces = (): HTMLElement[] => [...controls.querySelectorAll<HTMLElement>('.catalog-controls__row, .catalog-search, #open-catalog-filters, .catalog-controls__chips')];
-    const setCompact = (compact: boolean): void => {
-      if (compact === controls.hasAttribute('data-compact')) return;
-      const glide = !reducedMotion();
-      const before = glide ? new Map(pieces().map((piece) => [piece, piece.getBoundingClientRect()])) : undefined;
-      controls.toggleAttribute('data-compact', compact);
-      if (!compact) controls.removeAttribute('data-search-open');
+    const morph = (change: () => void, reveal: boolean): void => {
+      const before = reducedMotion() ? undefined : new Map(pieces().map((piece) => [piece, piece.getBoundingClientRect()]));
+      change();
       if (!before) return;
       const timing = { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' };
       for (const [piece, from] of before) {
         const to = piece.getBoundingClientRect();
         if (piece.classList.contains('catalog-controls__chips')) {
           // The chip row changes line, so it eases into its new place rather than sliding across the buttons.
-          if (to.width) piece.animate([{ opacity: 0, transform: `translateY(${compact ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], timing);
+          if (to.width) piece.animate([{ opacity: 0, transform: `translateY(${reveal ? -6 : 6}px)` }, { opacity: 1, transform: 'none' }], timing);
           continue;
         }
         // Search and Filters only change width; the layout carries everything beside them along.
         if (from.width && to.width && Math.abs(from.width - to.width) > 1) {
           piece.animate([
-            { width: `${from.width}px`, flexBasis: `${from.width}px` },
-            { width: `${to.width}px`, flexBasis: `${to.width}px` },
+            // Grow and shrink are held at 0 so the flex layout can't jump straight to the end size.
+            { width: `${from.width}px`, flexBasis: `${from.width}px`, flexGrow: 0, flexShrink: 0, minWidth: 0 },
+            { width: `${to.width}px`, flexBasis: `${to.width}px`, flexGrow: 0, flexShrink: 0, minWidth: 0 },
           ], timing);
         }
       }
-      if (!compact) {
+      if (reveal) {
         // What reappears inside the search field and Filters button fades in rather than popping.
         for (const element of controls.querySelectorAll<HTMLElement>('.catalog-search input, .catalog-search .glass--primary, .glass__label')) {
           element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 90, easing: 'ease-out', fill: 'backwards' });
         }
       }
     };
-    const stopWatching = watchScrollDirection({ threshold: 24 }, (compact) => {
-      if (compact) reserve();
-      setCompact(compact);
-    });
-    listeners.signal.addEventListener('abort', stopWatching);
+    const setCompact = (compact: boolean): void => {
+      if (compact === controls.hasAttribute('data-compact')) return;
+      morph(() => {
+        controls.toggleAttribute('data-compact', compact);
+        if (!compact) controls.removeAttribute('data-search-open');
+      }, !compact);
+    };
+    // A collapsed header opens just its search field, in place: the round button grows into the field.
+    const setSearchOpen = (open: boolean): void => {
+      if (open === controls.hasAttribute('data-search-open')) return;
+      morph(() => controls.toggleAttribute('data-search-open', open), open);
+    };
     const field = controls.querySelector<HTMLElement>('.catalog-search');
     const input = field?.querySelector<HTMLInputElement>('input[type="search"]');
+    // Only compact once the header is stuck at the top with the list scrolling under it, and never while
+    // someone is typing: the keyboard opening on iOS scrolls the page, which would otherwise fold the
+    // search field away from under their finger.
+    let wantCompact = false;
+    const stuck = (): boolean => {
+      const top = parseFloat(getComputedStyle(controls).top) || 0;
+      return controls.getBoundingClientRect().top <= top + 1;
+    };
+    // The filter sheet pins the page at the top while it's open; that isn't the reader scrolling back up.
+    const apply = (): void => {
+      if (input && document.activeElement === input) return;
+      if (document.documentElement.hasAttribute('data-catalog-filters-open')) return;
+      const compact = wantCompact && stuck();
+      if (compact) reserve();
+      setCompact(compact);
+    };
+    const stopWatching = watchScrollDirection({ threshold: 24 }, (compact) => {
+      wantCompact = compact;
+      apply();
+    });
+    let pending = 0;
+    addEventListener('scroll', () => {
+      if (pending) return;
+      pending = requestAnimationFrame(() => { pending = 0; if (controls.hasAttribute('data-compact') !== (wantCompact && stuck())) apply(); });
+    }, { passive: true, signal: listeners.signal });
+    listeners.signal.addEventListener('abort', stopWatching);
     field?.addEventListener('click', () => {
       if (!controls.hasAttribute('data-compact') || controls.hasAttribute('data-search-open')) return;
-      controls.setAttribute('data-search-open', '');
-      input?.focus();
+      setSearchOpen(true);
+      input?.focus({ preventScroll: true });
     }, { signal: listeners.signal });
     input?.addEventListener('blur', () => {
-      if (!input.value) controls.removeAttribute('data-search-open');
+      if (!input.value) setSearchOpen(false);
+      requestAnimationFrame(apply);
     }, { signal: listeners.signal });
   }
 

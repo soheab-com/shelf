@@ -3468,3 +3468,9 @@ html[data-tour-showing] { overflow: hidden; }
 .health-report__hint { font-size: .82rem; color: var(--c-secondary); }
 .health-report__topic { display: grid; grid-template-columns: auto 1fr; justify-items: start; text-align: start; }
 .health-report__topic input { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--c-accent); }
+
+/* iOS Safari zooms into any field under 16px when it gets focus; keep typing fields at 16px on touch screens. */
+@media (pointer: coarse) {
+    :root:root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select),
+    :root:root main.catalog-home .catalog-search input { font-size: max(16px, 1em); }
+}
