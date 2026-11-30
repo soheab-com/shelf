@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from .catalog import scheduler
 from .routes import PAGE, DiscordLibrariesController
 
 PROJECT = Path(__file__).resolve().parents[1]
+TAG_PREFIX = re.compile(r"(?<![\w@/.-])@?[\w.-]+(?:/[\w.-]+)?@(?=v?\d)")
 ASSET_ROUTES = {
     "/css/discord-library-catalog.css": "style",
     "/css/bottom-sheet.css": "sheet-style",
@@ -39,6 +41,8 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
 
     engine.engine.globals["static_url"] = static_url
     engine.engine.filters["as_datetime"] = datetime.fromisoformat
+    # Monorepo tags read "package@1.2.0"; the library's own name already says which package it is.
+    engine.engine.filters["bare_version"] = lambda text: TAG_PREFIX.sub("", str(text))
     engine.engine.filters["add_minutes"] = lambda value, minutes: value + timedelta(minutes=minutes)
 
 

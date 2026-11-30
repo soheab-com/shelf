@@ -18,7 +18,7 @@
 {% endmacro %}
 {# Cloudflare's email obfuscator can mistake namespaced release tags for addresses. #}
 {% macro release_text(text) -%}
-    <!--email_off-->{{ text }}<!--/email_off-->
+    <!--email_off-->{{ text | bare_version }}<!--/email_off-->
 {%- endmacro %}
 {% macro version_button(row, short=false) %}
     {% set source = row.release_source or 'Release' %}
