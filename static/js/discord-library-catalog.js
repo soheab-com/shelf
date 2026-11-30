@@ -4922,6 +4922,15 @@ var plus_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class
 // node_modules/lucide-static/icons/x.svg
 var x_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-x"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M18 6 6 18" />\n  <path d="m6 6 12 12" />\n</svg>\n';
 
+// node_modules/lucide-static/icons/check.svg
+var check_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-check"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20 6 9 17l-5-5" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/minus.svg
+var minus_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-minus"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 12h14" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/triangle-alert.svg
+var triangle_alert_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-triangle-alert"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />\n  <path d="M12 9v4" />\n  <path d="M12 17h.01" />\n</svg>\n';
+
 // node_modules/lucide-static/icons/list-filter.svg
 var list_filter_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-list-filter"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M2 5h20" />\n  <path d="M6 12h12" />\n  <path d="M9 19h6" />\n</svg>\n';
 
@@ -5160,6 +5169,9 @@ var icons = {
   "refresh-cw": refresh_cw_default,
   plus: plus_default,
   x: x_default,
+  check: check_default,
+  minus: minus_default,
+  "alert-triangle": triangle_alert_default,
   "list-filter": list_filter_default
 };
 var languages = {

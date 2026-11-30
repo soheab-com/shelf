@@ -455,6 +455,101 @@ def addon_parents(description: str, intro: list[str]) -> list[str]:
     return []
 
 
+def readme_intro(readme: str) -> list[str]:
+    """The README's opening prose: no headings, badges, images, tables or link lists."""
+    return "\n".join(
+        line.strip() for line in readme[:10_000].splitlines()
+        if line.strip() and not line.lstrip().startswith(("#", "[", "<", "!", "|", "> ["))
+    )[:1600].splitlines()
+
+
+class Detection(msgspec.Struct):
+    """Whether discovery accepts a repository, and every rule it checked on the way."""
+    accepted: bool
+    evidence: str
+    parents: list[str]
+    topic_match: bool
+    # (rule, outcome, detail); outcome is True (passed), False (failed) or None (didn't apply).
+    steps: list[tuple[str, bool | None, str]]
+
+
+def _hit(pattern: re.Pattern[str], text: str) -> str:
+    match = pattern.search(text)
+    return f"“{match.group().strip()}”" if match else ""
+
+
+def detect(repo: dict[str, Any], readme: str, *, known: bool = False, previous_parents: tuple[str, ...] = ()) -> Detection:
+    """Discovery's verdict on a repository from its GitHub metadata and README. `inspect` and the
+    owner's detection check both use this, so the check always explains the real rules."""
+    description = repo.get("description") or ""
+    topics = repo.get("topics") or ()
+    steps: list[tuple[str, bool | None, str]] = []
+    if repo.get("private") or not repo.get("language"):
+        steps.append(("Public with a detected language", False,
+                      "The repository is private." if repo.get("private") else "GitHub detected no language for it."))
+        return Detection(False, "", [], False, steps)
+    steps.append(("Public with a detected language", True, repo["language"]))
+
+    intro = readme_intro(readme)
+    described = description_matches(description)
+    parents = [] if known and not previous_parents else addon_parents(description, [] if described else intro)
+    where = "the description" if parents and addon_parents(description, []) else "the README intro" if parents else "an earlier approval"
+    if not parents:
+        parents = list(previous_parents)
+    if parents:
+        steps.append(("Add-on for a known library", True, f"{', '.join(parents)}, from {where}"))
+    else:
+        steps.append(("Add-on for a known library", False,
+                      "The description calls itself a project, not an add-on: " + _hit(PROJECT, description) if PROJECT.search(description)
+                      else "No add-on word (extension, plugin, cog, handler…) next to a known library's name"))
+
+    topic_match = topic_evidence(description, topics)
+    library_topics = sorted(LIBRARY_TOPICS.intersection(topics))
+    if topic_match:
+        steps.append(("Library topic", True, ", ".join(library_topics)))
+    elif not library_topics:
+        steps.append(("Library topic", False, "None of: " + ", ".join(sorted(LIBRARY_TOPICS))))
+    else:
+        reason = (
+            "the description doesn't call it a wrapper, library, SDK, bindings or framework" if not LIBRARY.search(description)
+            else "the description doesn't mention Discord" if not re.search(r"discord", description, re.I)
+            else "the description reads as a project: " + _hit(PROJECT, description) if PROJECT.search(description)
+            else "the description says it depends on a library: " + _hit(DEPENDENCY, description) if DEPENDENCY.search(description)
+            else "the description names a rejected kind of tool: " + _hit(TOPIC_REJECT, description)
+        )
+        steps.append(("Library topic", False, f"Has {', '.join(library_topics)}, but {reason}"))
+
+    if described:
+        steps.append(("Description", True, f"{_hit(WRAPPER, description)} and {_hit(LIBRARY, description)}"))
+    else:
+        steps.append(("Description", False,
+                      "Empty" if not description
+                      else "No phrase like “Discord API wrapper” or “library for Discord”" if not WRAPPER.search(description)
+                      else "Mentions Discord but never says wrapper, library, SDK, bindings or framework" if not LIBRARY.search(description)
+                      else "Reads as a project: " + _hit(PROJECT, description) if PROJECT.search(description)
+                      else "Depends on a library rather than being one: " + _hit(DEPENDENCY, description)))
+
+    blocked = PROJECT.search(description) or DEPENDENCY.search(description)
+    intro_line = next((line for line in intro[:8] if description_matches(line)), "")
+    if described:
+        steps.append(("README intro", None, "Not needed, the description already matched"))
+    elif blocked:
+        steps.append(("README intro", False, "Skipped: the description rules it out (" + (_hit(PROJECT, description) or _hit(DEPENDENCY, description)) + ")"))
+    elif intro_line:
+        steps.append(("README intro", True, intro_line[:240]))
+    else:
+        steps.append(("README intro", False, "None of the first 8 prose lines describe a Discord library" if intro else "No README prose to read"))
+
+    accepted = bool(known or parents or topic_match or described or (not blocked and intro_line))
+    if known:
+        steps.append(("Known repository", True, "Seeded, already in the catalog or approved from a suggestion"))
+    evidence = (
+        "GitHub description or README" if parents else "GitHub description" if described
+        else "GitHub topics" if topic_match else "Known repository" if known else "README"
+    ) if accepted else ""
+    return Detection(accepted, evidence, parents, topic_match, steps)
+
+
 def repository_banner(readme: str, repository: str, branch: str) -> str:
     raw_root = f"https://raw.githubusercontent.com/{repository}/{quote(branch, safe='')}/"
     markdown = re.findall(r"!\[([^\]\n]*)\]\(<?([^\s)>]+)", readme[:18_000])
@@ -1113,24 +1208,10 @@ class GitHub:
         if readme is None:
             readme = await self.get(path + "/readme", optional=True, raw=True) or ""
         description = repo.get("description") or ""
-        intro = "\n".join(
-            line.strip() for line in readme[:10_000].splitlines()
-            if line.strip() and not line.lstrip().startswith(("#", "[", "<", "!", "|", "> ["))
-        )[:1600].splitlines()
-        parents = [] if known and not previous_parents else addon_parents(
-            description, [] if description_matches(description) else intro,
-        )
-        if not parents:
-            parents = list(previous_parents)
-        topic_match = topic_evidence(description, repo.get("topics") or ())
-        if not known and not parents and not topic_match and not (
-            description_matches(description)
-            or (
-                not PROJECT.search(description) and not DEPENDENCY.search(description)
-                and any(description_matches(line) for line in intro[:8])
-            )
-        ):
+        found = detect(repo, readme, known=known, previous_parents=previous_parents)
+        if not found.accepted:
             return None
+        parents, topic_match = found.parents, found.topic_match
 
         fork_details = repo
         if repo["fork"] and "parent" not in repo and "network_count" not in repo:
@@ -1245,10 +1326,7 @@ class GitHub:
             release=version, release_url=release_url, release_source=release_source,
             released=release.get("published_at") or "", maintainers=maintainers,
             features=[name for name, pattern in FEATURES.items() if re.search(pattern, readme, re.I)],
-            evidence=("GitHub description or README" if parents
-                      else "GitHub description" if description_matches(description)
-                      else "GitHub topics" if topic_match
-                      else "Known repository" if known else "README"),
+            evidence=found.evidence,
             checked=now(), parents=parents,
             fork_parent=(fork_details.get("parent") or {}).get("full_name", ""),
             fork_source=(fork_details.get("source") or {}).get("full_name", ""),

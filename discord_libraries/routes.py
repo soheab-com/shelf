@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 import os
+import re
 import time
 from datetime import UTC, datetime, timedelta
 from random import choice
@@ -17,7 +18,7 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
-from .catalog import CATALOG, ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
+from .catalog import CATALOG, QUERIES, SEEDS, detect, ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
 from . import health as health_checks, suggestions
 from .whats_new import FEATURES, LATEST
 from .package_view import package_views
@@ -293,6 +294,80 @@ def recent_releases(rows: list[dict[str, Any]], limit: int = 8) -> dict[str, Any
     return {"week": sum(1 for row in released if row["released"] >= week), "rows": released[:limit]}
 
 
+GITHUB_REPOSITORY = re.compile(r"^\s*(?:https?://)?(?:www\.)?(?:github\.com/)?([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?\s*$")
+
+
+def search_matches(query: str, repo: dict[str, Any], readme: str) -> bool:
+    """Whether one of discovery's GitHub searches would return this repository, worked out locally
+    (GitHub allows 30 searches a minute). Phrases match word by word, as GitHub's search does."""
+    words = lambda text: " " + " ".join(re.findall(r"[a-z0-9]+", text.casefold())) + " "
+    topics = {topic.casefold() for topic in repo.get("topics") or ()}
+    if (topic := re.fullmatch(r"topic:(\S+)", query)):
+        return topic[1].casefold() in topics
+    field = re.search(r"in:(description|readme)", query)
+    text = words(readme if field and field[1] == "readme" else repo.get("description") or "")
+    return all(words(phrase) in text for phrase in re.findall(r'"([^"]+)"', query))
+
+
+async def detection_check(text: str, catalog: Any) -> dict[str, Any]:
+    """Owner tool: would discovery pick this repository up, and why or why not."""
+    match = GITHUB_REPOSITORY.match(text)
+    if not match:
+        return {"error": "Enter a GitHub repository, like owner/name or its github.com link."}
+    name = f"{match[1]}/{match[2]}"
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
+    try:
+        async with aiohttp.ClientSession(
+            base_url="https://api.github.com", headers=headers, timeout=aiohttp.ClientTimeout(total=15),
+        ) as session, asyncio.timeout(30):
+            github = GitHub(session, os.environ.get("GITHUB_TOKEN", ""))
+            repo = await github.get("/repos/" + name, optional=True)
+            if not repo:
+                return {"error": f"GitHub has no public repository called {name}."}
+            name = repo["full_name"]
+            readme = await github.get(f"/repos/{name}/readme", optional=True, raw=True)
+    except (aiohttp.ClientError, TimeoutError):
+        return {"error": "GitHub didn't answer in time. Try again in a moment."}
+    found = detect(repo, readme or "")
+    queries = [query for query in QUERIES if search_matches(query, repo, readme or "")]
+    library = catalog.libraries.get(repo["id"])
+    seeded = name.casefold() in {seed.casefold() for seed in SEEDS}
+    found_by_search = bool(queries) or seeded
+    return {
+        "repository": name, "url": repo["html_url"], "description": repo.get("description") or "",
+        "language": repo.get("language") or "", "stars": repo.get("stargazers_count", 0),
+        "topics": repo.get("topics") or [], "fork": repo.get("fork", False), "has_readme": bool(readme),
+        "detection": found, "queries": queries, "seeded": seeded,
+        "verdict": (
+            "detected" if found.accepted and found_by_search
+            else "accepted-unseen" if found.accepted
+            else "rejected"
+        ),
+        "library": library, "excluded": repo["id"] in catalog.excluded,
+    }
+
+
+async def fetch_library(repository: str, parents: tuple[str, ...] | None = None, *, pending: str = "") -> Library:
+    """Load a repository from GitHub as a catalog entry, accepted whatever discovery would say.
+    With `parents` None, add-on parents are worked out the way discovery would."""
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
+    try:
+        async with aiohttp.ClientSession(
+            base_url="https://api.github.com", headers=headers, timeout=aiohttp.ClientTimeout(total=10),
+        ) as session, asyncio.timeout(20):
+            github = GitHub(session, os.environ.get("GITHUB_TOKEN", ""))
+            repo = await github.get("/repos/" + repository, optional=True)
+            if repo and parents is None:
+                readme = await github.get(f"/repos/{repo['full_name']}/readme", optional=True, raw=True)
+                parents = tuple(detect(repo, readme or "").parents)
+            library = await github.inspect(repo, known=True, previous_parents=parents or ()) if repo else None
+    except (aiohttp.ClientError, TimeoutError) as exc:
+        raise HTTPException(status_code=502, detail=" ".join(("GitHub could not load this repository.", pending)).strip()) from exc
+    if library is None:
+        raise ValidationException("GitHub could not find a public repository with a detected language.")
+    return library
+
+
 class DiscordLibrariesController(Controller):
     path = PAGE
 
@@ -349,6 +424,7 @@ class DiscordLibrariesController(Controller):
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False, settings: FromQuery[str] = "", admin: FromQuery[str] = "",
         suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview", section: FromQuery[str] = "",
         activity_state: FromQuery[str] = "", upstream: FromQuery[str] = "", tabsearch: FromQuery[str] = "", within: FromQuery[str] = "",
+        check: FromQuery[str] = "",
     ) -> Template | Redirect:
         owner = is_owner(request)
         if tabsearch and within != "tab":
@@ -656,6 +732,8 @@ class DiscordLibrariesController(Controller):
                     display(catalog.libraries[key], catalog.edits.get(key, {}))
                     for key in catalog.excluded if key in catalog.libraries
                 ] if admin == "tools" else [],
+                "check_query": check[:200] if admin == "tools" else "", "discovery_query_count": len(QUERIES),
+                "check": await detection_check(check[:200], catalog) if admin == "tools" and check.strip() else None,
                 "tab_order": TAB_ORDER + (["manage"] if owner else []),
                 "suggestion_error": suggestion_error[:200],
                 "package_views": package_views(selected.get("packages") or []) if selected and tab == "packages" else [],
@@ -745,20 +823,8 @@ class DiscordLibrariesController(Controller):
 
     @staticmethod
     async def approve_addition(item: suggestions.Suggestion) -> Library:
-        headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
-        try:
-            async with aiohttp.ClientSession(
-                base_url="https://api.github.com", headers=headers, timeout=aiohttp.ClientTimeout(total=10),
-            ) as session, asyncio.timeout(20):
-                github = GitHub(session, os.environ.get("GITHUB_TOKEN", ""))
-                repo = await github.get("/repos/" + item.repository, optional=True)
-                parents = tuple(part.strip() for part in item.value.split(",") if part.strip())
-                library = await github.inspect(repo, known=True, previous_parents=parents) if repo else None
-        except (aiohttp.ClientError, TimeoutError) as exc:
-            raise HTTPException(status_code=502, detail="GitHub could not load this repository. The suggestion is still pending.") from exc
-        if library is None:
-            raise ValidationException("GitHub could not find a public repository with a detected language.")
-        return library
+        parents = tuple(part.strip() for part in item.value.split(",") if part.strip())
+        return await fetch_library(item.repository, parents, pending="The suggestion is still pending.")
 
     @post("/manage", status_code=303)
     async def manage(self, request: Request) -> Redirect:
@@ -787,8 +853,27 @@ class DiscordLibrariesController(Controller):
                     catalog.paused = action == "pause"
                 save(catalog)
             return Redirect(PAGE + "?admin=updates", status_code=303, headers=HEADERS)
-        if action not in ("discover", "refresh-all", "refresh", "edit", "reset", "exclude", "restore", "approve", "reject"):
+        if action not in ("discover", "refresh-all", "refresh", "edit", "reset", "exclude", "restore", "approve", "reject", "add", "keep-out"):
             raise ValidationException("Unknown catalog action.")
+        # Actions started from Tools → "Would discovery find it?" go back to that check.
+        checked = str(form.get("check", ""))[:200]
+        back_to_check = (lambda: Redirect(f"{PAGE}?{urlencode({'admin': 'tools', 'check': checked})}#detection-check", status_code=303, headers=HEADERS)) if checked else None
+        if action in ("add", "keep-out"):
+            repository = str(form.get("repository", ""))
+            if not REPOSITORY_NAME.fullmatch(repository):
+                raise ValidationException("Choose a repository.")
+            library = await fetch_library(repository)
+            handle = acquire()
+            if handle is None:
+                raise HTTPException(status_code=409, detail="A GitHub scan is running. Try again when it's done.")
+            with handle:
+                catalog = load()
+                catalog.libraries.setdefault(library.id, library)
+                if action == "keep-out" and library.id not in catalog.excluded:
+                    catalog.excluded.append(library.id)
+                catalog.message = f"Kept {library.repository} out of the catalog." if action == "keep-out" else f"Added {library.repository}."
+                save(catalog)
+            return back_to_check() if back_to_check else redirect(library.id)
         library_id = 0
         if action in ("refresh", "edit", "reset", "exclude", "restore"):
             try:
@@ -827,6 +912,9 @@ class DiscordLibrariesController(Controller):
             if action in ("discover", "refresh-all", "refresh"):
                 task = BackgroundTask(run_scan, os.environ.get("GITHUB_TOKEN", ""), action, library_id, handle)
                 response = redirect(library_id, background=task)
+                if back_to_check and action == "refresh":
+                    response = back_to_check()
+                    response.background = task
                 background = task
                 return response
 
@@ -860,4 +948,6 @@ class DiscordLibrariesController(Controller):
         finally:
             if background is None:
                 handle.close()
+        if back_to_check and action in ("exclude", "restore"):
+            return back_to_check()
         return redirect(library_id, tab="manage" if action in ("edit", "reset", "exclude", "restore") else "")

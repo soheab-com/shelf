@@ -964,6 +964,52 @@
         </form>
         {% if catalog.message %}<p class="utility-status">{{ catalog.message }}</p>{% endif %}
     </section>
+    <section class="settings-card detection-check" id="detection-check">
+        <h2>Would discovery find it?</h2>
+        <p class="settings-note">Runs a repository through the same rules discovery uses, and says which matched and which didn't.</p>
+        <form method="get" action="{{ page }}#detection-check" class="detection-check__form">
+            <input type="hidden" name="admin" value="tools">
+            <input type="text" name="check" value="{{ check_query }}" placeholder="owner/name or a GitHub link" aria-label="GitHub repository" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            <button class="primary" type="submit">Check</button>
+        </form>
+        {% if check and check.error %}<p class="status" role="alert">{{ check.error }}</p>
+        {% elif check %}
+        {% set d = check.detection %}
+        <div class="detection-check__result detection-check__result--{{ check.verdict }}" role="status">
+            <p class="detection-check__verdict"><span data-icon="{{ 'check' if check.verdict == 'detected' else 'alert-triangle' if check.verdict == 'accepted-unseen' else 'x' }}"></span>
+                {% if check.verdict == 'detected' %}Would be detected, as {{ 'an add-on' if d.parents else 'a library' }} ({{ d.evidence }}).
+                {% elif check.verdict == 'accepted-unseen' %}Passes the rules ({{ d.evidence }}), but no discovery search returns it, so it's only added if someone suggests it.
+                {% else %}Wouldn't be detected.{% endif %}</p>
+            <p class="detection-check__repo"><a href="{{ check.url }}">{{ check.repository }}</a>{% if check.language %} · {{ check.language }}{% endif %} · {{ '{:,}'.format(check.stars) }} stars{% if check.fork %} · fork{% endif %}</p>
+            {% if check.description %}<p class="detection-check__description">{{ check.description }}</p>{% endif %}
+            {% if check.library %}<p class="detection-check__note">Already in the catalog{% if check.excluded %}, but excluded{% endif %}, recorded as found via {{ check.library.evidence }}. <a href="{{ url(library=check.library.id) }}">Open it</a></p>
+            {% elif check.excluded %}<p class="detection-check__note">This repository is on the exclusion list.</p>{% endif %}
+            <form method="post" action="{{ page }}/manage" class="actions detection-check__actions">
+                <input type="hidden" name="check" value="{{ check_query }}">
+                {% if check.library %}
+                <input type="hidden" name="library" value="{{ check.library.id }}">
+                <a class="button" href="{{ url(library=check.library.id) }}">Open</a>
+                <button name="action" value="refresh"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh</button>
+                {% if check.excluded %}<button class="primary" name="action" value="restore"{% if busy %} disabled{% endif %}><span data-icon="rotate-ccw"></span>Restore</button>
+                {% else %}<button name="action" value="exclude"{% if busy %} disabled{% endif %}><span data-icon="x"></span>Exclude</button>{% endif %}
+                {% else %}
+                <input type="hidden" name="repository" value="{{ check.repository }}">
+                <button class="primary" name="action" value="add"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Add{{ ' as add-on' if d.parents }} to catalog</button>
+                {% if check.verdict != 'rejected' %}<button name="action" value="keep-out"{% if busy %} disabled{% endif %} title="Adds it as excluded, so discovery never brings it in"><span data-icon="x"></span>Keep out</button>{% endif %}
+                {% endif %}
+            </form>
+            {% if busy %}<p class="detection-check__note">A GitHub scan is running; these come back when it's done.</p>{% endif %}
+        </div>
+        <h3 class="detection-check__heading">Rules</h3>
+        <ul class="detection-check__steps">
+            {% for label, outcome, detail in d.steps %}
+            <li class="detection-check__step detection-check__step--{{ 'pass' if outcome else 'skip' if outcome is none else 'fail' }}"><span data-icon="{{ 'check' if outcome else 'minus' if outcome is none else 'x' }}" aria-hidden="true"></span><span><strong>{{ label }}</strong><span class="sr-only">: {{ 'passed' if outcome else 'not needed' if outcome is none else 'failed' }}</span><span class="detection-check__detail">{{ detail }}</span></span></li>
+            {% endfor %}
+            <li class="detection-check__step detection-check__step--{{ 'pass' if check.queries or check.seeded else 'fail' }}"><span data-icon="{{ 'check' if check.queries or check.seeded else 'x' }}" aria-hidden="true"></span><span><strong>Reached by a discovery search</strong><span class="detection-check__detail">{% if check.queries %}{{ check.queries | join(' · ') }} (each search reads the 1,000 most-starred results){% elif check.seeded %}A seed repository, loaded without searching{% else %}None of the {{ discovery_query_count }} searches return it{% endif %}</span></span></li>
+        </ul>
+        {% if check.topics %}<p class="settings-note">Topics: {{ check.topics | join(', ') }}</p>{% endif %}
+        {% endif %}
+    </section>
     <section class="settings-card">
         <h2>Excluded libraries</h2>
         {% if excluded_rows %}

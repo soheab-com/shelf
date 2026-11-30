@@ -10,6 +10,9 @@ import sliders from 'lucide-static/icons/sliders-horizontal.svg';
 import refresh from 'lucide-static/icons/refresh-cw.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import close from 'lucide-static/icons/x.svg';
+import check from 'lucide-static/icons/check.svg';
+import minus from 'lucide-static/icons/minus.svg';
+import triangleAlert from 'lucide-static/icons/triangle-alert.svg';
 import filter from 'lucide-static/icons/list-filter.svg';
 import star from 'lucide-static/icons/star.svg';
 import fork from 'lucide-static/icons/git-fork.svg';
@@ -78,7 +81,7 @@ const icons: Record<string, string> = {
   'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
   'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, 'arrow-down': arrowDown, history, ellipsis, 'chevron-left': chevronLeft, tag, house, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
   'heart-pulse': heartPulse, sparkles, 'calendar-clock': calendarClock, 'thumbs-up': thumbsUp, 'thumbs-down': thumbsDown, gauge, 'trending-up': trendingUp, users, activity, 'shield-check': shieldCheck,
-  search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, 'list-filter': filter,
+  search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, check, minus, 'alert-triangle': triangleAlert, 'list-filter': filter,
 };
 const languages: Record<string, SimpleIcon> = {
   c: siC, 'c++': siCplusplus, 'c#': siDotnet, 'f#': siFsharp, crystal: siCrystal, dart: siDart,
