@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 import os
+import time
 from datetime import UTC, datetime, timedelta
 from random import choice
 from typing import Any
@@ -16,7 +17,7 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
-from .catalog import ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
+from .catalog import CATALOG, ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
 from . import health as health_checks, suggestions
 from .whats_new import FEATURES, LATEST
 from .package_view import package_views
@@ -261,6 +262,30 @@ def about_context(catalog: Any) -> dict[str, Any]:
     }
 
 
+_assessed: tuple[tuple[int, int, int], Any, list[dict[str, Any]]] | None = None
+
+
+async def assessed_catalog() -> tuple[Any, list[dict[str, Any]]]:
+    """The catalog and its display rows with health attached. Scoring every library takes most of a
+    page render, so the result is reused until the database file changes, or for ten minutes at most
+    (health counts days since the last push and release)."""
+    global _assessed
+    try:
+        stat = CATALOG.stat()
+        key = (stat.st_mtime_ns, stat.st_size, int(time.monotonic() // 600))
+    except OSError:
+        key = (0, 0, int(time.monotonic() // 600))
+    if _assessed is None or _assessed[0] != key:
+        def build() -> tuple[Any, list[dict[str, Any]]]:
+            catalog = load()
+            rows = [display(lib, catalog.edits.get(lib.id, {})) for lib in catalog.libraries.values()]
+            health_checks.assess_catalog(rows, star_history())
+            return catalog, rows
+        catalog, rows = await asyncio.to_thread(build)
+        _assessed = (key, catalog, rows)
+    return _assessed[1], _assessed[2]
+
+
 class DiscordLibrariesController(Controller):
     path = PAGE
 
@@ -332,9 +357,8 @@ class DiscordLibrariesController(Controller):
         lock = acquire()
         if lock:
             lock.close()
-        catalog = load()
-        rows = [display(lib, catalog.edits.get(lib.id, {})) for lib in catalog.libraries.values()]
-        health_checks.assess_catalog(rows, await asyncio.to_thread(star_history))
+        catalog, rows = await assessed_catalog()
+        rows = list(rows)
         selected = next((row for row in rows if row["id"] == library), None)
         if library and (selected is None or (library in catalog.excluded and not owner)):
             raise NotFoundException("Library not found.")
