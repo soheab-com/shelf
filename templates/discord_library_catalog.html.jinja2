@@ -833,17 +833,27 @@
 
         <section class="settings-card" id="about-packages">
             <h2>Packages</h2>
-            <p>Package files in the repository root are downloaded and parsed as data: TOML, JSON, YAML, XML, INI or, for <code>setup.py</code>, read as a syntax tree without running it. Nothing from a repository is ever executed. At most 8 files are read per repository, plus <code>packages/&lt;repo name&gt;/package.json</code> when there's a <code>packages/</code> folder. <span class="about-live">{{ a.with_packages }} with package data</span></p>
+            <p>Package files are downloaded and read as data: TOML, JSON, YAML, XML, INI and plain text are parsed, and build scripts like <code>setup.py</code>, <code>build.gradle</code>, <code>mix.exs</code> or <code>CMakeLists.txt</code> are only searched for known patterns. Nothing from a repository is ever run. <span class="about-live">{{ a.with_packages }} with package data</span></p>
+            <p>Up to 10 files from the repository root are read, real manifests before build scripts. A few more are followed when the root doesn't hold the whole picture:</p>
+            <ul>
+                <li><code>packages/&lt;repo name&gt;/package.json</code> in JavaScript monorepos.</li>
+                <li>A folder named after the project, or <code>core</code>, in multi-module projects (Rust workspaces, Gradle builds, Haskell <code>cabal.project</code>).</li>
+                <li>Up to 3 projects a <code>.sln</code> solution file names, the one named after the repository first, tests and samples last.</li>
+                <li><code>gradle/libs.versions.toml</code>, so <code>libs.*</code> aliases and bundles show their real coordinates and versions.</li>
+                <li>Requirements files in a <code>requirements/</code> folder.</li>
+            </ul>
             <table class="about-table"><tbody>
-                <tr><th>Python</th><td><code>pyproject.toml</code> (<code>[project]</code>, falling back to Poetry), <code>setup.cfg</code>, <code>setup.py</code>. Extras and dependency groups are listed as optional.</td></tr>
-                <tr><th>JavaScript</th><td><code>package.json</code>, <code>deno.json</code>. <code>dependencies</code>, <code>peerDependencies</code> and Deno <code>imports</code> are runtime; <code>devDependencies</code> and <code>optionalDependencies</code> are development.</td></tr>
-                <tr><th>Rust</th><td><code>Cargo.toml</code>, including <code>[workspace.dependencies]</code>.</td></tr>
-                <tr><th>Go</th><td><code>go.mod</code> <code>require</code> lines; <code>// indirect</code> ones count as indirect.</td></tr>
-                <tr><th>Java, Kotlin</th><td><code>pom.xml</code>, <code>build.gradle</code>, <code>build.gradle.kts</code>.</td></tr>
-                <tr><th>.NET</th><td><code>*.csproj</code>, <code>*.fsproj</code> package references.</td></tr>
-                <tr><th>Others</th><td><code>composer.json</code> (PHP), <code>pubspec.yaml</code> (Dart), <code>Gemfile</code> and <code>*.gemspec</code> (Ruby), <code>Package.swift</code>, <code>mix.exs</code> (Elixir).</td></tr>
+                <tr><th>Python</th><td><code>pyproject.toml</code> (PEP 621, Poetry, uv and PDM, dependency groups, build system), <code>setup.cfg</code>, <code>setup.py</code>, <code>Pipfile</code>, and every <code>requirements*.txt</code> or <code>*-requirements.txt</code>. Environment markers are shown in words, like “Windows only”.</td></tr>
+                <tr><th>JavaScript, Deno, PHP</th><td><code>package.json</code> (with peer, optional, dev and bundled dependencies, engines and workspaces), <code>deno.json</code>, <code>deno.jsonc</code>, <code>jsr.json</code>, <code>composer.json</code> (with required PHP extensions and suggestions).</td></tr>
+                <tr><th>Rust, Go</th><td><code>Cargo.toml</code> (features, optional and target-only crates, workspaces, edition), <code>go.mod</code> (indirect dependencies and <code>replace</code>).</td></tr>
+                <tr><th>JVM</th><td><code>pom.xml</code> (scopes), <code>build.gradle</code>, <code>build.gradle.kts</code> (configurations such as <code>api</code>, <code>compileOnly</code> or <code>testImplementation</code>), Gradle version catalogs, <code>build.sbt</code>, <code>deps.edn</code>, <code>project.clj</code>.</td></tr>
+                <tr><th>.NET</th><td><code>*.csproj</code>, <code>*.fsproj</code>, <code>*.vbproj</code> (target frameworks, build-only packages, project references) and <code>Directory.Packages.props</code> for central versions.</td></tr>
+                <tr><th>C and C++</th><td><code>CMakeLists.txt</code>, <code>meson.build</code>, <code>xmake.lua</code>, <code>vcpkg.json</code>, <code>conanfile.txt</code>, <code>conanfile.py</code>, including the C++ standard they ask for.</td></tr>
+                <tr><th>Lua, Luau</th><td><code>*.rockspec</code>, <code>package.lua</code> (lit), <code>wally.toml</code>, <code>pesde.toml</code>, <code>rokit.toml</code>.</td></tr>
+                <tr><th>Others</th><td><code>Gemfile</code> and <code>*.gemspec</code> (Ruby), <code>pubspec.yaml</code> (Dart), <code>mix.exs</code> (Elixir), <code>gleam.toml</code>, <code>Package.swift</code>, <code>shard.yml</code> (Crystal), <code>dub.json</code> and <code>dub.sdl</code> (D), <code>haxelib.json</code>, <code>build.zig.zon</code>, <code>v.mod</code>, <code>*.nimble</code>, <code>Project.toml</code> (Julia), <code>DESCRIPTION</code> (R), <code>*.cabal</code> and <code>package.yaml</code> (Haskell), <code>*.opam</code> and <code>dune-project</code> (OCaml), <code>info.rkt</code> (Racket).</td></tr>
             </tbody></table>
-            <p>Each file gives a name, version, licence, authors, maintainers and dependencies. If GitHub doesn't know a repository's licence, the first licence found in a package file is used. The “Depends on” filter searches these lists.</p>
+            <p>Every dependency keeps the section it came from, under the manifest's own name, and the line it's on: the Packages tab links each section and version back to that spot in the file, and each name to its page on the package registry. Sections are grouped by what they're for (runtime, optional, peer, development, test, build, indirect), and the bar at the top shows how a package splits across them. Toolchain needs such as a Python, Node.js, Rust, Go, Java or .NET version, and facts like ES modules or a Rust edition, appear under the package name.</p>
+            <p>If GitHub doesn't know a repository's licence, the first licence found in a package file is used. The “Depends on” filter searches these lists.</p>
         </section>
 
         <section class="settings-card" id="about-health">
@@ -950,7 +960,7 @@
                 <li>Discovery is based on wording, so some projects are miscategorised or missed, especially ones whose description doesn't say what they are. GitHub search also stops at 1,000 results per query.</li>
                 <li>Only the first 96&nbsp;KB of a README and the first 10,000 characters of README text are read.</li>
                 <li>Issues and PRs show the 15 most recent of each, not the full history; open issue counts from GitHub include pull requests.</li>
-                <li>Dependencies come from root package files (and <code>packages/&lt;name&gt;/package.json</code> in monorepos), so transitive and dynamic ones are missing.</li>
+                <li>Dependencies come from the package files listed under <a href="#about-packages">Packages</a>, so transitive ones, and ones a build script works out while it runs, are missing.</li>
                 <li>Everything is as fresh as the last refresh above.</li>
             </ul>
             <p>Spotted something wrong? <a href="{{ page }}?settings=suggest">Suggest a library</a>, or open one and choose “Suggest an edit”.</p>
