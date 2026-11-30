@@ -777,7 +777,7 @@
     {% macro ago(stamp) %}{% if stamp %}<time datetime="{{ stamp }}" data-relative-time>{{ stamp[:16] | replace('T', ' ') }}</time>{% else %}never{% endif %}{% endmacro %}
     <div class="settings-stack about" data-detail-content="about">
         <nav class="about-toc settings-card" aria-label="On this page">
-            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-health">Health</a><a href="#about-activity">Stars and activity</a><a href="#about-news">What's new</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
+            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-people">People</a><a href="#about-health">Health</a><a href="#about-activity">Stars and activity</a><a href="#about-news">What's new</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
         </nav>
 
         <section class="settings-card" id="about-what">
@@ -807,17 +807,23 @@
 
         <section class="settings-card" id="about-find">
             <h2>Finding libraries</h2>
-            <p>Discovery sends these {{ a.queries | length }} searches to GitHub's repository search, all at once, sorted by stars with 25 results each. Every run asks for the next page (it's on page {{ a.discovery_page }}), so the catalog reaches deeper into less popular projects over time. Once every search is past its last result, it starts over at page 1 to pick up new projects. If any candidate fails to load, the same page is tried again next time instead of being skipped.</p>
+            <p>Discovery uses these {{ a.queries | length }} searches on GitHub's repository search, 100 results a page:</p>
             <ul class="about-code-list">{% for q in a.queries %}<li><code>{{ q }} is:public fork:true</code></li>{% endfor %}</ul>
-            <p>Each result that isn't already in the catalog is loaded in full: its README (up to the first 96&nbsp;KB), its root folder listing and its latest release. Then it's judged in this order:</p>
+            <p>Every run reads them in two ways:</p>
+            <ul>
+                <li><strong>Recent sweep</strong>: each search sorted by most recently updated, back to the previous run (up to 300 results per search). Anything created, pushed to or edited since then, such as a new topic or description, is seen however few stars it has.</li>
+                <li><strong>Deep crawl</strong>: the next 16 result pages, sorted by stars and shared out across the searches. Each search keeps its own place, so short searches are done quickly and long ones keep going. A search that has been read to the end rests for 4 weeks, since the recent sweep already catches anything new in it, then starts again from the top. GitHub search stops at 1,000 results, so a search with more is split into creation-date ranges that each stay under that, and every repository can be reached.</li>
+            </ul>
+            <p>A repository already in the catalog is skipped. One that was judged and left out before is only judged again once GitHub shows it changed. For the rest, the catalog fetches only what the decision needs: the search result alone decides private repositories, ones with no detected language and descriptions that read as a bot or template; the README (up to the first 96&nbsp;KB) is fetched only when its first lines could change the outcome, 25 at a time in one GraphQL query. Forks count only once someone has pushed their own work to them and they have a star. Only repositories that pass are read in full. Candidates that fail to load are tried again next run. They're judged in this order:</p>
             <ol>
                 <li><strong>Skip</strong> if it's private or GitHub detected no language.</li>
                 <li><strong>Add-on</strong> if the description, or one of the first 8 lines of README text, names a known library next to an add-on word (see <a href="#about-addons">Add-ons</a>). It's then listed under that library.</li>
                 <li><strong>Library</strong> if the description matches <code>WRAPPER</code> and <code>LIBRARY</code>, and matches neither <code>PROJECT</code> nor <code>DEPENDENCY</code>.</li>
                 <li><strong>Library by topic</strong> if it has one of the topics {% for t in a.library_topics %}<code>{{ t }}</code>{% if not loop.last %}, {% endif %}{% endfor %}, its description contains “discord” and matches <code>LIBRARY</code>, and it matches none of <code>PROJECT</code>, <code>DEPENDENCY</code> or <code>TOPIC_REJECT</code>. This catches libraries described in their own words, like “Your library to write discord apps in C#”.</li>
-                <li><strong>Library by README</strong> if the description doesn't match <code>PROJECT</code> or <code>DEPENDENCY</code> but one of the first 8 lines of README text passes rule 3. README text here means lines that aren't headings, links, images, HTML or tables, from the first 10,000 characters.</li>
+                <li><strong>Library by README</strong> if the description doesn't match <code>PROJECT</code> or <code>DEPENDENCY</code> but one of the first 8 lines of README text passes rule 3. README text here means prose lines from the first 10,000 characters: not headings, links, images, HTML, tables, list items, code or settings lines, which usually describe other things, like a dependency.</li>
                 <li>Otherwise it's <strong>left out</strong>.</li>
             </ol>
+            <p><code>PROJECT</code> catches descriptions that say the repository is something other than a library: one that starts with “Discord bot”, “template”, “list” and the like, or one that calls it a bot, template or game anywhere, such as “A multipurpose Discord bot built on discord.js” or “…, an advanced Discord payment bot”. “Bot framework”, “bot library”, “bot plugin” and plural “bots” don't count, so “A framework for building Discord.js bots” is still judged as a library. A README line can't overrule a description that calls the project a viewer, webhook tool, activity changer or the like.</p>
             <p>The rule that let a library in is kept and shown on its page as “Found through …”. The counts above under “How each was found” come from that. “Known repository” means one of the 20 well-known libraries the catalog was seeded with when it was empty.</p>
         </section>
 
@@ -825,10 +831,10 @@
             <h2>Add-ons and extensions</h2>
             <p>An add-on needs two things on the same line of its description (or one of the first 8 README lines):</p>
             <ol>
-                <li>An add-on word, matched by <code>ADDON</code>: add-on, extension, plugin, cog, command handler or framework, sharding manager, music player, Lavalink client, helper, utilities, adapter, middleware.</li>
+                <li>An add-on word, matched by <code>ADDON</code>: add-on, extension, plugin, cog, command handler, framework (including bot and command framework), sharding manager, music player, Lavalink client, helper, utilities, adapter, middleware.</li>
                 <li>A known library name, matched by <code>PARENT_NAME</code> as a whole word.</li>
             </ol>
-            <p>They also have to be close together in one of two shapes. Either the add-on word comes first with at most 3 words, then for/of/to/around, then up to 5 more words before the library (<code>ADDON_RELATION</code>), like “a slash command extension <u>for</u> discord.py”. Or the library comes first, followed within 2 words by the add-on word (<code>ADDON_QUALIFIER</code>), like “hikari command handler”. Lists work too: “for discord.py and pycord” links both. Descriptions that match <code>PROJECT</code> (bots, templates and so on) are never add-ons.</p>
+            <p>They also have to be close together in one of two shapes. Either the add-on word comes first with at most 3 words, then for/of/to/around, then up to 5 more words before the library (<code>ADDON_RELATION</code>), like “a slash command extension <u>for</u> discord.py” or “a bot framework built on top <u>of</u> discord.js”. Or the library comes first, followed within 2 words by the add-on word (<code>ADDON_QUALIFIER</code>), like “hikari command handler”. Lists work too: “for discord.py and pycord” links both. Descriptions that match <code>PROJECT</code> (bots, templates and so on) are never add-ons.</p>
             <p>These are the {{ a.parents | length }} names it recognises and where each one points:</p>
             <ul class="about-parents">{% for name, repo in a.parents %}<li><code>{{ name }}</code> → <a href="https://github.com/{{ repo }}">{{ repo }}</a></li>{% endfor %}</ul>
             <p>An add-on keeps its library link through refreshes, even if its description later stops mentioning it. You can change the link from the add-on's Edit tab.</p>
@@ -853,7 +859,7 @@
             <ul>
                 <li><strong>Documentation:</strong> the first link whose text is exactly “docs”, “documentation”, “reference”, “API docs” or “javadoc”. Failing that, the homepage if it contains <code>docs.</code>, <code>readthedocs.</code> or <code>/docs</code>, then a root <code>docs/</code> or <code>documentation/</code> folder. <span class="about-live">{{ a.with_docs }}</span></li>
                 <li><strong>Changelog:</strong> a link whose text is “changelog”, “release notes”, “version history” or “releases”. Failing that, a root file like <code>CHANGELOG.md</code>, <code>CHANGES</code>, <code>HISTORY</code> or <code>NEWS</code>, then the GitHub releases page if there are releases. <span class="about-live">{{ a.with_changelog }}</span></li>
-                <li><strong>Maintainers:</strong> GitHub usernames (links or @mentions) under a heading called “Maintainers” or “Core team”, up to 12, plus maintainers listed in package files. <span class="about-live">{{ a.with_maintainers }}</span></li>
+                <li><strong>Maintainers:</strong> GitHub usernames (links or @mentions) under a heading called “Maintainers” or “Core team”, up to 12. These are combined with the other sources under <a href="#about-people">People</a>. <span class="about-live">{{ a.with_maintainers }}</span></li>
                 <li><strong>Banner:</strong> the first image in the first 18,000 characters whose alt text or path contains banner, hero, header, cover or logo, if it's hosted on GitHub. <span class="about-live">{{ a.with_banner }}</span></li>
                 <li><strong>Features:</strong> a feature is listed when its pattern appears anywhere in the README. These mean “mentioned”, not “supported”.</li>
             </ul>
@@ -896,6 +902,20 @@
             </tbody></table>
             <p>Every dependency keeps the section it came from, under the manifest's own name, and the line it's on: the Packages tab links each section and version back to that spot in the file, and each name to its page on the package registry. Sections are grouped by what they're for (runtime, optional, peer, development, test, build, indirect), and the bar at the top shows how a package splits across them. Toolchain needs such as a Python, Node.js, Rust, Go, Java or .NET version, and facts like ES modules or a Rust edition, appear under the package name.</p>
             <p>If GitHub doesn't know a repository's licence, the first licence found in a package file is used. The “Depends on” filter searches these lists.</p>
+        </section>
+
+        <section class="settings-card" id="about-people">
+            <h2>People</h2>
+            <p>A library's People section combines everyone the repository names, each listed once with every role and where it was found. None of it costs extra GitHub requests: the files come in the same query as the rest.</p>
+            <table class="about-table"><tbody>
+                <tr><th>Maintainers</th><td>A “Maintainers” or “Core team” README section, a <code>MAINTAINERS</code> or <code>MAINTAINERS.md</code> file, and maintainers in package files (<code>pyproject.toml</code>, <code>package.json</code>, <code>pom.xml</code> developers, <code>mix.exs</code>, <code>DESCRIPTION</code>, <code>*.cabal</code>, <code>*.opam</code> and so on).</td></tr>
+                <tr><th>Code owners</th><td>People and teams in <code>CODEOWNERS</code>, <code>.github/CODEOWNERS</code> or <code>docs/CODEOWNERS</code>.</td></tr>
+                <tr><th>Authors</th><td>Authors and contributors in package files, and an <code>AUTHORS</code> or <code>AUTHORS.md</code> file.</td></tr>
+                <tr><th>Sponsorable</th><td>GitHub accounts in <code>.github/FUNDING.yml</code>.</td></tr>
+                <tr><th>Owner and members</th><td>The account that owns the repository. For an organisation, up to 40 of its public members; organisations can keep members private, and GitHub doesn't show who its owners are.</td></tr>
+                <tr><th>Committers</th><td>The most active people among the past year's sampled commits (up to 100), bots left out.</td></tr>
+            </tbody></table>
+            <p>A GitHub username is used only when it's certain: a username, a github.com profile link, or a GitHub noreply email address. Otherwise the name is shown as written, and matched to an account when an organisation member or committer has that exact display name. A library's Maintainers are the people named as maintainers, code owners or sponsorable accounts, the owner of a personal repository, and organisation members who committed in the past year. They can be changed through “Suggest an edit”.</p>
         </section>
 
         <section class="settings-card" id="about-health">
@@ -973,7 +993,9 @@
             <ul>
                 <li><strong>Refresh</strong> re-reads every library in the catalog. If GitHub no longer has a repository, it's reported as “gone”. If one library fails, it keeps its previous data, as do commit, issue and PR details if only those requests fail.</li>
                 <li><strong>Discovery</strong> runs the searches above and adds what passes.</li>
-                <li>The database is copied to the catalog's own GitHub repository after each scheduled run, but only when library data, edits or exclusions changed; run history and status text don't count.</li>
+                <li>The database is copied to the catalog's own GitHub repository after each scheduled run, but only when library data, edits or exclusions changed; run history, logs and status text don't count.</li>
+                <li>A refresh reuses what can't have changed: package files when nothing was pushed since the last check, star history when the star count is the same, and top forks when the fork count is. Other GitHub requests carry the previous answer's ETag, so unchanged ones come back as “not modified” without spending the hourly limit.</li>
+                <li>Every run keeps a log of what it did, what it skipped and why, and how many GitHub requests it made. The catalog owner can read the logs of the 30 most recent runs.</li>
             </ul>
             <p>{{ a.runs }} runs are in the history; the 30 most recent are kept.</p>
         </section>
