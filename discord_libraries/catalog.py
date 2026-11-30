@@ -39,6 +39,12 @@ QUERIES = (
     'topic:discord-api-wrapper',
     'topic:discord-api-library',
     'topic:discord-sdk',
+    # Frameworks built on a library, like Sapphire on discord.js, call themselves bot frameworks.
+    'topic:discord-bot-framework',
+    'topic:discord-framework',
+    '"discord bot framework" in:description',
+    '"discord.js" framework in:description',
+    '"discord.py" framework in:description',
 )
 # Topics that maintainers only use for a Discord API library itself.
 LIBRARY_TOPICS = frozenset({
@@ -67,7 +73,7 @@ PARENT_NAME = re.compile(
     r"(?<![\w.])(" + "|".join(re.escape(name) for name in PARENTS) + r")(?!\w|\.\w)", re.I
 )
 ADDON = re.compile(
-    r"\b(?:add[ -]?ons?|extensions?|plug[ -]?ins?|cogs?|command (?:handler|framework)|"
+    r"\b(?:add[ -]?ons?|extensions?|plug[ -]?ins?|cogs?|command handler|(?:bot |command )?frameworks?|"
     r"sharding (?:solution|manager)|music (?:framework|player)|lavalink (?:client|wrapper)|"
     r"helpers?|utilities|adapter|middleware|sharding library)\b", re.I
 )
@@ -83,15 +89,25 @@ SEEDS = (
     "NostrumProject/nostrum", "joyn-gg/discord.http",
 )
 WRAPPER = re.compile(
-    r"(?:discord(?:'s)? (?:bot |rest |gateway )?(?:api|library|sdk|wrapper)|"
+    r"(?:discord(?:'s)? (?:bot |rest |gateway |voice )?(?:api|library|sdk|wrapper)|"
     r"(?:wrapper|library|sdk|client|framework) (?:for|around) (?:the )?discord)", re.I
 )
-LIBRARY = re.compile(r"\b(?:wrapper|library|sdk|bindings|framework)\b", re.I)
+LIBRARY = re.compile(r"\b(?:wrapper|library|sdk|bindings|framework|implementation)\b", re.I)
 PROJECT = re.compile(
     r"^(?:(?:an?|the|official|unofficial|simple|powerful|modern|async|asynchronous|"
     r"lightweight|open.source|self.hosted|pretty|basic|personal|custom)\s+)*"
     r"(?:discord bot\b(?! (?:framework|library|sdk|wrapper))|"
-    r"(?:collection|list|mirror|documentation|example|template|starter|tutorial|types)\b)", re.I
+    r"(?:collection|list|mirror|documentation|example|template|starter|tutorial|types)\b)"
+    # Also a project when the bot, template or game is the subject anywhere: "A multipurpose Discord bot
+    # built on discord.js", "Arashi is a public Discord bot", "…, an advanced Discord payment bot". Up to four
+    # describing words may come between, but not "to", "for" and the like, so "a library to create a bot"
+    # still counts as a library. "Bot framework", "bot library" and plural "bots" never match.
+    r"|(?:^\W*(?:this is |it(?:'s| is) )?(?:an?\s+|the\s+|my\s+|our\s+)?|\bis\s+an?\s+|,\s*an?\s+)"
+    r"(?:(?!(?:to|for|with|of|and|or|a|an|the|your|my|in|on|that|which|using|built|every|any|all)\b)[\w.'’+,-]+\s+){0,6}"
+    r"(?:self-?bot|\w*bot|template|boilerplate|game)\b(?!s\b|-)"
+    r"(?!\s*(?:(?!(?:to|for|with|of|in|on|every|any|all|using)\b)[\w.'’-]+\s+){0,2}?(?:framework|library|libraries|lib|sdk|wrapper|api|maker|builder|toolkit|kit|creation|"
+    r"development|developers?|handler|commands?|core|base|engine|platform|tools?|modules?|packages?|clients?|"
+    r"interactions?|plugins?|extensions?|add-?ons?)\b)", re.I
 )
 DEPENDENCY = re.compile(
     r"\b(?:uses? (?:the |a )?|powered by |built (?:on|with|using) |"
@@ -419,6 +435,11 @@ TOPIC_REJECT = re.compile(
 )
 
 
+TOOL_DESCRIPTION = re.compile(
+    r"\b(?:self-?bot|transcript|viewer|blaster|spammer|rich presence|activity|webhook|template|example)", re.I,
+)
+
+
 def topic_evidence(description: str, topics: Iterable[str]) -> bool:
     """A library topic counts only when the description also calls it a library and not a bot or tool."""
     return bool(
@@ -427,6 +448,9 @@ def topic_evidence(description: str, topics: Iterable[str]) -> bool:
         and not PROJECT.search(description) and not DEPENDENCY.search(description)
         and not TOPIC_REJECT.search(description)
     )
+
+
+NOT_BUILT_ON = re.compile(r"-?(?:inspired|like|style)\b|\b(?:inspired by|similar to|alternative to|port of|modell?ed on|instead of)\b", re.I)
 
 
 def addon_parents(description: str, intro: list[str]) -> list[str]:
@@ -439,6 +463,9 @@ def addon_parents(description: str, intro: list[str]) -> list[str]:
             for parent in matches:
                 before = line[marker.end():parent.start()].strip() + " "
                 after = line[parent.end():marker.start()]
+                between = before if marker.end() < parent.start() else after
+                if NOT_BUILT_ON.search(between) or NOT_BUILT_ON.match(line[parent.end():]):
+                    continue  # "a discord.py-inspired framework", "similar to discord.js": not built on it.
                 if (
                     marker.end() < parent.start() and ADDON_RELATION.fullmatch(before)
                 ) or (
@@ -455,12 +482,21 @@ def addon_parents(description: str, intro: list[str]) -> list[str]:
     return []
 
 
+README_SKIP = re.compile(r"^(?:#|\[|<|!|\||> \[|[-*+] |\d+[.)] |[\"'{}]|\w[\w-]*\s*[:=]\s*[\"'{\[])")
+
+
 def readme_intro(readme: str) -> list[str]:
-    """The README's opening prose: no headings, badges, images, tables or link lists."""
-    return "\n".join(
-        line.strip() for line in readme[:10_000].splitlines()
-        if line.strip() and not line.lstrip().startswith(("#", "[", "<", "!", "|", "> ["))
-    )[:1600].splitlines()
+    """The README's opening prose: no headings, badges, images, tables, list items, code or settings.
+    List items usually describe other things (dependencies, features), not the project itself."""
+    lines, fenced = [], False
+    for line in readme[:10_000].splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            fenced = not fenced
+            continue
+        if stripped and not fenced and not line.startswith(("    ", "\t")) and not README_SKIP.match(stripped):
+            lines.append(stripped)
+    return "\n".join(lines)[:1600].splitlines()
 
 
 class Detection(msgspec.Struct):
@@ -489,10 +525,21 @@ def detect(repo: dict[str, Any], readme: str, *, known: bool = False, previous_p
                       "The repository is private." if repo.get("private") else "GitHub detected no language for it."))
         return Detection(False, "", [], False, steps)
     steps.append(("Public with a detected language", True, repo["language"]))
+    if repo.get("fork") and not known:
+        # Search reaches thousands of untouched copies of popular libraries. A fork counts once someone
+        # has pushed their own work to it and someone else has starred it.
+        own_work = (repo.get("pushed_at") or "") > (repo.get("created_at") or "~")
+        stars = int(repo.get("stargazers_count") or 0)
+        if not (own_work and stars):
+            steps.append(("A fork with its own changes", False, "Nothing pushed since it was forked" if not own_work else "No stars yet"))
+            return Detection(False, "", [], False, steps)
+        steps.append(("A fork with its own changes", True, f"Pushed to since forking, {stars:,} star{'s' if stars != 1 else ''}"))
 
     intro = readme_intro(readme)
     described = description_matches(description)
     parents = [] if known and not previous_parents else addon_parents(description, [] if described else intro)
+    # A library's README naming itself ("discordgo helpers") doesn't make it an add-on of itself.
+    parents = [parent for parent in parents if parent.casefold() != str(repo.get("full_name") or "").casefold()]
     where = "the description" if parents and addon_parents(description, []) else "the README intro" if parents else "an earlier approval"
     if not parents:
         parents = list(previous_parents)
@@ -529,7 +576,9 @@ def detect(repo: dict[str, Any], readme: str, *, known: bool = False, previous_p
                       else "Reads as a project: " + _hit(PROJECT, description) if PROJECT.search(description)
                       else "Depends on a library rather than being one: " + _hit(DEPENDENCY, description)))
 
-    blocked = PROJECT.search(description) or DEPENDENCY.search(description)
+    blocked = PROJECT.search(description) or DEPENDENCY.search(description) or (
+        # A README line can't overrule a description that says it's another kind of tool, like an activity changer.
+        bool(description) and TOOL_DESCRIPTION.search(description))
     intro_line = next((line for line in intro[:8] if description_matches(line)), "")
     if described:
         steps.append(("README intro", None, "Not needed, the description already matched"))
