@@ -3580,3 +3580,26 @@ a.dep-chip__version:hover { color: var(--c-accent-text); border-bottom-color: cu
 .dep-mix__section--features { --dot: var(--c-secondary); }
 code.dep-chip__name { font-size: var(--size-meta); background: none; padding: 0; white-space: nowrap; overflow-wrap: normal; }
 
+/* Owner: run logs and discovery progress */
+.run-log__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.run-log__head h2 { margin: 0; }
+.run-log__lines { list-style: none; margin: var(--space-3) 0 0; padding: var(--space-2) 0; border-radius: var(--radius-inner); background: light-dark(#f6f7f9, #15171b); font: 500 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 70vh; overflow: auto; }
+.run-log__line { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); padding: 2px var(--space-3); }
+.run-log__line time { color: var(--c-secondary); }
+.run-log__line span { overflow-wrap: anywhere; }
+.run-log__line--warn span { color: light-dark(#a15c00, #f0b24a); }
+.run-log__line--good span { color: light-dark(#1a7f37, #7ee2a0); }
+.run-log__line--detail span { color: var(--c-secondary); }
+.run-log-link { display: inline-block; margin-top: var(--space-2); font-size: var(--size-meta); font-weight: 600; color: var(--c-accent-text); }
+.discovery-progress { margin-top: var(--space-4); }
+.discovery-progress summary { cursor: pointer; }
+.discovery-progress summary h3 { display: inline; }
+.discovery-progress__list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.discovery-progress__list li { display: grid; gap: 2px; padding-top: var(--space-2); border-top: 1px solid var(--c-separator); font-size: var(--size-meta); }
+.discovery-progress__list li:first-child { border-top: 0; padding-top: 0; }
+.discovery-progress__list span { color: var(--c-secondary); }
+@media (max-width: 699px) {
+    :root:root main .run-details .info-row { display: grid; gap: 2px; }
+    :root:root main .run-details .info-row dd { text-align: start; justify-self: start; }
+}
+

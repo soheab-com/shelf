@@ -18,6 +18,8 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
+from .catalog import run_log, running_scan
+from .discovery import describe_state
 from .catalog import CATALOG, QUERIES, SEEDS, detect, ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
 from . import health as health_checks, suggestions
 from .whats_new import FEATURES, LATEST
@@ -427,7 +429,7 @@ class DiscordLibrariesController(Controller):
         submitted: FromQuery[bool] = False, review: FromQuery[bool] = False, settings: FromQuery[str] = "", admin: FromQuery[str] = "",
         suggestion_error: FromQuery[str] = "", tab: FromQuery[str] = "overview", section: FromQuery[str] = "",
         activity_state: FromQuery[str] = "", upstream: FromQuery[str] = "", tabsearch: FromQuery[str] = "", within: FromQuery[str] = "",
-        check: FromQuery[str] = "",
+        check: FromQuery[str] = "", log: FromQuery[str] = "",
     ) -> Template | Redirect:
         owner = is_owner(request)
         if tabsearch and within != "tab":
@@ -731,6 +733,12 @@ class DiscordLibrariesController(Controller):
                 "owner": owner, "submitted": submitted, "review": admin == "review", "settings": settings, "admin": admin, "field_names": FIELD_NAMES,
                 "refresh_intervals": REFRESH_INTERVALS, "discover_intervals": DISCOVER_INTERVALS,
                 "next_runs": next_runs(catalog) if admin == "updates" else {},
+                "log_run": (next((run for run in catalog.history if run.started == log), None) or (
+                    (current := running_scan()) and current["started"] == log and {**current, "finished": ""}
+                ) or None) if admin == "updates" and log else None,
+                "running_scan": running_scan() if admin == "updates" and lock is None else None,
+                "log_lines": run_log(log) if admin == "updates" and log else [],
+                "discovery_cursors": describe_state() if admin == "updates" else [],
                 "excluded_rows": [
                     display(catalog.libraries[key], catalog.edits.get(key, {}))
                     for key in catalog.excluded if key in catalog.libraries

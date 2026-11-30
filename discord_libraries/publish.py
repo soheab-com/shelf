@@ -23,10 +23,15 @@ def git(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
     )
 
 
-def has_http_cache(database: sqlite3.Connection) -> bool:
-    return database.execute(
-        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'github_http_cache'"
-    ).fetchone() is not None
+# Tables that only matter to the running catalog: cached GitHub responses, run logs and discovery's memory
+# of repositories it already left out. Published snapshots don't carry them.
+RUNTIME_TABLES = ("github_http_cache", "scan_logs", "discovery_seen")
+
+
+def runtime_tables(database: sqlite3.Connection) -> list[str]:
+    return [name for name in RUNTIME_TABLES if database.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?", (name,)
+    ).fetchone()]
 
 
 def publish() -> None:
@@ -38,10 +43,11 @@ def publish() -> None:
         with closing(sqlite3.connect(CATALOG.as_uri() + "?mode=ro", uri=True)) as source:
             with closing(sqlite3.connect(copy)) as destination:
                 source.backup(destination)
-                # REST response bodies are useful at runtime only. Repack the copy to remove their pages.
-                if has_http_cache(destination):
+                # Runtime-only tables are dropped, then the copy is repacked to remove their pages.
+                if dropped := runtime_tables(destination):
                     with destination:
-                        destination.execute("DROP TABLE github_http_cache")
+                        for name in dropped:
+                            destination.execute(f"DROP TABLE {name}")
                     destination.execute("VACUUM")
                 if destination.execute("PRAGMA quick_check").fetchone() != ("ok",):
                     raise RuntimeError("SQLite backup failed its integrity check.")
@@ -49,8 +55,8 @@ def publish() -> None:
                 if SNAPSHOT.exists():
                     with closing(sqlite3.connect(SNAPSHOT.as_uri() + "?mode=ro", uri=True)) as prior:
                         # Run history and status text change on every run; only library data counts.
-                        volatile = "WHERE key NOT IN ('history', 'message', 'updated', 'schedule_anchor')"
-                        unchanged = not has_http_cache(prior) and all(
+                        volatile = "WHERE key NOT IN ('history', 'message', 'updated', 'schedule_anchor', 'discovery', 'discovery_page')"
+                        unchanged = not runtime_tables(prior) and all(
                             destination.execute(query).fetchall() == prior.execute(query).fetchall()
                             for table in tables
                             for query in [f"SELECT * FROM {table} {volatile if table == 'scan_state' else ''} ORDER BY 1"]

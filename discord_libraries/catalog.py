@@ -20,7 +20,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import aiohttp
 import msgspec
 
-from .manifests import KNOWN_FILES, Package, parse_package
+from .manifests import Package, manifest_rank, parse_package, parser_for, solution_projects
 from .versions import badge_sources, badge_version, ref_version, version_key
 
 log = logging.getLogger(__name__)
@@ -242,6 +242,8 @@ class Library(msgspec.Struct):
     pulse: Pulse | None = None
     # Up to 30 weeks of new stars, newest first. GitHub no longer lists stargazers, only these totals.
     star_weeks: list[StarWeek] | None = None
+    # Which version of the package-file reader produced `packages`; an older one means read them again.
+    manifest_version: int = 0
 
 
 class Change(msgspec.Struct):
@@ -273,6 +275,65 @@ class ScanRun(msgspec.Struct):
     changes: list[Change] = msgspec.field(default_factory=list)
 
 
+class RunLog:
+    """Timestamped lines about one run, written as they happen so the owner can follow a run live.
+    Runtime-only: the published snapshot drops this table."""
+
+    LIMIT = 600
+
+    def __init__(self, started: str) -> None:
+        self.started = started
+        self.count = 0
+        with closing(sqlite3.connect(CATALOG)) as db, db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS scan_logs (
+                    started TEXT NOT NULL, line INTEGER NOT NULL, at TEXT NOT NULL, level TEXT NOT NULL,
+                    text TEXT NOT NULL, PRIMARY KEY (started, line)
+                ) WITHOUT ROWID
+            """)
+
+    def add(self, text: str, level: str = "info") -> None:
+        if self.count >= self.LIMIT:
+            return
+        self.count += 1
+        if self.count == self.LIMIT:
+            text, level = "Log full: later lines were left out.", "warn"
+        log.info("%s", text)
+        with closing(sqlite3.connect(CATALOG)) as db, db:
+            db.execute("INSERT OR REPLACE INTO scan_logs VALUES (?, ?, ?, ?, ?)",
+                       (self.started, self.count, datetime.now(UTC).isoformat(timespec="seconds"), level, text[:500]))
+
+
+def running_scan() -> dict[str, str] | None:
+    """The run in progress, if any: {"started": ..., "action": ...}."""
+    with closing(sqlite3.connect(CATALOG)) as db:
+        try:
+            row = db.execute("SELECT value FROM scan_state WHERE key = 'running'").fetchone()
+        except sqlite3.OperationalError:
+            return None
+    return msgspec.json.decode(row[0]) if row else None
+
+
+def run_log(started: str) -> list[dict[str, str]]:
+    with closing(sqlite3.connect(CATALOG)) as db:
+        try:
+            rows = db.execute("SELECT at, level, text FROM scan_logs WHERE started = ? ORDER BY line", (started,)).fetchall()
+        except sqlite3.OperationalError:
+            return []
+    return [{"at": at, "level": level, "text": text} for at, level, text in rows]
+
+
+def prune_logs(keep: list[str]) -> None:
+    with closing(sqlite3.connect(CATALOG)) as db, db:
+        try:
+            known = {row[0] for row in db.execute("SELECT DISTINCT started FROM scan_logs")}
+        except sqlite3.OperationalError:
+            return
+        db.executemany("DELETE FROM scan_logs WHERE started = ?", ((started,) for started in known - set(keep)))
+
+
+# Raise when the package-file reader changes, so every library's files are read again on its next refresh.
+MANIFEST_VERSION = 2
 REFRESH_INTERVALS = (6, 12, 24, 48, 72)
 DISCOVER_INTERVALS = (1, 3, 7, 14, 30)
 HISTORY_LIMIT = 30
@@ -788,7 +849,9 @@ class GitHub:
     ):
         self.session = session
         self.authorization = {"Authorization": f"Bearer {token}"} if token else {}
-        self.requests = asyncio.Semaphore(6)
+        self.requests = asyncio.Semaphore(10)
+        # What a run asked GitHub for, for its log: requests per API, answers from cache, GraphQL points.
+        self.stats: Counter[str] = Counter()
         self.on_wait = on_wait
         self.rate_waits: dict[tuple[str, bool], float] = {}
         self.secondary_wait = 0.0
@@ -849,6 +912,7 @@ class GitHub:
             async with self.requests:
                 deadline = max(self.rate_waits.get(bucket, 0), self.secondary_wait)
                 if deadline <= time.time():
+                    self.stats[resource] += 1
                     async with self.session.request(method, path, headers=headers, **kwargs) as response:
                         remaining = response.headers.get("X-RateLimit-Remaining", "")
                         reset = response.headers.get("X-RateLimit-Reset", "")
@@ -919,6 +983,7 @@ class GitHub:
                     if not response.headers.get("Retry-After") and self.secondary_wait <= time.time():
                         continue
                 if response.status == 304 and cached:
+                    self.stats["cached"] += 1
                     link = response.headers.get("Link", cached[3])
                     with closing(sqlite3.connect(CATALOG)) as db, db:
                         db.execute("""
@@ -1072,9 +1137,50 @@ class GitHub:
                 data = await response.json()
         except (aiohttp.ClientError, TimeoutError, ValueError):
             return {}
+        self.stats["points"] += int(((data.get("data") or {}).get("rateLimit") or {}).get("cost") or 0)
         if details and data.get("errors"):
             return {}
         return (data.get("data") or {}).get("repository") or {}
+
+    README_NAMES = ("README.md", "readme.md", "Readme.md", "README.rst", "README", "README.markdown", "README.txt")
+
+    async def readmes(self, repositories: list[str], batch: int = 25) -> dict[str, str]:
+        """READMEs of many repositories through GraphQL, 25 to a query (about one point each) instead of a
+        REST request per repository. Ones whose README has another name or place fall back to REST."""
+        found: dict[str, str] = {}
+        valid = [name for name in dict.fromkeys(repositories) if re.fullmatch(r"[\w.-]+/[\w.-]+", name)]
+
+        async def one(chunk: list[str]) -> None:
+            parts = []
+            for index, name in enumerate(chunk):
+                owner, repo = name.split("/", 1)
+                files = " ".join(
+                    f'f{number}: object(expression: "HEAD:{file}") {{ ... on Blob {{ text }} }}'
+                    for number, file in enumerate(self.README_NAMES)
+                )
+                parts.append(f'r{index}: repository(owner: "{owner}", name: "{repo}") {{ {files} }}')
+            query = "query { rateLimit { cost } " + " ".join(parts) + " }"
+            try:
+                async with self.request("POST", "/graphql", headers=self.authorization, json={"query": query}) as response:
+                    response.raise_for_status()
+                    data = await response.json()
+            except (aiohttp.ClientError, TimeoutError, ValueError):
+                return
+            self.stats["points"] += int(((data.get("data") or {}).get("rateLimit") or {}).get("cost") or 0)
+            for index, name in enumerate(chunk):
+                node = (data.get("data") or {}).get(f"r{index}") or {}
+                text = next((blob["text"] for key in sorted(node) if (blob := node[key]) and blob.get("text")), None)
+                if text is not None:
+                    found[name] = text[:96_000]
+
+        if self.authorization:
+            await asyncio.gather(*(one(valid[start:start + batch]) for start in range(0, len(valid), batch)))
+        missing = [name for name in valid if name not in found]
+        texts = await asyncio.gather(*(self.get(f"/repos/{name}/readme", optional=True, raw=True) for name in missing),
+                                     return_exceptions=True)
+        for name, text in zip(missing, texts):
+            found[name] = text if isinstance(text, str) else ""
+        return found
 
     def graphql_metadata(self, repo: dict[str, Any], expected_id: int) -> dict[str, Any] | None:
         branch = (repo.get("defaultBranchRef") or {}).get("name")
@@ -1244,8 +1350,10 @@ class GitHub:
 
     async def inspect(
         self, repo: dict[str, Any], *, known: bool = False, previous_parents: tuple[str, ...] = (),
-        graphql: dict[str, Any] | None = None,
+        graphql: dict[str, Any] | None = None, previous: Library | None = None,
     ) -> Library | None:
+        """Everything the catalog keeps about a repository. With `previous` (the library as it was last
+        time), parts GitHub says can't have changed are reused instead of fetched again."""
         name = repo["full_name"]
         path = "/repos/" + name
         if repo.get("private") or not repo.get("language"):
@@ -1305,20 +1413,49 @@ class GitHub:
                 changes = safe_url(item.get("html_url") or "")
             if not docs and item["type"] == "dir" and filename.lower() in ("docs", "documentation"):
                 docs = safe_url(item.get("html_url") or "")
-        manifest_paths = [
-            item["name"] for item in root if item["type"] == "file"
-            and (item["name"] in KNOWN_FILES or item["name"].endswith((".gemspec", ".csproj", ".fsproj")))
-        ][:8]
-        if any(item["name"] == "packages" and item["type"] == "dir" for item in root):
+        files = {item["name"] for item in root if item["type"] == "file"}
+        folders = {item["name"] for item in root if item["type"] == "dir"}
+        manifest_paths = sorted(
+            (name for name in files if parser_for(name)),
+            key=lambda name: (manifest_rank(name), name),
+        )[:10]
+        if "requirements" in folders and not (previous and previous.pushed == repo.get("pushed_at")):
+            # Python projects that split requirements into requirements/base.txt, requirements/dev.txt and so on.
+            listing = await self.get(path + "/contents/requirements", optional=True) or []
+            manifest_paths += [f"requirements/{item['name']}" for item in listing
+                               if isinstance(item, dict) and item.get("name", "").endswith((".txt", ".in"))][:4]
+        if "packages" in folders:
             manifest_paths.append(f"packages/{repo['name']}/package.json")
-        manifests = await asyncio.gather(*(
-            self.get(path + "/contents/" + quote(file, safe="/"), optional=True, raw=True)
-            for file in manifest_paths
-        ))
-        packages = [
-            package for file, content in zip(manifest_paths, manifests)
-            if content and (package := parse_package(file, content)) is not None
-        ]
+        if "gradle" in folders and files & {"build.gradle", "build.gradle.kts"}:
+            manifest_paths.append("gradle/libs.versions.toml")
+        # Multi-module projects keep the real manifest in a folder named after the project, or "core".
+        base = repo["name"].casefold().removesuffix(".jl").removesuffix(".py")
+        modules = [folder for folder in sorted(folders) if folder.casefold() in (base, f"{base}-core", f"{base}-api", "core")][:2]
+        for folder in modules:
+            for manifest in ("Cargo.toml", "build.gradle.kts", "build.gradle", "package.json", "pyproject.toml"):
+                if manifest in files:
+                    manifest_paths.append(f"{folder}/{manifest}")
+            if "cabal.project" in files or "stack.yaml" in files:
+                manifest_paths += [f"{folder}/{folder}.cabal", f"{folder}/package.yaml"]
+        solutions = sorted(name for name in files if name.endswith((".sln", ".slnx")))
+        if solutions and not any(name.endswith(("proj")) for name in manifest_paths) and not (previous and previous.pushed == repo.get("pushed_at")):
+            # .NET projects usually live in subfolders; the solution file says where.
+            solution = await self.get(path + "/contents/" + quote(solutions[0], safe="/"), optional=True, raw=True)
+            manifest_paths += solution_projects(solution or "", repo["name"])[:3]
+        unchanged = bool(previous and previous.pushed and previous.pushed == repo.get("pushed_at")
+                         and previous.manifest_version == MANIFEST_VERSION)
+        if unchanged:
+            # Package files only change with a push.
+            packages = previous.packages
+        else:
+            manifests = await asyncio.gather(*(
+                self.get(path + "/contents/" + quote(file, safe="/"), optional=True, raw=True)
+                for file in manifest_paths
+            ))
+            packages = [
+                package for file, content in zip(manifest_paths, manifests)
+                if content and (package := parse_package(file, content)) is not None
+            ]
         maintainer_section = re.search(
             r"^#{1,6}\s+(?:maintainers?|core team)\s*\n(.*?)(?=^#{1,6}\s|\Z)",
             readme, re.I | re.M | re.S,
@@ -1351,8 +1488,10 @@ class GitHub:
         issues, pulls, commits, open_issue_count, open_pull_count = self.graphql_activity(graphql)
         if commits is None:
             commits = await self.recent_commits(path, repo["default_branch"])
-        forks = await self.top_forks(path) if repo.get("forks_count") else []
-        star_weeks = await self.star_weeks(path)
+        same_forks = previous is not None and previous.top_forks is not None and previous.fork_count == repo.get("forks_count")
+        forks = (previous.top_forks if same_forks else await self.top_forks(path)) if repo.get("forks_count") else []
+        same_stars = previous is not None and previous.star_weeks is not None and previous.stars == repo.get("stargazers_count")
+        star_weeks = previous.star_weeks if same_stars else await self.star_weeks(path)
         if open_pull_count is None:
             open_pull_count = await self.open_pull_total(path)
         if not issues_enabled:
@@ -1389,36 +1528,8 @@ class GitHub:
             latest_commit=commits[0] if commits else None, top_forks=forks,
             open_issue_count=open_issue_count, open_pull_count=open_pull_count,
             pulse=graphql_pulse(graphql) if graphql else None, star_weeks=star_weeks,
+            manifest_version=MANIFEST_VERSION,
         )
-
-    async def discover(self, catalog: Catalog) -> tuple[bool, int]:
-        results = await asyncio.gather(*(
-            self.get("/search/repositories", q=f"{query} is:public fork:true", sort="stars",
-                     order="desc", per_page="25", page=str(catalog.discovery_page))
-            for query in QUERIES
-        ))
-        candidates = {
-            repo["id"]: (repo, False) for result in results for repo in result["items"]
-            if repo["id"] not in catalog.libraries
-        }
-        if not catalog.libraries:
-            seeds = await asyncio.gather(*(self.get("/repos/" + name, optional=True) for name in SEEDS))
-            candidates.update({repo["id"]: (repo, True) for repo in seeds if repo and repo["id"] not in catalog.libraries})
-        results_with_errors = await asyncio.gather(
-            *(self.inspect(repo, known=known) for repo, known in candidates.values()),
-            return_exceptions=True,
-        )
-        failed = 0
-        for library in results_with_errors:
-            if isinstance(library, Library):
-                catalog.libraries[library.id] = library
-            elif isinstance(library, Exception):
-                failed += 1
-                log.warning("GitHub candidate inspection failed: %s", library)
-        more = any(min(result["total_count"], 1000) > catalog.discovery_page * 25 for result in results)
-        if not failed:
-            catalog.discovery_page = catalog.discovery_page + 1 if more else 1
-        return more, failed
 
     async def refresh(self, library: Library) -> Library | None:
         graphql = await self.graphql_repository(library.repository, details=True)
@@ -1429,7 +1540,7 @@ class GitHub:
             return None
         if graphql and (graphql.get("databaseId") != repo["id"] or graphql.get("nameWithOwner") != repo["full_name"]):
             graphql = None
-        refreshed = await self.inspect(repo, known=True, previous_parents=tuple(library.parents), graphql=graphql)
+        refreshed = await self.inspect(repo, known=True, previous_parents=tuple(library.parents), graphql=graphql, previous=library)
         if refreshed is not None:
             if refreshed.recent_issues is None:
                 refreshed.recent_issues = library.recent_issues
@@ -1500,16 +1611,29 @@ def compare(before: Library, after: Library, run: ScanRun) -> None:
 
 
 async def run_scan(token: str, action: str, library_id: int, handle: TextIO, trigger: str = "manual") -> None:
+    from .discovery import Discovery
+
     with handle:
         catalog = load()
         run = ScanRun(action=action, trigger=trigger, started=now(), library=library_id)
+        runlog = RunLog(run.started)
+        clock = time.monotonic()
+        # Lets the owner open this run's log while it's still going.
+        with closing(sqlite3.connect(CATALOG)) as db, db:
+            db.execute("INSERT OR REPLACE INTO scan_state VALUES ('running', ?)",
+                       (msgspec.json.encode({"started": run.started, "action": action}).decode(),))
         waits: list[str] = []
 
         def report_wait(message: str) -> None:
             waits.append(message)
+            runlog.add(message, "warn")
             with closing(sqlite3.connect(CATALOG)) as db, db:
                 db.execute("INSERT OR REPLACE INTO scan_state VALUES ('message', ?)", (message,))
 
+        names = {"auto": "Automatic update", "refresh-all": "Refresh of every library", "refresh": "Refresh",
+                 "discover": "Discovery"}
+        runlog.add(f"{names.get(action, action)} started ({'scheduled' if trigger == 'auto' else 'started by the owner'}).")
+        github = None
         try:
             headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
             async with aiohttp.ClientSession(
@@ -1522,6 +1646,7 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
                 if action in ("refresh-all", "refresh", "auto"):
                     targets = [catalog.libraries[library_id]] if library_id else list(catalog.libraries.values())
                     run.total = len(targets)
+                    runlog.add(f"Refreshing {run.total} {'library' if run.total == 1 else 'libraries'}.")
                     results = await asyncio.gather(*(github.refresh(lib) for lib in targets), return_exceptions=True)
                     for before, result in zip(targets, results):
                         if isinstance(result, Library):
@@ -1530,34 +1655,52 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
                             run.refreshed += 1
                         elif result is None:
                             run.gone.append(before.repository)
+                            runlog.add(f"{before.repository} is gone from GitHub (deleted, made private or renamed away).", "warn")
                         else:
                             run.failed += 1
                             log.warning("GitHub library refresh failed: %s", result)
+                            runlog.add(f"Could not refresh {before.repository}: {type(result).__name__} {result}".strip(), "warn")
+                    for change in run.changes[:200]:
+                        runlog.add(f"{change.repository}: {'; '.join(change.items)}", "detail")
+                    runlog.add(
+                        f"Refreshed {run.refreshed} of {run.total}: {run.updated} changed, {run.new_commits} with new commits, "
+                        f"{len(run.new_releases)} new releases, {run.star_change:+,} stars in total."
+                        + (f" {run.failed} failed." if run.failed else "")
+                    )
                     messages.append(f"Refreshed {run.refreshed} of {run.total} libraries.")
                 if action in ("discover", "auto"):
-                    before_ids = set(catalog.libraries)
-                    more, failed = await github.discover(catalog)
-                    run.added = [catalog.libraries[key].repository for key in catalog.libraries.keys() - before_ids]
-                    run.failed += failed
+                    outcome = await Discovery(github, catalog, runlog).run()
+                    run.added = outcome.added
+                    run.failed += outcome.failed
                     added = len(run.added)
                     text = f"Found {added} new {'library' if added == 1 else 'libraries'}."
-                    if failed:
-                        text += f" GitHub could not check {failed} candidates. Retry discovery to check this page again."
-                    elif more and action == "discover":
-                        text += " Run discovery again to scan the next search page."
+                    if outcome.failed:
+                        text += f" GitHub could not check {outcome.failed} candidates; they're tried again next time."
                     messages.append(text)
                 catalog.message = " ".join(messages)
                 catalog.updated = now()
                 github.prune_cache(catalog)
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as exc:
             log.warning("GitHub catalog scan failed: %s", exc)
+            runlog.add(f"The run stopped: {type(exc).__name__} {exc}".strip(), "warn")
             catalog.message = "GitHub scan failed. Existing library data was kept. You can retry."
         if waits:
-            catalog.message = " ".join([catalog.message, *waits])
+            # Each wait is in the log; the result only says that the run had to wait.
+            catalog.message += f" Waited for GitHub's rate limit {len(waits)} time{'s' if len(waits) != 1 else ''}; the log has the details."
+        if github is not None:
+            stats = github.stats
+            runlog.add(
+                f"GitHub requests: {stats['core']:,} REST ({stats['cached']:,} answered from cache), "
+                f"{stats['graphql']:,} GraphQL ({stats['points']:,} points), {stats['search']:,} searches."
+            )
+        runlog.add(f"Finished in {time.monotonic() - clock:.0f} s.")
         run.finished = now()
         run.message = catalog.message
         catalog.history.insert(0, run)
         save(catalog)
+        with closing(sqlite3.connect(CATALOG)) as db, db:
+            db.execute("DELETE FROM scan_state WHERE key = 'running'")
+        prune_logs([item.started for item in catalog.history[:HISTORY_LIMIT]])
 
 
 def last_run(catalog: Catalog, actions: tuple[str, ...]) -> str:
