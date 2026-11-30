@@ -3603,3 +3603,20 @@ code.dep-chip__name { font-size: var(--size-meta); background: none; padding: 0;
     :root:root main .run-details .info-row dd { text-align: start; justify-self: start; }
 }
 
+/* Library overview: people */
+.people-card__label { margin: var(--space-3) 0 var(--space-2); font-size: var(--size-meta); font-weight: 650; color: var(--c-secondary); }
+.people-card__label:first-of-type { margin-top: var(--space-2); }
+.people-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.person > a, .person__plain { display: inline-flex; align-items: center; gap: var(--space-2); padding: 4px 12px 4px 4px; border-radius: var(--radius-capsule); background: var(--c-muted-tint); color: var(--c-text); text-decoration: none; max-width: 100%; }
+.person > a:hover { background: color-mix(in srgb, var(--c-accent) 12%, var(--c-muted-tint)); }
+.person img, .person__initial { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--c-surface); }
+.person__initial { display: grid; place-items: center; font-size: var(--size-caption, .75rem); font-weight: 700; color: var(--c-secondary); }
+.person a > span, .person__plain > span:last-child { display: grid; min-width: 0; line-height: 1.2; }
+.person strong { font-size: var(--size-meta); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person small { font-size: var(--size-caption, .75rem); color: var(--c-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-list--compact .person img { width: 22px; height: 22px; }
+.people-list--compact .person > a { padding-block: 2px; }
+.people-card__org { margin-top: var(--space-3); font-size: var(--size-meta); }
+.people-card__org summary { cursor: pointer; color: var(--c-secondary); }
+.people-card__org[open] summary { margin-bottom: var(--space-2); }
+.people-card__more, .people-card__teams { margin: var(--space-2) 0 0; font-size: var(--size-meta); color: var(--c-secondary); }

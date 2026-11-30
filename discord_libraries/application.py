@@ -43,6 +43,8 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
     engine.engine.filters["as_datetime"] = datetime.fromisoformat
     # Monorepo tags read "package@1.2.0"; the library's own name already says which package it is.
     engine.engine.filters["bare_version"] = lambda text: TAG_PREFIX.sub("", str(text))
+    # `selectattr('roles', 'contains', 'member')`: Jinja's own `in` test only works the other way round.
+    engine.engine.tests["contains"] = lambda values, item: item in (values or ())
     engine.engine.filters["add_minutes"] = lambda value, minutes: value + timedelta(minutes=minutes)
 
 

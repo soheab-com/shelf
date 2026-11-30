@@ -171,6 +171,49 @@
     </section>
     {% endif %}
 
+    {% set role_names = {'maintainer': 'maintainer', 'codeowner': 'code owner', 'author': 'author', 'sponsorable': 'accepts sponsorships', 'owner': 'owns the repository', 'member': 'organisation member', 'committer': 'active committer', 'team': 'code-owner team'} %}
+    {% macro person_chip(p, extra='') %}<li class="person"{% if p.roles %} title="{% for role in p.roles %}{{ role_names.get(role, role) | capitalize if loop.first else role_names.get(role, role) }}{{ ', ' if not loop.last }}{% endfor %} · from {{ p.sources | join(', ') }}"{% endif %}>{% if p.login %}<a href="https://github.com/{{ p.login }}" rel="noopener"><img src="https://github.com/{{ p.login }}.png?size=64" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer"><span><strong>{{ p.name or p.login }}</strong>{% if p.name %}<small>{{ p.login }}</small>{% endif %}{% if extra %}<small>{{ extra }}</small>{% endif %}</span></a>{% else %}<span class="person__plain"><span class="person__initial" aria-hidden="true">{{ p.name[:1] | upper }}</span><span><strong>{{ p.name }}</strong>{% if extra %}<small>{{ extra }}</small>{% endif %}</span></span>{% endif %}</li>{% endmacro %}
+    {% set everyone = selected.people or [] %}
+    {% set maintainer_logins = selected.maintainers | map('lower') | list %}
+    {% set leads = everyone | selectattr('login') | selectattr('login', 'in', selected.maintainers) | list %}
+    {% if not leads and selected.maintainers %}{% set leads = [] %}{% endif %}
+    {% set committers = everyone | selectattr('commits') | rejectattr('login', 'in', selected.maintainers) | list %}
+    {% set teams = everyone | selectattr('roles', 'contains', 'team') | list %}
+    {% set named = [] %}{% for p in everyone %}{% if (p.login or p.name) and p.login not in selected.maintainers and not p.commits and ('author' in p.roles or 'codeowner' in p.roles or 'sponsorable' in p.roles or 'maintainer' in p.roles) %}{% set _ = named.append(p) %}{% endif %}{% endfor %}
+    {% set members = everyone | selectattr('roles', 'contains', 'member') | list %}
+    {% if everyone or selected.maintainers %}
+    <section class="info-group people-card">
+        <h2 class="info-title"><span data-icon="users"></span>People</h2>
+        {% if leads or selected.maintainers %}
+        <h3 class="people-card__label">Maintainers</h3>
+        <ul class="people-list">
+            {% for p in leads %}{{ person_chip(p) }}{% endfor %}
+            {% for login in selected.maintainers if login | lower not in (leads | map(attribute='login') | map('lower') | list) %}{{ person_chip({'login': login, 'name': '', 'roles': ['maintainer'], 'sources': ['catalog edit']}) }}{% endfor %}
+        </ul>
+        {% endif %}
+        {% if committers %}
+        <h3 class="people-card__label">Most active in the past year</h3>
+        <ul class="people-list">{% for p in committers[:6] %}{{ person_chip(p, p.commits ~ ' commit' ~ ('s' if p.commits != 1 else '')) }}{% endfor %}</ul>
+        {% endif %}
+        {% if named %}
+        <h3 class="people-card__label">Also named in the repository</h3>
+        <ul class="people-list">{% for p in named[:8] %}{{ person_chip(p) }}{% endfor %}</ul>
+        {% endif %}
+        {% if selected.owner_type == 'Organization' %}
+        {% set org = selected.repository.split('/')[0] %}
+        <details class="people-card__org">
+            <summary>Owned by the <a href="https://github.com/{{ org }}">{{ selected.owner_name or org }}</a> organisation{% if selected.member_total %} · {{ selected.member_total }} public member{{ 's' if selected.member_total != 1 }}{% endif %}</summary>
+            {% if members %}<ul class="people-list people-list--compact">{% for p in members %}{{ person_chip(p) }}{% endfor %}</ul>
+            {% if selected.member_total > members | length %}<p class="people-card__more"><a href="https://github.com/orgs/{{ org }}/people">All {{ selected.member_total }} on GitHub</a></p>{% endif %}
+            {% else %}<p class="people-card__more">No members are public.</p>{% endif %}
+        </details>
+        {% endif %}
+        {% if teams %}
+        <p class="people-card__teams">Code-owner teams: {% for p in teams[:8] %}<a href="https://github.com/orgs/{{ p.login.split('/')[0] }}/teams/{{ p.login.split('/')[1] }}">{{ p.login.split('/')[1] }}</a>{{ ', ' if not loop.last }}{% endfor %}{% if teams | length > 8 %} and {{ teams | length - 8 }} more{% endif %}</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
     <section class="info-group">
         <h2 class="info-title"><span data-icon="code"></span>Repository</h2>
         <dl class="info-list">
@@ -180,7 +223,6 @@
             {% endif %}
             {% call row('GitHub owner') %}<a href="https://github.com/{{ selected.repository.split('/')[0] }}">{{ selected.repository.split('/')[0] }}</a>{% endcall %}
             {% if selected.parents %}{% call row('Works with') %}{% for parent in selected.parents %}{{ parent_link(parent) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
-            {% if selected.maintainers %}{% call row('Maintainers') %}{% for m in selected.maintainers %}<a href="https://github.com/{{ m }}">{{ m }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
             {% if selected.language %}{% call row('Language') %}<span class="info-language"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endcall %}{% endif %}
             {% if selected.license %}{% call row('License') %}{{ selected.license }}{% endcall %}{% endif %}
             {% if selected.default_branch %}{% call row('Default branch') %}<a href="https://github.com/{{ selected.repository }}/tree/{{ selected.default_branch | urlencode }}">{{ selected.default_branch }}</a>{% endcall %}{% endif %}

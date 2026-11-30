@@ -20,6 +20,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import aiohttp
 import msgspec
 
+from .people import collect as collect_people
 from .manifests import Package, manifest_rank, parse_package, parser_for, solution_projects
 from .versions import badge_sources, badge_version, ref_version, version_key
 
@@ -176,6 +177,16 @@ class StarWeek(msgspec.Struct, array_like=True):
     days: list[int] = msgspec.field(default_factory=list)
 
 
+class Person(msgspec.Struct, omit_defaults=True):
+    login: str = ""  # GitHub username, when known for sure
+    name: str = ""
+    # maintainer, codeowner, author, sponsorable, owner, member, committer, team
+    roles: list[str] = msgspec.field(default_factory=list)
+    # Where each role was found: "README", "pyproject.toml", "CODEOWNERS", "FUNDING.yml", "organisation", "commits".
+    sources: list[str] = msgspec.field(default_factory=list)
+    commits: int = 0  # Among the past year's sampled commits, for committers.
+
+
 class Pulse(msgspec.Struct):
     """Activity numbers behind the health indicator, from the same GraphQL request as the rest."""
     checked: str
@@ -196,6 +207,8 @@ class Pulse(msgspec.Struct):
     core_team: int | None = None
     # Where `releases` came from: "releases", "tags" or "changelog" ("" when none had dates).
     release_dates_from: str = ""
+    # The most active committers among the past year's sampled commits: [login, name, commits], bots left out.
+    top_committers: list[tuple[str, str, int]] = msgspec.field(default_factory=list)
 
 
 class Library(msgspec.Struct):
@@ -244,6 +257,12 @@ class Library(msgspec.Struct):
     star_weeks: list[StarWeek] | None = None
     # Which version of the package-file reader produced `packages`; an older one means read them again.
     manifest_version: int = 0
+    # Everyone the repository names, with what they do and where that was found (see people.py).
+    people: list[Person] = msgspec.field(default_factory=list)
+    # "Organization" or "User", and how many public members an organisation shows.
+    owner_type: str = ""
+    owner_name: str = ""
+    member_total: int = 0
 
 
 class Change(msgspec.Struct):
@@ -697,7 +716,19 @@ GRAPHQL_DETAILS = """
     databaseId name nameWithOwner description primaryLanguage { name } stargazerCount
     isArchived isFork isPrivate pushedAt createdAt homepageUrl hasIssuesEnabled forkCount
     licenseInfo { spdxId }
-    owner { avatarUrl }
+    owner {
+      avatarUrl __typename login
+      ... on User { name }
+      ... on Organization { name membersWithRole(first: 40) { totalCount nodes { login name } } }
+    }
+    codeownersRoot: object(expression: "HEAD:CODEOWNERS") { ... on Blob { text } }
+    codeownersGithub: object(expression: "HEAD:.github/CODEOWNERS") { ... on Blob { text } }
+    codeownersDocs: object(expression: "HEAD:docs/CODEOWNERS") { ... on Blob { text } }
+    funding: object(expression: "HEAD:.github/FUNDING.yml") { ... on Blob { text } }
+    maintainersFile: object(expression: "HEAD:MAINTAINERS") { ... on Blob { text } }
+    maintainersMarkdown: object(expression: "HEAD:MAINTAINERS.md") { ... on Blob { text } }
+    authorsFile: object(expression: "HEAD:AUTHORS") { ... on Blob { text } }
+    authorsMarkdown: object(expression: "HEAD:AUTHORS.md") { ... on Blob { text } }
     parent { nameWithOwner isFork }
     repositoryTopics(first: 20) { nodes { topic { name } } pageInfo { hasNextPage } }
     latestRelease { isDraft isPrerelease tagName publishedAt url }
@@ -769,7 +800,7 @@ GRAPHQL_PULSE = f"""
       totalCount nodes {{ author {{ email name user {{ login }} }} }}
     }} }} }} }}
     pulseYear: defaultBranchRef {{ target {{ ... on Commit {{ history(since: $year, first: 100) {{
-      totalCount nodes {{ author {{ email name user {{ login }} }} }}
+      totalCount nodes {{ author {{ email name user {{ login name }} }} }}
     }} }} }} }}
     releaseLog: releases(first: {RELEASE_SAMPLE}, orderBy: {{field: CREATED_AT, direction: DESC}}) {{
       totalCount nodes {{ publishedAt isDraft isPrerelease }}
@@ -811,6 +842,16 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
 
     people, bots = authors(year.get("nodes") or [])
     recent, _ = authors(quarter.get("nodes") or [])
+    # Who those commits came from, with a GitHub account: [login, display name, commits].
+    active: Counter[str] = Counter()
+    names: dict[str, str] = {}
+    for node in year.get("nodes") or []:
+        author = (node or {}).get("author") or {}
+        user = author.get("user") or {}
+        if (login := user.get("login")) and not BOT_AUTHOR.search(login):
+            active[login] += 1
+            names.setdefault(login, user.get("name") or author.get("name") or "")
+    top_committers = [(login, names[login], count) for login, count in active.most_common(8)]
     sampled = len(people) + bots
     counts = sorted(Counter(people).values(), reverse=True)
     core, covered = 0, 0
@@ -839,7 +880,7 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
         releases=release_dates, release_total=release_count, release_dates_from=source,
         closed_issues=closed_issues["totalCount"] if closed_issues else None,
         merged_pulls=merged["totalCount"], closed_pulls=closed["totalCount"],
-        committers_quarter=len(set(recent)), core_team=core,
+        committers_quarter=len(set(recent)), core_team=core, top_committers=top_committers,
     )
 
 
@@ -1460,9 +1501,9 @@ class GitHub:
             r"^#{1,6}\s+(?:maintainers?|core team)\s*\n(.*?)(?=^#{1,6}\s|\Z)",
             readme, re.I | re.M | re.S,
         )
-        maintainers = []
+        readme_maintainers: list[str] = []
         if maintainer_section:
-            maintainers = list(dict.fromkeys(
+            readme_maintainers = list(dict.fromkeys(
                 re.findall(r"(?:https://github\.com/|(?<![\w/])@)([\w-]+)(?=[\s)\],]|$)", maintainer_section[1][:3000])
             ))[:12]
         release_url = safe_url(release.get("html_url") or "")
@@ -1479,7 +1520,17 @@ class GitHub:
             version, release_url, release_source = await self.version_evidence(
                 path, base, repo["name"], repo["default_branch"], readme, tags,
             )
-        maintainers = list(dict.fromkeys([*maintainers, *(name for package in packages for name in package.maintainers)]))
+        pulse = graphql_pulse(graphql) if graphql else None
+        if graphql and graphql.get("owner"):
+            people, maintainers, owner = collect_people(
+                graphql, readme_maintainers, packages, pulse.top_committers if pulse else [],
+            )
+        else:
+            # GitHub's query failed: keep who was known before rather than losing them.
+            people = previous.people if previous else []
+            maintainers = previous.maintainers if previous else readme_maintainers
+            owner = {"owner_type": previous.owner_type, "owner_name": previous.owner_name,
+                     "member_total": previous.member_total} if previous else {}
         license_id = (repo.get("license") or {}).get("spdx_id") or ""
         if license_id in ("", "NOASSERTION"):
             license_id = next((package.license for package in packages if package.license), "")
@@ -1527,7 +1578,7 @@ class GitHub:
             recent_issues=issues, recent_pulls=pulls, recent_commits=commits,
             latest_commit=commits[0] if commits else None, top_forks=forks,
             open_issue_count=open_issue_count, open_pull_count=open_pull_count,
-            pulse=graphql_pulse(graphql) if graphql else None, star_weeks=star_weeks,
+            pulse=pulse, star_weeks=star_weeks, people=people, **owner,
             manifest_version=MANIFEST_VERSION,
         )
 
