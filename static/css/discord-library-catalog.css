@@ -1488,7 +1488,7 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 .about-live { display: inline-block; margin-left: .25rem; padding: 0 .45rem; border-radius: 99rem; font-size: .75rem; font-weight: 650; color: var(--accent-ink); background: var(--accent-soft); }
 .about-table { width: 100%; border-collapse: collapse; margin-top: .4rem; font-size: .82rem; }
 .about-table th { text-align: left; padding: .35rem .6rem .35rem 0; white-space: nowrap; font-weight: 650; vertical-align: top; }
-.about-table td { padding: .35rem 0; border-top: 1px solid var(--border); word-break: break-all; }
+.about-table td { padding: .35rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .about-table tr:first-child td { border-top: 0; }
 @media (max-width: 520px) { .about-bars li { grid-template-columns: 7.5rem 1fr 2rem; } }
 .about .settings-card :is(ol, ul, table) + :is(p, h3, table) { margin-top: .75rem; } .about .settings-card .about-note { margin-top: .5rem; font-size: .8rem; color: var(--muted); }

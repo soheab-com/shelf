@@ -714,7 +714,7 @@
     {% macro ago(stamp) %}{% if stamp %}<time datetime="{{ stamp }}" data-relative-time>{{ stamp[:16] | replace('T', ' ') }}</time>{% else %}never{% endif %}{% endmacro %}
     <div class="settings-stack about" data-detail-content="about">
         <nav class="about-toc settings-card" aria-label="On this page">
-            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
+            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-health">Health</a><a href="#about-activity">Stars and activity</a><a href="#about-news">What's new</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
         </nav>
 
         <section class="settings-card" id="about-what">
@@ -758,23 +758,6 @@
             <p>The rule that let a library in is kept and shown on its page as “Found through …”. The counts above under “How each was found” come from that. “Known repository” means one of the 20 well-known libraries the catalog was seeded with when it was empty.</p>
         </section>
 
-        <section class="settings-card" id="about-edits">
-            <h2>Suggestions and edits</h2>
-            <p>Anyone can suggest a new repository, or a change to a library's name, description, documentation or changelog link, maintainers, features or parent library. Suggestions wait for review and aren't shown until approved. Identical pending suggestions are merged, and the queue holds up to 500.</p>
-            <p>An approved edit is stored separately from GitHub's data and shown instead of it, so refreshes don't undo it. <span class="about-live">{{ a.edited }} libraries have edits</span> Restoring GitHub values removes the edit. A library can also be hidden from the catalog without deleting its data. <span class="about-live">{{ a.excluded }} hidden</span></p>
-        </section>
-
-        <section class="settings-card" id="about-patterns">
-            <h2>All patterns</h2>
-            <p>The exact regular expressions, read from the scanner's code when this page loads. All are case-insensitive.</p>
-            {% for title, name, pattern in a.patterns %}
-            <details class="about-pattern"{% if loop.first %} open{% endif %}>
-                <summary><strong>{{ name }}</strong><span>{{ title }}</span></summary>
-                <pre><code>{{ pattern }}</code></pre>
-            </details>
-            {% endfor %}
-        </section>
-
         <section class="settings-card" id="about-addons">
             <h2>Add-ons and extensions</h2>
             <p>An add-on needs two things on the same line of its description (or one of the first 8 README lines):</p>
@@ -792,12 +775,14 @@
 
         <section class="settings-card" id="about-check">
             <h2>Reading a repository</h2>
-            <p>Every refresh makes these requests per library, at most 6 at a time, each with a 15-second limit. With the configured token, GitHub allows 5,000 requests an hour; a full refresh of {{ a.total }} libraries uses roughly {{ "{:,}".format(a.total * 8) }}.</p>
+            <p>Every refresh reads each library with one GraphQL query (repository details, the README, recent commits, issues and pull requests, and the numbers behind <a href="#about-health">health</a>) plus a handful of REST requests: the root folder, package files, the latest release when GraphQL left it out, top forks and star history. That's usually 6 to 12 requests per library, at most 6 at a time, each with a 15-second limit. With the configured token, GitHub allows 5,000 REST requests and 5,000 GraphQL points an hour.</p>
             <table class="about-table"><tbody>
                 <tr><th>Repository</th><td>Stars, forks, open issues and PRs (one combined number from GitHub), licence, topics, homepage, default branch, created and last-push dates, archived and fork status, and the owner's avatar.</td></tr>
                 <tr><th>README</th><td>The first 96&nbsp;KB. Used for discovery, features, documentation and changelog links, maintainers, a banner image and version badges.</td></tr>
                 <tr><th>Root folder</th><td>File names only, to find package files, a changelog file and a <code>docs/</code> folder.</td></tr>
-                <tr><th>Latest commit</th><td>One request through GitHub's GraphQL API, together with issues and PRs: the newest commit on the default branch, with its message headline, author, avatar and date. <span class="about-live">{{ a.with_commit }} of {{ a.total }}</span></td></tr>
+                <tr><th>Commits</th><td>The 15 newest commits on the default branch, with the full first line of each message, author, avatar, date and lines changed. <span class="about-live">{{ a.with_commit }} of {{ a.total }}</span></td></tr>
+                <tr><th>Health numbers</th><td>Commit authors over the past year and 3 months, the 20 newest releases (or version tags, or changelog dates when there are no releases), and closed, merged and rejected issue and PR totals. <span class="about-live">{{ a.with_pulse }} of {{ a.total }}</span></td></tr>
+                <tr><th>Star history</th><td>GitHub's weekly star counts, the first page (about seven months). <span class="about-live">{{ a.with_star_weeks }} of {{ a.total }}</span></td></tr>
                 <tr><th>Issues and PRs</th><td>The 15 most recently updated of each, any state, with up to 6 labels. Merged PRs are fetched separately and merged in, so they aren't crowded out by open ones. A PR GitHub only marks as closed keeps “merged” if an earlier refresh saw it merged.</td></tr>
                 <tr><th>Forks</th><td>The 20 forks with the most stars. <span class="about-live">{{ a.with_forks }} have forks</span></td></tr>
             </tbody></table>
@@ -822,6 +807,7 @@
                 <li><strong>Branch</strong>: a branch named like a version, from the default branch and the first 50 others. <span class="about-live">{{ a.release_sources.Branch }}</span></li>
             </ol>
             <p>When there are several candidates, the highest version wins. Stable releases rank above pre-releases, and within the same number: post &gt; rc &gt; preview &gt; beta &gt; alpha. So <code>2.1.0</code> beats <code>2.1.0rc3</code>, which beats <code>2.0.9</code>. A version is 2–4 numbers, optionally prefixed with <code>v</code> and followed by a pre-release or <code>+build</code> suffix (<code>VERSION</code> below).</p>
+            <p>Monorepo tags like <code>@discordjs/core@1.2.0</code> are shown as just <code>1.2.0</code>: the library's own name already says which package it is. Hovering a version shows the full tag.</p>
         </section>
 
         <section class="settings-card" id="about-packages">
@@ -837,6 +823,68 @@
                 <tr><th>Others</th><td><code>composer.json</code> (PHP), <code>pubspec.yaml</code> (Dart), <code>Gemfile</code> and <code>*.gemspec</code> (Ruby), <code>Package.swift</code>, <code>mix.exs</code> (Elixir).</td></tr>
             </tbody></table>
             <p>Each file gives a name, version, licence, authors, maintainers and dependencies. If GitHub doesn't know a repository's licence, the first licence found in a package file is used. The “Depends on” filter searches these lists.</p>
+        </section>
+
+        <section class="settings-card" id="about-health">
+            <h2>Health</h2>
+            <p>Every library gets a status, a score from 0 to 100 and a verdict, worked out from data the catalog already keeps, so judging the whole catalog costs no extra GitHub requests. Open a library's Health tab to see each part.</p>
+            <h3>Status</h3>
+            <p>From the last commit (or push, when no commit is known):</p>
+            <table class="about-table"><tbody>
+                <tr><th>Active</th><td>A commit in the last 45 days and at least 6 in the last 3 months.</td></tr>
+                <tr><th>Maintained</th><td>A commit in the last 6 months.</td></tr>
+                <tr><th>Slowing down</th><td>The last commit was 6 to 12 months ago.</td></tr>
+                <tr><th>Dormant</th><td>1 to 2 years ago.</td></tr>
+                <tr><th>Abandoned</th><td>More than 2 years ago.</td></tr>
+                <tr><th>Archived</th><td>The owner made the repository read-only.</td></tr>
+            </tbody></table>
+            <h3>Score</h3>
+            <p>Eight signals, each scored from 0 to 1 and weighted:</p>
+            <ul class="about-bars">
+                {% for name, weight in a.health_weights %}<li><span>{{ name }}</span><span class="about-bar" style="--w: {{ weight * 4 }}%"></span><b>{{ weight }}%</b></li>{% endfor %}
+            </ul>
+            <ul>
+                <li><strong>Last commit</strong> falls from full marks within a week to nothing after four years.</li>
+                <li><strong>Development pace</strong> counts commits over the past year; the larger the share made by bots (Dependabot, Renovate and the like), the less it counts.</li>
+                <li><strong>Contributors</strong> weighs how many people committed in the past year, how many did 80% of the work, and how many committed in the last 3 months.</li>
+                <li><strong>Adoption</strong> is stars and forks. The Health tab also shows where the library ranks by stars among others in its language (or add-ons for the same library), but the rank doesn't change the score.</li>
+                <li><strong>Releases</strong> looks at the last release and how many came out in the past year.</li>
+                <li><strong>Issue handling</strong> is the share of issues closed and pull requests merged or closed, halved when nobody has committed for a year.</li>
+                <li><strong>Star trend</strong> is stars gained per month recently, against the library's lifetime pace.</li>
+                <li><strong>License &amp; docs</strong>: a licence, a documentation link and a changelog or release.</li>
+            </ul>
+            <p>The score is capped by status: archived libraries at 15, abandoned at 30 and dormant at 50. Libraries younger than four months aren't marked down for few stars, releases or issues yet.</p>
+            <h3>Verdict</h3>
+            <table class="about-table"><tbody>
+                <tr><th>Recommended</th><td>Active or maintained, score 72 or more.</td></tr>
+                <tr><th>Solid choice</th><td>Active or maintained, score 55 or more.</td></tr>
+                <tr><th>Promising, but new</th><td>Active or maintained, and under four months old.</td></tr>
+                <tr><th>Use with care</th><td>Active, maintained or slowing down, score 35 or more.</td></tr>
+                <tr><th>Avoid for new projects</th><td>Everything else that isn't archived.</td></tr>
+                <tr><th>Don't start with it</th><td>Archived.</td></tr>
+            </tbody></table>
+            <p>The Health tab also lists pros and cons in plain words, such as a library untouched since Discord made message content a privileged intent (1 September 2022), a fork that keeps a dead original going, or an add-on built for a library that's been abandoned. Anything not recommended gets up to 3 healthier alternatives of the same kind: same language for libraries, same library for add-ons. A guess at the next release appears when releases come regularly. If something looks wrong, “Something wrong with this health check?” at the bottom of the Health tab sends a report to the same review queue as suggestions. Which parts show up can be changed in Settings → Health.</p>
+        </section>
+
+        <section class="settings-card" id="about-activity">
+            <h2>Stars and activity</h2>
+            <ul>
+                <li><strong>Stars</strong>: GitHub's weekly star history covers about the last seven months. GitHub doesn't subtract unstars there, so the weekly numbers can add up to slightly more than today's total. The catalog also records each library's star count every day it refreshes, which fills in the trend where GitHub's history is missing.</li>
+                <li><strong>Commits</strong>: the 15 newest on the default branch, each with the full first line of its message (GitHub's own “headline” cuts long ones short).</li>
+                <li><strong>Issues and pull requests</strong>: the 15 most recently updated of each, any state.</li>
+                <li><strong>Changes</strong>: each library's Changes tab lists what every refresh noticed, such as a new release or commit, a changed description or licence, being archived, and changes in stars, forks and open issues.</li>
+            </ul>
+        </section>
+
+        <section class="settings-card" id="about-news">
+            <h2>What's new</h2>
+            <ul>
+                <li><strong>On the home page</strong>, the release strip shows the 8 newest releases across the catalog, and counts how many came out in the last 7 days.</li>
+                <li><strong>Releases</strong> lists the newest version of each library by the day it was published.</li>
+                <li><strong>Activity</strong> shows what changed each time the catalog checked GitHub.</li>
+                <li><strong>New</strong> lists libraries the catalog found or removed.</li>
+                <li>Changes to the catalog itself are listed under Settings → What's new. When a new one arrives, a short tour of it opens once on the home page.</li>
+            </ul>
         </section>
 
         <section class="settings-card" id="about-updates">
@@ -857,6 +905,23 @@
             <p>{{ a.runs }} runs are in the history; the 30 most recent are kept.</p>
         </section>
 
+        <section class="settings-card" id="about-edits">
+            <h2>Suggestions and edits</h2>
+            <p>Anyone can suggest a new repository, or a change to a library's name, description, documentation or changelog link, maintainers, features or parent library. Suggestions wait for review and aren't shown until approved. Identical pending suggestions are merged, and the queue holds up to 500.</p>
+            <p>An approved edit is stored separately from GitHub's data and shown instead of it, so refreshes don't undo it. <span class="about-live">{{ a.edited }} libraries have edits</span> Restoring GitHub values removes the edit. A library can also be hidden from the catalog without deleting its data. <span class="about-live">{{ a.excluded }} hidden</span></p>
+        </section>
+
+        <section class="settings-card" id="about-patterns">
+            <h2>All patterns</h2>
+            <p>The exact regular expressions, read from the scanner's code when this page loads. All are case-insensitive.</p>
+            {% for title, name, pattern in a.patterns %}
+            <details class="about-pattern"{% if loop.first %} open{% endif %}>
+                <summary><strong>{{ name }}</strong><span>{{ title }}</span></summary>
+                <pre><code>{{ pattern }}</code></pre>
+            </details>
+            {% endfor %}
+        </section>
+
         <section class="settings-card" id="about-limits">
             <h2>Limits</h2>
             <ul>
@@ -869,6 +934,7 @@
             </ul>
             <p>Spotted something wrong? <a href="{{ page }}?settings=suggest">Suggest a library</a>, or open one and choose “Suggest an edit”.</p>
         </section>
+
     </div>
     {% elif admin == 'review' %}
     <div class="settings-stack" data-detail-content="settings">
