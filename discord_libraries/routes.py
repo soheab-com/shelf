@@ -286,6 +286,13 @@ async def assessed_catalog() -> tuple[Any, list[dict[str, Any]]]:
     return _assessed[1], _assessed[2]
 
 
+def recent_releases(rows: list[dict[str, Any]], limit: int = 8) -> dict[str, Any]:
+    """The home page's release strip: the newest releases first, and how many landed this week."""
+    released = sorted((row for row in rows if row["released"] and row["release"]), key=lambda row: row["released"], reverse=True)
+    week = (datetime.now(UTC) - timedelta(days=7)).isoformat()[:10]
+    return {"week": sum(1 for row in released if row["released"] >= week), "rows": released[:limit]}
+
+
 class DiscordLibrariesController(Controller):
     path = PAGE
 
@@ -670,7 +677,7 @@ class DiscordLibrariesController(Controller):
                 "strip_kind": strip_kind, "strip_options": strip_options,
                 "about": about_context(catalog) if settings == "about" else {},
                 "news": news_feed(catalog, rows, excluded_ids) if settings == "news" else [],
-                "recent_releases": sum(1 for row in rows if row["released"] and row["released"] >= (datetime.now(UTC) - timedelta(days=7)).isoformat()[:10]) if not settings and not library and not admin else 0,
+                "recent_releases": recent_releases(rows) if not settings and not library and not admin else None,
                 "news_section": section if section in ("releases", "activity", "catalog") else "releases",
                 "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], -max(r["stars"] for r in item[1]), item[0].casefold()))),
                 "related": related_page, "related_count": len(related),

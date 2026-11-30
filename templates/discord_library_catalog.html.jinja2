@@ -80,7 +80,25 @@
     <header class="site-header catalog-title">
         <h1 class="site-header__title">Discord libraries &amp; add-ons</h1>
         {% if catalog.updated %}<p class="site-header__fresh">Updated <time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:10] }}</time> from GitHub</p>{% endif %}
-        <a class="news-teaser" href="{{ page }}?settings=news"><span class="news-teaser__icon" data-icon="tag"></span><span class="news-teaser__text"><strong>{% if recent_releases %}{{ recent_releases }} new release{{ 's' if recent_releases != 1 }} this week{% else %}What's new{% endif %}</strong><span>Releases and changes across the catalog</span></span><span class="news-teaser__go" data-icon="chevron-right"></span></a>
+        {% if recent_releases and recent_releases.rows %}
+        {% set week = recent_releases.week %}
+        <section class="news-teaser" aria-labelledby="news-teaser-title">
+            <a class="news-teaser__head" href="{{ page }}?settings=news">
+                <span class="news-teaser__icon" data-icon="tag"></span>
+                <strong id="news-teaser-title">{% if week %}{{ week }} release{{ "s" if week != 1 }} this week{% else %}Latest releases{% endif %}</strong>
+                <span class="news-teaser__all">See all<span data-icon="chevron-right"></span></span>
+            </a>
+            <ul class="news-teaser__list">
+                {% for row in recent_releases.rows %}
+                <li><a class="news-teaser__item" href="{{ url(library=row.id) }}">
+                    <span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>
+                    <span class="news-teaser__name">{{ row.name }}</span>
+                    <span class="news-teaser__meta"><span class="news-teaser__version">{{ release_text(row.release) }}</span> · <time datetime="{{ row.released }}" data-relative-time>{{ row.released[:10] }}</time></span>
+                </a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
     </header>
     <script type="application/json" id="catalog-search-index">{{ search_index | tojson }}</script>
     {% endif %}
