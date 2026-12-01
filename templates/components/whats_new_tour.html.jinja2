@@ -1,0 +1,167 @@
+{% from "components/macros.html.jinja2" import health_gauge %}
+{% macro tour_row(icon, label, detail) %}
+<div class="wn-card wn-panel-row"><span class="wn-tile"><span data-icon="{{ icon }}"></span></span><span class="wn-lines"><b>{{ label }}</b><i>{{ detail }}</i></span></div>
+{% endmacro %}
+{% macro tour_switch(label, enabled) %}
+<span class="wn-switch-row"><span>{{ label }}</span><span class="wn-switch{% if enabled %} wn-switch--on{% endif %}"></span></span>
+{% endmacro %}
+{% macro tour_repo(repo, style='heart') %}
+<div class="wn-card wn-panel-row">
+    {% if repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+    <span class="wn-lines"><b>{{ repo.name }}</b><i>{{ repo.repository }}</i></span>
+    <span class="card-health wn-card-health">
+        {% if style == 'round' %}{{ health_gauge(repo.health, 'tiny') }}
+        {% else %}
+            {% if style == 'minimal' %}<b>{{ repo.health.score }}</b>{% endif %}
+            <span class="health-status--{{ repo.health.status_tone }}" data-icon="heart-pulse"></span>
+        {% endif %}
+    </span>
+</div>
+{% endmacro %}
+{% macro tour_mockup(kind, repo) %}
+<div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
+    {% if kind == 'customize' and repo %}
+    <div class="wn-chips"><span class="wn-chip wn-chip--on">Library</span><span class="wn-chip">Add-on</span><span class="wn-chip">Fork</span></div>
+    {{ tour_repo(repo) }}
+    <div class="wn-control-list">{{ tour_switch('Description', true) }}{{ tour_switch('Last activity', false) }}</div>
+    {% elif kind == 'compact' and repo %}
+    <div class="wn-density">
+        <section><span class="wn-variant">Standard</span>{{ tour_repo(repo) }}<p>{{ repo.description }}</p></section>
+        <section><span class="wn-variant">Compact</span>{{ tour_repo(repo) }}</section>
+    </div>
+    {% elif kind == 'score' and repo %}
+    <div class="wn-variant">Round gauge</div>
+    {{ tour_repo(repo, 'round') }}
+    <div class="wn-variant">Minimal</div>
+    {{ tour_repo(repo, 'minimal') }}
+    {% elif kind == 'artwork' and repo %}
+    <div class="wn-artwork-card">
+        {% if repo.banner %}<img class="wn-repo-banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        {{ tour_repo(repo) }}
+    </div>
+    <div class="wn-control-list">{{ tour_switch('Library icon', true) }}{{ tour_switch('Repository banner', true) }}</div>
+    {% elif kind == 'health' and repo %}
+    {{ tour_repo(repo, 'round') }}
+    <div class="wn-control-list">
+        {% for signal in repo.health.signals[:2] %}
+        <div class="wn-signal"><span>{{ signal.label }}</span><span class="wn-signal__track"><span style="width: {{ signal.score }}%"></span></span></div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'releases' %}
+    {{ tour_row('tag', 'Latest release', repo.name ~ ' · ' ~ (repo.release | bare_version) if repo and repo.release else 'Library releases') }}
+    {% if repo and repo.latest_commit %}{{ tour_row('git-commit', 'Recent commit', repo.latest_commit.message) }}{% endif %}
+    {% elif kind == 'search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>{{ repo.name if repo else 'Search libraries' }}</i><span class="wn-glass__button">Search</span></div>
+    {% if repo %}{{ tour_repo(repo) }}{% endif %}
+    {% elif kind == 'packages' %}
+    {% set package = (repo.packages | first) if repo and repo.packages else none %}
+    {{ tour_row('package', (package.name or package.file) if package else (repo.name if repo else 'Packages'), package.file if package and package.name else 'Package manifest') }}
+    <div class="wn-chips"><span class="wn-chip wn-chip--on">Metadata</span><span class="wn-chip">Dependencies</span>{% if repo and repo.license %}<span class="wn-chip">{{ repo.license }}</span>{% endif %}</div>
+    {% elif kind == 'people' %}
+    {% set person = (repo.people | first) if repo and repo.people else none %}
+    {{ tour_row('users', (repo.name ~ ' · People') if repo else 'People', (person.name or person.login) if person else 'Maintainers and contributors') }}
+    {% if person and person.roles %}
+    <div class="wn-chips">{% for role in person.roles[:3] %}<span class="wn-chip">{{ role | capitalize }}</span>{% endfor %}</div>
+    {% endif %}
+    {% elif kind == 'feature-tracking' %}
+    {% if repo %}{{ tour_repo(repo) }}{% endif %}
+    <div class="wn-ft-card">
+        <div class="wn-ft-card__head">
+            <b>Components V2</b>
+            <span class="wn-ft-badge">Supported</span>
+        </div>
+        <div class="wn-ft-card__date">Discord · Mar 2025</div>
+        <div class="wn-ft-card__actions">
+            <span class="wn-ft-btn"><span data-icon="git-pull-request"></span>PR</span>
+            <span class="wn-ft-btn"><span data-icon="git-commit"></span>Commit</span>
+            <span class="wn-ft-btn"><span data-icon="bar-chart-3"></span>Charts</span>
+        </div>
+    </div>
+    {% elif kind == 'community' %}
+    <div class="wn-comm-card">
+        {% if repo and repo.banner %}
+        <div class="wn-comm-card__banner wn-comm-card__banner--img"><img src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
+        {% else %}
+        <div class="wn-comm-card__banner"></div>
+        {% endif %}
+        <div class="wn-comm-card__body">
+            {% if repo and repo.avatar %}
+            <img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+            {% else %}
+            <span class="wn-comm-card__icon"><span data-icon="discord"></span></span>
+            {% endif %}
+            <span class="wn-lines">
+                <b>{{ repo.name if repo else 'Support server' }}</b>
+                <i><span class="wn-comm-dot"></span>Online · Members · Widget</i>
+            </span>
+            <span class="wn-comm-join">Join</span>
+        </div>
+    </div>
+    {% elif kind == 'navbar' %}
+    <div class="wn-nav-stage">
+        <div class="wn-nav-pill">
+            <span class="wn-nav-item wn-nav-item--on"><span data-icon="home"></span>Home</span>
+            <span class="wn-nav-item"><span data-icon="newspaper"></span>News</span>
+            <span class="wn-nav-item"><span data-icon="plus-circle"></span>Suggest</span>
+            <span class="wn-nav-item"><span data-icon="settings"></span>Settings</span>
+        </div>
+        {% if repo %}{{ tour_repo(repo) }}{% endif %}
+    </div>
+    {% elif kind == 'banners' %}
+    <div class="wn-artwork-card">
+        {% if repo and repo.banner %}
+        <img class="wn-repo-banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        {% else %}
+        <div class="wn-repo-banner wn-repo-banner--sample"><span>Full-fit banner</span></div>
+        {% endif %}
+        {% if repo %}{{ tour_repo(repo) }}{% else %}{{ tour_row('image', 'Repository card', 'No stretching or cropping') }}{% endif %}
+    </div>
+    {% elif kind == 'favicon' %}
+    <div class="wn-fav-stage">
+        <div class="wn-browser-bar">
+            <span class="wn-browser-dots"><i></i><i></i><i></i></span>
+            <span class="wn-browser-tab">
+                <img src="{{ static_url('/favicon.svg') }}" alt="" width="16" height="16">
+                <span>{{ (repo.name ~ ' · Discord libraries') if repo else 'Discord libraries & extensions' }}</span>
+            </span>
+        </div>
+        <div class="wn-fav-showcase">
+            <img class="wn-fav-large" src="{{ static_url('/favicon.svg') }}" alt="" width="44" height="44">
+            <span class="wn-lines"><b>Discord libraries</b><i>Vector SVG favicon</i></span>
+        </div>
+    </div>
+    {% elif kind == 'discovery' %}
+    {{ tour_row('search', 'Recent sweep', 'Find recently updated repositories') }}
+    {{ tour_row('layers', 'Deep crawl', 'Search beyond the newest results') }}
+    {% endif %}
+</div>
+{% endmacro %}
+<div class="wn-tour" data-whats-new-tour data-latest="{{ features_latest }}"{% if tour_autoshow %} data-autoshow{% endif %} hidden>
+    <div class="wn-tour__backdrop" data-tour-close></div>
+    <section class="wn-tour__sheet" role="dialog" aria-modal="true" aria-labelledby="wn-tour-title">
+        <header class="wn-tour__head">
+            <h2 id="wn-tour-title"><span data-icon="sparkles" aria-hidden="true"></span>What's new</h2>
+            <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
+        </header>
+        <div class="wn-tour__slides" data-tour-slides tabindex="0" aria-label="New features, swipe for more">
+            {% for entry in latest_slides %}
+            <article class="wn-slide" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ entry.title }}">
+                {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
+                <h3>{{ entry.title }}</h3>
+                <p>{{ entry.description | safe }}</p>
+                {% if entry.mockup in ('customize', 'compact', 'score', 'artwork', 'banners') %}
+                <a class="wn-slide__link" href="{{ page }}/settings/cards" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'navbar' %}
+                <a class="wn-slide__link" href="{{ page }}/settings/navbar" data-tour-done>Open Navbar settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        <footer class="wn-tour__foot">
+            <button type="button" class="button" data-tour-step="-1">Back</button>
+            <span class="wn-tour__middle"><span class="wn-tour__count" data-tour-count aria-live="polite">1 of {{ latest_slides | length }}</span><span class="wn-tour__hint" data-tour-hint><span class="wn-hint--touch">Swipe for more</span><span class="wn-hint--keys">Or use the ← → keys</span></span></span>
+            <button type="button" class="button primary" data-tour-step="1" data-next-label="Next" data-done-label="Done">Next</button>
+        </footer>
+        <a class="wn-tour__all" href="{{ page }}/settings/features" data-tour-done>See everything in What's new</a>
+    </section>
+</div>
