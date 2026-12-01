@@ -1,0 +1,111 @@
+{% from "components/macros.html.jinja2" import release_text %}
+<section class="surface detail activity-section">
+    {% if detail_tab == 'stars' %}
+    {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
+    <h2 class="info-title"><span data-icon="star"></span>Stars</h2>
+    {% if star_weeks and star_weeks.weeks %}
+    <p class="activity-scope">{{ "{:+,}".format(star_weeks.total) }} stars in the last {{ star_weeks.count }} weeks{% if star_weeks.best and star_weeks.best.total %}; the busiest week started {{ star_weeks.best.week[8:10] | int }} {{ months[(star_weeks.best.week[5:7] | int) - 1] }} with {{ star_weeks.best.total }}{% endif %}. From <a href="https://github.com/{{ selected.repository }}/stargazers">GitHub's star history</a>, which doesn't subtract removed stars.</p>
+    <ol class="star-weeks activity-list">
+        {% for week in star_weeks.weeks %}
+        <li class="star-week">
+            <span class="star-week__label"><time datetime="{{ week.week }}">{{ week.week[8:10] | int }} {{ months[(week.week[5:7] | int) - 1] }}{% if week.week[:4] != now_iso[:4] %} {{ week.week[:4] }}{% endif %}</time></span>
+            <span class="star-week__days" role="img" aria-label="{{ week.days | map(attribute='count') | join(', ') }} new stars, Sunday to Saturday">
+                {% for day in week.days %}<span class="star-day{% if day.future %} star-day--future{% endif %}" title="{{ day.date }}: {{ day.count }}"><span class="star-day__bar" data-height="{{ (day.height * 10) | round | int }}"></span></span>{% endfor %}
+            </span>
+            <strong class="star-week__total">{{ "{:+,}".format(week.total) if week.total else '0' }}</strong>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="info-empty">GitHub hasn't returned star history for this repository yet.</p>
+    {% endif %}
+    {% elif detail_tab == 'changes' %}
+    <h2 class="info-title"><span data-icon="history"></span>Catalog changes</h2>
+    {% if library_changes %}
+    <ol class="library-changes activity-list">
+        {% for finished, items, release, health_items in library_changes %}
+        <li>
+            <time datetime="{{ finished }}" data-relative-time>{{ finished[:10] }}</time>
+            <ul>{% for item in items %}<li>{% if release and release in item %}{{ release_text(item) }}{% else %}{{ item }}{% endif %}</li>{% endfor %}
+                {% for item in health_items %}<li>{{ item }}</li>{% endfor %}
+            </ul>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="info-empty">No changes recorded for this library in the recent catalog checks.</p>
+    {% endif %}
+    {% elif detail_tab == 'commits' %}
+    {% set history_url = 'https://github.com/' ~ selected.repository ~ '/commits' %}
+    {% if selected.default_branch %}
+    {% set history_url = history_url ~ '/' ~ (selected.default_branch | urlencode | replace('/', '%2F')) %}
+    {% endif %}
+    {% set commits = selected.recent_commits if selected.recent_commits is not none else ([selected.latest_commit] if selected.latest_commit else []) %}
+    <div class="activity-heading">
+        <h2 class="info-title"><span data-icon="git-commit"></span>Commits{% if selected.default_branch %} <span class="badge">{{ selected.default_branch }}</span>{% endif %}</h2>
+        <a class="text-button" href="{{ history_url }}" rel="noopener">See all on GitHub</a>
+    </div>
+    {% if commits %}
+    <ul class="activity-list">
+        {% for commit in commits %}
+        <li class="activity-row commit-activity-row">
+            {% if commit.avatar %}<img class="activity-avatar" src="{{ commit.avatar }}" alt="" width="32" height="32" referrerpolicy="no-referrer" loading="lazy">{% else %}<span class="activity-icon" data-icon="git-commit"></span>{% endif %}
+            <span class="activity-copy">
+                <strong class="activity-text"><a href="{{ commit.url or history_url }}" rel="noopener">{{ commit.message or 'No message' }}</a></strong>
+                <span class="activity-meta">
+                    <code class="commit-sha-pill">{{ commit.sha[:7] }}</code>
+                    {% if commit.login %}<a href="https://github.com/{{ commit.login | urlencode }}" rel="noopener">{{ commit.login }}</a>{% else %}<span>{{ commit.author or 'Unknown author' }}</span>{% endif %}
+                    {% if commit.date %}<time datetime="{{ commit.date }}" data-relative-time>{{ commit.date[:10] }}</time>{% endif %}
+                    {% if commit.additions is not none or commit.deletions is not none %}
+                    <span class="commit-line-counts">
+                        {% if commit.additions is not none %}{% set count = '{:,}'.format(commit.additions) %}<span class="good" aria-label="{{ count }} additions">+{{ count }}</span>{% endif %}
+                        {% if commit.deletions is not none %}{% set count = '{:,}'.format(commit.deletions) %}<span class="warn" aria-label="{{ count }} deletions">−{{ count }}</span>{% endif %}
+                    </span>
+                    {% endif %}
+                </span>
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% elif selected.recent_commits is none %}
+    <p class="info-empty">Commit history is unavailable in the catalog. <a href="{{ history_url }}" rel="noopener">See commits on GitHub</a>.</p>
+    {% else %}
+    <p class="info-empty">No commits on the default branch. <a href="{{ history_url }}" rel="noopener">View on GitHub</a>.</p>
+    {% endif %}
+    {% elif activity_available %}
+    <div class="activity-heading">
+        <h2 class="info-title"><span data-icon="{{ 'circle-dot' if detail_tab == 'issues' else 'git-pull-request' }}"></span>{{ 'Issues' if detail_tab == 'issues' else 'Pull requests' }}</h2>
+        <a class="text-button" href="https://github.com/{{ selected.repository }}/{{ detail_tab }}" rel="noopener">See all on GitHub</a>
+    </div>
+    <nav class="activity-filters" aria-label="Activity status">
+        {% for status, title in activity_states.items() %}
+        <a class="button" href="{{ library_url(selected.id, detail_tab, activity_state='' if status == 'open' else status) }}"{% if status == activity_state %} aria-current="true"{% endif %}>{{ title }}</a>
+        {% endfor %}
+    </nav>
+    <p class="activity-scope">Showing the {{ activity_counts['all'] }} most recently updated {{ 'issues' if detail_tab == 'issues' else 'pull requests' }}.</p>
+    {% if activity_rows %}
+    <ul class="activity-list">
+        {% for item in activity_rows %}
+        {% set icon = ('pull-' if detail_tab == 'pulls' else 'issue-') ~ item.state %}
+        <li class="activity-row">
+            <span class="activity-icon" data-state="{{ item.state }}" data-icon="{{ icon }}"></span>
+            <span class="activity-copy">
+                <strong class="activity-text"><a href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}">{{ item.title }}</a></strong>
+                <span class="activity-meta">
+                    <span class="activity-number">#{{ item.number }}</span>
+                    <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
+                    {% if item.author %}<a href="https://github.com/{{ item.author | urlencode }}">{{ item.author }}</a>{% endif %}
+                    {% if item.updated %}<span>updated <time datetime="{{ item.updated }}" data-relative-time>{{ item.updated[:10] }}</time></span>{% endif %}
+                </span>
+                {% if item.labels %}<span class="activity-labels">{{ item.labels[:3] | join(' · ') }}</span>{% endif %}
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>No {{ activity_state ~ ' ' if activity_state != 'all' else '' }}{{ detail_tabs[detail_tab][0] | lower }} in the recent activity.</p>
+    {% endif %}
+    {% else %}
+    <p>GitHub activity is unavailable in the catalog. View the full list on GitHub.</p>
+    {% endif %}
+</section>

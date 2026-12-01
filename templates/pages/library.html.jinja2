@@ -1,0 +1,70 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}{{ selected.name }} · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/library.css') }}" data-page-style>
+{% endblock %}
+
+{% block content %}
+    <div class="library-page" data-library="{{ selected.id }}">
+        {% if surprise_pick %}
+        {% set pick_type = 'Fork' if selected.fork else 'Add-on' if selected.parents else 'Library' %}
+        {% set upstream = selected.fork_parent or selected.fork_source %}
+        <aside class="surprise-notice" data-surprise-notice aria-label="Repository pick">
+            <span class="surprise-notice__icon" data-icon="{{ 'git-fork' if selected.fork else 'blocks' if selected.parents else 'library' }}" aria-hidden="true"></span>
+            <div class="surprise-notice__copy" role="status">
+                <span class="surprise-notice__type">{{ pick_type }}</span>
+                <strong>{{ selected.name }}</strong>
+                {% if surprise_count > 1 %}<span>One of {{ '{:,}'.format(surprise_count) }} matching {{ 'libraries' if surprise_pool == 'library' else surprise_pool ~ 's' }}</span>{% endif %}
+                {% if selected.fork and upstream %}<span>Fork of {{ upstream }}</span>
+                {% elif selected.parents %}<span>Add-on for {{ selected.parents | join(', ') }}</span>
+                {% elif selected.language %}<span>{{ selected.language }} · {{ '{:,}'.format(selected.stars) }} {{ 'star' if selected.stars == 1 else 'stars' }}</span>{% endif %}
+            </div>
+            <button type="button" data-dismiss-surprise aria-label="Dismiss surprise notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
+        </aside>
+        {% endif %}
+        <header class="site-header library-title">
+            <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
+                {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar }}" alt="" referrerpolicy="no-referrer">{% endif %}
+                <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
+            </span>
+            <div class="library-title__text">
+                <h1 class="site-header__title">{{ selected.name }}</h1>
+                <p class="repo">{{ selected.repository }}</p>
+            </div>
+        </header>
+        <div data-detail-content="{{ selected.id }}-{{ detail_tab }}">
+            {% if detail_tab == 'overview' %}
+                {% include "pages/library/overview.html.jinja2" %}
+            {% elif detail_tab == 'health' %}
+                {% include "pages/library/health.html.jinja2" %}
+            {% elif detail_tab == 'features' %}
+                {% include "pages/library/features.html.jinja2" %}
+            {% elif detail_tab == 'community' %}
+                {% include "pages/library/community.html.jinja2" %}
+            {% elif detail_tab == 'packages' %}
+                {% include "pages/library/packages.html.jinja2" %}
+            {% elif detail_tab == 'addons' %}
+                {% include "pages/library/addons.html.jinja2" %}
+            {% elif detail_tab == 'forks' %}
+                {% include "pages/library/forks.html.jinja2" %}
+            {% elif detail_tab in ('issues', 'pulls', 'commits', 'stars', 'changes') %}
+                {% include "pages/library/activity.html.jinja2" %}
+            {% elif detail_tab == 'edit' %}
+                {% include "pages/library/edit.html.jinja2" %}
+            {% elif detail_tab == 'manage' and owner %}
+                {% include "pages/library/manage.html.jinja2" %}
+            {% endif %}
+
+            {% if detail_tab not in ('edit', 'manage') %}
+            <footer class="library-footer">
+                <span>Something wrong or missing?</span>
+                <a class="text-button" href="{{ library_url(selected.id, 'edit') }}">Suggest an edit</a>
+                {% if owner %}<a class="text-button" href="{{ library_url(selected.id, 'manage') }}">Edit</a>
+                <form method="post" action="{{ page }}/manage" class="library-footer__form"><input type="hidden" name="library" value="{{ selected.id }}"><button class="text-button" name="action" value="refresh"{% if busy %} disabled{% endif %}>Refresh from GitHub</button></form>{% endif %}
+            </footer>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

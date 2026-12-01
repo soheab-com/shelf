@@ -1,6 +1,6 @@
 import type { SimpleIcon } from 'simple-icons';
 import {
-  siC, siCplusplus, siCrystal, siDart, siDotnet, siElixir, siFsharp, siGnubash, siGo,
+  siC, siCplusplus, siCrystal, siDart, siDiscord, siDotnet, siElixir, siFsharp, siGnubash, siGo,
   siHaxe, siJavascript, siJulia, siKotlin, siLua, siNim, siOpenjdk, siPhp,
   siPython, siRuby, siRust, siScala, siSwift, siTypescript, siZig,
 } from 'simple-icons';
@@ -66,6 +66,17 @@ import trendingUp from 'lucide-static/icons/trending-up.svg';
 import users from 'lucide-static/icons/users.svg';
 import activity from 'lucide-static/icons/activity.svg';
 import shieldCheck from 'lucide-static/icons/shield-check.svg';
+import newspaper from 'lucide-static/icons/newspaper.svg';
+import info from 'lucide-static/icons/info.svg';
+import circlePlus from 'lucide-static/icons/circle-plus.svg';
+import layers from 'lucide-static/icons/layers.svg';
+import imageIcon from 'lucide-static/icons/image.svg';
+import shuffle from 'lucide-static/icons/shuffle.svg';
+import chartBar from 'lucide-static/icons/chart-bar.svg';
+import arrowUpRight from 'lucide-static/icons/arrow-up-right.svg';
+import volume2 from 'lucide-static/icons/volume-2.svg';
+import badgeCheck from 'lucide-static/icons/badge-check.svg';
+import zap from 'lucide-static/icons/zap.svg';
 
 import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg';
 import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg';
@@ -81,6 +92,8 @@ const icons: Record<string, string> = {
   'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
   'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, 'arrow-down': arrowDown, history, ellipsis, 'chevron-left': chevronLeft, tag, house, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
   'heart-pulse': heartPulse, sparkles, 'calendar-clock': calendarClock, 'thumbs-up': thumbsUp, 'thumbs-down': thumbsDown, gauge, 'trending-up': trendingUp, users, activity, 'shield-check': shieldCheck,
+  newspaper, info, 'circle-plus': circlePlus, layers, image: imageIcon, shuffle, 'chart-bar': chartBar, 'arrow-up-right': arrowUpRight,
+  discord: siDiscord.svg, 'volume-2': volume2, 'badge-check': badgeCheck, zap,
   search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, check, minus, 'alert-triangle': triangleAlert, 'list-filter': filter,
 };
 const languages: Record<string, SimpleIcon> = {

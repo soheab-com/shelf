@@ -1,0 +1,21 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}{{ 'Discord embeds' if settings == 'embeds' else 'Share images' }} · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">{{ 'Discord embeds' if settings == 'embeds' else 'Share images' }}</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <div class="settings-stack" data-detail-content="sharing-{{ settings }}">
+        <!-- catalog-sharing-panel -->
+    </div>
+{% endblock %}

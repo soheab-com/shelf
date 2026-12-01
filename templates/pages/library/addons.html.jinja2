@@ -1,0 +1,25 @@
+{% from "components/macros.html.jinja2" import parent_link %}
+{% from "components/paginator.html.jinja2" import pagination %}
+{% if selected.parents %}
+<section class="surface detail">
+    <h2>Works with</h2>
+    <div class="links">{% for parent in selected.parents %}{{ parent_link(parent, by_repository, library_url) }}{% endfor %}</div>
+</section>
+{% endif %}
+{% if related %}
+<section class="surface detail addons" id="library-addons">
+    {% if selected.parents %}<h2>Add-ons and extensions ({{ related_count }})</h2>{% endif %}
+    <ul class="fork-list">
+        {% for addon in related %}
+        <li><a class="fork-row" href="{{ library_url(addon.id) }}">
+            <span class="fork-avatar">{% if addon.avatar %}<img src="{{ addon.avatar }}&s=128" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
+            <span class="fork-body"><strong>{{ addon.name }}</strong>{% if addon.description %}<span class="fork-description">{{ addon.description }}</span>{% endif %}</span>
+            <span class="fork-stars"><span data-icon="star"></span>{{ "{:,}".format(addon.stars) }}</span>
+        </a></li>
+        {% endfor %}
+    </ul>
+    {{ pagination('addon_page', addon_page, addon_pages, 'library-addons', 'Add-ons pages', pagination_url) }}
+</section>
+{% elif not selected.parents %}
+<p class="surface empty">No add-ons are catalogued for this library yet.</p>
+{% endif %}

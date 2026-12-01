@@ -1,0 +1,47 @@
+{% set card_preferences = [
+    ('avatar', 'Library icon'),
+    ('banner', 'Repository banner'),
+    ('repository', 'Repository name'),
+    ('description', 'Description'),
+    ('language', 'Language label'),
+    ('language-icon', 'Language icon'),
+    ('relationship', 'Fork and add-on labels'),
+    ('archived', 'Archived label'),
+    ('stars', 'Stars'),
+    ('forks', 'Fork count'),
+    ('activity', 'Last activity'),
+] -%}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="{{ static_url('/favicon.svg') }}">
+    <title>{% block title %}Discord libraries &amp; extensions{% endblock %}</title>
+    <script>try{const saved=localStorage.getItem('catalog-navbar-position');const position=saved&&['top','bottom','left','right'].includes(saved)?saved:(matchMedia('(min-width: 900px)').matches?'top':'bottom');if(position!=='bottom')document.documentElement.dataset.navbarPosition=position;if(localStorage.getItem('catalog-navbar-sticky')==='off')document.documentElement.dataset.navbarSticky='off'}catch{}</script>
+    <script>try{const s=localStorage,r=document.documentElement,m=s.getItem('discord-libraries-mode')||'device';if(m==='light'||m==='dark')r.dataset.theme=m;r.dataset.catalogFont='system';const a=(s.getItem('discord-libraries-accent')||'').toLowerCase();if(['#5865f2','#3ba55d','#eb459e','#ed4245','#00a8fc','#9b84ff'].includes(a)){r.style.setProperty('--accent',a);const L=[1,3,5].map(i=>{const c=parseInt(a.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4}),l=.2126*L[0]+.7152*L[1]+.0722*L[2];r.style.setProperty('--on-accent',(l+.05)/.05>1.05/(l+.05)?'#060607':'#ffffff')}const nt=s.getItem('catalog-news-teaser');if(nt==='off'||nt==='collapsed')r.dataset.newsTeaser=nt;if(s.getItem('catalog-artwork')==='off'){for(const k of ['avatar','banner'])if(s.getItem('catalog-card-'+k)===null)s.setItem('catalog-card-'+k,'off');s.removeItem('catalog-artwork')}for(const k of ['icon','card','tab','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off');if(s.getItem('catalog-health-score')==='on')r.setAttribute('data-health-score','on');if(s.getItem('catalog-health-score-style')==='minimal')r.dataset.healthScoreStyle='minimal';if(s.getItem('catalog-card-compact')==='on')r.dataset.cardCompact='on';for(const k of {{ card_preferences | map(attribute=0) | list | tojson }})if(s.getItem('catalog-card-'+k)==='off')r.setAttribute('data-card-'+k,'off')}catch{}</script>
+    <link rel="stylesheet" href="{{ static_url('/css/base.css') }}">
+    {% block styles %}{% endblock %}
+    {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
+    <script type="module" src="{{ catalog_script }}"></script>
+</head>
+<body data-catalog-base="{{ page }}"{% if busy %} data-catalog-busy{% endif %}>
+<main{% block main_attrs %}{% endblock %}>
+    {% block header %}{% endblock %}
+    {% block notices %}
+    {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
+    {% if submitted %}<p class="status" role="status">{{ 'Thanks, your health report was sent to the catalog owner.' if detail_tab == 'health' else 'Suggestion sent for review.' }}</p>{% endif %}
+    {% set last = catalog.history[0] if catalog.history else none %}
+    {% if owner and busy %}
+    <p class="status" data-scan-status role="status">GitHub scan in progress…</p>
+    {% elif owner and selected and detail_tab == 'overview' and last and last.action == 'refresh' and last.library == selected.id and last.finished and (now_iso < (last.finished | as_datetime | add_minutes(10)).isoformat()) %}
+    <p class="status" data-scan-status role="status">{{ 'Refreshed from GitHub.' if last.refreshed else last.message }}</p>
+    {% endif %}
+    {% endblock %}
+    {% block content %}{% endblock %}
+</main>
+{% include "components/navbar.html.jinja2" %}
+{% block overlays %}{% endblock %}
+{% if preview_tools %}<button type="button" class="wn-preview-button" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>What's new</button>{% endif %}
+</body>
+</html>

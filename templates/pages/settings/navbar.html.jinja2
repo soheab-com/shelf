@@ -1,0 +1,64 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}Reorder navbar · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Reorder navbar</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    {% set bars = [
+        ('catalog-presets', 'Catalog tabs', [('all', 'All'), ('libraries', 'Libraries'), ('addons-tab', 'Add-ons'), ('forks-tab', 'Forks'), ('languages', 'Languages')]),
+        ('catalog-links', 'Site links', [('library-news', 'News'), ('suggest', 'Suggest'), ('about', 'About'), ('settings', 'Settings')]),
+        ('news-tabs', 'Library news tabs', [('news-releases', 'Releases'), ('news-activity', 'Activity'), ('news-catalog', 'New')]),
+        ('library-bar', 'Library tabs', [('overview', 'Overview'), ('health', 'Health'), ('features', 'Features'), ('community', 'Discord'), ('issues-and-pulls', 'Activity'), ('packages', 'Packages'), ('addons', 'Add-ons'), ('forks', 'Forks')]),
+        ('activity-tabs', 'Repository activity tabs', [('activity-issues', 'Issues'), ('activity-pulls', 'Pull requests'), ('activity-commits', 'Commits'), ('activity-stars', 'Stars'), ('activity-changes', 'Changes')]),
+        ('preferences', 'Settings tabs', [('look', 'Appearance'), ('cards', 'Cards'), ('health-settings', 'Health'), ('features', "What's new"), ('embeds', 'Embeds'), ('images', 'Images'), ('navbar', 'Reorder')]),
+    ] + ([('owner', 'Owner tools', [('review', 'Review'), ('updates', 'Updates'), ('tools', 'Tools')])] if owner else []) %}
+    <div class="settings-stack settings-page" data-detail-content="settings-navbar">
+        <div class="navbar-edit-controls">
+            <button type="button" class="button primary" data-navbar-edit>Edit navbar</button>
+            <button type="button" class="button primary" data-navbar-save hidden>Save changes</button>
+            <button type="button" class="button" data-navbar-exit hidden>Exit without saving</button>
+        </div>
+        {% for key, title, links in bars %}
+        <section class="settings-group" data-navbar-order-settings="{{ key }}" aria-labelledby="navbar-order-{{ key }}">
+            <h2 class="settings-group__title" id="navbar-order-{{ key }}">{{ title }}</h2>
+            <div class="settings-card">
+                {% if key in ('library-bar', 'preferences') %}<p class="settings-note">For top and bottom bars, swipe left for More or right for the bar.</p>
+                <div class="navbar-drop-zones" aria-hidden="true"><span data-navbar-drop="bar">Bar</span><span data-navbar-drop="more">More</span></div>{% endif %}
+                <ol class="navbar-order-list">
+                {% for destination, label in links %}
+                    <li data-navbar-order-item="{{ destination }}">
+                        <span data-navbar-drag-label>{{ label }}</span>
+                        {% if destination not in ('navbar', 'settings', 'look') %}
+                        <select data-navbar-placement aria-label="Placement for {{ label }}">
+                            <option value="auto">Auto</option>
+                            {% if key in ('library-bar', 'preferences') %}
+                            <option value="bar">Bar</option>
+                            <option value="more">More</option>
+                            {% endif %}
+                            <option value="hidden">Hidden</option>
+                        </select>
+                        {% endif %}
+                        <button class="button" type="button" data-navbar-move="-1" aria-label="Move {{ label }} up"><span data-icon="arrow-up" aria-hidden="true"></span></button>
+                        <button class="button" type="button" data-navbar-move="1" aria-label="Move {{ label }} down"><span data-icon="arrow-down" aria-hidden="true"></span></button>
+                    </li>
+                {% endfor %}
+                </ol>
+                <button class="text-button navbar-order-reset" type="button" data-navbar-order-reset>Reset order</button>
+                <span class="sr-only" role="status" data-navbar-order-status></span>
+            </div>
+        </section>
+        {% endfor %}
+        <p class="settings-footnote">These choices are saved in this browser.</p>
+    </div>
+{% endblock %}

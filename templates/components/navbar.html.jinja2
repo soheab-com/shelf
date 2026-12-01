@@ -1,0 +1,83 @@
+{% set on_activity = selected and detail_tab in ('issues', 'pulls', 'commits', 'stars', 'changes') %}
+{% set on_catalog = nav_section == 'catalog' %}
+{% set on_settings = nav_section in ('settings', 'admin') %}
+{% set owner_row = owner and on_settings %}
+<div class="catalog-floating-navigation">
+    <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if owner_row %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Discord Libraries' }}">
+        {% if owner_row %}
+        <div data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
+            <a data-navbar-overflow="never" href="{{ page }}/admin/review" data-catalog-destination="review"{% if admin == 'review' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="inbox"></span><span data-navbar-label>Review</span></a>
+            <a data-navbar-overflow="never" href="{{ page }}/admin/updates" data-catalog-destination="updates"{% if admin == 'updates' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="refresh-cw"></span><span data-navbar-label>Updates</span></a>
+            <a data-navbar-overflow="never" href="{{ page }}/admin/tools" data-catalog-destination="tools"{% if admin == 'tools' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="wrench"></span><span data-navbar-label>Tools</span></a>
+        </div>
+        {% endif %}
+
+        {% if on_catalog %}
+        <div data-navbar-section data-navbar-key="catalog-all" aria-label="All">
+            <a href="{{ url(kind='', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="All" data-catalog-destination="all" data-navbar-overflow="never"{% if not filters.kind and not filters.parent and filters.fork != 'fork' and view != 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>All <span class="tab-count">{{ "{:,}".format(wrapper_count + addon_count) }}</span></span></a>
+        </div>
+        <div data-navbar-section data-navbar-key="catalog-presets" aria-label="Catalog">
+            <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Libraries" data-catalog-destination="libraries" data-navbar-overflow="never"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries <span class="tab-count">{{ "{:,}".format(wrapper_count) }}</span></span></a>
+            <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Add-ons" data-catalog-destination="addons-tab" data-navbar-overflow="never"{% if filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons <span class="tab-count">{{ "{:,}".format(addon_count) }}</span></span></a>
+            <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" aria-label="Forks" data-catalog-destination="forks-tab" data-navbar-overflow="{{ 'never' if filters.fork == 'fork' and not filters.kind else 'auto' }}"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks <span class="tab-count">{{ "{:,}".format(fork_count) }}</span></span></a>
+            <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="{{ 'never' if view == 'language' else 'auto' }}"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages <span class="tab-count">{{ zip_languages | length }}</span></span></a>
+        </div>
+        {% elif on_settings %}
+        <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
+            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+        </div>
+        <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="preferences" data-phone-cap="{{ 0 if settings in ('features', 'health', 'embeds', 'images') else 1 }}" aria-label="Preferences">
+            <a data-navbar-overflow="never" href="{{ page }}/settings/look" data-catalog-destination="look" aria-label="Appearance"{% if settings in ('look', 'account') %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="palette"></span><span data-navbar-label>Appearance</span></a>
+            <a data-navbar-overflow="never" href="{{ page }}/settings/cards" data-catalog-destination="cards" aria-label="Cards"{% if settings == 'cards' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>Cards</span></a>
+            <a href="{{ page }}/settings/health" data-catalog-destination="health-settings" aria-label="Health"{% if settings == 'health' %} aria-current="page" data-navbar-overflow="never"{% endif %}><span data-navbar-icon data-icon="heart-pulse"></span><span data-navbar-label>Health</span></a>
+            <a href="{{ page }}/settings/features" data-catalog-destination="features" aria-label="What's new"{% if settings == 'features' %} aria-current="page" data-navbar-overflow="never"{% endif %}><span data-navbar-icon data-icon="sparkles"></span><span data-navbar-label>What's new</span></a>
+            <a href="{{ page }}/settings/embeds" data-catalog-destination="embeds" aria-label="Embeds"{% if settings == 'embeds' %} aria-current="page" data-navbar-overflow="never"{% endif %}><span data-navbar-icon data-icon="layers"></span><span data-navbar-label>Embeds</span></a>
+            <a href="{{ page }}/settings/images" data-catalog-destination="images" aria-label="Images"{% if settings == 'images' %} aria-current="page" data-navbar-overflow="never"{% endif %}><span data-navbar-icon data-icon="image"></span><span data-navbar-label>Images</span></a>
+        </div>
+        {% elif on_activity %}
+        <div data-navbar-section data-navbar-key="library-back" aria-label="Back">
+            <a href="{{ library_url(selected.id) }}" aria-label="Back to library overview" data-catalog-destination="overview" data-navbar-overflow="never"><span data-navbar-icon data-icon="arrow-left"></span><span data-navbar-label>Back</span></a>
+        </div>
+        <div data-navbar-section data-navbar-key="activity-tabs" aria-label="Activity tabs">
+            {% for key, label in [('issues', 'Issues'), ('pulls', 'PRs'), ('commits', 'Commits'), ('stars', 'Stars'), ('changes', 'Changes')] %}
+            {% set total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
+            {% set title = detail_tabs[key][0] %}
+            <a href="{{ library_url(selected.id, key) }}" aria-label="{{ title }}{% if total is not none %}, {{ '{:,}'.format(total) }} open{% endif %}" data-catalog-destination="activity-{{ key }}" data-navbar-overflow="{{ 'never' if key == detail_tab or key in ('issues', 'pulls', 'commits') else 'auto' }}" class="bar-tab"{% if key == detail_tab %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ detail_tabs[key][1] }}"></span><span data-navbar-label>{{ label }}{% if total is not none %} <span class="tab-count" aria-hidden="true">{{ '{:,}'.format(total) }}</span>{% endif %}</span></a>
+            {% endfor %}
+        </div>
+        {% elif selected %}
+        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+        </div>
+        <div data-navbar-section data-navbar-key="library-bar" data-phone-cap="0" aria-label="Library">
+            {% set lib_tabs = [('overview', 'Overview', 'Overview', 'book-open'), ('health', 'Health', 'Health', 'heart-pulse')] + ([('features', 'Discord features', 'Features', 'sparkles')] if has_feature_tracking else []) + ([('community', 'Support server', 'Discord', 'discord')] if has_support_server else []) + [('issues', 'Activity', 'Activity', 'activity'), ('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
+            {% for key, title, short, icon in lib_tabs %}
+            {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits', 'stars', 'changes')) %}
+            <a href="{{ library_url(selected.id, '' if key == 'overview' else key) }}" aria-label="{{ title }}" data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}" data-navbar-overflow="{{ 'auto' if key in ('packages', 'addons', 'forks') else 'never' }}" data-navbar-priority="{{ 'low' if key in ('packages', 'addons', 'forks') else 'high' }}" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ short }}</span></a>
+            {% endfor %}
+        </div>
+        {% elif nav_section == 'news' %}
+        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+        </div>
+        <div data-navbar-section data-navbar-key="news-tabs" aria-label="Library news tabs">
+            {% for key, label, icon in [('releases', 'Releases', 'tag'), ('activity', 'Activity', 'activity'), ('catalog', 'New', 'sparkles')] %}
+            <a href="{{ page }}/news{% if key != 'releases' %}?section={{ key }}{% endif %}" aria-label="{{ 'New and removed' if key == 'catalog' else label }}" data-catalog-destination="news-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if news_section == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
+            {% endfor %}
+        </div>
+        {% elif nav_section in ('suggest', 'about') %}
+        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+        </div>
+        {% endif %}
+
+        {% if on_catalog or nav_section in ('news', 'suggest', 'about') %}
+        <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links">
+            {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>News</span></a>{% endif %}
+            <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
+            <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>
+            <a href="{{ page }}/settings/look" data-navbar-overflow="never" data-catalog-destination="settings"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
+        </div>
+        {% endif %}
+    </nav>
+</div>
