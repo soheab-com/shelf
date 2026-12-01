@@ -1533,7 +1533,23 @@ class GitHub:
                      "member_total": previous.member_total} if previous else {}
         license_id = (repo.get("license") or {}).get("spdx_id") or ""
         if license_id in ("", "NOASSERTION"):
-            license_id = next((package.license for package in packages if package.license), "")
+            license_text = ""
+            if license_id == "NOASSERTION" or any(
+                re.fullmatch(r"licen[cs]e(?:\.[^.]+)?", filename, re.I) for filename in files
+            ):
+                try:
+                    license_text = await self.get(path + "/license", optional=True, raw=True) or ""
+                except (aiohttp.ClientError, TimeoutError) as exc:
+                    log.info("Could not read the repository license for %s: %s", name, exc)
+            # GitHub can leave the SPDX ID unset when an MIT license includes third-party notices.
+            if re.match(r"(?:#\s+)?(?:The )?MIT License(?: \(MIT\))?\s*(?:\r?\n|$)",
+                        license_text.lstrip("\ufeff \t\r\n"), re.I) and re.search(
+                r"Permission is hereby granted,\s+free of charge,\s+to any person obtaining a copy",
+                license_text[:2000], re.I,
+            ):
+                license_id = "MIT"
+            else:
+                license_id = next((package.license for package in packages if package.license), "")
         if not graphql:
             graphql = await self.graphql_repository(name, issues_enabled=issues_enabled)
         issues, pulls, commits, open_issue_count, open_pull_count = self.graphql_activity(graphql)
