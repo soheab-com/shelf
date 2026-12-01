@@ -3795,3 +3795,29 @@ body { padding-top: var(--catalog-navbar-top); padding-bottom: var(--catalog-nav
     border-color: var(--accent);
     background: var(--c-muted-tint);
 }
+
+.navbar-sticky-setting { display: none; }
+:root[data-navbar-position="top"] .navbar-sticky-setting {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+.navbar-sticky-setting input[type="checkbox"] {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    min-height: 0;
+    margin: 0;
+}
+:root[data-navbar-position="top"][data-navbar-sticky="off"] { --catalog-navbar-top: 0px; }
+:root[data-navbar-position="top"][data-navbar-sticky="off"] body {
+    padding-top: var(--catalog-navigation-space, 7rem);
+}
+:root[data-navbar-position="top"][data-navbar-sticky="off"] .catalog-floating-navigation {
+    position: absolute;
+}
+:root:root[data-navbar-position="top"][data-navbar-sticky="off"] main.catalog-home .catalog-controls {
+    position: relative;
+    top: auto;
+}

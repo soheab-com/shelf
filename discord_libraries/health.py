@@ -500,6 +500,7 @@ def assess(
         "tone": "good" if score >= 60 else "warn" if score >= 35 else "bad",
         "signals": [
             {"key": key, "label": SIGNALS[key][0], "icon": SIGNALS[key][1], "score": round(scores[key] * 100),
+             "score_value": round(scores[key] * 100, 2),
              "weight": round(WEIGHTS[key] * 100), "detail": details[key]}
             for key in WEIGHTS
         ],

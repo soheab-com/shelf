@@ -5,7 +5,7 @@
   },
   "devDependencies": {
     "@primer/octicons": "^19.43.0",
-    "@soheab-com/liquid-glass-navbar": "github:soheab-com/liquid-glass-navbar#v1.1.0",
+    "@soheab-com/liquid-glass-navbar": "github:soheab-com/liquid-glass-navbar#4b2281507f2f817ea4f529200e38fbaec12df1d6",
     "esbuild": "0.28.1",
     "lucide-static": "^1.80.0",
     "simple-icons": "^16.38.1",

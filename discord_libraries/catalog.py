@@ -230,6 +230,13 @@ class Pulse(msgspec.Struct):
     maintenance_commits: list[tuple[str, str]] | None = None
 
 
+class HealthSnapshot(msgspec.Struct):
+    score: int
+    status: str
+    verdict: str
+    signals: dict[str, float]
+
+
 class Library(msgspec.Struct):
     id: int
     repository: str
@@ -284,6 +291,7 @@ class Library(msgspec.Struct):
     member_total: int = 0
     manually_added: str = ""
     discovered_at: str = ""
+    health_snapshot: HealthSnapshot | None = None
 
 
 class Change(msgspec.Struct):
@@ -293,6 +301,7 @@ class Change(msgspec.Struct):
     name: str
     items: list[str] = msgspec.field(default_factory=list)
     release: str = ""
+    health: list[str] = msgspec.field(default_factory=list)
 
 
 class ScanRun(msgspec.Struct):
@@ -1749,6 +1758,65 @@ def compare(before: Library, after: Library, run: ScanRun) -> None:
         run.changes.append(Change(id=after.id, repository=after.repository, name=after.name, items=items, release=release))
 
 
+def record_health_changes(
+    catalog: Catalog, run: ScanRun, previous: dict[int, HealthSnapshot | None],
+) -> None:
+    from .health import assess_catalog
+
+    rows = [display(lib, catalog.edits.get(lib.id, {})) for lib in catalog.libraries.values()]
+    stars = star_history()
+    day = run.finished[:10]
+    for row in rows:
+        series = stars.setdefault(row["id"], [])
+        if series and series[-1][0] == day:
+            series[-1] = (day, row["stars"])
+        else:
+            series.append((day, row["stars"]))
+    assess_catalog(rows, stars, now=datetime.fromisoformat(run.finished))
+    changes = {change.id: change for change in run.changes}
+    for row in rows:
+        key = row["id"]
+        if key not in previous:
+            continue
+        report = row["health"]
+        current = HealthSnapshot(
+            report["score"], report["status_label"], report["verdict_label"],
+            {signal["key"]: signal["score_value"] for signal in report["signals"]},
+        )
+        catalog.libraries[key].health_snapshot = current
+        before = previous[key]
+        if before is None:
+            continue
+        entries = [
+            f"{label} {old} → {new}"
+            for label, old, new in (
+                ("Health score", before.score, current.score),
+                ("Health status", before.status, current.status),
+                ("Health verdict", before.verdict, current.verdict),
+            )
+            if old != new
+        ]
+        if not entries:
+            continue
+        if before.status != current.status or before.verdict != current.verdict:
+            entries.append(report["status_hint"])
+        signals = [
+            (signal, before.signals[signal["key"]])
+            for signal in report["signals"]
+            if signal["key"] in before.signals and before.signals[signal["key"]] != signal["score_value"]
+        ]
+        signals.sort(key=lambda pair: abs(pair[0]["score_value"] - pair[1]) * pair[0]["weight"], reverse=True)
+        entries.extend(
+            f"{signal['label']} {old:g} → {signal['score_value']:g} · {signal['detail']}"
+            for signal, old in signals[:3]
+        )
+        change = changes.get(key)
+        if change is None:
+            change = Change(id=key, repository=row["repository"], name=row["name"])
+            run.changes.append(change)
+        change.health = entries
+
+
 async def run_scan(token: str, action: str, library_id: int, handle: TextIO, trigger: str = "manual") -> None:
     from .discovery import Discovery
 
@@ -1773,6 +1841,7 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
                  "discover": "Discovery"}
         runlog.add(f"{names.get(action, action)} started ({'scheduled' if trigger == 'auto' else 'started by the owner'}).")
         github = None
+        health_before: dict[int, HealthSnapshot | None] = {}
         try:
             headers = {"Accept": "application/vnd.github+json", "User-Agent": "discord-library-catalog"}
             async with aiohttp.ClientSession(
@@ -1790,6 +1859,7 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
                     for before, result in zip(targets, results):
                         if isinstance(result, Library):
                             compare(before, result, run)
+                            health_before[result.id] = before.health_snapshot
                             catalog.libraries[result.id] = result
                             run.refreshed += 1
                         elif result is None:
@@ -1834,6 +1904,8 @@ async def run_scan(token: str, action: str, library_id: int, handle: TextIO, tri
             )
         runlog.add(f"Finished in {time.monotonic() - clock:.0f} s.")
         run.finished = now()
+        if health_before:
+            await asyncio.to_thread(record_health_changes, catalog, run, health_before)
         run.message = catalog.message
         catalog.history.insert(0, run)
         save(catalog)

@@ -677,23 +677,23 @@ class DiscordLibrariesController(Controller):
             return url(library=library, tab=tab, **{key: page for key, page in pages.items() if page > 1})
 
         library_changes = [
-            (run.finished, change.items, change.release)
+            (run.finished, change.items, change.release, change.health)
             for run in catalog.history if run.finished
-            for change in run.changes if change.id == library and change.items
+            for change in run.changes if change.id == library and (change.items or change.health)
         ] if selected and tab == "changes" else []
         if library_changes and selected.get("star_weeks"):
             # GitHub's daily star counts replace the catalog's own "+N stars" lines, so stars aren't counted twice.
             library_changes = [
-                (finished, kept, release) for finished, items, release in library_changes
-                if (kept := [item for item in items if not item.endswith((" star", " stars"))])
+                (finished, kept, release, health_items) for finished, items, release, health_items in library_changes
+                if (kept := [item for item in items if not item.endswith((" star", " stars"))]) or health_items
             ]
         if selected and tab == "changes":
-            oldest = min([finished[:10] for finished, _, _ in library_changes] + [(datetime.now(UTC) - timedelta(days=30)).date().isoformat()])
+            oldest = min([finished[:10] for finished, _, _, _ in library_changes] + [(datetime.now(UTC) - timedelta(days=30)).date().isoformat()])
             for week in star_weeks_view(selected)["weeks"]:
                 for day in week["days"]:
                     if day["count"] and day["date"] >= oldest:
                         label = f"+{day['count']} star{'s' if day['count'] != 1 else ''} on GitHub"
-                        library_changes.append((day["date"] + "T23:59:59+00:00", [label], ""))
+                        library_changes.append((day["date"] + "T23:59:59+00:00", [label], "", []))
             library_changes.sort(key=lambda entry: entry[0], reverse=True)
 
         # Open first and by default; "all" is the last filter. Counts are of the recent items the catalog keeps.

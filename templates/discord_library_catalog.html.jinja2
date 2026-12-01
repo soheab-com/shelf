@@ -18,7 +18,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% if selected %}{{ selected.name }} · {% endif %}Discord libraries &amp; extensions</title>
-    <script>try{const position=localStorage.getItem('catalog-navbar-position');if(['top','left','right'].includes(position))document.documentElement.dataset.navbarPosition=position}catch{}</script>
+    <script>try{const position=localStorage.getItem('catalog-navbar-position');if(['top','left','right'].includes(position))document.documentElement.dataset.navbarPosition=position;if(localStorage.getItem('catalog-navbar-sticky')==='off')document.documentElement.dataset.navbarSticky='off'}catch{}</script>
     <script>try{const s=localStorage,r=document.documentElement,m=s.getItem('discord-libraries-mode')||'device';if(m==='light'||m==='dark')r.dataset.theme=m;r.dataset.catalogFont='system';const a=(s.getItem('discord-libraries-accent')||'').toLowerCase();if(['#5865f2','#3ba55d','#eb459e','#ed4245','#00a8fc','#9b84ff'].includes(a)){r.style.setProperty('--accent',a);const L=[1,3,5].map(i=>{const c=parseInt(a.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4}),l=.2126*L[0]+.7152*L[1]+.0722*L[2];r.style.setProperty('--on-accent',(l+.05)/.05>1.05/(l+.05)?'#060607':'#ffffff')}if(s.getItem('catalog-artwork')==='off'){for(const k of ['avatar','banner'])if(s.getItem('catalog-card-'+k)===null)s.setItem('catalog-card-'+k,'off');s.removeItem('catalog-artwork')}for(const k of ['icon','card','tab','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off');if(s.getItem('catalog-health-score')==='on')r.setAttribute('data-health-score','on');if(s.getItem('catalog-health-score-style')==='minimal')r.dataset.healthScoreStyle='minimal';if(s.getItem('catalog-card-compact')==='on')r.dataset.cardCompact='on';for(const k of {{ card_preferences | map(attribute=0) | list | tojson }})if(s.getItem('catalog-card-'+k)==='off')r.setAttribute('data-card-'+k,'off')}catch{}</script>
     <link rel="stylesheet" href="{{ static_url('/css/discord-library-catalog.css') }}">
     {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
@@ -547,10 +547,12 @@
         <h2 class="info-title"><span data-icon="history"></span>Catalog changes</h2>
         {% if library_changes %}
         <ol class="library-changes activity-list">
-            {% for finished, items, release in library_changes %}
+            {% for finished, items, release, health_items in library_changes %}
             <li>
                 <time datetime="{{ finished }}" data-relative-time>{{ finished[:10] }}</time>
-                <ul>{% for item in items %}<li>{% if release and release in item %}{{ release_text(item) }}{% else %}{{ item }}{% endif %}</li>{% endfor %}</ul>
+                <ul>{% for item in items %}<li>{% if release and release in item %}{{ release_text(item) }}{% else %}{{ item }}{% endif %}</li>{% endfor %}
+                    {% for item in health_items %}<li>{{ item }}</li>{% endfor %}
+                </ul>
             </li>
             {% endfor %}
         </ol>
@@ -789,6 +791,7 @@
                     <label><input type="radio" name="catalog-navbar-position" value="{{ position }}"{% if position == 'bottom' %} checked{% endif %}>{{ position | capitalize }}</label>
                     {% endfor %}
                 </div>
+                <label class="navbar-sticky-setting"><input type="checkbox" name="catalog-navbar-sticky" checked> Keep navbar, search and filters at top</label>
             </div>
         </section>
         <p class="settings-footnote">These choices are saved in this browser.</p>
@@ -1490,7 +1493,7 @@
 {% set owner_row = owner and ((settings and settings not in ('suggest', 'news')) or admin) %}
 {% set two_rows = owner_row or on_catalog or settings == 'news' %}
 <div class="catalog-floating-navigation">
-    <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if two_rows %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Discord Libraries' }}">
+    <nav class="site-navbar" data-catalog-navbar{% if on_catalog and two_rows %} data-navbar-collapsible{% endif %}{% if selected %} data-library-nav{% endif %}{% if two_rows %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Discord Libraries' }}">
             {% if owner_row %}
             <div data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
                 <a data-navbar-overflow="never" href="{{ page }}?admin=review" data-catalog-destination="review"{% if admin == 'review' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="inbox"></span><span data-navbar-label>Review</span></a>

@@ -153,6 +153,8 @@ function syncThemeControl(): void {
   const accent = currentAccent();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
+  const navbarSticky = document.querySelector<HTMLInputElement>('input[name="catalog-navbar-sticky"]');
+  if (navbarSticky) navbarSticky.checked = document.documentElement.dataset.navbarSticky !== 'off';
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-navbar-position"]')) {
     radio.checked = radio.value === (document.documentElement.dataset.navbarPosition ?? 'bottom');
   }
@@ -193,6 +195,16 @@ colorScheme.addEventListener('change', applyTheme);
 const keepsPosition = (): boolean => true;
 
 // The bar's own collapse chevron folds its upper rows; the separate filter strip follows it.
+const navbarScrollCompact = (): false | { threshold: number } =>
+  document.documentElement.dataset.navbarPosition === 'top' && document.documentElement.dataset.navbarSticky === 'off'
+    ? false : { threshold: 24 };
+
+function syncNavbarScrollCompact(): void {
+  for (const [element, navbar] of navbars) {
+    if (!element.hasAttribute('data-settings-nav')) navbar.setScrollCompact(navbarScrollCompact());
+  }
+}
+
 const sideNavbar = (): boolean => ['left', 'right'].includes(document.documentElement.dataset.navbarPosition ?? '');
 const barsCollapsed = (): boolean => stored('catalog-bars', ['open', 'collapsed'], 'open') === 'collapsed';
 function syncStripToCollapse(collapsed: boolean): void {
@@ -223,9 +235,7 @@ function toggleCatalogLinks(): void {
   saveChoice('catalog-bars', collapsed ? 'collapsed' : 'open', 'open');
   for (const [element, navbar] of navbars) {
     if (!element.querySelector('[data-scroll-jump]')) continue;
-    const links = element.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
-    if (links) links.hidden = collapsed;
-    navbar.sync();
+    navbar.setCollapsed(collapsed);
   }
   syncStripToCollapse(collapsed);
   updateScrollJump(true);
@@ -303,15 +313,21 @@ document.addEventListener('change', event => {
     syncThemeControl();
     return;
   }
+  if (target instanceof HTMLInputElement && target.name === 'catalog-navbar-sticky') {
+    saveChoice('catalog-navbar-sticky', target.checked ? 'on' : 'off', 'on');
+    if (target.checked) delete document.documentElement.dataset.navbarSticky;
+    else document.documentElement.dataset.navbarSticky = 'off';
+    syncNavbarScrollCompact();
+    return;
+  }
   if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
   if (target.name === 'catalog-navbar-position') {
     saveChoice('catalog-navbar-position', target.value, 'bottom');
     if (target.value === 'bottom') delete document.documentElement.dataset.navbarPosition;
     else document.documentElement.dataset.navbarPosition = target.value;
+    syncNavbarScrollCompact();
     for (const [element, navbar] of navbars) {
       applyPhoneCaps(element);
-      const links = element.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
-      if (links && element.querySelector('[data-scroll-jump]')) links.hidden = !sideNavbar() && barsCollapsed();
       navbar.setOverflow(sideNavbar() ? false : {});
       navbar.sync();
     }
@@ -616,14 +632,12 @@ function mountNavbars(root: ParentNode): void {
     if (navbars.has(element)) continue;
     navbarSources.set(element, element.cloneNode(true) as HTMLElement);
     applyNavbarOrder(element);
-    const catalogLinks = element.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
-    if (catalogLinks && element.querySelector('[data-scroll-jump]')) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     let navbar: LiquidGlassNavbar;
     if (element.hasAttribute('data-settings-nav')) {
       navbar = mountLiquidGlassNavbar(element, { layout: 'row', ...NAVBAR_LOOK });
     } else if (element.hasAttribute('data-filter-strip')) {
       navbar = mountLiquidGlassNavbar(element, {
-        layout: 'row', ...NAVBAR_LOOK, scrollCompact: { threshold: 24 },
+        layout: 'row', ...NAVBAR_LOOK, scrollCompact: navbarScrollCompact(),
         overflow: { maxVisible: { 0: 4, 900: 9 }, moreLabel: false },
       });
       element.hidden = barsCollapsed();
@@ -636,7 +650,7 @@ function mountNavbars(root: ParentNode): void {
       applyPhoneCaps(element);
       navbar = mountLiquidGlassNavbar(element, {
         layout: rows ? 'rows' : 'row', ...(rows ? { maxRows: 2 } : {}), ...NAVBAR_LOOK,
-        scrollCompact: { threshold: 24 },
+        scrollCompact: navbarScrollCompact(),
         overflow: sideNavbar() ? false : {},
         itemSwipe: { indicator: true },
         onItemSwipe: (item) => {
@@ -651,7 +665,7 @@ function mountNavbars(root: ParentNode): void {
         },
         // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
         ...(rows && element.hasAttribute('data-navbar-collapsible') ? {
-          collapsible: { rows: [1], initial: collapsed ? 'collapsed' : 'open', hideLabel: 'Hide', showLabel: 'Show' },
+          collapsible: { rows: [1], initial: collapsed ? 'collapsed' : 'open', toggle: false, anchor: '[data-scroll-jump]' },
           onCollapse: (value: boolean) => {
             saveChoice('catalog-bars', value ? 'collapsed' : 'open', 'open');
             syncStripToCollapse(value);
@@ -888,7 +902,9 @@ function initializePage(): void {
     // search field away from under their finger.
     let wantCompact = false;
     const stuck = (): boolean => {
-      const top = parseFloat(getComputedStyle(controls).top) || 0;
+      const style = getComputedStyle(controls);
+      if (style.position !== 'sticky') return false;
+      const top = parseFloat(style.top) || 0;
       return controls.getBoundingClientRect().top <= top + 1;
     };
     // The filter sheet pins the page at the top while it's open; that isn't the reader scrolling back up.
@@ -1083,13 +1099,12 @@ function updateBar(selector: string, next: Document, prepend = false): void {
   const instance = current ? navbars.get(current) : undefined;
   const sameShape = current && replacement && instance
     && current.hasAttribute('data-navbar-rows') === replacement.hasAttribute('data-navbar-rows')
-    && current.hasAttribute('data-library-nav') === replacement.hasAttribute('data-library-nav');
+    && current.hasAttribute('data-library-nav') === replacement.hasAttribute('data-library-nav')
+    && current.hasAttribute('data-navbar-collapsible') === replacement.hasAttribute('data-navbar-collapsible');
   if (sameShape) {
     renderIcons(replacement);
     navbarSources.set(current, replacement.cloneNode(true) as HTMLElement);
     applyNavbarOrder(replacement);
-    const catalogLinks = replacement.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
-    if (catalogLinks && replacement.querySelector('[data-scroll-jump]')) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     applyPhoneCaps(replacement);
     showWhatsNewTour(replacement);
     // The incoming markup always has Top visible; carry over the live state so the update doesn't

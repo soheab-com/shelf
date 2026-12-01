@@ -1916,8 +1916,8 @@ function mountLiquidGlassNavbar(nav, options) {
     const glide2 = glides.get(button);
     const progress = glide2?.spring.value ?? 0;
     return {
-      left: inner.left - outer.left - nav.clientLeft - (glide2?.dx ?? 0) * progress,
-      top: inner.top - outer.top - nav.clientTop - (glide2?.dy ?? 0) * progress,
+      left: inner.left - outer.left - nav.clientLeft + nav.scrollLeft - (glide2?.dx ?? 0) * progress,
+      top: inner.top - outer.top - nav.clientTop + nav.scrollTop - (glide2?.dy ?? 0) * progress,
       width: inner.width,
       height: inner.height
     };
@@ -2142,7 +2142,8 @@ function mountLiquidGlassNavbar(nav, options) {
   }
   const lineWidth = (line, gap, pad) => pad + line.reduce((sum, unit) => sum + unit.width, 0) + gap * Math.max(0, line.length - 1);
   const multiRowActive = () => !vertical() && layout !== "row";
-  const overflowActive = () => !vertical() && overflow !== void 0;
+  const scrollOverflow = () => overflow?.style === "scroll" && !multiRowActive();
+  const overflowActive = () => !vertical() && overflow !== void 0 && overflow.style !== "scroll";
   const sectioned = () => sections().length > 1;
   let orderedUnits = /* @__PURE__ */ new Set();
   const breaks = [];
@@ -2164,6 +2165,7 @@ function mountLiquidGlassNavbar(nav, options) {
     equalSections.clear();
   }
   function layoutPass() {
+    nav.classList.toggle("lg-navbar--scroll-overflow", scrollOverflow());
     if (contextActions.state) return;
     const multi = multiRowActive();
     const authoredRows = multi && layout === "rows" && collapseElements().some((element) => rowOf(element) !== void 0);
@@ -3123,7 +3125,7 @@ function mountLiquidGlassNavbar(nav, options) {
       itemSwipeEnded = -Infinity;
       const button = buttonAt(event);
       if (!button || !enabled()) return;
-      const lens2 = reorderMode || allowsSwipe(button);
+      const lens2 = reorderMode || allowsSwipe(button) && !scrollOverflow();
       const directions = reorderMode ? [] : itemSwipeDirections(button);
       if (!lens2 && !directions.length) return;
       gesture = {
@@ -3326,6 +3328,13 @@ function mountLiquidGlassNavbar(nav, options) {
     },
     { signal }
   );
+  nav.addEventListener("focusin", (event) => {
+    if (!scrollOverflow() || !(event.target instanceof HTMLElement)) return;
+    const item = event.target.getBoundingClientRect();
+    const bounds = nav.getBoundingClientRect();
+    if (vertical()) nav.scrollTop += Math.min(0, item.top - bounds.top) + Math.max(0, item.bottom - bounds.bottom);
+    else nav.scrollLeft += Math.min(0, item.left - bounds.left) + Math.max(0, item.right - bounds.right);
+  }, { signal });
   bindKeyboard(nav, signal, disposer, options, {
     vertical,
     buttonAt,
@@ -3460,9 +3469,11 @@ function mountLiquidGlassNavbar(nav, options) {
   let restoreCollapseToggle;
   const collapseUnits = /* @__PURE__ */ new Map();
   let collapseGap = 0;
+  let restoringCollapseRows = false;
   const collapseSpring = createSpring(
     collapsed ? 0 : 1,
     () => {
+      if (restoringCollapseRows) return;
       paintCollapse();
       if (nav.classList.contains("lg-navbar--split")) paintRowSurfaces(collapseLines, horizontalSpace(nav).pad / 2);
       if (!followCollapsePreview()) followActive(true);
@@ -3608,7 +3619,9 @@ function mountLiquidGlassNavbar(nav, options) {
     nav.classList.toggle("lg-navbar--collapsing", animating);
     nav.style.setProperty("--_lg-collapse-progress", String(progress));
     const needsMeasurement = progress > 0 && units.some((element) => remeasure || !element.style.getPropertyValue("--_lg-collapse-height"));
-    const toggleBox = needsMeasurement ? collapseToggle?.getBoundingClientRect() : void 0;
+    const anchorOption = collapseOptions?.anchor;
+    const anchor = typeof anchorOption === "string" ? nav.querySelector(anchorOption) : anchorOption;
+    const anchorBox = needsMeasurement ? (anchor ?? collapseToggle)?.getBoundingClientRect() : void 0;
     for (const element of units) {
       if (!collapsed && progress === 1) continue;
       if (!collapseUnits.has(element)) collapseUnits.set(element, { inert: element.inert });
@@ -3617,12 +3630,14 @@ function mountLiquidGlassNavbar(nav, options) {
         const style = getComputedStyle(element);
         const box = element.getBoundingClientRect();
         element.style.setProperty("--_lg-collapse-height", `${box.height}px`);
-        if (toggleBox) {
+        element.style.removeProperty("--_lg-collapse-x");
+        element.style.removeProperty("--_lg-collapse-y");
+        if (anchorBox) {
           element.style.setProperty(
             "--_lg-collapse-x",
-            `${toggleBox.left + (toggleBox.width - box.width) / 2 - box.left}px`
+            `${anchorBox.left + (anchorBox.width - box.width) / 2 - box.left}px`
           );
-          const towardToggle = Math.sign(toggleBox.top - box.top) * Math.min(20, Math.abs(toggleBox.top - box.top));
+          const towardToggle = Math.sign(anchorBox.top - box.top) * Math.min(20, Math.abs(anchorBox.top - box.top));
           element.style.setProperty("--_lg-collapse-y", `${towardToggle}px`);
         }
         element.style.setProperty("--_lg-collapse-padding", style.paddingTop);
@@ -3688,7 +3703,9 @@ function mountLiquidGlassNavbar(nav, options) {
       crossReference ??= navTop();
       if (!value && collapseSpring.value === 0) {
         for (const element of collapseUnits.keys()) releaseCollapseUnit(element);
+        restoringCollapseRows = true;
         collapseSpring.set(1e-4);
+        restoringCollapseRows = false;
         syncNow(false);
         paintCollapse(true);
       } else if (!collapseSpring.moving) paintCollapse(true);
@@ -4973,6 +4990,22 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
   .lg-navbar__ink { display: none; }
   .lg-navbar--enabled :is(button, a):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }
+
+.lg-navbar.lg-navbar--scroll-overflow {
+  justify-content: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+}
+.lg-navbar.lg-navbar--scroll-overflow.lg-navbar--vertical {
+  max-height: calc(100dvh - 2 * var(--lg-nav-offset, 12px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.lg-navbar--scroll-overflow > :is([data-navbar-section], a, button),
+.lg-navbar--scroll-overflow > [data-navbar-section] > :is(a, button) { flex-shrink: 0; }
 `;
 
 // node_modules/simple-icons/index.mjs
@@ -5573,6 +5606,8 @@ function syncThemeControl() {
   const accent = currentAccent();
   for (const radio of document.querySelectorAll('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
+  const navbarSticky = document.querySelector('input[name="catalog-navbar-sticky"]');
+  if (navbarSticky) navbarSticky.checked = document.documentElement.dataset.navbarSticky !== "off";
   for (const radio of document.querySelectorAll('input[name="catalog-navbar-position"]')) {
     radio.checked = radio.value === (document.documentElement.dataset.navbarPosition ?? "bottom");
   }
@@ -5612,6 +5647,12 @@ function saveChoice(key, value, fallback) {
 }
 colorScheme.addEventListener("change", applyTheme);
 var keepsPosition = () => true;
+var navbarScrollCompact = () => document.documentElement.dataset.navbarPosition === "top" && document.documentElement.dataset.navbarSticky === "off" ? false : { threshold: 24 };
+function syncNavbarScrollCompact() {
+  for (const [element, navbar] of navbars) {
+    if (!element.hasAttribute("data-settings-nav")) navbar.setScrollCompact(navbarScrollCompact());
+  }
+}
 var sideNavbar = () => ["left", "right"].includes(document.documentElement.dataset.navbarPosition ?? "");
 var barsCollapsed = () => stored("catalog-bars", ["open", "collapsed"], "open") === "collapsed";
 function syncStripToCollapse(collapsed) {
@@ -5640,9 +5681,7 @@ function toggleCatalogLinks() {
   saveChoice("catalog-bars", collapsed ? "collapsed" : "open", "open");
   for (const [element, navbar] of navbars) {
     if (!element.querySelector("[data-scroll-jump]")) continue;
-    const links = element.querySelector('[data-navbar-key="catalog-links"]');
-    if (links) links.hidden = collapsed;
-    navbar.sync();
+    navbar.setCollapsed(collapsed);
   }
   syncStripToCollapse(collapsed);
   updateScrollJump(true);
@@ -5712,15 +5751,21 @@ document.addEventListener("change", (event) => {
     syncThemeControl();
     return;
   }
+  if (target instanceof HTMLInputElement && target.name === "catalog-navbar-sticky") {
+    saveChoice("catalog-navbar-sticky", target.checked ? "on" : "off", "on");
+    if (target.checked) delete document.documentElement.dataset.navbarSticky;
+    else document.documentElement.dataset.navbarSticky = "off";
+    syncNavbarScrollCompact();
+    return;
+  }
   if (!(target instanceof HTMLInputElement) || target.type !== "radio") return;
   if (target.name === "catalog-navbar-position") {
     saveChoice("catalog-navbar-position", target.value, "bottom");
     if (target.value === "bottom") delete document.documentElement.dataset.navbarPosition;
     else document.documentElement.dataset.navbarPosition = target.value;
+    syncNavbarScrollCompact();
     for (const [element, navbar] of navbars) {
       applyPhoneCaps(element);
-      const links = element.querySelector('[data-navbar-key="catalog-links"]');
-      if (links && element.querySelector("[data-scroll-jump]")) links.hidden = !sideNavbar() && barsCollapsed();
       navbar.setOverflow(sideNavbar() ? false : {});
       navbar.sync();
     }
@@ -6012,8 +6057,6 @@ function mountNavbars(root) {
     if (navbars.has(element)) continue;
     navbarSources.set(element, element.cloneNode(true));
     applyNavbarOrder(element);
-    const catalogLinks = element.querySelector('[data-navbar-key="catalog-links"]');
-    if (catalogLinks && element.querySelector("[data-scroll-jump]")) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     let navbar;
     if (element.hasAttribute("data-settings-nav")) {
       navbar = mountLiquidGlassNavbar(element, { layout: "row", ...NAVBAR_LOOK });
@@ -6021,7 +6064,7 @@ function mountNavbars(root) {
       navbar = mountLiquidGlassNavbar(element, {
         layout: "row",
         ...NAVBAR_LOOK,
-        scrollCompact: { threshold: 24 },
+        scrollCompact: navbarScrollCompact(),
         overflow: { maxVisible: { 0: 4, 900: 9 }, moreLabel: false }
       });
       element.hidden = barsCollapsed();
@@ -6034,7 +6077,7 @@ function mountNavbars(root) {
         layout: rows ? "rows" : "row",
         ...rows ? { maxRows: 2 } : {},
         ...NAVBAR_LOOK,
-        scrollCompact: { threshold: 24 },
+        scrollCompact: navbarScrollCompact(),
         overflow: sideNavbar() ? false : {},
         itemSwipe: { indicator: true },
         onItemSwipe: (item) => {
@@ -6049,7 +6092,7 @@ function mountNavbars(root) {
         },
         // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
         ...rows && element.hasAttribute("data-navbar-collapsible") ? {
-          collapsible: { rows: [1], initial: collapsed ? "collapsed" : "open", hideLabel: "Hide", showLabel: "Show" },
+          collapsible: { rows: [1], initial: collapsed ? "collapsed" : "open", toggle: false, anchor: "[data-scroll-jump]" },
           onCollapse: (value) => {
             saveChoice("catalog-bars", value ? "collapsed" : "open", "open");
             syncStripToCollapse(value);
@@ -6266,7 +6309,9 @@ function initializePage() {
     const input = field?.querySelector('input[type="search"]');
     let wantCompact = false;
     const stuck = () => {
-      const top = parseFloat(getComputedStyle(controls).top) || 0;
+      const style = getComputedStyle(controls);
+      if (style.position !== "sticky") return false;
+      const top = parseFloat(style.top) || 0;
       return controls.getBoundingClientRect().top <= top + 1;
     };
     const apply = () => {
@@ -6439,13 +6484,11 @@ function updateBar(selector, next, prepend = false) {
   const current = floatingNav.querySelector(selector);
   const replacement = next.querySelector(`.catalog-floating-navigation ${selector}`);
   const instance = current ? navbars.get(current) : void 0;
-  const sameShape = current && replacement && instance && current.hasAttribute("data-navbar-rows") === replacement.hasAttribute("data-navbar-rows") && current.hasAttribute("data-library-nav") === replacement.hasAttribute("data-library-nav");
+  const sameShape = current && replacement && instance && current.hasAttribute("data-navbar-rows") === replacement.hasAttribute("data-navbar-rows") && current.hasAttribute("data-library-nav") === replacement.hasAttribute("data-library-nav") && current.hasAttribute("data-navbar-collapsible") === replacement.hasAttribute("data-navbar-collapsible");
   if (sameShape) {
     renderIcons(replacement);
     navbarSources.set(current, replacement.cloneNode(true));
     applyNavbarOrder(replacement);
-    const catalogLinks = replacement.querySelector('[data-navbar-key="catalog-links"]');
-    if (catalogLinks && replacement.querySelector("[data-scroll-jump]")) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     applyPhoneCaps(replacement);
     showWhatsNewTour(replacement);
     const top = replacement.querySelector("[data-scroll-top]");
