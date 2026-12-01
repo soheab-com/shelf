@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Design B dark slate squircle with subtle rim -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#14161F" stroke="#2A2E3F" stroke-width="2"/>
+
+  <!-- Three crisp modular library blocks (top-left, bottom-left, bottom-right) -->
+  <rect x="12" y="14" width="18" height="18" rx="4.5" fill="#F2F3F5"/>
+  <rect x="12" y="36" width="18" height="18" rx="4.5" fill="#F2F3F5"/>
+  <rect x="34" y="36" width="18" height="18" rx="4.5" fill="#F2F3F5"/>
+
+  <!-- Top-right tilted Discord blurple block containing the stacked library books from Design A -->
+  <g transform="translate(45, 21) rotate(12)">
+    <rect x="-10" y="-10" width="20" height="20" rx="5" fill="#5865F2"/>
+    <!-- Two upright books + one leaning book in crisp white -->
+    <rect x="-6.2" y="-5.4" width="2.8" height="10.8" rx="1" fill="#FFFFFF"/>
+    <rect x="-2.2" y="-5.4" width="2.8" height="10.8" rx="1" fill="#FFFFFF"/>
+    <rect x="2.6" y="-5.2" width="2.8" height="10.8" rx="1" fill="#FFFFFF" transform="rotate(-14 4 0)"/>
+  </g>
+</svg>

@@ -149,14 +149,26 @@ function applyAccent(): void {
   navbars.forEach(navbar => navbar.refreshColors());
 }
 
+type NavbarEdge = 'top' | 'bottom' | 'left' | 'right';
+const desktopQuery = matchMedia('(min-width: 900px)');
+const defaultNavbarPosition = (): NavbarEdge => (desktopQuery.matches ? 'top' : 'bottom');
+const currentNavbarPosition = (): NavbarEdge =>
+  stored('catalog-navbar-position', ['top', 'bottom', 'left', 'right'], defaultNavbarPosition());
+
+function applyNavbarPosition(position: NavbarEdge): void {
+  if (position === 'bottom') delete document.documentElement.dataset.navbarPosition;
+  else document.documentElement.dataset.navbarPosition = position;
+}
+
 function syncThemeControl(): void {
   const accent = currentAccent();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
   const navbarSticky = document.querySelector<HTMLInputElement>('input[name="catalog-navbar-sticky"]');
   if (navbarSticky) navbarSticky.checked = document.documentElement.dataset.navbarSticky !== 'off';
+  const position = currentNavbarPosition();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-navbar-position"]')) {
-    radio.checked = radio.value === (document.documentElement.dataset.navbarPosition ?? 'bottom');
+    radio.checked = radio.value === position;
   }
 }
 
@@ -194,14 +206,18 @@ colorScheme.addEventListener('change', applyTheme);
 // Changing a filter, tab or sort keeps your place in the list.
 const keepsPosition = (): boolean => true;
 
-// The bar's own collapse chevron folds its upper rows; the separate filter strip follows it.
+// Only compact bottom bars on scroll; top and side bars stay steady so nothing shifts or uncompacts mid-scroll.
 const navbarScrollCompact = (): false | { threshold: number } =>
-  document.documentElement.dataset.navbarPosition === 'top' && document.documentElement.dataset.navbarSticky === 'off'
-    ? false : { threshold: 24 };
+  currentNavbarPosition() === 'bottom' ? { threshold: 24 } : false;
 
+let lastScrollCompactEnabled: boolean | null = null;
 function syncNavbarScrollCompact(): void {
+  const next = navbarScrollCompact();
+  const enabled = Boolean(next);
+  if (lastScrollCompactEnabled === enabled) return;
+  lastScrollCompactEnabled = enabled;
   for (const [element, navbar] of navbars) {
-    if (!element.hasAttribute('data-settings-nav')) navbar.setScrollCompact(navbarScrollCompact());
+    if (!element.hasAttribute('data-settings-nav')) navbar.setScrollCompact(next);
   }
 }
 
@@ -326,9 +342,9 @@ document.addEventListener('change', event => {
   }
   if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
   if (target.name === 'catalog-navbar-position') {
-    saveChoice('catalog-navbar-position', target.value, 'bottom');
-    if (target.value === 'bottom') delete document.documentElement.dataset.navbarPosition;
-    else document.documentElement.dataset.navbarPosition = target.value;
+    const pos = target.value as NavbarEdge;
+    saveChoice('catalog-navbar-position', pos, '');
+    applyNavbarPosition(pos);
     syncNavbarScrollCompact();
     for (const [element, navbar] of navbars) {
       applyPhoneCaps(element);
@@ -611,15 +627,19 @@ function applyPhoneCaps(root: ParentNode): void {
   }
 }
 phone.addEventListener('change', () => {
-  for (const [element, navbar] of navbars) { applyPhoneCaps(element); navbar.sync(); }
+  const pos = currentNavbarPosition();
+  applyNavbarPosition(pos);
+  syncThemeControl();
+  for (const [element, navbar] of navbars) {
+    applyPhoneCaps(element);
+    navbar.sync();
+  }
 });
 
-// Quiet by default: no dock magnification, tap bounce or badge pulses. Only motion that shows what moved stays:
-// items gliding between rows or into More, and More opening from its button.
 const NAVBAR_LOOK = {
   magnify: false,
-  animations: { reflow: true, popovers: true, tap: false, badges: false },
-  lens: { pressScale: [1.02, 1.02], dragScale: [1.04, 1.04] },
+  animations: { reflow: true, popovers: true, tap: true, badges: true },
+  lens: { pressScale: [1.04, 1.04], dragScale: [1.08, 1.08] },
   contrast: { halo: false, glow: false },
   // Plain backdrop blur everywhere: no copied or SVG-displaced refraction.
   refractionSources: false,
@@ -685,8 +705,15 @@ function mountNavbars(root: ParentNode): void {
 }
 
 if (floatingNav) {
+  let stableNavHeight = 0;
   new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--catalog-navigation-space', `${floatingNav.offsetHeight + 28}px`);
+    const h = floatingNav.offsetHeight;
+    if (h <= 0) return;
+    const isCompacting = Boolean(floatingNav.querySelector('.lg-navbar--compact, .lg-navbar--compacting'));
+    if (!isCompacting || stableNavHeight === 0) {
+      stableNavHeight = h;
+      document.documentElement.style.setProperty('--catalog-navigation-space', `${h + 20}px`);
+    }
   }).observe(floatingNav);
 }
 
@@ -1093,6 +1120,45 @@ function initializePage(): void {
     }, { signal: listeners.signal });
   }
   const root = document.documentElement;
+  const newsTeaserToggle = document.querySelector<HTMLButtonElement>('[data-news-teaser-toggle]');
+  if (newsTeaserToggle) {
+    const syncNewsTeaserToggle = (): void => {
+      const collapsed = root.dataset.newsTeaser === 'collapsed';
+      newsTeaserToggle.setAttribute('aria-expanded', String(!collapsed));
+      const label = collapsed ? 'Expand recent releases' : 'Collapse recent releases';
+      newsTeaserToggle.setAttribute('aria-label', label);
+      newsTeaserToggle.title = label;
+    };
+    syncNewsTeaserToggle();
+    newsTeaserToggle.addEventListener('click', () => {
+      const collapsed = root.dataset.newsTeaser === 'collapsed';
+      const next = collapsed ? 'on' : 'collapsed';
+      saveChoice('catalog-news-teaser', next, 'on');
+      if (next === 'collapsed') root.dataset.newsTeaser = 'collapsed';
+      else delete root.dataset.newsTeaser;
+      syncNewsTeaserToggle();
+    }, { signal: listeners.signal });
+  }
+  const newsTeaserHide = document.querySelector<HTMLButtonElement>('[data-news-teaser-hide]');
+  if (newsTeaserHide) {
+    newsTeaserHide.addEventListener('click', () => {
+      saveChoice('catalog-news-teaser', 'off', 'on');
+      root.dataset.newsTeaser = 'off';
+    }, { signal: listeners.signal });
+  }
+  const newsTeaserShow = document.querySelector<HTMLInputElement>('#catalog-news-teaser-show');
+  if (newsTeaserShow) {
+    try { newsTeaserShow.checked = localStorage.getItem('catalog-news-teaser') !== 'off'; } catch { /* Use markup default. */ }
+    newsTeaserShow.addEventListener('change', () => {
+      if (newsTeaserShow.checked) {
+        saveChoice('catalog-news-teaser', 'on', 'on');
+        delete root.dataset.newsTeaser;
+      } else {
+        saveChoice('catalog-news-teaser', 'off', 'on');
+        root.dataset.newsTeaser = 'off';
+      }
+    }, { signal: listeners.signal });
+  }
   const scoreStyle = document.querySelector<HTMLSelectElement>('#catalog-health-score-style');
   if (scoreStyle) {
     scoreStyle.value = root.dataset.healthScoreStyle === 'minimal' ? 'minimal' : 'round';
@@ -1173,17 +1239,53 @@ function updateNavbars(next: Document): void {
 let pendingVisit: AbortController | undefined;
 let pollId: number | undefined;
 const scrollHistory = new Map<string, number>();
-const catalogPath = location.pathname;
+const catalogBase = (document.body.dataset.catalogBase || '/discord/libraries').replace(/\/+$/, '');
+const isCatalogRoute = (pathname: string): boolean => {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean !== catalogBase && !clean.startsWith(`${catalogBase}/`)) return false;
+  return !clean.startsWith(`${catalogBase}/assets/`) && clean !== `${catalogBase}/summary.json`;
+};
 
 function readPage(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
 
+async function loadPageStyles(next: Document): Promise<() => void> {
+  const desired = [...next.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][data-page-style]')]
+    .map(link => link.getAttribute('href'))
+    .filter((href): href is string => Boolean(href));
+  const desiredSet = new Set(desired);
+  const existing = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][data-page-style]')];
+  const existingHrefs = new Set(existing.map(link => link.getAttribute('href') ?? ''));
+
+  const pending: Promise<void>[] = [];
+  for (const href of desired) {
+    if (existingHrefs.has(href)) continue;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.setAttribute('data-page-style', '');
+    pending.push(new Promise<void>(resolve => {
+      link.addEventListener('load', () => resolve(), { once: true });
+      link.addEventListener('error', () => resolve(), { once: true });
+    }));
+    document.head.append(link);
+  }
+  if (pending.length) await Promise.all(pending);
+
+  return () => {
+    for (const link of existing) {
+      const href = link.getAttribute('href') ?? '';
+      if (!desiredSet.has(href)) link.remove();
+    }
+  };
+}
+
 // Library tabs in bar order; a detail key ends with its tab ("<id>-packages").
-const TAB_ORDER = ['overview', 'issues', 'packages', 'addons', 'forks', 'edit', 'manage'];
+const TAB_ORDER = ['overview', 'health', 'features', 'community', 'issues', 'packages', 'addons', 'forks', 'edit', 'manage'];
 const tabIndex = (detail: HTMLElement): number => {
   const tab = (detail.dataset.detailContent ?? '').split('-').pop() ?? '';
-  return TAB_ORDER.indexOf(['pulls', 'commits', 'changes'].includes(tab) ? 'issues' : tab);
+  return TAB_ORDER.indexOf(['pulls', 'commits', 'stars', 'changes'].includes(tab) ? 'issues' : tab);
 };
 
 /** Same library, another tab: keep the header and slide the new content in. */
@@ -1210,7 +1312,12 @@ function rememberActivityTab(page: Document): void {
 
     for (const link of page.querySelectorAll<HTMLAnchorElement>('[data-catalog-destination="issues-and-pulls"]')) {
       const url = new URL(link.getAttribute('href') ?? '', location.href);
-      url.searchParams.set('tab', remembered);
+      const match = url.pathname.match(/^(.*\/library\/\d+)(?:\/[^/]+)?$/);
+      if (match) {
+        url.pathname = `${match[1]}/${remembered}`;
+      } else {
+        url.searchParams.set('tab', remembered);
+      }
       link.setAttribute('href', url.pathname + url.search + url.hash);
     }
   } catch {
@@ -1316,9 +1423,11 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     if (!next.querySelector('main') || !next.querySelector('.catalog-floating-navigation')) {
       throw new Error('Catalog response was incomplete.');
     }
+    const cleanupStyles = await loadPageStyles(next);
+    if (controller.signal.aborted) return;
     const listPage = (href: string): boolean => {
-      const params = new URL(href).searchParams;
-      return !params.has('library') && !params.has('settings') && !params.has('admin') && !params.has('review');
+      const parsed = new URL(href);
+      return (parsed.pathname.replace(/\/+$/, '') || '/') === catalogBase;
     };
     // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
     const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
@@ -1330,6 +1439,7 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     }
     const swap = (): void => {
       const sameDetail = replacePage(next);
+      cleanupStyles();
       if (mode === 'pop') scrollTo(0, scrollHistory.get(location.href) ?? 0);
       else if (!revealAnchor(location.hash) && !body) {
         if (keepPosition !== null) {
@@ -1381,11 +1491,56 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
 }
 
 document.addEventListener('click', event => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const widgetBtn = target.closest<HTMLButtonElement>('[data-widget-embed]');
+  if (widgetBtn) {
+    const guildId = widgetBtn.dataset.widgetEmbed;
+    const host = widgetBtn.closest<HTMLElement>('.support-widget-box')?.querySelector<HTMLElement>('[data-widget-frame]');
+    if (guildId && host) {
+      const dark = document.documentElement.dataset.theme === 'dark'
+        || (!document.documentElement.dataset.theme && colorScheme.matches);
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://discord.com/widget?id=${encodeURIComponent(guildId)}&theme=${dark ? 'dark' : 'light'}`;
+      iframe.title = 'Discord server widget';
+      iframe.width = '100%';
+      iframe.height = '420';
+      iframe.setAttribute('allowtransparency', 'true');
+      iframe.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts');
+      host.replaceChildren(iframe);
+      host.hidden = false;
+      widgetBtn.remove();
+    }
+    return;
+  }
+  const opener = target.closest<HTMLElement>('[data-feature-modal]');
+  if (opener) {
+    const id = opener.dataset.featureModal;
+    const dialog = id ? document.getElementById(id) : null;
+    if (dialog instanceof HTMLDialogElement) dialog.showModal();
+    return;
+  }
+  const closer = target.closest('[data-dialog-close]');
+  if (closer) {
+    const dialog = closer.closest('dialog');
+    if (dialog instanceof HTMLDialogElement) dialog.close();
+    return;
+  }
+  if (target instanceof HTMLDialogElement && target.classList.contains('feature-dialog')) {
+    target.close();
+  }
+});
+
+document.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
   if (!link || link.target || link.hasAttribute('download')) return;
   const url = new URL(link.href);
-  if (url.origin !== location.origin || url.pathname !== catalogPath || (url.search === location.search && url.hash)) return;
+  if (
+    url.origin !== location.origin
+    || !isCatalogRoute(url.pathname)
+    || (url.pathname === location.pathname && url.search === location.search && url.hash)
+  ) return;
   event.preventDefault();
   if (url.href !== location.href) void visit(url, 'push');
 });

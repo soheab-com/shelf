@@ -1,0 +1,67 @@
+{% from "components/macros.html.jinja2" import health_gauge, health_pill, info_row %}
+<div class="overview">
+    {% set h = selected.health %}
+    <section class="info-group health-card health-page health-card--{{ h.tone }}" aria-labelledby="health-title">
+        <h2 class="info-title" id="health-title"><span data-icon="heart-pulse"></span>Health</h2>
+        <div class="health-hero">
+            {{ health_gauge(h) }}
+            <div class="health-hero__body">
+                <p class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
+                <p class="health-hero__summary">{{ h.summary }}</p>
+            </div>
+        </div>
+        <p class="health-basis">{{ h.basis }}</p>
+        <dl class="info-list">
+            {% call info_row('Future updates') %}<span class="health-outlook--{{ h.outlook_tone }}">{{ h.outlook }}</span>{% endcall %}
+            {% call info_row('Contributors') %}{{ h.contributors }}{% endcall %}
+            {% call info_row('Release frequency') %}{{ h.release_frequency }}{% endcall %}
+            {% if h.age %}{% call info_row('Age') %}{{ h.age }}{% if h.new %} <span class="health-status">New</span>{% endif %}{% endcall %}{% endif %}
+        </dl>
+        <div class="health-columns health-reasons">
+            <div class="health-list health-list--pros"><h3 class="info-subtitle">Why use it</h3>
+                {% if h.pros %}<ul>{% for item in h.pros %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p class="info-empty">Nothing stands out in its favour.</p>{% endif %}</div>
+            <div class="health-list health-list--cons"><h3 class="info-subtitle">Why not</h3>
+                {% if h.cons %}<ul>{% for item in h.cons %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p class="info-empty">No red flags in the data.</p>{% endif %}</div>
+        </div>
+        {% if health_alternatives %}
+        <h3 class="info-subtitle health-alternatives-title">Healthier {% if selected.parents %}add-ons for {{ selected.parents[0].split('/')[-1] }}{% else %}{{ selected.language }} libraries{% endif %}</h3>
+        <ul class="health-alternatives">{% for alt in health_alternatives %}
+            <li><a class="health-alt" href="{{ library_url(alt.id, 'health') }}">{{ health_gauge(alt.health, 'tiny') }}<span class="health-alt__body"><strong>{{ alt.name }}</strong><span>{{ alt.repository }} · {{ "{:,}".format(alt.stars) }} stars</span></span>{{ health_pill(alt.health, false) }}</a></li>
+        {% endfor %}</ul>
+        {% endif %}
+        <details class="health-details" open>
+            <summary>How the score is made</summary>
+            <ul class="health-signals">{% for signal in h.signals %}
+                <li class="health-signal health-signal--{{ 'good' if signal.score >= 65 else 'warn' if signal.score >= 35 else 'bad' }}">
+                    <span class="health-signal__icon" data-icon="{{ signal.icon }}" aria-hidden="true"></span>
+                    <div class="health-signal__body">
+                        <div class="health-signal__head"><strong>{{ signal.label }}</strong><span class="health-signal__weight">{{ signal.weight }}% of score</span></div>
+                        <svg class="health-bar" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="{{ signal.label }}: {{ signal.score }} of 100"><rect class="health-bar__track" width="100" height="4" rx="2"/><rect class="health-bar__value" width="{{ [signal.score, 2] | max }}" height="4" rx="2"/></svg>
+                        <p>{{ signal.detail }}</p>
+                    </div>
+                    <span class="health-signal__score" aria-hidden="true">{{ signal.score }}</span>
+                </li>
+            {% endfor %}</ul>
+            {% if h.trend.points %}<svg class="health-spark" viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Star count since {{ h.trend.since }}"><polyline points="{{ h.trend.points }}" vector-effect="non-scaling-stroke"/></svg>{% endif %}
+            {% if h.trend.points %}<p class="health-footnote">{% if h.trend.source == 'github' %}Stars over the last {{ h.trend.weeks }} weeks: {{ "{:+,}".format(h.trend.change) }} ({{ "{:+,.1f}".format(h.trend.per_month) }} a month), from GitHub's weekly star history. Removed stars aren't counted.{% else %}Stars since {{ h.trend.since }}, from the catalog's own daily counts.{% endif %}</p>{% endif %}
+            <p class="health-footnote">Worked out from GitHub data collected on every refresh. It measures upkeep and popularity, not code quality.</p>
+        </details>
+        <p class="health-hint">You can hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings → Health</a>.</p>
+    </section>
+</div>
+<details class="health-report"{% if suggestion_error %} open{% endif %}>
+    <summary>Something wrong with this health check? <span>Tell us</span></summary>
+    <form method="post" action="{{ page }}/suggest" class="health-report__form">
+        <input type="hidden" name="kind" value="health">
+        <input type="hidden" name="library" value="{{ selected.id }}">
+        <fieldset>
+            <legend>What looks wrong?</legend>
+            {% for key, label in health_topics.items() %}
+            <label class="health-report__topic"><input type="radio" name="topic" value="{{ key }}" required{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
+            {% endfor %}
+        </fieldset>
+        <label class="health-report__note">Details<textarea name="note" rows="3" minlength="5" maxlength="1000" required placeholder="For example: it had a release last week, or it moved to a new repository."></textarea></label>
+        <p class="health-report__hint">Reports go to the catalog owner. Health is recalculated from GitHub on every refresh, so tell us what the data is missing.</p>
+        <div class="actions"><button class="primary" type="submit">Send report</button></div>
+    </form>
+</details>

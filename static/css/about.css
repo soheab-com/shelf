@@ -1,0 +1,132 @@
+/* About this catalog page. */
+
+/* About page and site footer. */
+.about .settings-card h2 { margin-bottom: .5rem; }
+
+.about .settings-card p + p, .about .settings-card ul + p, .about .settings-card p + ul { margin-top: .6rem; }
+
+.about .settings-card p, .about .settings-card li { line-height: 1.55; color: color-mix(in srgb, var(--text) 85%, var(--muted)); }
+
+.about .settings-card ul { margin: .4rem 0 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+
+.about code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; padding: .05rem .35rem; border-radius: .35rem; background: color-mix(in srgb, var(--surface) 85%, var(--text)); }
+
+.about h3 { margin: 1rem 0 .5rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+.about ol { margin: .4rem 0 0; padding-left: 1.3rem; display: grid; gap: .4rem; }
+
+.about-toc { display: flex; flex-wrap: wrap; gap: .35rem; padding: .7rem !important; }
+
+.about-toc a { padding: .25rem .65rem; border-radius: 99rem; font-size: .8rem; font-weight: 650; text-decoration: none; color: var(--accent-ink); background: var(--accent-soft); }
+
+.about-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 1rem; margin: .9rem 0 0; }
+
+.about-stats div { display: grid; border: 0; padding: 0; }
+
+.about-stats dd { margin: 0; font-size: 1.3rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.about-stats dt { font-size: .75rem; color: var(--muted); }
+
+.about-bars { list-style: none; padding: 0 !important; }
+
+.about-bars li { display: grid; grid-template-columns: 9.5rem 1fr 2.5rem; align-items: center; gap: .5rem; font-size: .82rem; }
+
+.about-bar { height: .45rem; border-radius: 99rem; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--w) 100% no-repeat, var(--accent-soft); }
+
+.about-bars b { text-align: end; font-variant-numeric: tabular-nums; }
+
+.about-code-list { list-style: none; padding: 0 !important; gap: .25rem !important; }
+
+.about-pattern { border-top: 1px solid var(--border); padding: .55rem 0; }
+
+.about-pattern summary { display: flex; flex-wrap: wrap; gap: .15rem .6rem; align-items: baseline; list-style: none; cursor: pointer; }
+
+.about-pattern summary::-webkit-details-marker { display: none; }
+
+.about-pattern summary strong { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .85rem; color: var(--accent-ink); }
+
+.about-pattern summary span { font-size: .85rem; color: var(--muted); }
+
+.about pre { margin: .5rem 0 0; padding: .7rem .8rem; border-radius: var(--r-md); overflow-x: auto; background: color-mix(in srgb, var(--surface) 88%, var(--text)); font-size: .78rem; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+
+.about pre code { padding: 0; background: none; }
+
+.about-parents { list-style: none; padding: 0 !important; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: .3rem .75rem !important; font-size: .85rem; }
+
+.about-live { display: inline-block; margin-left: .25rem; padding: 0 .45rem; border-radius: 99rem; font-size: .75rem; font-weight: 650; color: var(--accent-ink); background: var(--accent-soft); }
+
+.about-table { width: 100%; border-collapse: collapse; margin-top: .4rem; font-size: .82rem; }
+
+.about-table th { text-align: left; padding: .35rem .6rem .35rem 0; white-space: nowrap; font-weight: 650; vertical-align: top; }
+
+.about-table td { padding: .35rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+
+.about-table tr:first-child td { border-top: 0; }
+
+@media (max-width: 520px) { .about-bars li { grid-template-columns: 7.5rem 1fr 2rem; } }
+
+.about .settings-card :is(ol, ul, table) + :is(p, h3, table) { margin-top: .75rem; }
+
+.about .settings-card .about-note { margin-top: .5rem; font-size: .8rem; color: var(--muted); }
+
+:root main :is(
+    .badge, .kind-badge, .language-pill, .filter-pill, .filter-pills__edit,
+    .chip, .version-button, .version-label, .info-title .count,
+    .site-header__eyebrow, .about-toc a, .about-live,
+    .card-links .button, .overview-actions :is(.button, button),
+    .group-heading .button, .chips .button
+) {
+    background: var(--pill-fill);
+    border: 1px solid color-mix(in srgb, var(--pill-ink) 54%, var(--pill-fill));
+    color: var(--pill-ink);
+    box-shadow: none;
+    text-shadow: none;
+}
+
+main :is(
+    a.chip, .filter-pills__edit, .about-toc a, .filter-pill a, a.version-button,
+    .card-links .button, .overview-actions :is(.button, button),
+    .group-heading .button, .chips .button
+):focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
+main :is(.surface, .info-group, .settings-card, .overview-intro, .library-heading, .about-toc, .activity-section),
+main .overview-commit .commit-card,
+:root main .overview-commit .commit-card {
+    padding: var(--card-pad);
+}
+
+:root main .about-toc { padding: var(--card-pad) !important; }
+
+:root main :is(.surface, .info-group, .settings-card, .overview-intro, .about-toc) > :first-child { margin-top: 0; }
+
+:root main :is(.surface, .info-group, .settings-card, .overview-intro, .about-toc) > :last-child { margin-bottom: 0; }
+
+/* Cards: solid surface, 1px border, no floating shadow or frosted blur */
+:root:root main :is(.surface, .library-card, .catalog-search, .info-group, .settings-card, .overview-intro, .about-toc, .library-card-heading),
+:root:root main .overview-commit .commit-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+/* Labels in sentence case at normal tracking */
+:root:root :is(.info-subtitle, .filter-pills__label, .about h3) { text-transform: none; letter-spacing: 0; font-size: .875rem; font-weight: 650; }
+
+/* ======================================================================================================
+   Settings, Suggest, shared surfaces and motion
+   ====================================================================================================== */
+/* Every page: the same card surface, radius and type as the catalog */
+:root:root main :is(.surface, .info-group, .settings-card, .about-toc, .library-card-heading, .overview-commit .commit-card) {
+    border-radius: var(--radius-card);
+    background: var(--c-surface); border: 1px solid var(--c-separator); box-shadow: none;
+}
+
+/* Crisper card elevation, hover borders, and active pill definition */
+:root:root :is(main.catalog-home, .card-preview) .library-card,
+:root:root main :is(.surface, .info-group, .settings-card, .about-toc, .library-card-heading, .overview-commit .commit-card, .news-teaser, .news-card) {
+    box-shadow: 0 1px 2px light-dark(rgb(15 17 23 / .08), rgb(0 0 0 / .45));
+}

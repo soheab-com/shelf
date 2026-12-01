@@ -1,0 +1,347 @@
+"""Library detail page controller (overview, health, Discord features, packages, add-ons, forks, activity, edit)."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from urllib.parse import quote
+
+from litestar import Controller, Request, get
+from litestar.exceptions import NotFoundException
+from litestar.params import FromQuery
+from litestar.response import Template
+
+from .. import health as health_checks
+from ..lala_library_tracking import tracking
+from ..package_view import package_views
+from ..support_server import support_servers
+from .common import (
+    ACTIVITY_LIMIT,
+    DETAIL_TABS,
+    EDITABLE,
+    FIELD_NAMES,
+    HEADERS,
+    HEALTH_TOPICS,
+    LIST_FIELDS,
+    PAGE_SIZES,
+    TAB_ORDER,
+    assessed_catalog,
+    base_context,
+    is_owner,
+    library_url,
+    scan_busy,
+    star_weeks_view,
+)
+
+
+def _paginate(
+    items: list[dict[str, Any]], requested: int
+) -> tuple[list[dict[str, Any]], int, int]:
+    limit = PAGE_SIZES[0]
+    pages = max(1, (len(items) + limit - 1) // limit)
+    current = min(max(requested, 1), pages)
+    offset = (current - 1) * limit
+    return items[offset : offset + limit], current, pages
+
+
+class LibraryController(Controller):
+    path = "/library"
+
+    @get("/{library_id:int}", name="library-overview", cache=False)
+    async def overview(
+        self,
+        request: Request,
+        library_id: int,
+        tab: FromQuery[str] = "overview",
+        activity_state: FromQuery[str] = "",
+        addon_page: FromQuery[int] = 1,
+        catalog_fork_page: FromQuery[int] = 1,
+        top_fork_page: FromQuery[int] = 1,
+        submitted: FromQuery[bool] = False,
+        suggestion_error: FromQuery[str] = "",
+        surprise: FromQuery[bool] = False,
+        surprise_count: FromQuery[int] = 0,
+        surprise_pool: FromQuery[str] = "result",
+    ) -> Template:
+        return await self._render(
+            request=request,
+            library_id=library_id,
+            tab=tab,
+            activity_state=activity_state,
+            addon_page=addon_page,
+            catalog_fork_page=catalog_fork_page,
+            top_fork_page=top_fork_page,
+            submitted=submitted,
+            suggestion_error=suggestion_error,
+            surprise=surprise,
+            surprise_count=surprise_count,
+            surprise_pool=surprise_pool,
+        )
+
+    @get("/{library_id:int}/{tab:str}", name="library-section", cache=False)
+    async def section(
+        self,
+        request: Request,
+        library_id: int,
+        tab: str,
+        activity_state: FromQuery[str] = "",
+        addon_page: FromQuery[int] = 1,
+        catalog_fork_page: FromQuery[int] = 1,
+        top_fork_page: FromQuery[int] = 1,
+        submitted: FromQuery[bool] = False,
+        suggestion_error: FromQuery[str] = "",
+        surprise: FromQuery[bool] = False,
+        surprise_count: FromQuery[int] = 0,
+        surprise_pool: FromQuery[str] = "result",
+    ) -> Template:
+        return await self._render(
+            request=request,
+            library_id=library_id,
+            tab=tab,
+            activity_state=activity_state,
+            addon_page=addon_page,
+            catalog_fork_page=catalog_fork_page,
+            top_fork_page=top_fork_page,
+            submitted=submitted,
+            suggestion_error=suggestion_error,
+            surprise=surprise,
+            surprise_count=surprise_count,
+            surprise_pool=surprise_pool,
+        )
+
+    async def _render(
+        self,
+        *,
+        request: Request,
+        library_id: int,
+        tab: str,
+        activity_state: str,
+        addon_page: int,
+        catalog_fork_page: int,
+        top_fork_page: int,
+        submitted: bool,
+        suggestion_error: str,
+        surprise: bool,
+        surprise_count: int,
+        surprise_pool: str,
+    ) -> Template:
+        owner = is_owner(request)
+        busy = scan_busy(owner)
+        catalog, rows = await assessed_catalog()
+        rows = list(rows)
+        selected = next((row for row in rows if row["id"] == library_id), None)
+        if selected is None or (library_id in catalog.excluded and not owner):
+            raise NotFoundException("Library not found.")
+
+        excluded_ids = set(catalog.excluded)
+        active_rows = [row for row in rows if row["id"] not in excluded_ids]
+        by_repository = {row["repository"].casefold(): row for row in active_rows}
+
+        feature_tracking, support_server = await asyncio.gather(
+            tracking.features_for(selected["repository"]),
+            support_servers.server_for(
+                selected["repository"],
+                stored_invite=selected.get("discord_invite"),
+                homepage=selected.get("homepage"),
+                description=selected.get("description"),
+                default_branch=selected.get("default_branch"),
+            ),
+        )
+        has_feature_tracking = bool(feature_tracking)
+        has_support_server = support_server is not None
+
+        tab = (
+            "addons"
+            if tab == "ecosystem"
+            else tab
+            if tab in DETAIL_TABS and (tab != "manage" or owner)
+            else "overview"
+        )
+
+        repository = selected["repository"].casefold()
+        related = sorted(
+            (
+                row
+                for row in active_rows
+                if repository in (parent.casefold() for parent in row["parents"])
+            ),
+            key=lambda row: (row["stars"], row["pushed"]),
+            reverse=True,
+        )
+        related_forks = sorted(
+            (
+                row
+                for row in active_rows
+                if row["id"] != library_id
+                and repository
+                in (
+                    (row["fork_parent"] or "").casefold(),
+                    (row["fork_source"] or "").casefold(),
+                )
+            ),
+            key=lambda row: (row["stars"], row["pushed"]),
+            reverse=True,
+        )
+        related_page, addon_page, addon_pages = _paginate(related, addon_page)
+        catalog_forks, catalog_fork_page, catalog_fork_pages = _paginate(
+            related_forks, catalog_fork_page
+        )
+        ranked_forks = (
+            sorted(
+                selected["top_forks"] or [],
+                key=lambda row: (row["stars"], row["pushed"]),
+                reverse=True,
+            )
+            if tab == "forks"
+            else []
+        )
+        top_forks, top_fork_page, top_fork_pages = _paginate(
+            ranked_forks, top_fork_page
+        )
+
+        def pagination_url(field: str, number: int) -> str:
+            pages = (
+                {"addon_page": addon_page}
+                if tab == "addons"
+                else {
+                    "catalog_fork_page": catalog_fork_page,
+                    "top_fork_page": top_fork_page,
+                }
+            )
+            pages[field] = number
+            return library_url(
+                request.app,
+                library_id,
+                tab,
+                **{k: v for k, v in pages.items() if v > 1},
+            )
+
+        library_changes = (
+            [
+                (run.finished, change.items, change.release, change.health)
+                for run in catalog.history
+                if run.finished
+                for change in run.changes
+                if change.id == library_id and (change.items or change.health)
+            ]
+            if tab == "changes"
+            else []
+        )
+        if library_changes and selected.get("star_weeks"):
+            library_changes = [
+                (finished, kept, release, health_items)
+                for finished, items, release, health_items in library_changes
+                if (
+                    kept := [
+                        item for item in items if not item.endswith((" star", " stars"))
+                    ]
+                )
+                or health_items
+            ]
+        if tab == "changes":
+            oldest = min(
+                [finished[:10] for finished, _, _, _ in library_changes]
+                + [(datetime.now(UTC) - timedelta(days=30)).date().isoformat()],
+            )
+            for week in star_weeks_view(selected)["weeks"]:
+                for day in week["days"]:
+                    if day["count"] and day["date"] >= oldest:
+                        label = f"+{day['count']} star{'s' if day['count'] != 1 else ''} on GitHub"
+                        library_changes.append(
+                            (day["date"] + "T23:59:59+00:00", [label], "", [])
+                        )
+            library_changes.sort(key=lambda entry: entry[0], reverse=True)
+
+        activity_states = {"open": "Open", "closed": "Closed"}
+        if tab == "pulls":
+            activity_states = {
+                "open": "Open",
+                "merged": "Merged",
+                "closed": "Closed",
+                "draft": "Draft",
+            }
+        activity_states["all"] = "All"
+        activity_state = activity_state if activity_state in activity_states else "open"
+        items = (
+            selected.get("recent_issues" if tab == "issues" else "recent_pulls")
+            if tab in ("issues", "pulls")
+            else None
+        )
+        activity_counts = Counter(item["state"] for item in items or [])
+        activity_counts["all"] = len(items or [])
+        activity_rows = [
+            item
+            for item in items or []
+            if activity_state == "all" or item["state"] == activity_state
+        ][:ACTIVITY_LIMIT]
+
+        headers = {
+            **HEADERS,
+            "X-Catalog-Library": quote(selected["name"][:120], safe=""),
+            "X-Catalog-Repository": selected["repository"],
+            "X-Catalog-Tab": tab,
+            "X-Catalog-Tab-Name": quote(DETAIL_TABS[tab][0], safe=""),
+        }
+
+        return Template(
+            template_name="pages/library.html.jinja2",
+            headers=headers,
+            context={
+                **base_context(
+                    request,
+                    nav_section="library",
+                    catalog=catalog,
+                    owner=owner,
+                    busy=busy,
+                    selected=selected,
+                    detail_tab=tab,
+                    has_feature_tracking=has_feature_tracking,
+                    has_support_server=has_support_server,
+                    submitted=submitted,
+                    suggestion_error=suggestion_error,
+                ),
+                "surprise_pick": surprise and tab == "overview",
+                "surprise_count": surprise_count,
+                "surprise_pool": surprise_pool,
+                "fields": EDITABLE,
+                "field_names": FIELD_NAMES,
+                "list_fields": LIST_FIELDS,
+                "tab_order": TAB_ORDER + (["manage"] if owner else []),
+                "package_views": package_views(
+                    selected.get("packages") or [],
+                    f"https://github.com/{selected['repository']}/blob/{quote(selected.get('default_branch') or 'HEAD', safe='')}",
+                )
+                if tab == "packages"
+                else [],
+                "feature_tracking": feature_tracking,
+                "support_server": support_server,
+                "activity_state": activity_state,
+                "library_changes": library_changes,
+                "star_weeks": star_weeks_view(selected) if tab == "stars" else None,
+                "health_topics": HEALTH_TOPICS,
+                "health_alternatives": health_checks.alternatives(selected, active_rows)
+                if tab == "health"
+                else [],
+                "activity_available": items is not None,
+                "activity_rows": activity_rows,
+                "activity_states": activity_states,
+                "activity_counts": activity_counts,
+                "overrides": catalog.edits.get(library_id, {}),
+                "is_excluded": library_id in excluded_ids,
+                "related": related_page,
+                "related_count": len(related),
+                "related_forks": catalog_forks,
+                "related_fork_count": len(related_forks),
+                "top_forks": top_forks,
+                "addon_page": addon_page,
+                "addon_pages": addon_pages,
+                "catalog_fork_page": catalog_fork_page,
+                "catalog_fork_pages": catalog_fork_pages,
+                "top_fork_page": top_fork_page,
+                "top_fork_pages": top_fork_pages,
+                "pagination_url": pagination_url,
+                "by_repository": by_repository,
+            },
+        )

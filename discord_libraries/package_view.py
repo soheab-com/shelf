@@ -7,7 +7,14 @@ import re
 from typing import Any, TypedDict
 from urllib.parse import quote
 
-from .manifests import Manifest, Requirements, VersionCatalog, CentralPackages, parser_for, python_marker
+from .manifests import (
+    CentralPackages,
+    Manifest,
+    Requirements,
+    VersionCatalog,
+    parser_for,
+    python_marker,
+)
 
 
 class DependencyView(TypedDict):
@@ -49,7 +56,16 @@ class PackageView(TypedDict):
     count: int
 
 
-GROUP_ORDER = ("runtime", "optional", "peer", "dev", "test", "build", "indirect", "other")
+GROUP_ORDER = (
+    "runtime",
+    "optional",
+    "peer",
+    "dev",
+    "test",
+    "build",
+    "indirect",
+    "other",
+)
 
 
 def readable_version(version: str) -> str:
@@ -57,7 +73,13 @@ def readable_version(version: str) -> str:
     if version.startswith("workspace:"):
         return "workspace"
     version = re.sub(r",\s*", ", ", version)
-    for operator, symbol in ((">=", "≥ "), ("<=", "≤ "), ("==", ""), ("~=", "~"), ("!=", "≠ ")):
+    for operator, symbol in (
+        (">=", "≥ "),
+        ("<=", "≤ "),
+        ("==", ""),
+        ("~=", "~"),
+        ("!=", "≠ "),
+    ):
         version = version.replace(operator, symbol)
     return re.sub(r"(?<![≥≤≠])([<>])(?=\d)", r"\1 ", version).strip()
 
@@ -87,7 +109,15 @@ class PackageReader:
         """Packages saved before entries existed: "name version" strings, others ending in "(section)"."""
         for text in self.package.get("dependencies") or []:
             name, version = self.split(str(text))
-            yield {"name": name, "version": version, "section": "", "group": "runtime", "label": "", "note": "", "line": 0}
+            yield {
+                "name": name,
+                "version": version,
+                "section": "",
+                "group": "runtime",
+                "label": "",
+                "note": "",
+                "line": 0,
+            }
         python = self.parser.language == "Python"
         for text in self.package.get("development") or []:
             text = str(text)
@@ -102,9 +132,20 @@ class PackageReader:
             elif section:
                 label = f"“{section}” group" if python else section
             else:
-                label = "Optional dependencies" if python else "Development and optional dependencies"
-            yield {"name": name, "version": version, "section": section or "other", "group": "dev" if not section else "optional",
-                   "label": label, "note": python_marker(marker), "line": 0}
+                label = (
+                    "Optional dependencies"
+                    if python
+                    else "Development and optional dependencies"
+                )
+            yield {
+                "name": name,
+                "version": version,
+                "section": section or "other",
+                "group": "dev" if not section else "optional",
+                "label": label,
+                "note": python_marker(marker),
+                "line": 0,
+            }
 
     @staticmethod
     def split(text: str) -> tuple[str, str]:
@@ -132,8 +173,14 @@ class PackageReader:
             source = section or self.parser.runtime_key
             if title not in sections:
                 sections[title] = {
-                    "key": re.sub(r"\W+", "-", section or "runtime").strip("-").casefold(), "title": title,
-                    "source": source, "source_url": "", "group": group, "items": [],
+                    "key": re.sub(r"\W+", "-", section or "runtime")
+                    .strip("-")
+                    .casefold(),
+                    "title": title,
+                    "source": source,
+                    "source_url": "",
+                    "group": group,
+                    "items": [],
                 }
             elif source not in sections[title]["source"].split(", "):
                 sections[title]["source"] += f", {source}"
@@ -141,12 +188,22 @@ class PackageReader:
             if line and not sections[title]["source_url"]:
                 sections[title]["source_url"] = self.line_url(line)
             version = str(entry.get("version") or "")
-            sections[title]["items"].append({
-                "name": str(entry["name"]), "version": readable_version(version), "note": str(entry.get("note") or ""),
-                "url": self.parser.registry_url(str(entry["name"]), version), "source": self.line_url(line) if line else "",
-                "line": line,
-            })
-        ordered = sorted(sections.values(), key=lambda item: GROUP_ORDER.index(item["group"]) if item["group"] in GROUP_ORDER else 99)
+            sections[title]["items"].append(
+                {
+                    "name": str(entry["name"]),
+                    "version": readable_version(version),
+                    "note": str(entry.get("note") or ""),
+                    "url": self.parser.registry_url(str(entry["name"]), version),
+                    "source": self.line_url(line) if line else "",
+                    "line": line,
+                }
+            )
+        ordered = sorted(
+            sections.values(),
+            key=lambda item: (
+                GROUP_ORDER.index(item["group"]) if item["group"] in GROUP_ORDER else 99
+            ),
+        )
         version = str(package.get("version") or "")
         if version in ("0.0.0", "0.0.0-dev") or " " in version:
             version = ""
@@ -155,13 +212,20 @@ class PackageReader:
             flag, _, enables = str(item).partition(":")
             features.append({"name": flag.strip(), "enables": enables.strip()})
         return {
-            "title": str(package.get("name") or filename), "version": version, "file": self.file,
-            "file_url": self.line_url(0), "language": self.parser.language,
+            "title": str(package.get("name") or filename),
+            "version": version,
+            "file": self.file,
+            "file_url": self.line_url(0),
+            "language": self.parser.language,
             "license": str(package.get("license") or ""),
-            "authors": [str(author) for author in package.get("authors") or [] if author][:4],
+            "authors": [
+                str(author) for author in package.get("authors") or [] if author
+            ][:4],
             "requires": [str(item) for item in package.get("requires") or []],
-            "features": features, "traits": [str(item) for item in package.get("traits") or []],
-            "private": bool(package.get("private")), "sections": ordered,
+            "features": features,
+            "traits": [str(item) for item in package.get("traits") or []],
+            "private": bool(package.get("private")),
+            "sections": ordered,
             "count": sum(len(section["items"]) for section in ordered),
         }
 
@@ -180,46 +244,101 @@ def package_views(packages: list[dict[str, Any]], blob: str = "") -> list[Packag
     # Requirements files belong to the Python package beside them: requirements.txt holds its runtime
     # dependencies when the pyproject loads them dynamically, the others become extra sections.
     requirement_views = [view for view in views if kinds[id(view)] is Requirements]
-    target = next((view for view in views if kinds[id(view)].language == "Python" and kinds[id(view)] is not Requirements), None)
+    target = next(
+        (
+            view
+            for view in views
+            if kinds[id(view)].language == "Python"
+            and kinds[id(view)] is not Requirements
+        ),
+        None,
+    )
     if requirement_views:
         target = target or requirement_views[0]
-        if target["title"] == target["file"].rsplit("/", 1)[-1] and kinds[id(target)] is Requirements:
+        if (
+            target["title"] == target["file"].rsplit("/", 1)[-1]
+            and kinds[id(target)] is Requirements
+        ):
             target["title"] = "Python requirements"
-        has_runtime = any(section["group"] == "runtime" for section in target["sections"])
+        has_runtime = any(
+            section["group"] == "runtime" for section in target["sections"]
+        )
         for view in requirement_views:
             if view is target:
                 continue
             for section in view["sections"]:
                 if section["group"] == "runtime":
                     if has_runtime:
-                        section = {**section, "title": f"From {view['file']}", "group": "optional", "key": "requirements"}
+                        section = {
+                            **section,
+                            "title": f"From {view['file']}",
+                            "group": "optional",
+                            "key": "requirements",
+                        }
                     else:
                         has_runtime = True
                         section = {**section, "source": view["file"]}
                 target["sections"].append(section)
-            target["traits"] += [trait for trait in view["traits"] if trait not in target["traits"]]
+            target["traits"] += [
+                trait for trait in view["traits"] if trait not in target["traits"]
+            ]
             views.remove(view)
-        target["sections"].sort(key=lambda item: GROUP_ORDER.index(item["group"]) if item["group"] in GROUP_ORDER else 99)
+        target["sections"].sort(
+            key=lambda item: (
+                GROUP_ORDER.index(item["group"]) if item["group"] in GROUP_ORDER else 99
+            )
+        )
 
     # Gradle builds name dependencies by version-catalog alias (libs.jackson.core): show the real coordinates.
     catalog = next((view for view in views if kinds[id(view)] is VersionCatalog), None)
     if catalog and catalog["sections"]:
         items = catalog["sections"][0]["items"]
-        known = {_alias(item["note"][6:]): item for item in items if item["note"].startswith("alias ")}
-        bundles = {_alias(item["name"][8:]): item["note"][7:].split(", ") for item in items if item["note"].startswith("bundle ")}
+        known = {
+            _alias(item["note"][6:]): item
+            for item in items
+            if item["note"].startswith("alias ")
+        }
+        bundles = {
+            _alias(item["name"][8:]): item["note"][7:].split(", ")
+            for item in items
+            if item["note"].startswith("bundle ")
+        }
         used = False
         for view in views:
             for section in view["sections"]:
                 resolved = []
                 for item in section["items"]:
-                    alias = _alias(item["name"][5:]) if item["name"].startswith("libs.") else ""
+                    alias = (
+                        _alias(item["name"][5:])
+                        if item["name"].startswith("libs.")
+                        else ""
+                    )
                     if alias.startswith("bundles.") and alias[8:] in bundles:
                         # A bundle stands for several libraries at once.
-                        members = [known[_alias(member)] for member in bundles[alias[8:]] if _alias(member) in known]
-                        resolved += [{**member, "note": f"from bundle {alias[8:]}", "source": item["source"], "line": item["line"]} for member in members]
+                        members = [
+                            known[_alias(member)]
+                            for member in bundles[alias[8:]]
+                            if _alias(member) in known
+                        ]
+                        resolved += [
+                            {
+                                **member,
+                                "note": f"from bundle {alias[8:]}",
+                                "source": item["source"],
+                                "line": item["line"],
+                            }
+                            for member in members
+                        ]
                         used = True
                     elif alias in known:
-                        resolved.append({**known[alias], "note": item["note"], "source": item["source"], "line": item["line"]})
+                        resolved.append(
+                            {
+                                **known[alias],
+                                "note": item["note"],
+                                "source": item["source"],
+                                "line": item["line"],
+                            }
+                        )
                         used = True
                     else:
                         resolved.append(item)
@@ -229,8 +348,15 @@ def package_views(packages: list[dict[str, Any]], blob: str = "") -> list[Packag
 
     # .NET central package management: the versions live in Directory.Packages.props.
     central = next((view for view in views if kinds[id(view)] is CentralPackages), None)
-    if central and central["sections"] and any(view["language"] == ".NET" and view is not central for view in views):
-        versions = {item["name"].casefold(): item["version"] for item in central["sections"][0]["items"]}
+    if (
+        central
+        and central["sections"]
+        and any(view["language"] == ".NET" and view is not central for view in views)
+    ):
+        versions = {
+            item["name"].casefold(): item["version"]
+            for item in central["sections"][0]["items"]
+        }
         for view in views:
             for section in view["sections"]:
                 for item in section["items"]:
@@ -241,5 +367,9 @@ def package_views(packages: list[dict[str, Any]], blob: str = "") -> list[Packag
     for view in views:
         view["count"] = sum(len(section["items"]) for section in view["sections"])
     # Files that say nothing (a dune-project beside its .opam) only add noise next to ones that do.
-    useful = [view for view in views if view["count"] or view["requires"] or view["features"] or view["version"]]
+    useful = [
+        view
+        for view in views
+        if view["count"] or view["requires"] or view["features"] or view["version"]
+    ]
     return useful or views

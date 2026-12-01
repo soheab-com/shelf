@@ -1,0 +1,35 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}What's new · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/tour.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">What's new</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    {% set months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
+    <div class="settings-stack settings-page" data-detail-content="settings-features">
+        <p class="feature-updates__intro">New in the catalog itself. For library releases, see <a href="{{ page }}/news">releases and changes</a>.</p>
+        <button type="button" class="button feature-updates__tour" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>Show the latest update</button>
+        {% for entry in feature_updates %}
+        <section class="settings-group feature-update" aria-labelledby="feature-{{ loop.index }}">
+            <h2 class="settings-group__title" id="feature-{{ loop.index }}"><time datetime="{{ entry.date }}">{{ entry.date[8:10] | int }} {{ months[(entry.date[5:7] | int) - 1] }}</time> · {{ entry.title }}</h2>
+            <div class="settings-card"><ul class="feature-update__items">{% for item in entry['items'] %}<li>{{ item | safe }}</li>{% endfor %}</ul></div>
+        </section>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block overlays %}
+    {% set tour_autoshow = false %}
+    {% include "components/whats_new_tour.html.jinja2" %}
+{% endblock %}

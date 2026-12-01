@@ -4,54 +4,29 @@ from __future__ import annotations
 
 LATEST_SLIDES = [
     {
-        "title": "Make library cards your own",
-        "mockup": "customize",
-        "description": "Open the new Cards tab to choose which icons, text and stats appear. The live preview lets you try your choices on Library, Add-on and Fork cards.",
+        "title": "Discord feature tracking",
+        "mockup": "feature-tracking",
+        "description": 'Each tracked library now has a Discord features tab. Check which Discord features are supported, jump straight to the PR or commit, and open adoption charts. Thanks to the <a href="https://lib-tracking.discord.aitsys.dev/features" target="_blank" rel="noopener noreferrer">Discord Library Development Tracking</a> project.',
     },
     {
-        "title": "Compact cards",
-        "mockup": "compact",
-        "description": "Turn on Compact cards in Settings → Cards for tighter spacing, shorter banners and single-line descriptions.",
+        "title": "Support servers and Community tab",
+        "mockup": "community",
+        "description": "Libraries with a Discord server now show an invite card on their overview and a dedicated Community tab with live online and member counts, high-res server banners, and a server widget.",
     },
     {
-        "title": "Health scores on cards",
-        "mockup": "score",
-        "description": "Turn on Health score in Settings → Cards. The round gauge takes the place of the heart and opens the health summary. Minimal shows just the number beside the heart.",
+        "title": "Cleaner navigation and layout",
+        "mockup": "navbar",
+        "description": "The navbar now sits in a single centered row at the top on desktop with smooth hover pills, consistent full-width headers, and updated icons across the site.",
     },
     {
-        "title": "Repository artwork",
-        "mockup": "artwork",
-        "description": "Use Library icon and Repository banner in Settings → Cards to show or hide each image independently.",
+        "title": "Better banners",
+        "mockup": "banners",
+        "description": "Repository banners now fit inside cards without getting stretched or cut off, and Discord server banners load in full high resolution.",
     },
     {
-        "title": "How health is scored",
-        "mockup": "health",
-        "description": "Health uses non-bot commits and default-branch pull requests with a human author or merger. Bot-only activity and routine branch merges are excluded. Catalog pages also reuse health scores to load faster.",
-    },
-    {
-        "title": "Recent releases and commits",
-        "mockup": "releases",
-        "description": "The home page shows recent library releases. Release versions are easier to scan, and the Activities tab shows full commit subjects.",
-    },
-    {
-        "title": "Search stays within reach",
-        "mockup": "search",
-        "description": "The search bar collapses once it sticks to the top and expands in place.",
-    },
-    {
-        "title": "Package details and licenses",
-        "mockup": "packages",
-        "description": "The Packages tab groups details by manifest section and reads more fields from supported package files. The catalog can also recognise MIT license text when GitHub leaves the license unclassified.",
-    },
-    {
-        "title": "People and their roles",
-        "mockup": "people",
-        "description": "Library pages list people named by the repository and show their roles.",
-    },
-    {
-        "title": "Library discovery",
-        "mockup": "discovery",
-        "description": "Discovery combines a recent sweep with a deeper crawl, recognises bot frameworks, and skips bot projects and untouched forks. Catalog owners can test a repository against discovery and follow logs for refresh and discovery runs.",
+        "title": "New favicon",
+        "mockup": "favicon",
+        "description": "The site now has its own vector SVG favicon so it stands out cleanly in browser tabs and bookmarks.",
     },
 ]
 
@@ -59,8 +34,24 @@ LATEST_SLIDES = [
 FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-01",
-        "title": "Customize your library cards",
+        "title": "Discord feature tracking & support servers",
         "items": [slide["description"] for slide in LATEST_SLIDES],
+    },
+    {
+        "date": "2026-12-01",
+        "title": "Customize your library cards",
+        "items": [
+            "Open the new Cards tab to choose which icons, text and stats appear. The live preview lets you try your choices on Library, Add-on and Fork cards.",
+            "Turn on Compact cards in Settings → Cards for tighter spacing, shorter banners and single-line descriptions.",
+            "Turn on Health score in Settings → Cards. The round gauge takes the place of the heart and opens the health summary. Minimal shows just the number beside the heart.",
+            "Use Library icon and Repository banner in Settings → Cards to show or hide each image independently.",
+            "Health uses non-bot commits and default-branch pull requests with a human author or merger. Bot-only activity and routine branch merges are excluded. Catalog pages also reuse health scores to load faster.",
+            "The home page shows recent library releases. Release versions are easier to scan, and the Activities tab shows full commit subjects.",
+            "The search bar collapses once it sticks to the top and expands in place.",
+            "The Packages tab groups details by manifest section and reads more fields from supported package files. The catalog can also recognise MIT license text when GitHub leaves the license unclassified.",
+            "Library pages list people named by the repository and show their roles.",
+            "Discovery combines a recent sweep with a deeper crawl, recognises bot frameworks, and skips bot projects and untouched forks. Catalog owners can test a repository against discovery and follow logs for refresh and discovery runs.",
+        ],
     },
     {
         "date": "2026-11-29",

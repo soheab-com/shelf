@@ -1,0 +1,66 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}Appearance · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Appearance</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <div class="settings-stack settings-page" data-detail-content="settings">
+        <section class="settings-group" aria-labelledby="settings-appearance">
+            <h2 class="settings-group__title" id="settings-appearance">Theme</h2>
+            <div class="settings-card">
+                <div class="segmented" role="radiogroup" aria-label="Appearance">
+                    <label><input type="radio" name="catalog-mode" value="device"><span data-icon="monitor"></span>Device</label>
+                    <label><input type="radio" name="catalog-mode" value="light"><span data-icon="sun"></span>Light</label>
+                    <label><input type="radio" name="catalog-mode" value="dark"><span data-icon="moon"></span>Dark</label>
+                </div>
+            </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-accent">
+            <h2 class="settings-group__title" id="settings-accent">Accent colour</h2>
+            <div class="settings-card">
+                <div class="accent-row" role="radiogroup" aria-labelledby="settings-accent">
+                    <label class="accent-swatch accent-swatch--theme" title="Default"><input type="radio" name="catalog-accent" value=""><span class="sr-only">Default</span></label>
+                    <label class="accent-swatch" style="--swatch: #5865f2" title="Blurple"><input type="radio" name="catalog-accent" value="#5865f2"><span class="sr-only">Blurple</span></label>
+                    <label class="accent-swatch" style="--swatch: #3ba55d" title="Green"><input type="radio" name="catalog-accent" value="#3ba55d"><span class="sr-only">Green</span></label>
+                    <label class="accent-swatch" style="--swatch: #eb459e" title="Fuchsia"><input type="radio" name="catalog-accent" value="#eb459e"><span class="sr-only">Fuchsia</span></label>
+                    <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="catalog-accent" value="#ed4245"><span class="sr-only">Red</span></label>
+                    <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="catalog-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
+                    <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="catalog-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
+                </div>
+            </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-navbar-position">
+            <h2 class="settings-group__title" id="settings-navbar-position">Navbar position</h2>
+            <div class="settings-card">
+                <div class="segmented navbar-position-picker" role="radiogroup" aria-labelledby="settings-navbar-position">
+                    {% for position in ('bottom', 'top', 'left', 'right') %}
+                    <label><input type="radio" name="catalog-navbar-position" value="{{ position }}"{% if position == 'bottom' %} checked{% endif %}>{{ position | capitalize }}</label>
+                    {% endfor %}
+                </div>
+                <label class="navbar-sticky-setting"><input type="checkbox" name="catalog-navbar-sticky" checked> Keep navbar fixed at top</label>
+            </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-home">
+            <h2 class="settings-group__title" id="settings-home">Home page</h2>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-news-teaser-show"><strong>Recent releases strip</strong><span>Show the collapsible weekly releases strip at the top of the catalog.</span></label>
+                    <input id="catalog-news-teaser-show" type="checkbox" class="switch" checked>
+                </div>
+            </div>
+        </section>
+        <p class="settings-footnote">These choices are saved in this browser.</p>
+        <p class="settings-owner">{% if owner %}Signed in as the catalog owner.{% else %}Maintain this catalog? <a href="/discord/oauth2/login?next={{ (page ~ '/settings/look') | urlencode }}">Owner sign-in</a>{% endif %}</p>
+    </div>
+{% endblock %}

@@ -1,0 +1,21 @@
+<h2 class="library-subpage-title">{{ detail_tabs['manage'][0] }}</h2>
+<section class="surface detail editor" id="edit">
+    <form method="post" action="{{ page }}/manage" class="editor-form">
+        <input type="hidden" name="library" value="{{ selected.id }}">
+        {% set labels = {'name': 'Display name', 'description': 'Description', 'documentation': 'Documentation URL', 'changelog': 'Changelog URL', 'maintainers': 'Maintainers (comma-separated)', 'features': 'Features (comma-separated)', 'parents': 'Parent libraries (GitHub owner/repo, comma-separated)'} %}
+        {% for field in fields %}
+        <label>{{ labels[field] }}
+            {% if field == 'description' %}
+            <textarea name="{{ field }}" maxlength="2000" rows="3">{{ selected[field] }}</textarea>
+            {% else %}
+            <input name="{{ field }}" maxlength="2000" type="{{ 'url' if field in ('documentation', 'changelog') else 'text' }}" value="{{ selected[field] | join(', ') if field in list_fields else selected[field] }}"{% if field == 'name' %} required{% endif %}>
+            {% endif %}
+        </label>
+        {% endfor %}
+        <div class="actions">
+            <button class="primary" name="action" value="edit"{% if busy %} disabled{% endif %}>Save edits</button>
+            {% if overrides %}<button name="action" value="reset" formnovalidate{% if busy %} disabled{% endif %}>Restore GitHub values</button>{% endif %}
+            <button name="action" value="{{ 'restore' if is_excluded else 'exclude' }}" formnovalidate{% if busy %} disabled{% endif %}>{{ 'Include in catalog' if is_excluded else 'Exclude from catalog' }}</button>
+        </div>
+    </form>
+</section>

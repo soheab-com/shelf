@@ -5027,6 +5027,9 @@ var siCrystal = { title: "Crystal", slug: "crystal", get svg() {
 var siDart = { title: "Dart", slug: "dart", get svg() {
   return c + "Dart" + t + this.path + a;
 }, path: "M4.105 4.105S9.158 1.58 11.684.316a3.079 3.079 0 0 1 1.481-.315c.766.047 1.677.788 1.677.788L24 9.948v9.789h-4.263V24H9.789l-9-9C.303 14.5 0 13.795 0 13.105c0-.319.18-.818.316-1.105l3.789-7.895zm.679.679v11.787c.002.543.021 1.024.498 1.508L10.204 23h8.533v-4.263L4.784 4.784zm12.055-.678c-.899-.896-1.809-1.78-2.74-2.643-.302-.267-.567-.468-1.07-.462-.37.014-.87.195-.87.195L6.341 4.105l10.498.001z", source: "https://github.com/dart-lang/site-shared/tree/18458ff440afd3d06f04e5cb871c4c5eda29c9d5/src/_assets/image/dart/logo", hex: "0175C2" };
+var siDiscord = { title: "Discord", slug: "discord", get svg() {
+  return c + "Discord" + t + this.path + a;
+}, path: "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z", source: "https://discord.com/branding", hex: "5865F2", guidelines: "https://discord.com/branding" };
 var siElixir = { title: "Elixir", slug: "elixir", get svg() {
   return c + "Elixir" + t + this.path + a;
 }, path: "M19.793 16.575c0 3.752-2.927 7.426-7.743 7.426-5.249 0-7.843-3.71-7.843-8.29 0-5.21 3.892-12.952 8-15.647a.397.397 0 0 1 .61.371 9.716 9.716 0 0 0 1.694 6.518c.522.795 1.092 1.478 1.763 2.352.94 1.227 1.637 1.906 2.644 3.842l.015.028a7.107 7.107 0 0 1 .86 3.4z", source: "https://github.com/elixir-lang/elixir-lang.github.com/tree/031746384ee23b9be19298c92a9699c56cc05845/images/logo", hex: "8847B9", guidelines: "https://elixir-lang.org/trademarks/" };
@@ -5265,6 +5268,39 @@ var activity_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  c
 // node_modules/lucide-static/icons/shield-check.svg
 var shield_check_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-shield-check"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />\n  <path d="m9 12 2 2 4-4" />\n</svg>\n';
 
+// node_modules/lucide-static/icons/newspaper.svg
+var newspaper_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-newspaper"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M15 18h-5" />\n  <path d="M18 14h-8" />\n  <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2" />\n  <rect width="8" height="4" x="10" y="6" rx="1" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/info.svg
+var info_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-info"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="10" />\n  <path d="M12 16v-4" />\n  <path d="M12 8h.01" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/circle-plus.svg
+var circle_plus_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-circle-plus"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="10" />\n  <path d="M8 12h8" />\n  <path d="M12 8v8" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/layers.svg
+var layers_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-layers"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />\n  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />\n  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/image.svg
+var image_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-image"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />\n  <circle cx="9" cy="9" r="2" />\n  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/shuffle.svg
+var shuffle_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-shuffle"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m18 14 4 4-4 4" />\n  <path d="m18 2 4 4-4 4" />\n  <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" />\n  <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" />\n  <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/chart-bar.svg
+var chart_bar_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-chart-bar"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3 3v16a2 2 0 0 0 2 2h16" />\n  <path d="M7 16h8" />\n  <path d="M7 11h12" />\n  <path d="M7 6h3" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/arrow-up-right.svg
+var arrow_up_right_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-arrow-up-right"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M7 7h10v10" />\n  <path d="M7 17 17 7" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/volume-2.svg
+var volume_2_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-volume-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />\n  <path d="M16 9a5 5 0 0 1 0 6" />\n  <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/badge-check.svg
+var badge_check_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-badge-check"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />\n  <path d="m16 9-5.5 5.5L8 12" />\n</svg>\n';
+
+// node_modules/lucide-static/icons/zap.svg
+var zap_default = '<!-- @license lucide-static v1.80.0 - ISC -->\n<svg\n  class="lucide lucide-zap"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" />\n</svg>\n';
+
 // node_modules/@primer/octicons/build/svg/issue-opened-16.svg
 var issue_opened_16_default = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg>';
 
@@ -5338,6 +5374,18 @@ var icons = {
   users: users_default,
   activity: activity_default,
   "shield-check": shield_check_default,
+  newspaper: newspaper_default,
+  info: info_default,
+  "circle-plus": circle_plus_default,
+  layers: layers_default,
+  image: image_default,
+  shuffle: shuffle_default,
+  "chart-bar": chart_bar_default,
+  "arrow-up-right": arrow_up_right_default,
+  discord: siDiscord.svg,
+  "volume-2": volume_2_default,
+  "badge-check": badge_check_default,
+  zap: zap_default,
   search: search_default,
   star: star_default,
   calendar: calendar_default,
@@ -5602,14 +5650,22 @@ function applyAccent() {
   setAccent(currentAccent());
   navbars.forEach((navbar) => navbar.refreshColors());
 }
+var desktopQuery = matchMedia("(min-width: 900px)");
+var defaultNavbarPosition = () => desktopQuery.matches ? "top" : "bottom";
+var currentNavbarPosition = () => stored("catalog-navbar-position", ["top", "bottom", "left", "right"], defaultNavbarPosition());
+function applyNavbarPosition(position) {
+  if (position === "bottom") delete document.documentElement.dataset.navbarPosition;
+  else document.documentElement.dataset.navbarPosition = position;
+}
 function syncThemeControl() {
   const accent = currentAccent();
   for (const radio of document.querySelectorAll('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
   const navbarSticky = document.querySelector('input[name="catalog-navbar-sticky"]');
   if (navbarSticky) navbarSticky.checked = document.documentElement.dataset.navbarSticky !== "off";
+  const position = currentNavbarPosition();
   for (const radio of document.querySelectorAll('input[name="catalog-navbar-position"]')) {
-    radio.checked = radio.value === (document.documentElement.dataset.navbarPosition ?? "bottom");
+    radio.checked = radio.value === position;
   }
 }
 var relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -5647,10 +5703,15 @@ function saveChoice(key, value, fallback) {
 }
 colorScheme.addEventListener("change", applyTheme);
 var keepsPosition = () => true;
-var navbarScrollCompact = () => document.documentElement.dataset.navbarPosition === "top" && document.documentElement.dataset.navbarSticky === "off" ? false : { threshold: 24 };
+var navbarScrollCompact = () => currentNavbarPosition() === "bottom" ? { threshold: 24 } : false;
+var lastScrollCompactEnabled = null;
 function syncNavbarScrollCompact() {
+  const next = navbarScrollCompact();
+  const enabled = Boolean(next);
+  if (lastScrollCompactEnabled === enabled) return;
+  lastScrollCompactEnabled = enabled;
   for (const [element, navbar] of navbars) {
-    if (!element.hasAttribute("data-settings-nav")) navbar.setScrollCompact(navbarScrollCompact());
+    if (!element.hasAttribute("data-settings-nav")) navbar.setScrollCompact(next);
   }
 }
 var sideNavbar = () => ["left", "right"].includes(document.documentElement.dataset.navbarPosition ?? "");
@@ -5762,9 +5823,9 @@ document.addEventListener("change", (event) => {
   }
   if (!(target instanceof HTMLInputElement) || target.type !== "radio") return;
   if (target.name === "catalog-navbar-position") {
-    saveChoice("catalog-navbar-position", target.value, "bottom");
-    if (target.value === "bottom") delete document.documentElement.dataset.navbarPosition;
-    else document.documentElement.dataset.navbarPosition = target.value;
+    const pos = target.value;
+    saveChoice("catalog-navbar-position", pos, "");
+    applyNavbarPosition(pos);
     syncNavbarScrollCompact();
     for (const [element, navbar] of navbars) {
       applyPhoneCaps(element);
@@ -6035,6 +6096,9 @@ function applyPhoneCaps(root) {
   }
 }
 phone.addEventListener("change", () => {
+  const pos = currentNavbarPosition();
+  applyNavbarPosition(pos);
+  syncThemeControl();
   for (const [element, navbar] of navbars) {
     applyPhoneCaps(element);
     navbar.sync();
@@ -6042,8 +6106,8 @@ phone.addEventListener("change", () => {
 });
 var NAVBAR_LOOK = {
   magnify: false,
-  animations: { reflow: true, popovers: true, tap: false, badges: false },
-  lens: { pressScale: [1.02, 1.02], dragScale: [1.04, 1.04] },
+  animations: { reflow: true, popovers: true, tap: true, badges: true },
+  lens: { pressScale: [1.04, 1.04], dragScale: [1.08, 1.08] },
   contrast: { halo: false, glow: false },
   // Plain backdrop blur everywhere: no copied or SVG-displaced refraction.
   refractionSources: false
@@ -6109,8 +6173,15 @@ function mountNavbars(root) {
   updateTopButton(true);
 }
 if (floatingNav) {
+  let stableNavHeight = 0;
   new ResizeObserver(() => {
-    document.documentElement.style.setProperty("--catalog-navigation-space", `${floatingNav.offsetHeight + 28}px`);
+    const h = floatingNav.offsetHeight;
+    if (h <= 0) return;
+    const isCompacting = Boolean(floatingNav.querySelector(".lg-navbar--compact, .lg-navbar--compacting"));
+    if (!isCompacting || stableNavHeight === 0) {
+      stableNavHeight = h;
+      document.documentElement.style.setProperty("--catalog-navigation-space", `${h + 20}px`);
+    }
   }).observe(floatingNav);
 }
 var swipeTipShown = false;
@@ -6484,6 +6555,48 @@ function initializePage() {
     }, { signal: listeners.signal });
   }
   const root = document.documentElement;
+  const newsTeaserToggle = document.querySelector("[data-news-teaser-toggle]");
+  if (newsTeaserToggle) {
+    const syncNewsTeaserToggle = () => {
+      const collapsed = root.dataset.newsTeaser === "collapsed";
+      newsTeaserToggle.setAttribute("aria-expanded", String(!collapsed));
+      const label = collapsed ? "Expand recent releases" : "Collapse recent releases";
+      newsTeaserToggle.setAttribute("aria-label", label);
+      newsTeaserToggle.title = label;
+    };
+    syncNewsTeaserToggle();
+    newsTeaserToggle.addEventListener("click", () => {
+      const collapsed = root.dataset.newsTeaser === "collapsed";
+      const next = collapsed ? "on" : "collapsed";
+      saveChoice("catalog-news-teaser", next, "on");
+      if (next === "collapsed") root.dataset.newsTeaser = "collapsed";
+      else delete root.dataset.newsTeaser;
+      syncNewsTeaserToggle();
+    }, { signal: listeners.signal });
+  }
+  const newsTeaserHide = document.querySelector("[data-news-teaser-hide]");
+  if (newsTeaserHide) {
+    newsTeaserHide.addEventListener("click", () => {
+      saveChoice("catalog-news-teaser", "off", "on");
+      root.dataset.newsTeaser = "off";
+    }, { signal: listeners.signal });
+  }
+  const newsTeaserShow = document.querySelector("#catalog-news-teaser-show");
+  if (newsTeaserShow) {
+    try {
+      newsTeaserShow.checked = localStorage.getItem("catalog-news-teaser") !== "off";
+    } catch {
+    }
+    newsTeaserShow.addEventListener("change", () => {
+      if (newsTeaserShow.checked) {
+        saveChoice("catalog-news-teaser", "on", "on");
+        delete root.dataset.newsTeaser;
+      } else {
+        saveChoice("catalog-news-teaser", "off", "on");
+        root.dataset.newsTeaser = "off";
+      }
+    }, { signal: listeners.signal });
+  }
   const scoreStyle = document.querySelector("#catalog-health-score-style");
   if (scoreStyle) {
     scoreStyle.value = root.dataset.healthScoreStyle === "minimal" ? "minimal" : "round";
@@ -6551,14 +6664,45 @@ function updateNavbars(next) {
 var pendingVisit;
 var pollId;
 var scrollHistory = /* @__PURE__ */ new Map();
-var catalogPath = location.pathname;
+var catalogBase = (document.body.dataset.catalogBase || "/discord/libraries").replace(/\/+$/, "");
+var isCatalogRoute = (pathname) => {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean !== catalogBase && !clean.startsWith(`${catalogBase}/`)) return false;
+  return !clean.startsWith(`${catalogBase}/assets/`) && clean !== `${catalogBase}/summary.json`;
+};
 function readPage(html) {
   return new DOMParser().parseFromString(html, "text/html");
 }
-var TAB_ORDER = ["overview", "issues", "packages", "addons", "forks", "edit", "manage"];
+async function loadPageStyles(next) {
+  const desired = [...next.head.querySelectorAll('link[rel="stylesheet"][data-page-style]')].map((link) => link.getAttribute("href")).filter((href) => Boolean(href));
+  const desiredSet = new Set(desired);
+  const existing = [...document.head.querySelectorAll('link[rel="stylesheet"][data-page-style]')];
+  const existingHrefs = new Set(existing.map((link) => link.getAttribute("href") ?? ""));
+  const pending = [];
+  for (const href of desired) {
+    if (existingHrefs.has(href)) continue;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.setAttribute("data-page-style", "");
+    pending.push(new Promise((resolve) => {
+      link.addEventListener("load", () => resolve(), { once: true });
+      link.addEventListener("error", () => resolve(), { once: true });
+    }));
+    document.head.append(link);
+  }
+  if (pending.length) await Promise.all(pending);
+  return () => {
+    for (const link of existing) {
+      const href = link.getAttribute("href") ?? "";
+      if (!desiredSet.has(href)) link.remove();
+    }
+  };
+}
+var TAB_ORDER = ["overview", "health", "features", "community", "issues", "packages", "addons", "forks", "edit", "manage"];
 var tabIndex = (detail) => {
   const tab = (detail.dataset.detailContent ?? "").split("-").pop() ?? "";
-  return TAB_ORDER.indexOf(["pulls", "commits", "changes"].includes(tab) ? "issues" : tab);
+  return TAB_ORDER.indexOf(["pulls", "commits", "stars", "changes"].includes(tab) ? "issues" : tab);
 };
 function switchLibraryTab(currentDetail, nextDetail) {
   const from = tabIndex(currentDetail);
@@ -6581,7 +6725,12 @@ function rememberActivityTab(page) {
     if (!remembered || !tabs.includes(remembered)) return;
     for (const link of page.querySelectorAll('[data-catalog-destination="issues-and-pulls"]')) {
       const url = new URL(link.getAttribute("href") ?? "", location.href);
-      url.searchParams.set("tab", remembered);
+      const match = url.pathname.match(/^(.*\/library\/\d+)(?:\/[^/]+)?$/);
+      if (match) {
+        url.pathname = `${match[1]}/${remembered}`;
+      } else {
+        url.searchParams.set("tab", remembered);
+      }
       link.setAttribute("href", url.pathname + url.search + url.hash);
     }
   } catch {
@@ -6680,9 +6829,11 @@ async function visit(url, mode, body) {
     if (!next.querySelector("main") || !next.querySelector(".catalog-floating-navigation")) {
       throw new Error("Catalog response was incomplete.");
     }
+    const cleanupStyles = await loadPageStyles(next);
+    if (controller.signal.aborted) return;
     const listPage = (href) => {
-      const params = new URL(href).searchParams;
-      return !params.has("library") && !params.has("settings") && !params.has("admin") && !params.has("review");
+      const parsed = new URL(href);
+      return (parsed.pathname.replace(/\/+$/, "") || "/") === catalogBase;
     };
     const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
     if (mode === "push") {
@@ -6693,6 +6844,7 @@ async function visit(url, mode, body) {
     }
     const swap = () => {
       const sameDetail = replacePage(next);
+      cleanupStyles();
       if (mode === "pop") scrollTo(0, scrollHistory.get(location.href) ?? 0);
       else if (!revealAnchor(location.hash) && !body) {
         if (keepPosition !== null) {
@@ -6742,11 +6894,50 @@ async function visit(url, mode, body) {
   }
 }
 document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const widgetBtn = target.closest("[data-widget-embed]");
+  if (widgetBtn) {
+    const guildId = widgetBtn.dataset.widgetEmbed;
+    const host = widgetBtn.closest(".support-widget-box")?.querySelector("[data-widget-frame]");
+    if (guildId && host) {
+      const dark = document.documentElement.dataset.theme === "dark" || !document.documentElement.dataset.theme && colorScheme.matches;
+      const iframe = document.createElement("iframe");
+      iframe.src = `https://discord.com/widget?id=${encodeURIComponent(guildId)}&theme=${dark ? "dark" : "light"}`;
+      iframe.title = "Discord server widget";
+      iframe.width = "100%";
+      iframe.height = "420";
+      iframe.setAttribute("allowtransparency", "true");
+      iframe.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts");
+      host.replaceChildren(iframe);
+      host.hidden = false;
+      widgetBtn.remove();
+    }
+    return;
+  }
+  const opener = target.closest("[data-feature-modal]");
+  if (opener) {
+    const id = opener.dataset.featureModal;
+    const dialog = id ? document.getElementById(id) : null;
+    if (dialog instanceof HTMLDialogElement) dialog.showModal();
+    return;
+  }
+  const closer = target.closest("[data-dialog-close]");
+  if (closer) {
+    const dialog = closer.closest("dialog");
+    if (dialog instanceof HTMLDialogElement) dialog.close();
+    return;
+  }
+  if (target instanceof HTMLDialogElement && target.classList.contains("feature-dialog")) {
+    target.close();
+  }
+});
+document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
   if (!link || link.target || link.hasAttribute("download")) return;
   const url = new URL(link.href);
-  if (url.origin !== location.origin || url.pathname !== catalogPath || url.search === location.search && url.hash) return;
+  if (url.origin !== location.origin || !isCatalogRoute(url.pathname) || url.pathname === location.pathname && url.search === location.search && url.hash) return;
   event.preventDefault();
   if (url.href !== location.href) void visit(url, "push");
 });

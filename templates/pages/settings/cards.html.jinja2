@@ -1,0 +1,72 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import card %}
+
+{% block title %}Card settings · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Card settings</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <div class="settings-stack settings-page card-preferences" data-detail-content="settings-cards">
+        {% if card_examples %}
+        {% set examples = [('library', 'Library'), ('addon', 'Add-on'), ('fork', 'Fork')] | selectattr(0, 'in', card_examples) | list %}
+        <section class="settings-group card-preview" aria-labelledby="card-preview-title">
+            <h2 class="settings-group__title" id="card-preview-title">Card preview</h2>
+            <div class="card-preview__choices" role="group" aria-label="Example card type">
+                {% for kind, label in examples %}
+                <label><input type="radio" name="card-preview-kind" value="{{ kind }}"{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
+                {% endfor %}
+            </div>
+            {% for kind, label in examples %}
+            <div class="card-preview__example" data-card-example="{{ kind }}">{{ card(card_examples[kind], by_repository, library_url, now_iso) }}</div>
+            {% endfor %}
+        </section>
+        {% endif %}
+        <section class="settings-group" aria-labelledby="settings-card-content">
+            <h2 class="settings-group__title" id="settings-card-content">Card content</h2>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-card-compact"><strong>Compact cards</strong><span>Use less space for each card.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-card-compact" role="switch" data-card-setting="compact" data-card-default="off">
+                </div>
+                {% for key, label in card_preferences %}
+                <div class="setting-row">
+                    <label for="catalog-card-{{ key }}"><strong>{{ label }}</strong></label>
+                    <input type="checkbox" class="switch" id="catalog-card-{{ key }}" role="switch" data-card-setting="{{ key }}" checked>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-card-health">
+            <h2 class="settings-group__title" id="settings-card-health">Health on cards</h2>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-health-icon"><strong>Health indicator</strong><span>Show the heart when the round score gauge is off.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-health-icon" role="switch" data-health-setting="icon" checked>
+                </div>
+                <div class="setting-row">
+                    <label for="catalog-health-score"><strong>Health score</strong><span>Round gauge replaces the heart. Minimal shows the score beside it.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-health-score" role="switch" data-health-setting="score" data-health-default="off">
+                </div>
+                <div class="setting-row setting-row--score-style">
+                    <label for="catalog-health-score-style"><strong>Card score style</strong></label>
+                    <select id="catalog-health-score-style">
+                        <option value="round">Round gauge</option>
+                        <option value="minimal">Minimal</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+        <p class="settings-footnote">These choices are saved in this browser.</p>
+    </div>
+{% endblock %}

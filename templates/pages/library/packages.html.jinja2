@@ -1,0 +1,63 @@
+{% from "components/macros.html.jinja2" import release_text %}
+{% macro dep_chip(d) %}<li class="dep-chip"{% if d.note %} title="{{ d.note }}"{% endif %}>{% if d.url %}<a class="dep-chip__name" href="{{ d.url }}" rel="noopener" title="Open {{ d.name }} on its registry">{{ d.name }}</a>{% else %}<span class="dep-chip__name">{{ d.name }}</span>{% endif %}{% if d.source %}<a class="dep-chip__version" href="{{ d.source }}" rel="noopener" title="See it in the manifest">{{ d.version or ('line ' ~ d.line) }}</a>{% elif d.version %}<span class="dep-chip__version">{{ d.version }}</span>{% endif %}{% if d.note %}<span class="dep-chip__note" aria-hidden="true">•</span><span class="sr-only">, {{ d.note }}</span>{% endif %}</li>{% endmacro %}
+{% macro section_key(section) %}{% if section.source %}{% if section.source_url %}<a class="dep-source" href="{{ section.source_url }}" rel="noopener" title="See this section in the manifest"><code>{{ section.source }}</code></a>{% else %}<code class="dep-source">{{ section.source }}</code>{% endif %}{% endif %}{% endmacro %}
+{% macro package_head(pkg) %}
+    <header class="package-head">
+        <h2 class="package-name">{{ pkg.title }}{% if pkg.version %} <span class="package-version">{{ release_text(pkg.version) }}</span>{% endif %}{% if pkg.private %} <span class="package-flag" title="Marked private or not for publishing in its manifest">Not published</span>{% endif %}</h2>
+        <p class="package-meta">{% if pkg.language %}<span class="package-language">{{ pkg.language }}</span> · {% endif %}<a href="{{ pkg.file_url }}">{{ pkg.file }}</a>{% if pkg.license %} · {{ pkg.license }}{% endif %}{% if pkg.authors %} · by {{ pkg.authors | join(', ') }}{% endif %}</p>
+        {% if pkg.requires %}<ul class="package-requires" aria-label="Requires">{% for item in pkg.requires %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+        {% if pkg.traits %}<p class="package-traits">{{ pkg.traits | join(' · ') }}</p>{% endif %}
+    </header>
+{% endmacro %}
+{% macro package_features(pkg) %}
+    {% if pkg.features %}
+    <div class="dep-mix__section dep-mix__section--features">
+        <p class="dep-mix__heading"><i aria-hidden="true"></i><span>Feature flags</span> <code class="dep-source">features</code><span class="dep-count">{{ pkg.features | length }}</span></p>
+        <ul class="dep-chips">{% for f in pkg.features %}<li class="dep-chip"{% if f.enables %} title="Turns on {{ f.enables }}"{% endif %}><code class="dep-chip__name">{{ f.name }}</code>{% if f.enables %}<span class="dep-chip__version">{{ f.enables | truncate(40) }}</span>{% endif %}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+{% endmacro %}
+{% if package_views %}
+{% if package_views | length > 1 %}<p class="package-summary">{{ package_views | length }} package files · {{ package_views | sum(attribute='count') }} dependencies</p>{% endif %}
+<div class="package-stack">
+{% for pkg in package_views %}
+{% set pkg_index = loop.index %}
+<section class="info-group package-card">
+    {{ package_head(pkg) }}
+    {% if pkg.sections %}
+    {% set groups = pkg.sections | map(attribute='group') | unique | list %}
+    {% set group_names = {'runtime': 'Runtime', 'optional': 'Optional', 'peer': 'Peer', 'dev': 'Development', 'test': 'Test', 'build': 'Build', 'indirect': 'Indirect', 'other': 'Other'} %}
+    <div class="dep-overview dep-mix">
+        <div class="dep-overview__bar" role="img" aria-label="{% for g in groups %}{{ group_names.get(g, g) }} {{ pkg.sections | selectattr('group', 'equalto', g) | map(attribute='items') | map('length') | sum }}{{ ', ' if not loop.last }}{% endfor %}">
+            {% for g in groups %}{% set n = pkg.sections | selectattr('group', 'equalto', g) | map(attribute='items') | map('length') | sum %}<span class="dep-overview__part dep-overview__part--{{ g }}" style="flex-grow: {{ n }}"></span>{% endfor %}
+        </div>
+        {% if groups | length > 1 %}
+        <div class="dep-overview__filters" role="radiogroup" aria-label="Show">
+            <label class="dep-filter"><input type="radio" name="dep-mix-{{ pkg_index }}" value="all" checked><span>All</span><span class="dep-count">{{ pkg.count }}</span></label>
+            {% for g in groups %}<label class="dep-filter dep-filter--{{ g }}"><input type="radio" name="dep-mix-{{ pkg_index }}" value="{{ g }}"><i aria-hidden="true"></i><span>{{ group_names.get(g, g) }}</span><span class="dep-count">{{ pkg.sections | selectattr('group', 'equalto', g) | map(attribute='items') | map('length') | sum }}</span></label>{% endfor %}
+        </div>
+        {% endif %}
+        {% for section in pkg.sections %}
+        <div class="dep-mix__section dep-mix__section--{{ section.group }}" data-group="{{ section.group }}">
+            <p class="dep-mix__heading"><i aria-hidden="true"></i><span>{{ section.title }}</span> {{ section_key(section) }}<span class="dep-count">{{ section['items'] | length }}</span></p>
+            <ul class="dep-chips">{% for d in section['items'] %}{{ dep_chip(d) }}{% endfor %}</ul>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {{ package_features(pkg) }}
+    {% if not pkg.sections and not pkg.features %}<p class="package-none">No dependencies listed in this file.</p>{% endif %}
+</section>
+{% endfor %}
+</div>
+{% else %}
+<section class="empty-state" aria-labelledby="packages-empty-title">
+    <span class="empty-state__icon" data-icon="package" aria-hidden="true"></span>
+    <h2 id="packages-empty-title">No package files found</h2>
+    <p>The catalog reads package manifests in the repository's root folder, such as <code>pyproject.toml</code>, <code>package.json</code>, <code>Cargo.toml</code>, <code>go.mod</code> or a <code>.csproj</code>, and none were there when it last checked{% if selected.checked %} (<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>){% endif %}.</p>
+    <p class="empty-state__actions">
+        <a class="button" href="https://github.com/{{ selected.repository }}">Browse the repository</a>
+        <a class="button" href="{{ page }}/about#about-packages">Which files are read</a>
+    </p>
+</section>
+{% endif %}

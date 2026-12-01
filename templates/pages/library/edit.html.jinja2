@@ -1,0 +1,11 @@
+<h2 class="library-subpage-title">{{ detail_tabs['edit'][0] }}</h2>
+<section class="surface detail editor">
+    <form method="post" action="{{ page }}/suggest" class="editor-form">
+        <input type="hidden" name="kind" value="edit">
+        <input type="hidden" name="library" value="{{ selected.id }}">
+        <label>Field<select name="field">{% for field, label in field_names.items() %}<option value="{{ field }}">{{ label }}</option>{% endfor %}</select></label>
+        <label>Proposed value<textarea name="value" maxlength="2000" rows="2"></textarea></label>
+        <label>Why change it? <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="2"></textarea></label>
+        <div><button class="primary">Send suggestion</button></div>
+    </form>
+</section>

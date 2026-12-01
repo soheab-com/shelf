@@ -1,0 +1,108 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import release_text %}
+
+{% block title %}Catalog updates · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Catalog updates</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <div class="settings-stack" data-detail-content="settings">
+        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh': 'Refresh', 'discover': 'Discovery'} %}
+        {% if log_run %}
+        <section class="settings-card run-log" id="run-log" aria-labelledby="run-log-title">
+            <div class="run-log__head">
+                <h2 id="run-log-title">{{ run_names.get(log_run.action, log_run.action) }} log</h2>
+                <a class="button" href="{{ page }}/admin/updates">Close</a>
+            </div>
+            <p class="settings-note">Started <time datetime="{{ log_run.started }}" data-relative-time>{{ log_run.started[:16] | replace('T', ' ') }}</time>{% if not log_run.finished %} · still running, reload to see more{% endif %}.</p>
+            {% if log_lines %}
+            <ol class="run-log__lines">
+                {% for line in log_lines %}<li class="run-log__line run-log__line--{{ line.level }}"><time datetime="{{ line.at }}">{{ line.at[11:19] }}</time><span>{{ line.text }}</span></li>{% endfor %}
+            </ol>
+            {% else %}<p class="info-empty">No log for this run. Logs are kept from now on, for the {{ 30 }} most recent runs.</p>{% endif %}
+        </section>
+        {% endif %}
+        <section class="settings-card data-updates">
+            <p class="settings-note">Only you can see this. Refreshes update every library from GitHub; discovery searches for new ones. Changes are backed up to GitHub after each scheduled run.</p>
+            {% macro when(value) %}{% if catalog.paused %}Paused{% elif busy %}After the current run{% elif value %}<time datetime="{{ value }}" data-relative-time>{{ value[:16] | replace('T', ' ') }}</time>{% else %}Within a minute{% endif %}{% endmacro %}
+            <dl class="info-list">
+                <div class="info-row"><dt>Scheduler</dt><dd><span class="badge {{ 'badge-warn' if catalog.paused else 'badge-mint' }}">{{ 'Paused' if catalog.paused else ('Running a scan' if busy else 'Active') }}</span></dd></div>
+                <div class="info-row"><dt>Last data update</dt><dd>{% if catalog.updated %}<time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:16] | replace('T', ' ') }}</time>{% else %}Never{% endif %}</dd></div>
+                <div class="info-row"><dt>Next refresh</dt><dd>{{ when(next_runs['refresh-all']) }}</dd></div>
+                <div class="info-row"><dt>Next discovery</dt><dd>{{ when(next_runs['discover']) }}</dd></div>
+                <div class="info-row"><dt>Libraries</dt><dd>{{ catalog.libraries | length }}{% if catalog.excluded %} · {{ catalog.excluded | length }} excluded{% endif %}</dd></div>
+            </dl>
+            <form method="post" action="{{ page }}/manage" class="schedule-controls">
+                {% if catalog.paused %}<button class="primary" name="action" value="resume"><span data-icon="play"></span>Resume</button>
+                {% else %}<button name="action" value="pause"><span data-icon="pause"></span>Pause</button>{% endif %}
+                <button name="action" value="restart" title="Start both waits again from now"><span data-icon="rotate-ccw"></span>Restart timers</button>
+            </form>
+            <form method="post" action="{{ page }}/manage" class="schedule-form">
+                <label>Refresh libraries<select name="refresh_hours" autocomplete="off">
+                    {% for hours in refresh_intervals %}<option value="{{ hours }}"{% if hours == catalog.refresh_hours %} selected{% endif %}>Every {{ hours }} hours</option>{% endfor %}
+                </select></label>
+                <label>Discover new libraries<select name="discover_days" autocomplete="off">
+                    {% for days in discover_intervals %}<option value="{{ days }}"{% if days == catalog.discover_days %} selected{% endif %}>{{ 'Every day' if days == 1 else 'Every ' ~ days ~ ' days' }}</option>{% endfor %}
+                </select></label>
+                <button class="primary" name="action" value="schedule">Save</button>
+            </form>
+            <form method="post" action="{{ page }}/manage" class="actions schedule-actions">
+                <button name="action" value="refresh-all"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh now</button>
+                <button name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover now</button>
+            </form>
+            {% if busy and catalog.message and catalog.message.startswith('GitHub rate limit paused') %}<p class="utility-status">{{ catalog.message }}</p>{% endif %}
+            {% if running_scan %}<p class="utility-status">A {{ run_names.get(running_scan.action, running_scan.action) | lower }} is running. <a href="{{ page }}/admin/updates?log={{ running_scan.started | urlencode }}#run-log">Follow its log</a></p>{% endif %}
+            <h3 class="info-subtitle">Recent runs</h3>
+            {% if catalog.history %}
+            <ol class="run-list">
+                {% for run in catalog.history[:15] %}
+                <li>
+                    <details>
+                        <summary>
+                            <span class="run-title">{{ {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh': 'Refresh', 'discover': 'Discovery'}.get(run.action, run.action) }}{% if run.trigger == 'auto' %} <span class="badge">Scheduled</span>{% endif %}</span>
+                            <time datetime="{{ run.started }}" data-relative-time>{{ run.started[:16] | replace('T', ' ') }}</time>
+                            <span class="run-stats">
+                                {% if run.total %}<span>{{ run.refreshed }}/{{ run.total }} refreshed</span>{% endif %}
+                                {% if run.updated %}<span>{{ run.updated }} changed</span>{% endif %}
+                                {% if run.added %}<span class="good">+{{ run.added | length }} new</span>{% endif %}
+                                {% if run.gone %}<span class="warn">{{ run.gone | length }} gone</span>{% endif %}
+                                {% if run.failed %}<span class="warn">{{ run.failed }} failed</span>{% endif %}
+                            </span>
+                        </summary>
+                        <dl class="info-list run-details">
+                            {% if run.finished %}<div class="info-row"><dt>Took</dt><dd>{{ ((run.finished | as_datetime) - (run.started | as_datetime)).total_seconds() | round | int }} s</dd></div>{% endif %}
+                            {% if run.total %}<div class="info-row"><dt>New commits</dt><dd>{{ run.new_commits }}</dd></div>
+                            <div class="info-row"><dt>Star change</dt><dd>{{ '{:+,}'.format(run.star_change) }}</dd></div>{% endif %}
+                            {% if run.new_releases %}<div class="info-row"><dt>New releases</dt><dd>{{ release_text(run.new_releases | join(', ')) }}</dd></div>{% endif %}
+                            {% if run.added %}<div class="info-row"><dt>New libraries</dt><dd>{{ run.added[:20] | join(', ') }}{% if run.added | length > 20 %} and {{ run.added | length - 20 }} more, all in the log{% endif %}</dd></div>{% endif %}
+                            {% if run.gone %}<div class="info-row"><dt>Gone from GitHub</dt><dd>{{ run.gone | join(', ') }}</dd></div>{% endif %}
+                            {% if run.message %}<div class="info-row"><dt>Result</dt><dd>{{ run.message }}</dd></div>{% endif %}
+                        </dl>
+                        <a class="run-log-link" href="{{ page }}/admin/updates?log={{ run.started | urlencode }}#run-log">Show log</a>
+                    </details>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}<p class="info-empty">No runs recorded yet. Runs appear here from now on.</p>{% endif %}
+            {% if discovery_cursors %}
+            <details class="discovery-progress">
+                <summary><h3 class="info-subtitle">Discovery progress</h3></summary>
+                <p class="settings-note">Every discovery reads each search's most recently updated results, then the next {{ 16 }} pages of the deep crawl below, shared out across the searches.</p>
+                <ul class="discovery-progress__list">
+                    {% for row in discovery_cursors %}<li><code>{{ row.query }}</code><span>{{ row.where }}{% if row.passes %} · {{ row.passes }} full pass{{ 'es' if row.passes != 1 }}{% endif %}</span></li>{% endfor %}
+                </ul>
+            </details>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

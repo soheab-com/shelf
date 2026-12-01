@@ -1,0 +1,88 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import day, release_text %}
+
+{% block title %}Library news · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/news.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Library news</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    {% macro avatar(row) %}<span class="language-tile news-avatar{% if row and row.avatar %} has-avatar{% endif %}">{% if row and row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>{% endmacro %}
+    {% macro relation(row) %}{% if row and row.fork and row.fork_parent %}Fork of {{ row.fork_parent.split('/')[-1] }}{% elif row and row.parents %}Add-on for {{ row.parents[0].split('/')[-1] }}{% endif %}{% endmacro %}
+    <div class="settings-stack news-page" data-detail-content="news-{{ news_section }}">
+        {% if news_section == 'releases' %}
+        <p class="news-intro">The newest version of each library, as published on GitHub.</p>
+        {% for stamp, libs in news.release_days %}
+        <section class="settings-group">
+            <h2 class="settings-group__title"><time datetime="{{ stamp }}" data-relative-day>{{ day(stamp, now_iso) }}</time></h2>
+            <ul class="news-cards">
+                {% for row in libs %}
+                <li><a class="news-card" href="{{ library_url(row.id) }}">
+                    {{ avatar(row) }}
+                    <span class="news-card__body">
+                        <span class="news-card__name">{{ row.name }}</span>
+                        <span class="news-card__meta">{{ row.repository }}{% if relation(row) | trim %} · {{ relation(row) | trim }}{% endif %}</span>
+                    </span>
+                    <span class="news-version">{{ release_text(row.release) }}</span>
+                </a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% else %}<p class="settings-card">No releases yet.</p>{% endfor %}
+
+        {% elif news_section == 'activity' %}
+        <p class="news-intro">What changed each time the catalog checked GitHub (every {{ catalog.refresh_hours or 12 }} hours).</p>
+        {% for run in news.runs %}
+        <section class="settings-group">
+            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action == 'discover' %}Searched GitHub{% else %}{{ run.updated }} updated{% endif %}</h2>
+            {% if run.action == 'discover' %}
+            <a class="news-card" href="{{ page }}/news?section=catalog"><span class="language-tile news-avatar"><span class="language-fallback" data-icon="plus"></span></span><span class="news-card__body"><span class="news-card__name">{% if run.added or run.bulk_added %}Found {{ (run.added | length) or run.bulk_added }} new librar{{ 'y' if ((run.added | length) or run.bulk_added) == 1 else 'ies' }}{% else %}No new libraries found{% endif %}</span><span class="news-card__meta">See them under New</span></span><span class="news-teaser__go" data-icon="chevron-right"></span></a>
+            {% elif run.changes %}
+            <ul class="news-cards">
+                {% for change in run.changes %}
+                <li><a class="news-card news-card--top news-card--two" href="{{ library_url(change.row.id) if change.row else 'https://github.com/' ~ change.repository }}">
+                    {{ avatar(change.row) }}
+                    <span class="news-card__body">
+                        <span class="news-card__name">{{ change.name }}</span>
+                        <span class="news-card__meta">{{ change.repository }}{% if relation(change.row) | trim %} · {{ relation(change.row) | trim }}{% endif %}</span>
+                        <span class="news-card__changes">{% for item in change['items'] %}<span>{% if change.release and change.release in item %}{{ release_text(item) }}{% else %}{{ item }}{% endif %}</span>{% endfor %}</span>
+                    </span>
+                </a></li>
+                {% endfor %}
+            </ul>
+            {% elif run.updated %}
+            <p class="settings-card news-plain">{{ run.updated }} libraries changed{% if run.new_releases %}, including {{ release_text(run.new_releases | unique | join(', ')) }}{% endif %}. Details are recorded for newer checks.</p>
+            {% endif %}
+            {% if run.partial %}<p class="news-note">Checked {{ run.refreshed }} of {{ run.total }} libraries; GitHub limited the rest, so they're checked next time.</p>{% endif %}
+        </section>
+        {% else %}<p class="settings-card">No checks recorded yet.</p>{% endfor %}
+
+        {% else %}
+        <p class="news-intro">Libraries recently added to or removed from the catalog.</p>
+        {% if news.catalog_events %}
+        <ul class="news-cards">
+            {% for event in news.catalog_events %}
+            <li>{% if event.row %}<a class="news-card" href="{{ library_url(event.row.id) }}">{% else %}<span class="news-card">{% endif %}
+                {{ avatar(event.row) }}
+                <span class="news-card__body">
+                    <span class="news-card__name">{{ event.row.name if event.row else event.repository.split('/')[-1] }}</span>
+                    <span class="news-card__meta">{{ event.repository }}</span>
+                    <time class="news-card__meta" datetime="{{ event.when }}">{{ day(event.when, now_iso, show_year=true) }}</time>
+                </span>
+                <span class="status-badge{% if event.kind == 'added' %} status-badge--new{% else %} status-badge--fork{% endif %}">{{ 'Added' if event.kind == 'added' else 'Removed' }}</span>
+            {% if event.row %}</a>{% else %}</span>{% endif %}</li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="settings-card news-plain">No recent additions or removals.{% if news.runs | selectattr('bulk_added') | list %} The catalog's first big import isn't listed here.{% endif %}</p>{% endif %}
+        {% endif %}
+    </div>
+{% endblock %}

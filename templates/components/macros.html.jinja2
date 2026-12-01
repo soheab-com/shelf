@@ -1,0 +1,79 @@
+{% macro parent_link(repository, by_repository, library_url, full=false, plain=false) %}
+    {% set parent = by_repository.get(repository | lower) %}
+    {% if parent %}<a{% if not plain %} class="button"{% endif %} href="{{ library_url(parent.id) }}">{{ parent.repository if full else parent.name }}</a>
+    {% else %}<a{% if not plain %} class="button"{% endif %} href="https://github.com/{{ repository }}">{{ repository }}</a>{% endif %}
+{% endmacro %}
+
+{# Cloudflare's email obfuscator can mistake namespaced release tags for addresses. #}
+{% macro release_text(text) -%}
+    <!--email_off-->{{ text | bare_version }}<!--/email_off-->
+{%- endmacro %}
+
+{% macro day(stamp, now_iso, show_year=false) -%}
+    {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] -%}
+    {{ stamp[8:10] | int }} {{ months[(stamp[5:7] | int) - 1] }}{% if show_year or stamp[:4] != now_iso[:4] %} {{ stamp[:4] }}{% endif %}
+{%- endmacro %}
+
+{% macro version_button(row, short=false) %}
+    {% set source = row.release_source or 'Release' %}
+    {% set text = row.release if short else source ~ ' ' ~ row.release %}
+    {% if row.release_url %}<a class="button version-button" href="{{ row.release_url }}" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ release_text(text) }}</a>
+    {% else %}<span class="version-label" title="{{ source }} {{ row.release }}">{% if short %}<span data-icon="tag"></span>{% endif %}{{ release_text(text) }}</span>{% endif %}
+{% endmacro %}
+
+{% macro health_pill(h, score=true) %}<span class="health-status health-status--{{ h.status_tone }}" title="{{ h.status_hint }}">{{ h.status_label }}{% if score %}<span class="health-pill__score"><span class="sr-only">, health score </span>{{ h.score }}</span>{% endif %}</span>{% endmacro %}
+
+{% macro health_gauge(h, size='large') %}<span class="health-gauge health-gauge--{{ size }} health-gauge--{{ h.tone }}" role="img" aria-label="Health score {{ h.score }} out of 100"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="health-gauge__track" cx="18" cy="18" r="15.5" pathLength="100"/><circle class="health-gauge__value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="{{ h.score }} 100"/></svg><strong aria-hidden="true">{{ h.score }}</strong></span>{% endmacro %}
+
+{% macro info_row(label) %}<div class="info-row"><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
+
+{% macro card(row, by_repository, library_url, now_iso, relation=true, sort='', added_dates={}) %}
+    <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
+        {% if row.banner %}
+        <template data-card-banner><img class="card-banner artwork" data-card-part="banner" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"></template>
+        {% endif %}
+        {% set h = row.health %}
+        <div class="card-head">
+            <span data-card-part="avatar" class="language-tile{% if row.avatar %} has-avatar{% endif %}">
+                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
+            </span>
+            <div class="card-name">
+                <div class="card-title-line">
+                    <h3><a class="card-title" href="{{ library_url(row.id) }}">{{ row.name }}</a></h3>
+                    <span class="card-health">
+                        <span class="card-health-score__minimal"><span class="sr-only">Health score </span>{{ h.score }}<small>/100</small></span>
+                        <button type="button" class="health-icon health-icon--{{ h.status_tone }}" popovertarget="health-peek-{{ row.id }}" data-health-peek aria-label="Health: {{ h.status_label }}, {{ h.score }} of 100. Show summary">
+                            <span class="card-health-heart" data-icon="heart-pulse" aria-hidden="true"></span>
+                            {{ health_gauge(h, 'tiny') }}
+                        </button>
+                    </span>
+                    <div class="health-peek" id="health-peek-{{ row.id }}" popover role="dialog" aria-label="{{ row.name }} health">
+                        <div class="health-peek__head">{{ health_gauge(h, 'tiny') }}<span><strong class="health-status health-status--{{ h.status_tone }}">{{ h.status_label }}</strong><span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span></div>
+                        <p class="health-peek__summary">{{ h.summary }}</p>
+                        <p class="health-peek__line">{{ h.release_frequency }}.</p>
+                        {% if h.cons %}<p class="health-peek__line health-peek__con">{{ h.cons[0] }}</p>{% elif h.pros %}<p class="health-peek__line">{{ h.pros[0] }}</p>{% endif %}
+                        <a class="health-peek__more" href="{{ library_url(row.id, 'health') }}">Health details<span data-icon="chevron-right" aria-hidden="true"></span></a>
+                    </div>
+                    {% if row.archived %}<span class="status-badge status-badge--warning" data-card-part="archived">Archived</span>{% endif %}
+                </div>
+                <p class="repo" data-card-part="repository">{{ row.repository }}</p>
+                {% if sort == 'created' and row.created %}
+                <p class="repo">Created <time datetime="{{ row.created }}">{{ day(row.created, now_iso, show_year=true) }}</time></p>
+                {% elif sort == 'added' %}
+                {% set added = added_dates.get(row.id) %}
+                {% if added %}<p class="repo">Added <time datetime="{{ added }}">{{ day(added, now_iso, show_year=true) }}</time></p>{% endif %}
+                {% endif %}
+            </div>
+            {% if row.language %}<span class="language-badge language-pill" data-card-part="language"><span data-card-part="language-icon" data-language-icon="{{ row.language }}"></span>{{ row.language }}</span>{% endif %}
+                {% if not relation %}{% elif row.parents %}{% set host = by_repository.get(row.parents[0] | lower) %}<p data-card-part="relationship" class="card-relation" title="Works with {{ row.parents | join(', ') }}"><span data-icon="blocks"></span>Add-on for {{ host.name if host else row.parents[0].split('/')[-1] }}{% if row.parents | length > 1 %} +{{ row.parents | length - 1 }}{% endif %}</p>
+                {% elif row.fork %}{% set origin = by_repository.get((row.fork_parent or '') | lower) %}<p data-card-part="relationship" class="card-relation card-relation--fork"{% if row.fork_parent %} title="Fork of {{ row.fork_parent }}"{% endif %}><span data-icon="git-fork"></span>{% if row.fork_parent %}Fork of {{ origin.name if origin else row.fork_parent.split('/')[-1] }}{% else %}Fork{% endif %}</p>{% endif %}
+        </div>
+        {% if row.description %}<p class="description" data-card-part="description">{{ row.description }}</p>{% endif %}
+        <div class="card-meta">
+            <span class="meta-item" title="GitHub stars" data-card-part="stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
+            {% if row.fork_count is not none %}<span class="meta-item" title="Forks" data-card-part="forks"><span data-icon="git-fork"></span>{{ "{:,}".format(row.fork_count) }}<span class="sr-only"> forks</span></span>{% endif %}
+            {% if row.pushed %}<span class="meta-item" title="Last activity" data-card-part="activity"><span data-icon="history"></span><time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time></span>{% endif %}
+        </div>
+    </article>
+{% endmacro %}

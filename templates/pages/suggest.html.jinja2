@@ -1,0 +1,49 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}Suggest a library · Discord libraries &amp; extensions{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Suggest a library</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block notices %}
+    {% if owner and busy %}
+    <p class="status" data-scan-status role="status">GitHub scan in progress…</p>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    <div class="settings-stack suggest-page" data-detail-content="suggest">
+        {% if submitted %}
+        <section class="settings-card suggest-done" role="status">
+            <span class="suggest-done__icon" data-icon="message-square-plus"></span>
+            <h2>Suggestion sent</h2>
+            <p>It goes into the review queue. Once approved it shows up in the catalog, usually after the next update.</p>
+            <div class="suggest-actions">
+                <a class="button primary" href="{{ page }}/suggest">Suggest another</a>
+                <a class="text-button" href="{{ page }}">Back to the catalog</a>
+            </div>
+        </section>
+        {% else %}
+        <section class="settings-card">
+            <p class="suggest-intro">Know a Discord library or add-on that isn't listed? Send its GitHub repository and it will be reviewed before it appears.</p>
+            {% if suggestion_error %}<p class="suggest-error" role="alert">{{ suggestion_error }}</p>{% endif %}
+            <form method="post" action="{{ page }}/suggest" class="editor-form suggest-form">
+                <input type="hidden" name="kind" value="addition">
+                <label>GitHub repository<input id="suggest-library-repository" name="repository" placeholder="owner/repository" maxlength="200" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+                <label>Works with <span class="optional">Optional. For add-ons: the library it extends, as owner/repository</span><input name="parents" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+                <label>Note for the reviewer <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="3"></textarea></label>
+                <div class="suggest-actions"><button class="primary">Send suggestion</button></div>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+{% endblock %}
