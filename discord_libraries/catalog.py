@@ -283,6 +283,7 @@ class Library(msgspec.Struct):
     owner_name: str = ""
     member_total: int = 0
     manually_added: str = ""
+    discovered_at: str = ""
 
 
 class Change(msgspec.Struct):
@@ -1676,6 +1677,7 @@ class GitHub:
         refreshed = await self.inspect(repo, known=True, previous_parents=tuple(library.parents), graphql=graphql, previous=library)
         if refreshed is not None:
             refreshed.manually_added = library.manually_added
+            refreshed.discovered_at = library.discovered_at
             if refreshed.recent_issues is None:
                 refreshed.recent_issues = library.recent_issues
             if refreshed.open_issue_count is None:

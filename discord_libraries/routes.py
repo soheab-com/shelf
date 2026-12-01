@@ -30,7 +30,7 @@ PAGE_SIZES = (12, 24, 48)
 PREVIEW_LIMIT = 5
 SORTS = {
     "stars": "Stars", "health": "Health", "updated": "Last push", "name": "Name",
-    "forks": "Forks", "released": "Release date", "created": "Creation date",
+    "forks": "Forks", "released": "Release date", "created": "Creation date", "added": "Date added",
 }
 SORT_DIRECTIONS = {"asc": "Ascending", "desc": "Descending"}
 SORT_LABELS = {
@@ -41,6 +41,7 @@ SORT_LABELS = {
     "forks": ("Fewest forks", "Most forks"),
     "released": ("Oldest release", "Latest release"),
     "created": ("Oldest repository", "Newest repository"),
+    "added": ("Earliest added", "Latest added"),
 }
 VIEWS = {
     "catalog": "Catalog", "fork": "Upstream fork", "push": "Push month",
@@ -451,6 +452,22 @@ class DiscordLibrariesController(Controller):
             lock.close()
         catalog, rows = await assessed_catalog()
         rows = list(rows)
+        first_days = (
+            await asyncio.to_thread(first_catalog_days)
+            if sort == "added" or (settings == "news" and section == "catalog") else {}
+        )
+        added_dates = {}
+        if sort == "added":
+            discoveries = {
+                repository.casefold(): run.finished
+                for run in reversed(catalog.history) if run.finished
+                for repository in run.added
+            }
+            added_dates = {
+                row["id"]: row["manually_added"] or row["discovered_at"]
+                or discoveries.get(row["repository"].casefold()) or first_days.get(row["id"], "")
+                for row in rows
+            }
         selected = next((row for row in rows if row["id"] == library), None)
         if library and (selected is None or (library in catalog.excluded and not owner)):
             raise NotFoundException("Library not found.")
@@ -574,6 +591,9 @@ class DiscordLibrariesController(Controller):
             visible.sort(key=lambda row: row[key] if row[key] is not None else -1, reverse=descending)
             if sort == "forks":
                 visible.sort(key=lambda row: row["fork_count"] is None)
+        elif sort == "added":
+            visible.sort(key=lambda row: added_dates[row["id"]], reverse=descending)
+            visible.sort(key=lambda row: not added_dates[row["id"]])
         elif sort != "name":
             key = "pushed" if sort == "updated" else sort
             visible.sort(key=lambda row: row[key], reverse=descending)
@@ -741,6 +761,7 @@ class DiscordLibrariesController(Controller):
                 "page_sizes": PAGE_SIZES, "size": size, "languages": languages, "licenses": licenses,
                 "features": features, "filters": filters, "sort": sort, "sorts": SORTS, "direction": direction,
                 "sort_directions": SORT_DIRECTIONS, "sort_label": SORT_LABELS[sort][descending], "selected": selected,
+                "added_dates": added_dates,
                 "view": view, "views": VIEWS, "group": group, "group_label": group_label, "grouped": grouped,
                 "zip_languages": [(value, value) for value in languages], "tab_languages": tab_languages,
                 "forks_tab": forks_tab, "filter_reset_url": f"{PAGE}?{reset_query}" if reset_query else PAGE,
@@ -785,10 +806,7 @@ class DiscordLibrariesController(Controller):
                 "addons": dict(sorted(addons.items(), key=lambda item: (-max(r["stars"] for r in item[1]), item[0]))),
                 "strip_kind": strip_kind, "strip_options": strip_options,
                 "about": about_context(catalog) if settings == "about" else {},
-                "news": news_feed(
-                    catalog, rows, excluded_ids,
-                    await asyncio.to_thread(first_catalog_days) if section == "catalog" else None,
-                ) if settings == "news" else [],
+                "news": news_feed(catalog, rows, excluded_ids, first_days) if settings == "news" else [],
                 "recent_releases": recent_releases(rows) if not settings and not library and not admin else None,
                 "news_section": section if section in ("releases", "activity", "catalog") else "releases",
                 "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], -max(r["stars"] for r in item[1]), item[0].casefold()))),

@@ -33,6 +33,10 @@
 {% macro release_text(text) -%}
     <!--email_off-->{{ text | bare_version }}<!--/email_off-->
 {%- endmacro %}
+{% macro day(stamp, show_year=false) -%}
+    {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] -%}
+    {{ stamp[8:10] | int }} {{ months[(stamp[5:7] | int) - 1] }}{% if show_year or stamp[:4] != now_iso[:4] %} {{ stamp[:4] }}{% endif %}
+{%- endmacro %}
 {% macro version_button(row, short=false) %}
     {% set source = row.release_source or 'Release' %}
     {% set text = row.release if short else source ~ ' ' ~ row.release %}
@@ -78,6 +82,12 @@
                     {% if row.archived %}<span class="status-badge status-badge--warning" data-card-part="archived">Archived</span>{% endif %}
                 </div>
                 <p class="repo" data-card-part="repository">{{ row.repository }}</p>
+                {% if sort == 'created' and not settings and row.created %}
+                <p class="repo">Created <time datetime="{{ row.created }}">{{ day(row.created, show_year=true) }}</time></p>
+                {% elif sort == 'added' and not settings %}
+                {% set added = added_dates.get(row.id) %}
+                {% if added %}<p class="repo">Added <time datetime="{{ added }}">{{ day(added, show_year=true) }}</time></p>{% endif %}
+                {% endif %}
             </div>
             {% if row.language %}<span class="language-badge language-pill" data-card-part="language"><span data-card-part="language-icon" data-language-icon="{{ row.language }}"></span>{{ row.language }}</span>{% endif %}
                 {% if not relation %}{% elif row.parents %}{% set host = by_repository.get(row.parents[0] | lower) %}<p data-card-part="relationship" class="card-relation" title="Works with {{ row.parents | join(', ') }}"><span data-icon="blocks"></span>Add-on for {{ host.name if host else row.parents[0].split('/')[-1] }}{% if row.parents | length > 1 %} +{{ row.parents | length - 1 }}{% endif %}</p>
@@ -774,8 +784,6 @@
         <p class="settings-owner">{% if owner %}Signed in as the catalog owner.{% else %}Maintain this catalog? <a href="/discord/oauth2/login?next={{ (page ~ '?settings=look') | urlencode }}">Owner sign-in</a>{% endif %}</p>
     </div>
     {% elif settings == 'news' %}
-    {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
-    {% macro day(stamp) %}{{ stamp[8:10] | int }} {{ months[(stamp[5:7] | int) - 1] }}{% if stamp[:4] != now_iso[:4] %} {{ stamp[:4] }}{% endif %}{% endmacro %}
     {% macro avatar(row) %}<span class="language-tile news-avatar{% if row and row.avatar %} has-avatar{% endif %}">{% if row and row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>{% endmacro %}
     {% macro relation(row) %}{% if row and row.fork and row.fork_parent %}Fork of {{ row.fork_parent.split('/')[-1] }}{% elif row and row.parents %}Add-on for {{ row.parents[0].split('/')[-1] }}{% endif %}{% endmacro %}
     <div class="settings-stack news-page" data-detail-content="news-{{ news_section }}">
@@ -836,7 +844,8 @@
                 {{ avatar(event.row) }}
                 <span class="news-card__body">
                     <span class="news-card__name">{{ event.row.name if event.row else event.repository.split('/')[-1] }}</span>
-                    <span class="news-card__meta">{{ event.repository }} · <time datetime="{{ event.when }}" {{ 'data-relative-day' if event.when | length == 10 else 'data-relative-time' }}>{{ day(event.when) }}</time></span>
+                    <span class="news-card__meta">{{ event.repository }}</span>
+                    <time class="news-card__meta" datetime="{{ event.when }}">{{ day(event.when, show_year=true) }}</time>
                 </span>
                 <span class="status-badge{% if event.kind == 'added' %} status-badge--new{% else %} status-badge--fork{% endif %}">{{ 'Added' if event.kind == 'added' else 'Removed' }}</span>
             {% if event.row %}</a>{% else %}</span>{% endif %}</li>

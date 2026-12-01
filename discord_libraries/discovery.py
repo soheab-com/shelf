@@ -302,6 +302,7 @@ class Discovery:
         results = await asyncio.gather(*(self.github.inspect(repo) for repo in passed), return_exceptions=True)
         for repo, result in zip(passed, results):
             if isinstance(result, Library):
+                result.discovered_at = now()
                 self.catalog.libraries[result.id] = result
                 self.outcome.added.append(result.repository)
                 kind = f"add-on for {', '.join(result.parents)}" if result.parents else "library"
