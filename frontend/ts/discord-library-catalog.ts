@@ -660,7 +660,6 @@ function mountNavbars(root: ParentNode): void {
         onItemSwipe: (item, direction) => {
           if (item.hasAttribute('data-scroll-jump')) {
             lastItemSwipe = performance.now();
-            item.removeAttribute('data-jump-gesture-hint');
             if (direction === 'up' || direction === 'down') scrollToPageEdge(direction === 'down');
             else if (sideNavbar()) scrollToPageEdge(false);
             else toggleCatalogLinks();
@@ -689,6 +688,38 @@ if (floatingNav) {
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--catalog-navigation-space', `${floatingNav.offsetHeight + 28}px`);
   }).observe(floatingNav);
+}
+
+let swipeTipShown = false;
+function scheduleSwipeTip(signal: AbortSignal): void {
+  const button = document.querySelector<HTMLElement>('[data-scroll-jump]');
+  if (!button || swipeTipShown || !matchMedia('(any-pointer: coarse)').matches) return;
+  let tip: HTMLElement | undefined;
+  let expiry: number | undefined;
+  const dismiss = (): void => {
+    window.clearTimeout(timer);
+    window.clearTimeout(expiry);
+    tip?.remove();
+  };
+  const timer = window.setTimeout(() => {
+    const rect = button.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > innerHeight || document.hidden) return;
+    swipeTipShown = true;
+    const tips = ['Swipe up to jump to the top.', 'Swipe down to jump to the bottom.'];
+    if (!sideNavbar()) tips.push('Swipe sideways to show or hide the extra row.');
+    tip = document.createElement('p');
+    tip.className = 'catalog-swipe-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.textContent = tips[Math.floor(Math.random() * tips.length)];
+    document.body.append(tip);
+    const width = tip.offsetWidth;
+    const height = tip.offsetHeight;
+    tip.style.left = `${Math.max(12, Math.min(rect.right - width, innerWidth - width - 12))}px`;
+    tip.style.top = `${rect.top > height + 12 ? rect.top - height - 8 : rect.bottom + 8}px`;
+    expiry = window.setTimeout(dismiss, 3200);
+  }, 2000 + Math.random() * 2500);
+  button.addEventListener('pointerdown', dismiss, { once: true, signal });
+  signal.addEventListener('abort', dismiss, { once: true });
 }
 
 let disposePage: (() => void) | undefined;
@@ -728,6 +759,7 @@ function initializePage(): void {
   }
   renderIcons();
   mountNavbars(document);
+  scheduleSwipeTip(listeners.signal);
   configureNavbarOrder(listeners.signal);
   syncThemeControl();
   renderRelativeTimes();
