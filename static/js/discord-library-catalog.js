@@ -5671,7 +5671,9 @@ function updateScrollJump(force = false) {
     renderIcons(jump);
     const text = showTop ? "Back to the top" : collapsed ? "Show navigation" : "Hide navigation";
     jump.setAttribute("aria-label", text);
-    jump.title = text;
+    const hint = sideNavbar() ? "Swipe up or down to jump to the page edge." : "Swipe up or down to jump. Swipe sideways to show or hide the extra row.";
+    jump.title = `${text}. ${hint}`;
+    jump.setAttribute("aria-description", hint);
     const label = jump.querySelector("[data-scroll-jump-label]");
     if (label) label.textContent = showTop ? "Top" : collapsed ? "Show" : "Hide";
   }
@@ -6080,10 +6082,12 @@ function mountNavbars(root) {
         scrollCompact: navbarScrollCompact(),
         overflow: sideNavbar() ? false : {},
         itemSwipe: { indicator: true },
-        onItemSwipe: (item) => {
+        onItemSwipe: (item, direction) => {
           if (item.hasAttribute("data-scroll-jump")) {
             lastItemSwipe = performance.now();
-            if (sideNavbar()) scrollToPageEdge(false);
+            item.removeAttribute("data-jump-gesture-hint");
+            if (direction === "up" || direction === "down") scrollToPageEdge(direction === "down");
+            else if (sideNavbar()) scrollToPageEdge(false);
             else toggleCatalogLinks();
           }
         },
