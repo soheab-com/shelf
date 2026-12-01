@@ -1,0 +1,71 @@
+-- Initial SQLite schema for discord-libraries.
+-- Sections are split by `-- @section <name>` so catalog.sqlite3 and
+-- suggestions.sqlite3 each initialize only their own tables while the
+-- file remains valid standalone SQL.
+
+-- @section catalog
+CREATE TABLE IF NOT EXISTS repositories (
+    id INTEGER PRIMARY KEY,
+    full_name TEXT NOT NULL,
+    metadata BLOB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS edits (
+    repository_id INTEGER PRIMARY KEY REFERENCES repositories(id),
+    metadata BLOB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS exclusions (
+    repository_id INTEGER PRIMARY KEY REFERENCES repositories(id)
+);
+
+CREATE TABLE IF NOT EXISTS scan_state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS star_counts (
+    repository_id INTEGER NOT NULL,
+    day TEXT NOT NULL,
+    stars INTEGER NOT NULL,
+    PRIMARY KEY (repository_id, day)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS scan_logs (
+    started TEXT NOT NULL,
+    line INTEGER NOT NULL,
+    at TEXT NOT NULL,
+    level TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (started, line)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS github_http_cache (
+    key BLOB PRIMARY KEY,
+    repository TEXT NOT NULL,
+    etag TEXT,
+    modified TEXT,
+    body BLOB NOT NULL,
+    link TEXT NOT NULL,
+    accessed REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS discovery_seen (
+    id INTEGER PRIMARY KEY,
+    repository TEXT NOT NULL,
+    updated TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    checked TEXT NOT NULL
+);
+
+-- @section suggestions
+CREATE TABLE IF NOT EXISTS suggestions (
+    id INTEGER PRIMARY KEY,
+    library INTEGER NOT NULL,
+    repository TEXT NOT NULL,
+    field TEXT NOT NULL,
+    value TEXT NOT NULL,
+    note TEXT NOT NULL,
+    created TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+);

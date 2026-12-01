@@ -23,12 +23,28 @@ def version_key(value: str) -> tuple[bool, tuple[int, ...], int, int] | None:
     suffix = (match["suffix"] or "").lower().lstrip(".-")
     stable = not suffix or suffix.startswith("post")
     phase = next(
-        (rank for text, rank in (("post", 5), ("rc", 4), ("preview", 3), ("beta", 2), ("b", 2), ("alpha", 1), ("a", 1))
-         if suffix.startswith(text)),
+        (
+            rank
+            for text, rank in (
+                ("post", 5),
+                ("rc", 4),
+                ("preview", 3),
+                ("beta", 2),
+                ("b", 2),
+                ("alpha", 1),
+                ("a", 1),
+            )
+            if suffix.startswith(text)
+        ),
         0,
     )
     number = re.search(r"\d+", suffix)
-    return stable, parts + (0,) * (4 - len(parts)), phase, int(number[0]) if number else 0
+    return (
+        stable,
+        parts + (0,) * (4 - len(parts)),
+        phase,
+        int(number[0]) if number else 0,
+    )
 
 
 def ref_version(ref: str, project: str) -> str:
@@ -48,7 +64,11 @@ def badge_sources(readme: str) -> tuple[list[str], list[str]]:
             path = unquote(urlsplit(url).path)
         except ValueError:
             continue
-        match = re.fullmatch(r"/badge/(?:version|release|latest|npm|pypi|nuget|crates\.io)-(.+)-[\w]+(?:\.svg)?", path, re.I)
+        match = re.fullmatch(
+            r"/badge/(?:version|release|latest|npm|pypi|nuget|crates\.io)-(.+)-[\w]+(?:\.svg)?",
+            path,
+            re.I,
+        )
         if match:
             value = match[1].replace("--", "-")
             if version_key(value):
