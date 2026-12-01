@@ -1687,6 +1687,10 @@ function mountViewTransition(nav, name) {
     properties.forEach((property, index) => nav.style.setProperty(property, ...previous[index]));
   };
 }
+var ITEM_SWIPE = { distance: 30, ratio: 1.5, duration: 0, delay: 0 };
+var SWIPE_DIRECTIONS = ["up", "down", "left", "right"];
+var axisOf = (direction) => direction === "left" || direction === "right" ? "x" : "y";
+var HINT_ANGLE = { up: 0, right: 90, down: 180, left: -90 };
 function mountLiquidGlassNavbar(nav, options) {
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -1711,6 +1715,7 @@ function mountLiquidGlassNavbar(nav, options) {
   let heldCompact;
   let gesture;
   let suppressClick = false;
+  let itemSwipeEnded = -Infinity;
   let layout = options.layout ?? "row";
   let maxRows = options.maxRows;
   let overflow = overflowSettings(options.overflow);
@@ -3008,9 +3013,71 @@ function mountLiquidGlassNavbar(nav, options) {
     const box = boxOf(element);
     return point.x >= box.left - margin && point.x <= box.left + box.width + margin && point.y >= box.top - margin && point.y <= box.top + box.height + margin;
   };
+  function itemSwipeDirections(item) {
+    const value = item.getAttribute("data-navbar-item-swipe");
+    if (value === null) return [];
+    const listed = value.split(/\s+/).filter(Boolean);
+    if (!listed.length) return vertical() ? ["left", "right"] : ["up", "down"];
+    return SWIPE_DIRECTIONS.filter((direction) => listed.includes(direction));
+  }
+  function swipeProgress(event, origin, swipe) {
+    const { distance, ratio, duration, delay } = { ...ITEM_SWIPE, ...options.itemSwipe };
+    const dx = event.clientX - origin.x;
+    const dy = event.clientY - origin.y;
+    const axis = swipe.axis ?? (Math.abs(dx) > Math.abs(dy) ? "x" : "y");
+    const [main, other] = axis === "x" ? [dx, dy] : [dy, dx];
+    const direction = axis === "x" ? main < 0 ? "left" : "right" : main < 0 ? "up" : "down";
+    const movedAt = swipe.movedAt ?? swipe.pressedAt;
+    const ready = movedAt - swipe.pressedAt >= delay && (duration <= 0 || performance.now() - movedAt <= duration) && Math.abs(main) >= distance && Math.abs(main) >= Math.abs(other) * ratio && swipe.directions.includes(direction);
+    const travelled = Math.abs(main);
+    return { direction, distance: travelled, progress: Math.min(1, travelled / (distance || 1)), ready };
+  }
+  let swipeHint;
+  function showSwipeHint(item, state) {
+    if (!options.itemSwipe?.indicator) return;
+    if (!state) {
+      swipeHint?.classList.remove("lg-navbar__swipe-hint--on", "lg-navbar__swipe-hint--ready");
+      return;
+    }
+    if (!swipeHint) {
+      swipeHint = document.createElement("span");
+      swipeHint.className = "lg-navbar__swipe-hint";
+      swipeHint.setAttribute("aria-hidden", "true");
+      nav.append(swipeHint);
+    }
+    const box = boxOf(item);
+    const gap = 6;
+    const anchor = {
+      up: { x: box.left + box.width / 2, y: box.top - gap },
+      down: { x: box.left + box.width / 2, y: box.top + box.height + gap },
+      left: { x: box.left - gap, y: box.top + box.height / 2 },
+      right: { x: box.left + box.width + gap, y: box.top + box.height / 2 }
+    }[state.direction];
+    const length = 10 + 22 * state.progress;
+    swipeHint.style.setProperty("--_lg-hint-x", `${anchor.x}px`);
+    swipeHint.style.setProperty("--_lg-hint-y", `${anchor.y}px`);
+    swipeHint.style.setProperty("--_lg-hint-length", `${length}px`);
+    swipeHint.style.setProperty("--_lg-hint-angle", `${HINT_ANGLE[state.direction]}deg`);
+    swipeHint.classList.add("lg-navbar__swipe-hint--on");
+    swipeHint.classList.toggle("lg-navbar__swipe-hint--ready", state.ready);
+  }
+  function reportSwipeProgress(item, state) {
+    showSwipeHint(item, state);
+    options.onItemSwipeProgress?.(item, state);
+  }
   function finish(event, cancelled = false) {
     if (!gesture || gesture.id !== event.pointerId) return;
-    const { dragging, draggedItem, free, openedOverflow, collapseBeforePreview } = gesture;
+    const { dragging, draggedItem, free, openedOverflow, collapseBeforePreview, swipe, origin } = gesture;
+    if (swipe?.active) {
+      gesture = void 0;
+      nav.classList.remove("lg-navbar--pressed");
+      if (nav.hasPointerCapture(event.pointerId)) nav.releasePointerCapture(event.pointerId);
+      itemSwipeEnded = performance.now();
+      const state = cancelled ? void 0 : swipeProgress(event, origin, swipe);
+      if (state?.ready) options.onItemSwipe?.(swipe.item, state.direction);
+      reportSwipeProgress(swipe.item, null);
+      return;
+    }
     const point = pointOf(event);
     let target = dragging && !cancelled ? free ? freeTarget(candidates(), point) : closest(candidates(), eventPosition(event)) : void 0;
     if (target && (isMore(target) || target === collapseToggle) && !near(target, point, 4)) target = void 0;
@@ -3053,8 +3120,12 @@ function mountLiquidGlassNavbar(nav, options) {
     (event) => {
       if (!event.isPrimary || event.button !== 0) return;
       suppressClick = false;
+      itemSwipeEnded = -Infinity;
       const button = buttonAt(event);
-      if (!button || !enabled() || !reorderMode && !allowsSwipe(button)) return;
+      if (!button || !enabled()) return;
+      const lens2 = reorderMode || allowsSwipe(button);
+      const directions = reorderMode ? [] : itemSwipeDirections(button);
+      if (!lens2 && !directions.length) return;
       gesture = {
         id: event.pointerId,
         start: vertical() ? event.clientY : event.clientX,
@@ -3062,9 +3133,11 @@ function mountLiquidGlassNavbar(nav, options) {
         origin: { x: event.clientX, y: event.clientY },
         free: freeSwipe(),
         dragging: false,
-        draggedItem: reorderMode ? button : null
+        draggedItem: reorderMode ? button : null,
+        lens: lens2,
+        ...directions.length ? { swipe: { item: button, directions, active: false, pressedAt: performance.now() } } : {}
       };
-      nav.classList.add("lg-navbar--pressed");
+      if (lens2) nav.classList.add("lg-navbar--pressed");
     },
     { signal }
   );
@@ -3072,6 +3145,30 @@ function mountLiquidGlassNavbar(nav, options) {
     "pointermove",
     (event) => {
       if (!gesture || gesture.id !== event.pointerId) return;
+      const { swipe } = gesture;
+      if (swipe && !gesture.dragging) {
+        if (swipe.active) {
+          reportSwipeProgress(swipe.item, swipeProgress(event, gesture.origin, swipe));
+          return;
+        }
+        const dx = Math.abs(event.clientX - gesture.origin.x);
+        const dy = Math.abs(event.clientY - gesture.origin.y);
+        const axis = dx > dy ? "x" : "y";
+        if (Math.max(dx, dy) >= 6 && swipe.directions.some((direction) => axisOf(direction) === axis)) {
+          swipe.active = true;
+          swipe.axis = axis;
+          swipe.movedAt = performance.now();
+          try {
+            nav.setPointerCapture(event.pointerId);
+          } catch {
+          }
+          nav.classList.remove("lg-navbar--pressed");
+          release();
+          reportSwipeProgress(swipe.item, swipeProgress(event, gesture.origin, swipe));
+          return;
+        }
+      }
+      if (!gesture.lens) return;
       let buttons = candidates();
       const canReveal = buttons.some(isMore);
       if (buttons.length < 2 && !canReveal) return;
@@ -3203,6 +3300,16 @@ function mountLiquidGlassNavbar(nav, options) {
       if (event.target === nav) finish(event, true);
     },
     { signal }
+  );
+  nav.addEventListener(
+    "click",
+    (event) => {
+      if (event.detail === 0 || performance.now() - itemSwipeEnded > 1e3) return;
+      itemSwipeEnded = -Infinity;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true, signal }
   );
   nav.addEventListener(
     "click",
@@ -4125,6 +4232,7 @@ function mountLiquidGlassNavbar(nav, options) {
       for (const name of [...nav.classList])
         if (name === "lg-navbar" || name.startsWith("lg-navbar--")) nav.classList.remove(name);
       lens.remove();
+      swipeHint?.remove();
       for (const element of [nav, ...nav.querySelectorAll("*")]) {
         const authored = authoredAttributes.get(element);
         for (const name of ["class", "style"]) {
@@ -4450,6 +4558,43 @@ var navbar_default = `.lg-navbar.lg-navbar--enabled:not(.lg-navbar--sectioned) {
 .lg-navbar--enabled.lg-navbar--free { touch-action: none; }
 /* A paired hover bar can also receive a swipe along the cross axis. */
 .lg-navbar--enabled.lg-navbar--hover-group :is(button, a[href]) { touch-action: none; }
+/* An item with its own swipe keeps the page from scrolling when the swipe starts on it. */
+.lg-navbar--enabled [data-navbar-item-swipe] { touch-action: none; }
+/* itemSwipe.indicator: a line with an arrowhead from the item toward the swipe, drawn pointing up and rotated. */
+.lg-navbar__swipe-hint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 3px;
+  height: var(--_lg-hint-length, 10px);
+  margin-left: -1.5px;
+  border-radius: 2px;
+  color: var(--lg-nav-icon-accent, var(--lg-nav-accent, #2152a5));
+  background: currentColor;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  transform: translate(var(--_lg-hint-x, 0), calc(var(--_lg-hint-y, 0) - 100%)) rotate(var(--_lg-hint-angle, 0deg));
+  /* A thin light halo keeps it visible over dark or busy backdrops. */
+  filter: drop-shadow(0 0 1.5px rgb(255 255 255 / .85));
+  transition: opacity .2s;
+}
+.lg-navbar__swipe-hint::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 3px 0 0 3px;
+  border-radius: 2px 0 0;
+  transform: translate(-50%, 1px) rotate(45deg);
+}
+.lg-navbar__swipe-hint--on { opacity: .4; transition-duration: .08s; }
+.lg-navbar__swipe-hint--ready { opacity: 1; }
+@media (forced-colors: active) { .lg-navbar__swipe-hint { color: CanvasText; } }
 .lg-navbar--lens-away .lg-navbar__lens { visibility: hidden; }
 
 /* More */
@@ -5300,17 +5445,13 @@ async function smoothly(update) {
   void transition.finished.finally(clear);
   await transition.updateCallbackDone.catch(() => void 0);
 }
-function tabPosition(url) {
-  const params = url.searchParams;
-  if (params.has("library") || params.has("admin")) return void 0;
-  const settings = params.get("settings");
-  if (settings === "news") return ["news", ["releases", "activity", "catalog"].indexOf(params.get("section") || "releases")];
-  if (settings) {
-    const index2 = ["look", "features", "cards", "health", "embeds", "images", "about"].indexOf(settings === "true" || settings === "account" ? "look" : settings);
-    return index2 < 0 ? void 0 : ["settings", index2];
-  }
-  const index = params.get("view") === "language" ? 4 : params.get("fork") === "fork" ? 3 : params.get("kind") === "addon" ? 2 : params.get("kind") === "wrapper" ? 1 : 0;
-  return ["catalog", index];
+function tabPosition(root) {
+  const active = root.querySelector('[data-navbar-key] > [data-catalog-destination][aria-current="page"]');
+  const section = active?.parentElement;
+  const key = section?.dataset.navbarKey;
+  if (!section || !key || !active) return void 0;
+  const items = [...section.querySelectorAll(":scope > [data-catalog-destination]")];
+  return [key, orderedItems(items, key, (item) => item.dataset.catalogDestination ?? "").indexOf(active)];
 }
 var switchSprings = /* @__PURE__ */ new WeakMap();
 function springSwitches(root = document) {
@@ -5432,6 +5573,9 @@ function syncThemeControl() {
   const accent = currentAccent();
   for (const radio of document.querySelectorAll('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
+  for (const radio of document.querySelectorAll('input[name="catalog-navbar-position"]')) {
+    radio.checked = radio.value === (document.documentElement.dataset.navbarPosition ?? "bottom");
+  }
 }
 var relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 function renderRelativeTimes(root = document) {
@@ -5468,29 +5612,40 @@ function saveChoice(key, value, fallback) {
 }
 colorScheme.addEventListener("change", applyTheme);
 var keepsPosition = () => true;
+var sideNavbar = () => ["left", "right"].includes(document.documentElement.dataset.navbarPosition ?? "");
 var barsCollapsed = () => stored("catalog-bars", ["open", "collapsed"], "open") === "collapsed";
 function syncStripToCollapse(collapsed) {
   const strip = floatingNav?.querySelector("[data-filter-strip]");
   if (strip) strip.hidden = collapsed;
 }
 var topShown = false;
-var jumpsDown;
 function updateScrollJump(force = false) {
-  const down = scrollY < innerHeight * 0.5;
-  if (down === jumpsDown && !force) return;
-  jumpsDown = down;
+  const showTop = sideNavbar() || scrollY >= innerHeight * 0.5;
   for (const element of navbars.keys()) {
     const jump = element.querySelector("[data-scroll-jump]");
     if (!jump) continue;
+    const collapsed = barsCollapsed();
     const icon = jump.querySelector("[data-navbar-icon]");
-    if (icon) icon.dataset.icon = down ? "arrow-down" : "arrow-up";
+    if (icon) icon.dataset.icon = showTop ? "arrow-up" : collapsed ? "chevrons-down" : "chevrons-up";
     renderIcons(jump);
-    const text = down ? "Go to the bottom" : "Back to the top";
+    const text = showTop ? "Back to the top" : collapsed ? "Show navigation" : "Hide navigation";
     jump.setAttribute("aria-label", text);
-    jump.title = text + " \xB7 Drag the navbar lens here to jump";
+    jump.title = text;
     const label = jump.querySelector("[data-scroll-jump-label]");
-    if (label) label.textContent = down ? "Bottom" : "Top";
+    if (label) label.textContent = showTop ? "Top" : collapsed ? "Show" : "Hide";
   }
+}
+function toggleCatalogLinks() {
+  const collapsed = !barsCollapsed();
+  saveChoice("catalog-bars", collapsed ? "collapsed" : "open", "open");
+  for (const [element, navbar] of navbars) {
+    if (!element.querySelector("[data-scroll-jump]")) continue;
+    const links = element.querySelector('[data-navbar-key="catalog-links"]');
+    if (links) links.hidden = collapsed;
+    navbar.sync();
+  }
+  syncStripToCollapse(collapsed);
+  updateScrollJump(true);
 }
 function listenForVerticalSwipe(element, swipe, { signal, selector } = {}) {
   const phoneLayout = matchMedia("(max-width: 899px)");
@@ -5517,16 +5672,14 @@ function listenForVerticalSwipe(element, swipe, { signal, selector } = {}) {
 function scrollToPageEdge(down) {
   scrollTo({ top: down ? document.documentElement.scrollHeight : 0, behavior: reducedMotion3() ? "auto" : "smooth" });
 }
-var lastJumpSwipe = -Infinity;
-listenForVerticalSwipe(document, (direction) => {
-  lastJumpSwipe = performance.now();
-  scrollToPageEdge(direction === 1);
-}, { selector: "[data-scroll-jump]" });
+var lastItemSwipe = -Infinity;
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !event.target.closest("[data-scroll-jump]")) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  if (event.detail === 0 || performance.now() - lastJumpSwipe > 400) scrollToPageEdge(Boolean(jumpsDown));
+  if (event.detail !== 0 && performance.now() - lastItemSwipe < 500) return;
+  if (sideNavbar() || scrollY >= innerHeight * 0.5) scrollToPageEdge(false);
+  else toggleCatalogLinks();
 }, { capture: true });
 function updateTopButton(force = false) {
   updateScrollJump(force);
@@ -5560,6 +5713,20 @@ document.addEventListener("change", (event) => {
     return;
   }
   if (!(target instanceof HTMLInputElement) || target.type !== "radio") return;
+  if (target.name === "catalog-navbar-position") {
+    saveChoice("catalog-navbar-position", target.value, "bottom");
+    if (target.value === "bottom") delete document.documentElement.dataset.navbarPosition;
+    else document.documentElement.dataset.navbarPosition = target.value;
+    for (const [element, navbar] of navbars) {
+      applyPhoneCaps(element);
+      const links = element.querySelector('[data-navbar-key="catalog-links"]');
+      if (links && element.querySelector("[data-scroll-jump]")) links.hidden = !sideNavbar() && barsCollapsed();
+      navbar.setOverflow(sideNavbar() ? false : {});
+      navbar.sync();
+    }
+    updateScrollJump(true);
+    return;
+  }
   if (target.name !== "catalog-mode") return;
   saveChoice("discord-libraries-mode", target.value, "device");
   void smoothly(applyTheme);
@@ -5591,9 +5758,232 @@ document.addEventListener("click", (event) => {
   }
 }, { capture: true });
 var phone = matchMedia("(max-width: 899px)");
+var navbarSources = /* @__PURE__ */ new WeakMap();
+function orderedItems(items, key, identify) {
+  let order;
+  try {
+    order = JSON.parse(localStorage.getItem(`catalog-navbar-order-${key}`) ?? "null");
+  } catch {
+    return items;
+  }
+  if (!Array.isArray(order)) return items;
+  const positions = new Map(order.map((item, index) => [item, index]));
+  return items.sort((a2, b) => (positions.get(identify(a2)) ?? order.length) - (positions.get(identify(b)) ?? order.length));
+}
+function navbarPlacement(key, item) {
+  return stored(`catalog-navbar-placement-${key}-${item}`, ["auto", "bar", "more", "hidden"], "auto");
+}
+function applyNavbarOrder(root) {
+  for (const section of root.querySelectorAll("[data-navbar-section][data-navbar-key]")) {
+    const items = [...section.querySelectorAll(":scope > [data-catalog-destination]")];
+    const ordered = orderedItems([...items], section.dataset.navbarKey ?? "", (item) => item.dataset.catalogDestination ?? "");
+    if (ordered.some((item, index) => item !== items[index])) section.append(...ordered);
+    for (const item of ordered) {
+      if (navbarPlacement(section.dataset.navbarKey ?? "", item.dataset.catalogDestination ?? "") === "hidden") item.remove();
+    }
+    if (!["preferences", "library-bar"].includes(section.dataset.navbarKey ?? "")) continue;
+    const more = section.cloneNode(false);
+    more.dataset.navbarKey += "-more";
+    more.removeAttribute("data-phone-cap");
+    more.dataset.navbarMaxVisible = "0";
+    for (const item of ordered) {
+      const placement = navbarPlacement(section.dataset.navbarKey ?? "", item.dataset.catalogDestination ?? "");
+      if (placement === "bar") item.dataset.navbarOverflow = "never";
+      if (placement === "more") {
+        item.dataset.navbarOverflow = "auto";
+        more.append(item);
+      }
+    }
+    if (more.childElementCount) section.after(more);
+  }
+}
+function configureNavbarOrder(signal) {
+  const editor = document.querySelector('[data-detail-content="settings-navbar"]');
+  const edit = editor?.querySelector("[data-navbar-edit]");
+  const save = editor?.querySelector("[data-navbar-save]");
+  const exit = editor?.querySelector("[data-navbar-exit]");
+  if (!editor || !edit || !save || !exit) return;
+  let editing = false;
+  const setEditing = (active) => {
+    editing = active;
+    editor.toggleAttribute("data-navbar-editing", active);
+    edit.hidden = active;
+    save.hidden = exit.hidden = !active;
+    for (const label of editor.querySelectorAll("[data-navbar-drag-label]")) label.draggable = active;
+    (active ? save : edit).focus();
+  };
+  edit.addEventListener("click", () => setEditing(true), { signal });
+  save.addEventListener("click", () => {
+    editor.dispatchEvent(new Event("navbar-save-draft"));
+    setEditing(false);
+  }, { signal });
+  exit.addEventListener("click", () => {
+    editor.dispatchEvent(new Event("navbar-discard-draft"));
+    setEditing(false);
+  }, { signal });
+  for (const section of document.querySelectorAll("[data-navbar-order-settings]")) {
+    const key = section.dataset.navbarOrderSettings ?? "";
+    const list = section.querySelector("ol");
+    const status = section.querySelector("[data-navbar-order-status]");
+    if (!list || !status) continue;
+    const defaults = [...list.querySelectorAll("[data-navbar-order-item]")];
+    const identify = (item) => item.dataset.navbarOrderItem ?? "";
+    let order = orderedItems([...defaults], key, identify);
+    const render = () => {
+      list.append(...order);
+      order.forEach((item, index) => {
+        item.querySelector('[data-navbar-move="-1"]').disabled = index === 0;
+        item.querySelector('[data-navbar-move="1"]').disabled = index === order.length - 1;
+      });
+    };
+    const refresh = () => {
+      for (const [element, navbar] of navbars) {
+        const source = navbarSources.get(element);
+        if (!source || !source.querySelector(`[data-navbar-key="${CSS.escape(key)}"]`)) continue;
+        const replacement = source.cloneNode(true);
+        applyNavbarOrder(replacement);
+        applyPhoneCaps(replacement);
+        navbar.update(replacement, { key: navbarKey });
+      }
+    };
+    editor.addEventListener("navbar-save-draft", () => {
+      saveChoice(`catalog-navbar-order-${key}`, JSON.stringify(order.map(identify)), JSON.stringify(defaults.map(identify)));
+      for (const item of defaults) {
+        const select = item.querySelector("[data-navbar-placement]");
+        if (select) saveChoice(`catalog-navbar-placement-${key}-${identify(item)}`, select.value, "auto");
+      }
+      refresh();
+    }, { signal });
+    editor.addEventListener("navbar-discard-draft", () => {
+      order = orderedItems([...defaults], key, identify);
+      for (const item of defaults) {
+        const select = item.querySelector("[data-navbar-placement]");
+        if (select) select.value = navbarPlacement(key, identify(item));
+      }
+      render();
+    }, { signal });
+    let dragged;
+    let dropTarget;
+    const markDrop = (destination, y) => {
+      dropTarget?.removeAttribute("data-navbar-drop-target");
+      const target = destination?.closest("[data-navbar-order-item], [data-navbar-drop]");
+      dropTarget = target && section.contains(target) ? target : void 0;
+      if (!dropTarget) return;
+      const box = dropTarget.getBoundingClientRect();
+      dropTarget.dataset.navbarDropTarget = dropTarget.hasAttribute("data-navbar-drop") ? "zone" : y < box.top + box.height / 2 ? "before" : "after";
+    };
+    const clearDrag = () => {
+      section.querySelector("[data-navbar-dragging]")?.removeAttribute("data-navbar-dragging");
+      markDrop(null, 0);
+      dragged = void 0;
+    };
+    signal.addEventListener("abort", clearDrag, { once: true });
+    section.addEventListener("dragstart", (event) => {
+      if (!editing || !(event.target instanceof HTMLElement)) return;
+      dragged = event.target.closest("[data-navbar-order-item]") ?? void 0;
+      if (dragged) {
+        event.dataTransfer?.setData("text/plain", identify(dragged));
+        dragged.dataset.navbarDragging = "mouse";
+      }
+    }, { signal });
+    section.addEventListener("dragend", clearDrag, { signal });
+    section.addEventListener("dragover", (event) => {
+      if (dragged && event.target instanceof Element && event.target.closest("[data-navbar-order-item], [data-navbar-drop]")) {
+        event.preventDefault();
+        markDrop(event.target, event.clientY);
+      }
+    }, { signal });
+    const dropItem = (item, destination, y) => {
+      const zone = destination.closest("[data-navbar-drop]");
+      const target = destination.closest("[data-navbar-order-item]");
+      if (zone && section.contains(zone)) {
+        const select = item.querySelector("[data-navbar-placement]");
+        if (!select) return false;
+        select.value = zone.dataset.navbarDrop ?? "auto";
+        select.dispatchEvent(new Event("change"));
+        return true;
+      }
+      if (!target || target === item || !order.includes(target)) return false;
+      order.splice(order.indexOf(item), 1);
+      const box = target.getBoundingClientRect();
+      order.splice(order.indexOf(target) + Number(y > box.top + box.height / 2), 0, item);
+      render();
+      return true;
+    };
+    section.addEventListener("drop", (event) => {
+      if (!dragged || !(event.target instanceof Element)) return;
+      if (dropItem(dragged, event.target, event.clientY)) event.preventDefault();
+      clearDrag();
+    }, { signal });
+    for (const item of defaults) {
+      const select = item.querySelector("[data-navbar-placement]");
+      if (select) select.value = navbarPlacement(key, identify(item));
+      let start;
+      item.addEventListener("pointerdown", (event) => {
+        if (!editing || event.pointerType !== "touch" || !event.isPrimary || !(event.target instanceof Element) || !event.target.closest('[draggable="true"]')) return;
+        start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        item.setPointerCapture(event.pointerId);
+      }, { signal });
+      const label = item.querySelector("[data-navbar-drag-label]");
+      const finishTouch = () => {
+        start = void 0;
+        label?.style.removeProperty("translate");
+        clearDrag();
+      };
+      item.addEventListener("pointermove", (event) => {
+        if (!start || start.id !== event.pointerId) return;
+        const x = event.clientX - start.x;
+        const y = event.clientY - start.y;
+        if (!item.hasAttribute("data-navbar-dragging") && Math.hypot(x, y) < 8) return;
+        item.dataset.navbarDragging = "touch";
+        if (label) label.style.translate = `${x}px ${y}px`;
+        markDrop(document.elementFromPoint(event.clientX, event.clientY), event.clientY);
+      }, { signal });
+      item.addEventListener("pointerup", (event) => {
+        if (!start || start.id !== event.pointerId) return;
+        const x = event.clientX - start.x;
+        const y = event.clientY - start.y;
+        finishTouch();
+        if (Math.abs(y) >= 30 && Math.abs(y) > Math.abs(x)) {
+          const destination = document.elementFromPoint(event.clientX, event.clientY);
+          if (destination) dropItem(item, destination, event.clientY);
+          return;
+        }
+        if (!select?.querySelector('option[value="more"]') || Math.abs(x) < 40 || Math.abs(x) < 1.5 * Math.abs(y)) return;
+        select.value = x < 0 ? "more" : "bar";
+        select.dispatchEvent(new Event("change"));
+        status.textContent = x < 0 ? "Moved to More." : "Moved to the bar.";
+      }, { signal });
+      item.addEventListener("pointercancel", finishTouch, { signal });
+    }
+    render();
+    section.addEventListener("click", (event) => {
+      if (!editing || !(event.target instanceof Element)) return;
+      const move = event.target.closest("[data-navbar-move]");
+      const item = move?.closest("[data-navbar-order-item]");
+      if (move && item) {
+        const from = order.indexOf(item);
+        const to = from + Number(move.dataset.navbarMove);
+        if (from < 0 || to < 0 || to >= order.length) return;
+        [order[from], order[to]] = [order[to], order[from]];
+        status.textContent = `${item.querySelector("span")?.textContent} moved to position ${to + 1}.`;
+      } else if (event.target.closest("[data-navbar-order-reset]")) {
+        order = [...defaults];
+        for (const entry of defaults) {
+          const select = entry.querySelector("[data-navbar-placement]");
+          if (select) select.value = "auto";
+        }
+        status.textContent = "Default order restored.";
+      } else return;
+      render();
+      if (item) (move?.disabled ? item.querySelector("button:not(:disabled)") : move)?.focus();
+    }, { signal });
+  }
+}
 function applyPhoneCaps(root) {
+  const side = sideNavbar();
   for (const section of root.querySelectorAll("[data-phone-cap]")) {
-    if (phone.matches) section.dataset.navbarMaxVisible = section.dataset.phoneCap;
+    if (phone.matches && !side) section.dataset.navbarMaxVisible = section.dataset.phoneCap;
     else delete section.dataset.navbarMaxVisible;
   }
 }
@@ -5620,6 +6010,10 @@ function mountNavbars(root) {
   }
   for (const element of root.querySelectorAll("[data-catalog-navbar]")) {
     if (navbars.has(element)) continue;
+    navbarSources.set(element, element.cloneNode(true));
+    applyNavbarOrder(element);
+    const catalogLinks = element.querySelector('[data-navbar-key="catalog-links"]');
+    if (catalogLinks && element.querySelector("[data-scroll-jump]")) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     let navbar;
     if (element.hasAttribute("data-settings-nav")) {
       navbar = mountLiquidGlassNavbar(element, { layout: "row", ...NAVBAR_LOOK });
@@ -5641,9 +6035,17 @@ function mountNavbars(root) {
         ...rows ? { maxRows: 2 } : {},
         ...NAVBAR_LOOK,
         scrollCompact: { threshold: 24 },
-        overflow: {},
+        overflow: sideNavbar() ? false : {},
+        itemSwipe: { indicator: true },
+        onItemSwipe: (item) => {
+          if (item.hasAttribute("data-scroll-jump")) {
+            lastItemSwipe = performance.now();
+            if (sideNavbar()) scrollToPageEdge(false);
+            else toggleCatalogLinks();
+          }
+        },
         onAction: (item) => {
-          if (item.hasAttribute("data-scroll-jump")) scrollToPageEdge(Boolean(jumpsDown));
+          if (item.hasAttribute("data-scroll-jump")) sideNavbar() || scrollY >= innerHeight * 0.5 ? scrollToPageEdge(false) : toggleCatalogLinks();
         },
         // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
         ...rows && element.hasAttribute("data-navbar-collapsible") ? {
@@ -5652,12 +6054,7 @@ function mountNavbars(root) {
             saveChoice("catalog-bars", value ? "collapsed" : "open", "open");
             syncStripToCollapse(value);
           }
-        } : {},
-        onResize: ({ width, height }) => {
-          document.body.style.setProperty("--catalog-navigation-space", `${height + 28 + (floatingNav?.querySelector("[data-filter-strip]:not([hidden])")?.offsetHeight ?? 0)}px`);
-          document.body.style.setProperty("--catalog-tabs-width", `${width}px`);
-          document.body.style.setProperty("--catalog-tabs-height", `${height}px`);
-        }
+        } : {}
       });
     }
     navbars.set(element, navbar);
@@ -5667,7 +6064,7 @@ function mountNavbars(root) {
 }
 if (floatingNav) {
   new ResizeObserver(() => {
-    document.body.style.setProperty("--catalog-navigation-space", `${floatingNav.offsetHeight + 28}px`);
+    document.documentElement.style.setProperty("--catalog-navigation-space", `${floatingNav.offsetHeight + 28}px`);
   }).observe(floatingNav);
 }
 var disposePage;
@@ -5707,6 +6104,7 @@ function initializePage() {
   }
   renderIcons();
   mountNavbars(document);
+  configureNavbarOrder(listeners.signal);
   syncThemeControl();
   renderRelativeTimes();
   springSwitches();
@@ -5807,20 +6205,6 @@ function initializePage() {
     addEventListener("scroll", follow, { passive: true, signal: listeners.signal });
     addEventListener("resize", follow, { signal: listeners.signal });
     new ResizeObserver(follow).observe(header);
-  }
-  for (const menu of document.querySelectorAll("#catalog-menu, #library-menu")) {
-    const menuButton = document.querySelector(`[popovertarget="${menu.id}"]`);
-    if (!menuButton) continue;
-    menu.addEventListener("beforetoggle", (event) => {
-      if (event.newState !== "open") return;
-      const box = menuButton.getBoundingClientRect();
-      const viewport = document.documentElement.clientWidth;
-      const width = Math.min(menu.offsetWidth || 240, viewport - 24);
-      const left = Math.min(Math.max(12, box.right - width), viewport - width - 12);
-      menu.style.setProperty("--menu-top", `${Math.round(box.bottom + 8)}px`);
-      menu.style.setProperty("--menu-left", `${Math.round(left)}px`);
-      menu.style.transformOrigin = `${Math.round(box.left + box.width / 2 - left)}px top`;
-    }, { signal: listeners.signal });
   }
   const controls = document.querySelector("[data-catalog-controls]");
   if (controls) {
@@ -6058,6 +6442,10 @@ function updateBar(selector, next, prepend = false) {
   const sameShape = current && replacement && instance && current.hasAttribute("data-navbar-rows") === replacement.hasAttribute("data-navbar-rows") && current.hasAttribute("data-library-nav") === replacement.hasAttribute("data-library-nav");
   if (sameShape) {
     renderIcons(replacement);
+    navbarSources.set(current, replacement.cloneNode(true));
+    applyNavbarOrder(replacement);
+    const catalogLinks = replacement.querySelector('[data-navbar-key="catalog-links"]');
+    if (catalogLinks && replacement.querySelector("[data-scroll-jump]")) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     applyPhoneCaps(replacement);
     showWhatsNewTour(replacement);
     const top = replacement.querySelector("[data-scroll-top]");
@@ -6219,7 +6607,6 @@ async function visit(url, mode, body) {
       return !params.has("library") && !params.has("settings") && !params.has("admin") && !params.has("review");
     };
     const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
-    const previous = location.href;
     if (mode === "push") {
       scrollHistory.set(location.href, scrollY);
       const target = new URL(response.url);
@@ -6248,8 +6635,10 @@ async function visit(url, mode, body) {
     delete document.documentElement.dataset.navDirection;
     if (sameLibrary) swap();
     else {
-      const from = tabPosition(new URL(previous));
-      const to = tabPosition(url);
+      const currentNavbar = floatingNav?.querySelector(".site-navbar");
+      const from = currentNavbar && tabPosition(navbarSources.get(currentNavbar) ?? currentNavbar);
+      const nextNavbar = next.querySelector(".catalog-floating-navigation .site-navbar");
+      const to = nextNavbar && tabPosition(nextNavbar);
       if (from && to && from[0] === to[0] && from[1] !== to[1]) {
         document.documentElement.dataset.navDirection = to[1] > from[1] ? "forward" : "back";
       }

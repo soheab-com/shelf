@@ -441,7 +441,7 @@ class DiscordLibrariesController(Controller):
             # The search bar's "only this tab" toggle was off: search the whole catalog.
             kind = fork = parent = upstream = ""
             view = "catalog"
-        settings = "look" if settings == "true" else settings if settings in ("look", "account", "cards", "health", "features", "about", "embeds", "images", "suggest", "news") else ""
+        settings = "look" if settings in ("true", "navbar") else settings if settings in ("look", "account", "cards", "health", "features", "about", "embeds", "images", "suggest", "news") else ""
         admin = "review" if review or admin == "true" else admin if admin in ("review", "updates", "tools") else ""
         if not owner and (admin or excluded):
             raise PermissionDeniedException()

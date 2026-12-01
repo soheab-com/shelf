@@ -21,18 +21,13 @@ async function smoothly(update: () => void): Promise<void> {
 }
 
 /** Where a page sits in its tab bar, so switching tabs can slide the right way. */
-function tabPosition(url: URL): [bar: string, index: number] | undefined {
-  const params = url.searchParams;
-  if (params.has('library') || params.has('admin')) return undefined;
-  const settings = params.get('settings');
-  if (settings === 'news') return ['news', ['releases', 'activity', 'catalog'].indexOf(params.get('section') || 'releases')];
-  if (settings) {
-    const index = ['look', 'features', 'cards', 'health', 'embeds', 'images', 'about'].indexOf(settings === 'true' || settings === 'account' ? 'look' : settings);
-    return index < 0 ? undefined : ['settings', index];
-  }
-  const index = params.get('view') === 'language' ? 4 : params.get('fork') === 'fork' ? 3
-    : params.get('kind') === 'addon' ? 2 : params.get('kind') === 'wrapper' ? 1 : 0;
-  return ['catalog', index];
+function tabPosition(root: ParentNode): [bar: string, index: number] | undefined {
+  const active = root.querySelector<HTMLElement>('[data-navbar-key] > [data-catalog-destination][aria-current="page"]');
+  const section = active?.parentElement;
+  const key = section?.dataset.navbarKey;
+  if (!section || !key || !active) return undefined;
+  const items = [...section.querySelectorAll<HTMLElement>(':scope > [data-catalog-destination]')];
+  return [key, orderedItems(items, key, item => item.dataset.catalogDestination ?? '').indexOf(active)];
 }
 
 /** Switch thumbs ride a spring, so flicking one twice turns it round mid-way instead of restarting. */
@@ -158,6 +153,9 @@ function syncThemeControl(): void {
   const accent = currentAccent();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-navbar-position"]')) {
+    radio.checked = radio.value === (document.documentElement.dataset.navbarPosition ?? 'bottom');
+  }
 }
 
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -195,32 +193,42 @@ colorScheme.addEventListener('change', applyTheme);
 const keepsPosition = (): boolean => true;
 
 // The bar's own collapse chevron folds its upper rows; the separate filter strip follows it.
+const sideNavbar = (): boolean => ['left', 'right'].includes(document.documentElement.dataset.navbarPosition ?? '');
 const barsCollapsed = (): boolean => stored('catalog-bars', ['open', 'collapsed'], 'open') === 'collapsed';
 function syncStripToCollapse(collapsed: boolean): void {
   const strip = floatingNav?.querySelector<HTMLElement>('[data-filter-strip]');
   if (strip) strip.hidden = collapsed;
 }
 
-// "Top" appears in the bottom bar once you've scrolled a screen down.
+// The catalog control returns to the top, then toggles the extra navigation row.
 let topShown = false;
-/** The catalog bar's jump button points down near the top of the page and up once you've scrolled. */
-let jumpsDown: boolean | undefined;
 function updateScrollJump(force = false): void {
-  const down = scrollY < innerHeight * 0.5;
-  if (down === jumpsDown && !force) return;
-  jumpsDown = down;
+  const showTop = sideNavbar() || scrollY >= innerHeight * 0.5;
   for (const element of navbars.keys()) {
     const jump = element.querySelector<HTMLAnchorElement>('[data-scroll-jump]');
     if (!jump) continue;
+    const collapsed = barsCollapsed();
     const icon = jump.querySelector<HTMLElement>('[data-navbar-icon]');
-    if (icon) icon.dataset.icon = down ? 'arrow-down' : 'arrow-up';
+    if (icon) icon.dataset.icon = showTop ? 'arrow-up' : collapsed ? 'chevrons-down' : 'chevrons-up';
     renderIcons(jump);
-    const text = down ? 'Go to the bottom' : 'Back to the top';
+    const text = showTop ? 'Back to the top' : collapsed ? 'Show navigation' : 'Hide navigation';
     jump.setAttribute('aria-label', text);
-    jump.title = text + ' · Drag the navbar lens here to jump';
+    jump.title = text;
     const label = jump.querySelector<HTMLElement>('[data-scroll-jump-label]');
-    if (label) label.textContent = down ? 'Bottom' : 'Top';
+    if (label) label.textContent = showTop ? 'Top' : collapsed ? 'Show' : 'Hide';
   }
+}
+function toggleCatalogLinks(): void {
+  const collapsed = !barsCollapsed();
+  saveChoice('catalog-bars', collapsed ? 'collapsed' : 'open', 'open');
+  for (const [element, navbar] of navbars) {
+    if (!element.querySelector('[data-scroll-jump]')) continue;
+    const links = element.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
+    if (links) links.hidden = collapsed;
+    navbar.sync();
+  }
+  syncStripToCollapse(collapsed);
+  updateScrollJump(true);
 }
 function listenForVerticalSwipe(
   element: Document | HTMLElement,
@@ -253,16 +261,14 @@ function scrollToPageEdge(down: boolean): void {
   scrollTo({ top: down ? document.documentElement.scrollHeight : 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
-let lastJumpSwipe = -Infinity;
-listenForVerticalSwipe(document, (direction) => {
-  lastJumpSwipe = performance.now();
-  scrollToPageEdge(direction === 1);
-}, { selector: '[data-scroll-jump]' });
+let lastItemSwipe = -Infinity;
 document.addEventListener('click', event => {
   if (!(event.target instanceof Element) || !event.target.closest('[data-scroll-jump]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  if (event.detail === 0 || performance.now() - lastJumpSwipe > 400) scrollToPageEdge(Boolean(jumpsDown));
+  if (event.detail !== 0 && performance.now() - lastItemSwipe < 500) return;
+  if (sideNavbar() || scrollY >= innerHeight * 0.5) scrollToPageEdge(false);
+  else toggleCatalogLinks();
 }, { capture: true });
 
 function updateTopButton(force = false): void {
@@ -298,6 +304,20 @@ document.addEventListener('change', event => {
     return;
   }
   if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
+  if (target.name === 'catalog-navbar-position') {
+    saveChoice('catalog-navbar-position', target.value, 'bottom');
+    if (target.value === 'bottom') delete document.documentElement.dataset.navbarPosition;
+    else document.documentElement.dataset.navbarPosition = target.value;
+    for (const [element, navbar] of navbars) {
+      applyPhoneCaps(element);
+      const links = element.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
+      if (links && element.querySelector('[data-scroll-jump]')) links.hidden = !sideNavbar() && barsCollapsed();
+      navbar.setOverflow(sideNavbar() ? false : {});
+      navbar.sync();
+    }
+    updateScrollJump(true);
+    return;
+  }
   if (target.name !== 'catalog-mode') return;
   saveChoice('discord-libraries-mode', target.value, 'device');
   void smoothly(applyTheme);
@@ -336,9 +356,237 @@ document.addEventListener('click', event => {
  * section, so collapsing the upper rows never changes what the main row shows. Wider screens fit by width alone.
  */
 const phone = matchMedia('(max-width: 899px)');
+const navbarSources = new WeakMap<HTMLElement, HTMLElement>();
+
+function orderedItems<T extends HTMLElement>(items: T[], key: string, identify: (item: T) => string): T[] {
+  let order: unknown;
+  try { order = JSON.parse(localStorage.getItem(`catalog-navbar-order-${key}`) ?? 'null'); }
+  catch { return items; }
+  if (!Array.isArray(order)) return items;
+  const positions = new Map(order.map((item, index) => [item, index]));
+  return items.sort((a, b) => (positions.get(identify(a)) ?? order.length) - (positions.get(identify(b)) ?? order.length));
+}
+
+function navbarPlacement(key: string, item: string): string {
+  return stored(`catalog-navbar-placement-${key}-${item}`, ['auto', 'bar', 'more', 'hidden'], 'auto');
+}
+
+function applyNavbarOrder(root: ParentNode): void {
+  for (const section of root.querySelectorAll<HTMLElement>('[data-navbar-section][data-navbar-key]')) {
+    const items = [...section.querySelectorAll<HTMLElement>(':scope > [data-catalog-destination]')];
+    const ordered = orderedItems([...items], section.dataset.navbarKey ?? '', item => item.dataset.catalogDestination ?? '');
+    if (ordered.some((item, index) => item !== items[index])) section.append(...ordered);
+    for (const item of ordered) {
+      if (navbarPlacement(section.dataset.navbarKey ?? '', item.dataset.catalogDestination ?? '') === 'hidden') item.remove();
+    }
+    if (!['preferences', 'library-bar'].includes(section.dataset.navbarKey ?? '')) continue;
+    const more = section.cloneNode(false) as HTMLElement;
+    more.dataset.navbarKey += '-more';
+    more.removeAttribute('data-phone-cap');
+    more.dataset.navbarMaxVisible = '0';
+    for (const item of ordered) {
+      const placement = navbarPlacement(section.dataset.navbarKey ?? '', item.dataset.catalogDestination ?? '');
+      if (placement === 'bar') item.dataset.navbarOverflow = 'never';
+      if (placement === 'more') {
+        item.dataset.navbarOverflow = 'auto';
+        more.append(item);
+      }
+    }
+    if (more.childElementCount) section.after(more);
+  }
+}
+
+function configureNavbarOrder(signal: AbortSignal): void {
+  const editor = document.querySelector<HTMLElement>('[data-detail-content="settings-navbar"]');
+  const edit = editor?.querySelector<HTMLButtonElement>('[data-navbar-edit]');
+  const save = editor?.querySelector<HTMLButtonElement>('[data-navbar-save]');
+  const exit = editor?.querySelector<HTMLButtonElement>('[data-navbar-exit]');
+  if (!editor || !edit || !save || !exit) return;
+  let editing = false;
+  const setEditing = (active: boolean): void => {
+    editing = active;
+    editor.toggleAttribute('data-navbar-editing', active);
+    edit.hidden = active;
+    save.hidden = exit.hidden = !active;
+    for (const label of editor.querySelectorAll<HTMLElement>('[data-navbar-drag-label]')) label.draggable = active;
+    (active ? save : edit).focus();
+  };
+  edit.addEventListener('click', () => setEditing(true), { signal });
+  save.addEventListener('click', () => {
+    editor.dispatchEvent(new Event('navbar-save-draft'));
+    setEditing(false);
+  }, { signal });
+  exit.addEventListener('click', () => {
+    editor.dispatchEvent(new Event('navbar-discard-draft'));
+    setEditing(false);
+  }, { signal });
+
+  for (const section of document.querySelectorAll<HTMLElement>('[data-navbar-order-settings]')) {
+    const key = section.dataset.navbarOrderSettings ?? '';
+    const list = section.querySelector<HTMLOListElement>('ol');
+    const status = section.querySelector<HTMLElement>('[data-navbar-order-status]');
+    if (!list || !status) continue;
+    const defaults = [...list.querySelectorAll<HTMLElement>('[data-navbar-order-item]')];
+    const identify = (item: HTMLElement): string => item.dataset.navbarOrderItem ?? '';
+    let order = orderedItems([...defaults], key, identify);
+    const render = (): void => {
+      list.append(...order);
+      order.forEach((item, index) => {
+        item.querySelector<HTMLButtonElement>('[data-navbar-move="-1"]')!.disabled = index === 0;
+        item.querySelector<HTMLButtonElement>('[data-navbar-move="1"]')!.disabled = index === order.length - 1;
+      });
+    };
+    const refresh = (): void => {
+      for (const [element, navbar] of navbars) {
+        const source = navbarSources.get(element);
+        if (!source || !source.querySelector(`[data-navbar-key="${CSS.escape(key)}"]`)) continue;
+        const replacement = source.cloneNode(true) as HTMLElement;
+        applyNavbarOrder(replacement);
+        applyPhoneCaps(replacement);
+        navbar.update(replacement, { key: navbarKey });
+      }
+    };
+    editor.addEventListener('navbar-save-draft', () => {
+      saveChoice(`catalog-navbar-order-${key}`, JSON.stringify(order.map(identify)), JSON.stringify(defaults.map(identify)));
+      for (const item of defaults) {
+        const select = item.querySelector<HTMLSelectElement>('[data-navbar-placement]');
+        if (select) saveChoice(`catalog-navbar-placement-${key}-${identify(item)}`, select.value, 'auto');
+      }
+      refresh();
+    }, { signal });
+    editor.addEventListener('navbar-discard-draft', () => {
+      order = orderedItems([...defaults], key, identify);
+      for (const item of defaults) {
+        const select = item.querySelector<HTMLSelectElement>('[data-navbar-placement]');
+        if (select) select.value = navbarPlacement(key, identify(item));
+      }
+      render();
+    }, { signal });
+    let dragged: HTMLElement | undefined;
+    let dropTarget: HTMLElement | undefined;
+    const markDrop = (destination: Element | null, y: number): void => {
+      dropTarget?.removeAttribute('data-navbar-drop-target');
+      const target = destination?.closest<HTMLElement>('[data-navbar-order-item], [data-navbar-drop]');
+      dropTarget = target && section.contains(target) ? target : undefined;
+      if (!dropTarget) return;
+      const box = dropTarget.getBoundingClientRect();
+      dropTarget.dataset.navbarDropTarget = dropTarget.hasAttribute('data-navbar-drop')
+        ? 'zone' : y < box.top + box.height / 2 ? 'before' : 'after';
+    };
+    const clearDrag = (): void => {
+      section.querySelector('[data-navbar-dragging]')?.removeAttribute('data-navbar-dragging');
+      markDrop(null, 0);
+      dragged = undefined;
+    };
+    signal.addEventListener('abort', clearDrag, { once: true });
+    section.addEventListener('dragstart', event => {
+      if (!editing || !(event.target instanceof HTMLElement)) return;
+      dragged = event.target.closest<HTMLElement>('[data-navbar-order-item]') ?? undefined;
+      if (dragged) {
+        event.dataTransfer?.setData('text/plain', identify(dragged));
+        dragged.dataset.navbarDragging = 'mouse';
+      }
+    }, { signal });
+    section.addEventListener('dragend', clearDrag, { signal });
+    section.addEventListener('dragover', event => {
+      if (dragged && event.target instanceof Element && event.target.closest('[data-navbar-order-item], [data-navbar-drop]')) {
+        event.preventDefault();
+        markDrop(event.target, event.clientY);
+      }
+    }, { signal });
+    const dropItem = (item: HTMLElement, destination: Element, y: number): boolean => {
+      const zone = destination.closest<HTMLElement>('[data-navbar-drop]');
+      const target = destination.closest<HTMLElement>('[data-navbar-order-item]');
+      if (zone && section.contains(zone)) {
+        const select = item.querySelector<HTMLSelectElement>('[data-navbar-placement]');
+        if (!select) return false;
+        select.value = zone.dataset.navbarDrop ?? 'auto';
+        select.dispatchEvent(new Event('change'));
+        return true;
+      }
+      if (!target || target === item || !order.includes(target)) return false;
+      order.splice(order.indexOf(item), 1);
+      const box = target.getBoundingClientRect();
+      order.splice(order.indexOf(target) + Number(y > box.top + box.height / 2), 0, item);
+      render();
+      return true;
+    };
+    section.addEventListener('drop', event => {
+      if (!dragged || !(event.target instanceof Element)) return;
+      if (dropItem(dragged, event.target, event.clientY)) event.preventDefault();
+      clearDrag();
+    }, { signal });
+    for (const item of defaults) {
+      const select = item.querySelector<HTMLSelectElement>('[data-navbar-placement]');
+      if (select) select.value = navbarPlacement(key, identify(item));
+      let start: { id: number; x: number; y: number } | undefined;
+      item.addEventListener('pointerdown', event => {
+        if (!editing || event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element)
+            || !event.target.closest('[draggable="true"]')) return;
+        start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        item.setPointerCapture(event.pointerId);
+      }, { signal });
+      const label = item.querySelector<HTMLElement>('[data-navbar-drag-label]');
+      const finishTouch = (): void => {
+        start = undefined;
+        label?.style.removeProperty('translate');
+        clearDrag();
+      };
+      item.addEventListener('pointermove', event => {
+        if (!start || start.id !== event.pointerId) return;
+        const x = event.clientX - start.x;
+        const y = event.clientY - start.y;
+        if (!item.hasAttribute('data-navbar-dragging') && Math.hypot(x, y) < 8) return;
+        item.dataset.navbarDragging = 'touch';
+        if (label) label.style.translate = `${x}px ${y}px`;
+        markDrop(document.elementFromPoint(event.clientX, event.clientY), event.clientY);
+      }, { signal });
+      item.addEventListener('pointerup', event => {
+        if (!start || start.id !== event.pointerId) return;
+        const x = event.clientX - start.x;
+        const y = event.clientY - start.y;
+        finishTouch();
+        if (Math.abs(y) >= 30 && Math.abs(y) > Math.abs(x)) {
+          const destination = document.elementFromPoint(event.clientX, event.clientY);
+          if (destination) dropItem(item, destination, event.clientY);
+          return;
+        }
+        if (!select?.querySelector('option[value="more"]') || Math.abs(x) < 40 || Math.abs(x) < 1.5 * Math.abs(y)) return;
+        select.value = x < 0 ? 'more' : 'bar';
+        select.dispatchEvent(new Event('change'));
+        status.textContent = x < 0 ? 'Moved to More.' : 'Moved to the bar.';
+      }, { signal });
+      item.addEventListener('pointercancel', finishTouch, { signal });
+    }
+    render();
+    section.addEventListener('click', event => {
+      if (!editing || !(event.target instanceof Element)) return;
+      const move = event.target.closest<HTMLButtonElement>('[data-navbar-move]');
+      const item = move?.closest<HTMLElement>('[data-navbar-order-item]');
+      if (move && item) {
+        const from = order.indexOf(item);
+        const to = from + Number(move.dataset.navbarMove);
+        if (from < 0 || to < 0 || to >= order.length) return;
+        [order[from], order[to]] = [order[to], order[from]];
+        status.textContent = `${item.querySelector('span')?.textContent} moved to position ${to + 1}.`;
+      } else if (event.target.closest('[data-navbar-order-reset]')) {
+        order = [...defaults];
+        for (const entry of defaults) {
+          const select = entry.querySelector<HTMLSelectElement>('[data-navbar-placement]');
+          if (select) select.value = 'auto';
+        }
+        status.textContent = 'Default order restored.';
+      } else return;
+      render();
+      if (item) (move?.disabled ? item.querySelector<HTMLButtonElement>('button:not(:disabled)') : move)?.focus();
+    }, { signal });
+  }
+}
+
 function applyPhoneCaps(root: ParentNode): void {
+  const side = sideNavbar();
   for (const section of root.querySelectorAll<HTMLElement>('[data-phone-cap]')) {
-    if (phone.matches) section.dataset.navbarMaxVisible = section.dataset.phoneCap;
+    if (phone.matches && !side) section.dataset.navbarMaxVisible = section.dataset.phoneCap;
     else delete section.dataset.navbarMaxVisible;
   }
 }
@@ -366,6 +614,10 @@ function mountNavbars(root: ParentNode): void {
   }
   for (const element of root.querySelectorAll<HTMLElement>('[data-catalog-navbar]')) {
     if (navbars.has(element)) continue;
+    navbarSources.set(element, element.cloneNode(true) as HTMLElement);
+    applyNavbarOrder(element);
+    const catalogLinks = element.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
+    if (catalogLinks && element.querySelector('[data-scroll-jump]')) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     let navbar: LiquidGlassNavbar;
     if (element.hasAttribute('data-settings-nav')) {
       navbar = mountLiquidGlassNavbar(element, { layout: 'row', ...NAVBAR_LOOK });
@@ -384,9 +636,18 @@ function mountNavbars(root: ParentNode): void {
       applyPhoneCaps(element);
       navbar = mountLiquidGlassNavbar(element, {
         layout: rows ? 'rows' : 'row', ...(rows ? { maxRows: 2 } : {}), ...NAVBAR_LOOK,
-        scrollCompact: { threshold: 24 }, overflow: {},
+        scrollCompact: { threshold: 24 },
+        overflow: sideNavbar() ? false : {},
+        itemSwipe: { indicator: true },
+        onItemSwipe: (item) => {
+          if (item.hasAttribute('data-scroll-jump')) {
+            lastItemSwipe = performance.now();
+            if (sideNavbar()) scrollToPageEdge(false);
+            else toggleCatalogLinks();
+          }
+        },
         onAction: (item) => {
-          if (item.hasAttribute('data-scroll-jump')) scrollToPageEdge(Boolean(jumpsDown));
+          if (item.hasAttribute('data-scroll-jump')) (sideNavbar() || scrollY >= innerHeight * 0.5) ? scrollToPageEdge(false) : toggleCatalogLinks();
         },
         // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
         ...(rows && element.hasAttribute('data-navbar-collapsible') ? {
@@ -396,12 +657,6 @@ function mountNavbars(root: ParentNode): void {
             syncStripToCollapse(value);
           },
         } : {}),
-        onResize: ({ width, height }) => {
-          document.body.style.setProperty('--catalog-navigation-space', `${height + 28 + (floatingNav?.querySelector<HTMLElement>('[data-filter-strip]:not([hidden])')?.offsetHeight ?? 0)}px`);
-          // The catalog toolbar leaves room for the tab bar beside it on wide screens.
-          document.body.style.setProperty('--catalog-tabs-width', `${width}px`);
-          document.body.style.setProperty('--catalog-tabs-height', `${height}px`);
-        },
       });
     }
     navbars.set(element, navbar);
@@ -412,7 +667,7 @@ function mountNavbars(root: ParentNode): void {
 
 if (floatingNav) {
   new ResizeObserver(() => {
-    document.body.style.setProperty('--catalog-navigation-space', `${floatingNav.offsetHeight + 28}px`);
+    document.documentElement.style.setProperty('--catalog-navigation-space', `${floatingNav.offsetHeight + 28}px`);
   }).observe(floatingNav);
 }
 
@@ -453,6 +708,7 @@ function initializePage(): void {
   }
   renderIcons();
   mountNavbars(document);
+  configureNavbarOrder(listeners.signal);
   syncThemeControl();
   renderRelativeTimes();
   springSwitches();
@@ -557,23 +813,6 @@ function initializePage(): void {
     addEventListener('scroll', follow, { passive: true, signal: listeners.signal });
     addEventListener('resize', follow, { signal: listeners.signal });
     new ResizeObserver(follow).observe(header);
-  }
-
-  // The "…" menu in the catalog header opens just under its button.
-  for (const menu of document.querySelectorAll<HTMLElement>('#catalog-menu, #library-menu')) {
-    const menuButton = document.querySelector<HTMLElement>(`[popovertarget="${menu.id}"]`);
-    if (!menuButton) continue;
-    menu.addEventListener('beforetoggle', (event) => {
-      if ((event as ToggleEvent).newState !== 'open') return;
-      // Line the menu's right edge up with the button, but keep the whole menu on screen.
-      const box = menuButton.getBoundingClientRect();
-      const viewport = document.documentElement.clientWidth;
-      const width = Math.min(menu.offsetWidth || 240, viewport - 24);
-      const left = Math.min(Math.max(12, box.right - width), viewport - width - 12);
-      menu.style.setProperty('--menu-top', `${Math.round(box.bottom + 8)}px`);
-      menu.style.setProperty('--menu-left', `${Math.round(left)}px`);
-      menu.style.transformOrigin = `${Math.round(box.left + box.width / 2 - left)}px top`;
-    }, { signal: listeners.signal });
   }
 
   // The catalog's control header compacts while scrolling down and expands on the way back up.
@@ -847,6 +1086,10 @@ function updateBar(selector: string, next: Document, prepend = false): void {
     && current.hasAttribute('data-library-nav') === replacement.hasAttribute('data-library-nav');
   if (sameShape) {
     renderIcons(replacement);
+    navbarSources.set(current, replacement.cloneNode(true) as HTMLElement);
+    applyNavbarOrder(replacement);
+    const catalogLinks = replacement.querySelector<HTMLElement>('[data-navbar-key="catalog-links"]');
+    if (catalogLinks && replacement.querySelector('[data-scroll-jump]')) catalogLinks.hidden = !sideNavbar() && barsCollapsed();
     applyPhoneCaps(replacement);
     showWhatsNewTour(replacement);
     // The incoming markup always has Top visible; carry over the live state so the update doesn't
@@ -1026,7 +1269,6 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     };
     // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
     const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
-    const previous = location.href;
     if (mode === 'push') {
       scrollHistory.set(location.href, scrollY);
       const target = new URL(response.url);
@@ -1056,8 +1298,10 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     delete document.documentElement.dataset.navDirection;
     if (sameLibrary) swap();
     else {
-      const from = tabPosition(new URL(previous));
-      const to = tabPosition(url);
+      const currentNavbar = floatingNav?.querySelector<HTMLElement>('.site-navbar');
+      const from = currentNavbar && tabPosition(navbarSources.get(currentNavbar) ?? currentNavbar);
+      const nextNavbar = next.querySelector('.catalog-floating-navigation .site-navbar');
+      const to = nextNavbar && tabPosition(nextNavbar);
       if (from && to && from[0] === to[0] && from[1] !== to[1]) {
         document.documentElement.dataset.navDirection = to[1] > from[1] ? 'forward' : 'back';
       }
