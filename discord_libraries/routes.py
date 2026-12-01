@@ -18,7 +18,7 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
-from .catalog import run_log, running_scan
+from .catalog import first_catalog_days, run_log, running_scan
 from .discovery import describe_state
 from .catalog import CATALOG, QUERIES, SEEDS, detect, ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
 from . import health as health_checks, suggestions
@@ -85,10 +85,13 @@ HEALTH_TOPICS = {
 NEWS_LIMIT = 80
 
 
-def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> dict[str, Any]:
+def news_feed(
+    catalog: Any, rows: list[dict[str, Any]], excluded: set[int], first_days: dict[int, str] | None = None,
+) -> dict[str, Any]:
     """Public "What's new": each recent run in detail, then earlier releases grouped by day."""
     by_repo = {row["repository"].casefold(): row for row in rows}
     by_id = {row["id"]: row for row in rows}
+    excluded_repos = {row["repository"].casefold() for row in rows if row["id"] in excluded}
     runs = []
     for position, run in enumerate(catalog.history):
         previous = next((older.started for older in catalog.history[position + 1:] if older.finished), "")
@@ -120,7 +123,11 @@ def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> d
         changes.sort(key=lambda c: (not c["release"], all(i.endswith(("star", "stars")) for i in c["items"]), c["name"].casefold()))
         runs.append({
             "when": run.finished, "action": run.action, "message": run.message,
-            "added": [] if bulk else [{"row": by_repo.get(r.casefold()), "repository": r} for r in run.added],
+            "added": [] if bulk else [
+                {"row": by_repo.get(repository.casefold()), "repository": repository}
+                for repository in run.added
+                if repository.casefold() not in excluded_repos
+            ],
             "bulk_added": len(run.added) if bulk else 0,
             "gone": run.gone, "changes": changes, "detailed": bool(run.changes),
             "updated": run.updated, "new_commits": run.new_commits, "new_releases": run.new_releases,
@@ -144,6 +151,17 @@ def news_feed(catalog: Any, rows: list[dict[str, Any]], excluded: set[int]) -> d
     ] + [
         {"when": run["when"], "kind": "removed", "row": None, "repository": repository} for run in runs for repository in run["gone"]
     ]
+    discovered = {repository.casefold() for run in catalog.history for repository in run.added}
+    oldest_check = min((run.started[:10] for run in catalog.history if run.finished), default="")
+    first_days = first_days or {}
+    for row in rows:
+        if row["id"] in excluded or row["repository"].casefold() in discovered:
+            continue
+        # Older manual additions have only a snapshot day. Use it where scan history can account for discovery.
+        first_day = first_days.get(row["id"], "")
+        when = row.get("manually_added") or (first_day if first_day > oldest_check else "")
+        if when:
+            catalog_events.append({"when": when, "kind": "added", "row": row, "repository": row["repository"]})
     catalog_events.sort(key=lambda event: event["when"], reverse=True)
     return {"runs": runs[:10], "release_days": list(days.items()), "catalog_events": catalog_events}
 
@@ -767,7 +785,10 @@ class DiscordLibrariesController(Controller):
                 "addons": dict(sorted(addons.items(), key=lambda item: (-max(r["stars"] for r in item[1]), item[0]))),
                 "strip_kind": strip_kind, "strip_options": strip_options,
                 "about": about_context(catalog) if settings == "about" else {},
-                "news": news_feed(catalog, rows, excluded_ids) if settings == "news" else [],
+                "news": news_feed(
+                    catalog, rows, excluded_ids,
+                    await asyncio.to_thread(first_catalog_days) if section == "catalog" else None,
+                ) if settings == "news" else [],
                 "recent_releases": recent_releases(rows) if not settings and not library and not admin else None,
                 "news_section": section if section in ("releases", "activity", "catalog") else "releases",
                 "fork_groups": dict(sorted(fork_groups.items(), key=lambda item: (not item[0], -max(r["stars"] for r in item[1]), item[0].casefold()))),
@@ -881,9 +902,12 @@ class DiscordLibrariesController(Controller):
                 raise HTTPException(status_code=409, detail="A GitHub scan is running. Try again when it's done.")
             with handle:
                 catalog = load()
-                catalog.libraries.setdefault(library.id, library)
-                if action == "keep-out" and library.id not in catalog.excluded:
-                    catalog.excluded.append(library.id)
+                if action == "add":
+                    catalog.add_manually(library)
+                else:
+                    catalog.libraries.setdefault(library.id, library)
+                    if library.id not in catalog.excluded:
+                        catalog.excluded.append(library.id)
                 catalog.message = f"Kept {library.repository} out of the catalog." if action == "keep-out" else f"Added {library.repository}."
                 save(catalog)
             return back_to_check() if back_to_check else redirect(library.id)
@@ -916,7 +940,7 @@ class DiscordLibrariesController(Controller):
                         catalog.edits.setdefault(item.library, {})[item.field] = item.value
                     else:
                         library = await self.approve_addition(item)
-                        catalog.libraries.setdefault(library.id, library)
+                        catalog.add_manually(library)
                     save(catalog)
                 suggestions.finish(item.id, "approved" if action == "approve" else "rejected")
                 return Redirect(PAGE + "?admin=review", status_code=303, headers=HEADERS)

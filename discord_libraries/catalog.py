@@ -282,6 +282,7 @@ class Library(msgspec.Struct):
     owner_type: str = ""
     owner_name: str = ""
     member_total: int = 0
+    manually_added: str = ""
 
 
 class Change(msgspec.Struct):
@@ -391,6 +392,11 @@ class Catalog(msgspec.Struct):
     schedule_anchor: str = ""
     history: list[ScanRun] = msgspec.field(default_factory=list)
 
+    def add_manually(self, library: Library) -> None:
+        if library.id not in self.libraries:
+            library.manually_added = now()
+            self.libraries[library.id] = library
+
 
 def now() -> str:
     return datetime.now(UTC).isoformat()
@@ -439,6 +445,19 @@ def star_history(days: int = 400) -> dict[int, list[tuple[str, int]]]:
     for key, day, stars in rows:
         history.setdefault(key, []).append((day, stars))
     return history
+
+
+def first_catalog_days() -> dict[int, str]:
+    """First recorded day for entries that appeared after star tracking began."""
+    if not CATALOG.is_file():
+        return {}
+    with closing(sqlite3.connect(CATALOG)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'star_counts'").fetchone():
+            return {}
+        return dict(db.execute("""
+            SELECT repository_id, MIN(day) FROM star_counts
+            GROUP BY repository_id HAVING MIN(day) > (SELECT MIN(day) FROM star_counts)
+        """))
 
 
 def save(catalog: Catalog) -> None:
@@ -1656,6 +1675,7 @@ class GitHub:
             graphql = None
         refreshed = await self.inspect(repo, known=True, previous_parents=tuple(library.parents), graphql=graphql, previous=library)
         if refreshed is not None:
+            refreshed.manually_added = library.manually_added
             if refreshed.recent_issues is None:
                 refreshed.recent_issues = library.recent_issues
             if refreshed.open_issue_count is None:

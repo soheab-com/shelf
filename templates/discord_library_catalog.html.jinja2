@@ -828,7 +828,7 @@
         {% else %}<p class="settings-card">No checks recorded yet.</p>{% endfor %}
 
         {% else %}
-        <p class="news-intro">Libraries that joined or left the catalog in the last {{ news.runs | length }} checks.</p>
+        <p class="news-intro">Libraries recently added to or removed from the catalog.</p>
         {% if news.catalog_events %}
         <ul class="news-cards">
             {% for event in news.catalog_events %}
@@ -836,13 +836,13 @@
                 {{ avatar(event.row) }}
                 <span class="news-card__body">
                     <span class="news-card__name">{{ event.row.name if event.row else event.repository.split('/')[-1] }}</span>
-                    <span class="news-card__meta">{{ event.repository }} · <time datetime="{{ event.when }}" data-relative-time>{{ day(event.when) }}</time></span>
+                    <span class="news-card__meta">{{ event.repository }} · <time datetime="{{ event.when }}" {{ 'data-relative-day' if event.when | length == 10 else 'data-relative-time' }}>{{ day(event.when) }}</time></span>
                 </span>
                 <span class="status-badge{% if event.kind == 'added' %} status-badge--new{% else %} status-badge--fork{% endif %}">{{ 'Added' if event.kind == 'added' else 'Removed' }}</span>
             {% if event.row %}</a>{% else %}</span>{% endif %}</li>
             {% endfor %}
         </ul>
-        {% else %}<p class="settings-card news-plain">No libraries were added or removed in the last {{ news.runs | length }} checks.{% if news.runs | selectattr('bulk_added') | list %} The catalog's first big import isn't listed here.{% endif %}</p>{% endif %}
+        {% else %}<p class="settings-card news-plain">No recent additions or removals.{% if news.runs | selectattr('bulk_added') | list %} The catalog's first big import isn't listed here.{% endif %}</p>{% endif %}
         {% endif %}
     </div>
     {% elif settings == 'suggest' %}
