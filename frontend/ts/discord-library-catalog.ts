@@ -27,7 +27,7 @@ function tabPosition(url: URL): [bar: string, index: number] | undefined {
   const settings = params.get('settings');
   if (settings === 'news') return ['news', ['releases', 'activity', 'catalog'].indexOf(params.get('section') || 'releases')];
   if (settings) {
-    const index = ['look', 'embeds', 'images', 'about', 'news'].indexOf(settings === 'true' || settings === 'account' ? 'look' : settings);
+    const index = ['look', 'features', 'cards', 'health', 'embeds', 'images', 'about'].indexOf(settings === 'true' || settings === 'account' ? 'look' : settings);
     return index < 0 ? undefined : ['settings', index];
   }
   const index = params.get('view') === 'language' ? 4 : params.get('fork') === 'fork' ? 3
@@ -784,29 +784,43 @@ function initializePage(): void {
     suggestions.addEventListener('click', hide);
   }
 
-  // Health parts each have their own switch; the head script applies them before first paint.
-  for (const toggle of document.querySelectorAll<HTMLInputElement>('input[data-health-setting]')) {
-    const key = `catalog-health-${toggle.dataset.healthSetting}`;
-    try { toggle.checked = localStorage.getItem(key) !== 'off'; } catch { /* Default on. */ }
+  // Appearance switches are applied by the head script before first paint.
+  for (const toggle of document.querySelectorAll<HTMLInputElement>('input[data-health-setting], input[data-card-setting]')) {
+    const setting = toggle.dataset.healthSetting ? `health-${toggle.dataset.healthSetting}` : `card-${toggle.dataset.cardSetting}`;
+    const key = `catalog-${setting}`;
+    const attribute = `data-${setting}`;
+    const defaultValue = toggle.dataset.healthDefault ?? toggle.dataset.cardDefault ?? 'on';
+    try { toggle.checked = (localStorage.getItem(key) ?? defaultValue) === 'on'; } catch { /* Use the markup default. */ }
     toggle.addEventListener('change', () => {
-      saveChoice(key, toggle.checked ? 'on' : 'off', 'on');
-      document.documentElement.toggleAttribute(`data-health-${toggle.dataset.healthSetting}`, !toggle.checked);
-      if (!toggle.checked) document.documentElement.setAttribute(`data-health-${toggle.dataset.healthSetting}`, 'off');
-    });
-  }
-  const artworkToggle = document.querySelector<HTMLInputElement>('#catalog-artwork');
-  let savedArtwork: string | null = null;
-  try {
-    savedArtwork = localStorage.getItem('catalog-artwork');
-  } catch { /* Preferences still work for this page. */ }
-  document.documentElement.dataset.catalogArtwork = savedArtwork === 'off' ? 'off' : 'on';
-  if (artworkToggle) {
-    artworkToggle.checked = savedArtwork !== 'off';
-    artworkToggle.addEventListener('change', () => {
-      saveChoice('catalog-artwork', artworkToggle.checked ? 'on' : 'off', 'on');
-      document.documentElement.dataset.catalogArtwork = artworkToggle.checked ? 'on' : 'off';
+      const value = toggle.checked ? 'on' : 'off';
+      saveChoice(key, value, defaultValue);
+      if (value === defaultValue) document.documentElement.removeAttribute(attribute);
+      else document.documentElement.setAttribute(attribute, value);
+      if (setting === 'card-banner') showBanners();
     }, { signal: listeners.signal });
   }
+  const root = document.documentElement;
+  const scoreStyle = document.querySelector<HTMLSelectElement>('#catalog-health-score-style');
+  if (scoreStyle) {
+    scoreStyle.value = root.dataset.healthScoreStyle === 'minimal' ? 'minimal' : 'round';
+    scoreStyle.addEventListener('change', () => {
+      const value = scoreStyle.value;
+      saveChoice('catalog-health-score-style', value, 'round');
+      if (value === 'minimal') root.dataset.healthScoreStyle = value;
+      else delete root.dataset.healthScoreStyle;
+    }, { signal: listeners.signal });
+  }
+  const showBanners = (): void => {
+    if (root.dataset.cardBanner === 'off') return;
+    for (const template of document.querySelectorAll<HTMLTemplateElement>('template[data-card-banner]')) {
+      const image = template.content.querySelector('img')?.cloneNode();
+      if (!(image instanceof HTMLImageElement)) continue;
+      image.addEventListener('error', () => image.remove(), { once: true });
+      template.replaceWith(image);
+    }
+  };
+
+  showBanners();
 
   for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
     const useFallback = (): void => {
@@ -937,7 +951,7 @@ function replacePage(next: Document): boolean {
     renderRelativeTimes(nextDetail);
     mountNavbars(nextDetail);
     // Settings tabs carry form controls whose listeners live in initializePage.
-    if (nextDetail.dataset.detailContent === 'settings') initializePage();
+    if (nextDetail.dataset.detailContent?.startsWith('settings')) initializePage();
   } else {
     disposePage?.();
     disposePage = undefined;

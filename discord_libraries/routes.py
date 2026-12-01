@@ -22,7 +22,7 @@ from .catalog import run_log, running_scan
 from .discovery import describe_state
 from .catalog import CATALOG, QUERIES, SEEDS, detect, ACTIVITY_LIMIT, DISCOVER_INTERVALS, EDITABLE, REFRESH_INTERVALS, next_runs, now, LIST_FIELDS, REPOSITORY_NAME, GitHub, Library, acquire, display, load, run_scan, safe_url, save, star_history
 from . import health as health_checks, suggestions
-from .whats_new import FEATURES, LATEST
+from .whats_new import FEATURES, LATEST, LATEST_SLIDES
 from .package_view import package_views
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
@@ -167,20 +167,6 @@ def star_weeks_view(row: dict[str, Any]) -> dict[str, Any]:
     total = sum(item["total"] for item in weeks)
     best = max(weeks, key=lambda item: item["total"], default=None)
     return {"weeks": view, "total": total, "best": best, "count": len(weeks)}
-
-
-TOUR_POOL = 20  # The tour picks at random among this many of the most-starred libraries.
-
-
-def pick_tour_libraries(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any] | None]:
-    """A random library for the What's new mockups on every load, from the most-starred originals."""
-    pool = sorted(
-        (row for row in rows if row["avatar"] and not row["fork"] and row["description"]),
-        key=lambda row: row["stars"], reverse=True,
-    )[:TOUR_POOL]
-    # Any of them, healthy or not, so the tour shows a different library (and verdict) each time.
-    pick = choice(pool) if pool else None
-    return {"health": pick, "stars": pick, "pages": pick}
 
 
 def is_owner(request: Request) -> bool:
@@ -436,7 +422,7 @@ class DiscordLibrariesController(Controller):
             # The search bar's "only this tab" toggle was off: search the whole catalog.
             kind = fork = parent = upstream = ""
             view = "catalog"
-        settings = "look" if settings == "true" else settings if settings in ("look", "account", "health", "features", "about", "embeds", "images", "suggest", "news") else ""
+        settings = "look" if settings == "true" else settings if settings in ("look", "account", "cards", "health", "features", "about", "embeds", "images", "suggest", "news") else ""
         admin = "review" if review or admin == "true" else admin if admin in ("review", "updates", "tools") else ""
         if not owner and (admin or excluded):
             raise PermissionDeniedException()
@@ -453,6 +439,21 @@ class DiscordLibrariesController(Controller):
         excluded_ids = set(catalog.excluded)
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
         by_repository = {row["repository"].casefold(): row for row in active_rows}
+        preview_tools = os.environ.get("CATALOG_PREVIEW_TOOLS") == "1"
+        tour_library = None
+        if (not selected and not settings and not admin) or preview_tools or settings == "features":
+            candidates = [row for row in active_rows if not row["fork"] and row["banner"] and row["release"]]
+            pool = sorted(candidates or active_rows, key=lambda row: row["stars"], reverse=True)[:20]
+            if pool:
+                tour_library = choice(pool)
+
+        card_examples = {}
+        if settings == "cards":
+            for row in sorted(active_rows, key=lambda row: (
+                bool(row["banner"]), bool(row["fork"] and row["archived"]), row["stars"],
+            ), reverse=True):
+                kind = "fork" if row["fork"] else "addon" if row["parents"] else "library"
+                card_examples.setdefault(kind, row)
 
         def fork_library(row: dict[str, Any]) -> str:
             """The library a fork belongs to: a fork of an add-on counts under the library it extends."""
@@ -755,10 +756,8 @@ class DiscordLibrariesController(Controller):
                 "library_changes": library_changes,
                 "star_weeks": star_weeks_view(selected) if selected and tab == "stars" else None,
                 "health_filters": health_checks.HEALTH_FILTERS, "health_topics": HEALTH_TOPICS,
-                "feature_updates": FEATURES, "features_latest": LATEST,
-                "preview_tools": os.environ.get("CATALOG_PREVIEW_TOOLS") == "1",
-                "tour_picks": (tour_picks := pick_tour_libraries(active_rows)),
-                "tour_star_weeks": star_weeks_view(tour_picks["stars"])["weeks"] if tour_picks["stars"] else [],
+                "feature_updates": FEATURES, "features_latest": LATEST, "latest_slides": LATEST_SLIDES,
+                "preview_tools": preview_tools, "tour_library": tour_library, "card_examples": card_examples,
                 "health_alternatives": health_checks.alternatives(selected, active_rows) if selected and tab == "health" else [],
                 "activity_available": items is not None, "activity_rows": activity_rows, "activity_states": activity_states, "activity_counts": activity_counts,
                 "suggestions": suggestions.pending() if admin == "review" else [],

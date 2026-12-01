@@ -1,11 +1,24 @@
 {% from "components/paginator.html.jinja2" import pagination %}
+{% set card_preferences = [
+    ('avatar', 'Library icon'),
+    ('banner', 'Repository banner'),
+    ('repository', 'Repository name'),
+    ('description', 'Description'),
+    ('language', 'Language label'),
+    ('language-icon', 'Language icon'),
+    ('relationship', 'Fork and add-on labels'),
+    ('archived', 'Archived label'),
+    ('stars', 'Stars'),
+    ('forks', 'Fork count'),
+    ('activity', 'Last activity'),
+] %}
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% if selected %}{{ selected.name }} · {% endif %}Discord libraries &amp; extensions</title>
-    <script>try{const s=localStorage,r=document.documentElement,m=s.getItem('discord-libraries-mode')||'device';if(m==='light'||m==='dark')r.dataset.theme=m;r.dataset.catalogFont='system';const a=(s.getItem('discord-libraries-accent')||'').toLowerCase();if(['#5865f2','#3ba55d','#eb459e','#ed4245','#00a8fc','#9b84ff'].includes(a)){r.style.setProperty('--accent',a);const L=[1,3,5].map(i=>{const c=parseInt(a.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4}),l=.2126*L[0]+.7152*L[1]+.0722*L[2];r.style.setProperty('--on-accent',(l+.05)/.05>1.05/(l+.05)?'#060607':'#ffffff')}if(s.getItem('catalog-artwork')==='off')r.dataset.catalogArtwork='off';for(const k of ['icon','card','tab','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off')}catch{}</script>
+    <script>try{const s=localStorage,r=document.documentElement,m=s.getItem('discord-libraries-mode')||'device';if(m==='light'||m==='dark')r.dataset.theme=m;r.dataset.catalogFont='system';const a=(s.getItem('discord-libraries-accent')||'').toLowerCase();if(['#5865f2','#3ba55d','#eb459e','#ed4245','#00a8fc','#9b84ff'].includes(a)){r.style.setProperty('--accent',a);const L=[1,3,5].map(i=>{const c=parseInt(a.slice(i,i+2),16)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4}),l=.2126*L[0]+.7152*L[1]+.0722*L[2];r.style.setProperty('--on-accent',(l+.05)/.05>1.05/(l+.05)?'#060607':'#ffffff')}if(s.getItem('catalog-artwork')==='off'){for(const k of ['avatar','banner'])if(s.getItem('catalog-card-'+k)===null)s.setItem('catalog-card-'+k,'off');s.removeItem('catalog-artwork')}for(const k of ['icon','card','tab','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off');if(s.getItem('catalog-health-score')==='on')r.setAttribute('data-health-score','on');if(s.getItem('catalog-health-score-style')==='minimal')r.dataset.healthScoreStyle='minimal';if(s.getItem('catalog-card-compact')==='on')r.dataset.cardCompact='on';for(const k of {{ card_preferences | map(attribute=0) | list | tojson }})if(s.getItem('catalog-card-'+k)==='off')r.setAttribute('data-card-'+k,'off')}catch{}</script>
     <link rel="stylesheet" href="{{ static_url('/css/discord-library-catalog.css') }}">
     {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
     <script type="module" src="{{ catalog_script }}"></script>
@@ -32,6 +45,52 @@
 {% macro health_pill(h, score=true) %}<span class="health-status health-status--{{ h.status_tone }}" title="{{ h.status_hint }}">{{ h.status_label }}{% if score %}<span class="health-pill__score"><span class="sr-only">, health score </span>{{ h.score }}</span>{% endif %}</span>{% endmacro %}
 {% macro health_gauge(h, size='large') %}<span class="health-gauge health-gauge--{{ size }} health-gauge--{{ h.tone }}" role="img" aria-label="Health score {{ h.score }} out of 100"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="health-gauge__track" cx="18" cy="18" r="15.5" pathLength="100"/><circle class="health-gauge__value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="{{ h.score }} 100"/></svg><strong aria-hidden="true">{{ h.score }}</strong></span>{% endmacro %}
 {% macro row(label) %}<div class="info-row"><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
+    {% macro card(row, relation=true) %}
+    <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
+        {% if row.banner %}
+        <template data-card-banner><img class="card-banner artwork" data-card-part="banner" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"></template>
+        {% endif %}
+        {% set h = row.health %}
+        <div class="card-head">
+            <span data-card-part="avatar" class="language-tile{% if row.avatar %} has-avatar{% endif %}">
+                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
+            </span>
+            <div class="card-name">
+                <div class="card-title-line">
+                    <h3><a class="card-title" href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
+
+
+                    <span class="card-health">
+                        <span class="card-health-score__minimal"><span class="sr-only">Health score </span>{{ h.score }}<small>/100</small></span>
+                        <button type="button" class="health-icon health-icon--{{ h.status_tone }}" popovertarget="health-peek-{{ row.id }}" data-health-peek aria-label="Health: {{ h.status_label }}, {{ h.score }} of 100. Show summary">
+                            <span class="card-health-heart" data-icon="heart-pulse" aria-hidden="true"></span>
+                            {{ health_gauge(h, 'tiny') }}
+                        </button>
+                    </span>
+                    <div class="health-peek" id="health-peek-{{ row.id }}" popover role="dialog" aria-label="{{ row.name }} health">
+                        <div class="health-peek__head">{{ health_gauge(h, 'tiny') }}<span><strong class="health-status health-status--{{ h.status_tone }}">{{ h.status_label }}</strong><span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span></div>
+                        <p class="health-peek__summary">{{ h.summary }}</p>
+                        <p class="health-peek__line">{{ h.release_frequency }}.</p>
+                        {% if h.cons %}<p class="health-peek__line health-peek__con">{{ h.cons[0] }}</p>{% elif h.pros %}<p class="health-peek__line">{{ h.pros[0] }}</p>{% endif %}
+                        <a class="health-peek__more" href="{{ url(library=row.id, tab='health') }}">Health details<span data-icon="chevron-right" aria-hidden="true"></span></a>
+                    </div>
+                    {% if row.archived %}<span class="status-badge status-badge--warning" data-card-part="archived">Archived</span>{% endif %}
+                </div>
+                <p class="repo" data-card-part="repository">{{ row.repository }}</p>
+            </div>
+            {% if row.language %}<span class="language-badge language-pill" data-card-part="language"><span data-card-part="language-icon" data-language-icon="{{ row.language }}"></span>{{ row.language }}</span>{% endif %}
+                {% if not relation %}{% elif row.parents %}{% set host = by_repository.get(row.parents[0] | lower) %}<p data-card-part="relationship" class="card-relation" title="Works with {{ row.parents | join(', ') }}"><span data-icon="blocks"></span>Add-on for {{ host.name if host else row.parents[0].split('/')[-1] }}{% if row.parents | length > 1 %} +{{ row.parents | length - 1 }}{% endif %}</p>
+                {% elif row.fork %}{% set origin = by_repository.get((row.fork_parent or '') | lower) %}<p data-card-part="relationship" class="card-relation card-relation--fork"{% if row.fork_parent %} title="Fork of {{ row.fork_parent }}"{% endif %}><span data-icon="git-fork"></span>{% if row.fork_parent %}Fork of {{ origin.name if origin else row.fork_parent.split('/')[-1] }}{% else %}Fork{% endif %}</p>{% endif %}
+        </div>
+        {% if row.description %}<p class="description" data-card-part="description">{{ row.description }}</p>{% endif %}
+        <div class="card-meta">
+            <span class="meta-item" title="GitHub stars" data-card-part="stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
+            {% if row.fork_count is not none %}<span class="meta-item" title="Forks" data-card-part="forks"><span data-icon="git-fork"></span>{{ "{:,}".format(row.fork_count) }}<span class="sr-only"> forks</span></span>{% endif %}
+            {% if row.pushed %}<span class="meta-item" title="Last activity" data-card-part="activity"><span data-icon="history"></span><time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time></span>{% endif %}
+        </div>
+    </article>
+{% endmacro %}
 {% set surprise_pool = 'fork' if filters.fork == 'fork' else 'add-on' if filters.kind == 'addon' else 'library' if filters.kind == 'wrapper' else 'result' %}
 <main{% if not selected and not settings and not admin %} class="catalog-home"{% endif %}>
     {% if selected %}
@@ -70,7 +129,7 @@
         </div>
     </header>
     {% elif settings or admin %}
-    {% set settings_titles = {'look': 'Settings', 'account': 'Settings', 'health': 'Health settings', 'features': "What's new", 'suggest': 'Suggest a library', 'news': "What's new", 'embeds': 'Discord embeds', 'images': 'Share images', 'review': 'Review suggestions', 'updates': 'Catalog updates', 'tools': 'Catalog tools'} %}
+    {% set settings_titles = {'look': 'Appearance', 'account': 'Appearance', 'health': 'Health settings', 'cards': 'Card settings', 'features': "What's new", 'suggest': 'Suggest a library', 'news': "What's new", 'embeds': 'Discord embeds', 'images': 'Share images', 'review': 'Review suggestions', 'updates': 'Catalog updates', 'tools': 'Catalog tools'} %}
     <header class="site-header settings-header">
         <div>
             <h1 class="site-header__title">{{ settings_titles.get(admin or settings, 'Settings') }}</h1>
@@ -591,7 +650,7 @@
     {% set months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
     <div class="settings-stack settings-page" data-detail-content="settings-features">
         <p class="feature-updates__intro">New in the catalog itself. For library releases, see <a href="{{ page }}?settings=news">releases and changes</a>.</p>
-        <button type="button" class="button feature-updates__tour" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>Show the tour again</button>
+        <button type="button" class="button feature-updates__tour" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>Show the latest update</button>
         {% for entry in feature_updates %}
         <section class="settings-group feature-update" aria-labelledby="feature-{{ loop.index }}">
             <h2 class="settings-group__title" id="feature-{{ loop.index }}"><time datetime="{{ entry.date }}">{{ entry.date[8:10] | int }} {{ months[(entry.date[5:7] | int) - 1] }}</time> · {{ entry.title }}</h2>
@@ -599,15 +658,64 @@
         </section>
         {% endfor %}
     </div>
+    {% elif settings == 'cards' %}
+    <div class="settings-stack settings-page card-preferences" data-detail-content="settings-cards">
+        {% if card_examples %}
+        {% set examples = [('library', 'Library'), ('addon', 'Add-on'), ('fork', 'Fork')] | selectattr(0, 'in', card_examples) | list %}
+        <section class="settings-group card-preview" aria-labelledby="card-preview-title">
+            <h2 class="settings-group__title" id="card-preview-title">Card preview</h2>
+            <div class="card-preview__choices" role="group" aria-label="Example card type">
+                {% for kind, label in examples %}
+                <label><input type="radio" name="card-preview-kind" value="{{ kind }}"{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
+                {% endfor %}
+            </div>
+            {% for kind, label in examples %}
+            <div class="card-preview__example" data-card-example="{{ kind }}">{{ card(card_examples[kind]) }}</div>
+            {% endfor %}
+        </section>
+        {% endif %}
+        <section class="settings-group" aria-labelledby="settings-card-content">
+            <h2 class="settings-group__title" id="settings-card-content">Card content</h2>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-card-compact"><strong>Compact cards</strong><span>Use less space for each card.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-card-compact" role="switch" data-card-setting="compact" data-card-default="off">
+                </div>
+                {% for key, label in card_preferences %}
+                <div class="setting-row">
+                    <label for="catalog-card-{{ key }}"><strong>{{ label }}</strong></label>
+                    <input type="checkbox" class="switch" id="catalog-card-{{ key }}" role="switch" data-card-setting="{{ key }}" checked>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-card-health">
+            <h2 class="settings-group__title" id="settings-card-health">Health on cards</h2>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-health-icon"><strong>Health indicator</strong><span>Show the heart when the round score gauge is off.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-health-icon" role="switch" data-health-setting="icon" checked>
+                </div>
+                <div class="setting-row">
+                    <label for="catalog-health-score"><strong>Health score</strong><span>Round gauge replaces the heart. Minimal shows the score beside it.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-health-score" role="switch" data-health-setting="score" data-health-default="off">
+                </div>
+                <div class="setting-row setting-row--score-style">
+                    <label for="catalog-health-score-style"><strong>Card score style</strong></label>
+                    <select id="catalog-health-score-style">
+                        <option value="round">Round gauge</option>
+                        <option value="minimal">Minimal</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+        <p class="settings-footnote">These choices are saved in this browser.</p>
+    </div>
     {% elif settings == 'health' %}
     <div class="settings-stack settings-page" data-detail-content="settings-health">
         <section class="settings-group" aria-labelledby="settings-health">
             <h2 class="settings-group__title" id="settings-health">Show health</h2>
             <div class="settings-card">
-                <div class="setting-row">
-                    <label for="catalog-health-icon"><strong>Icon on library cards</strong><span>The coloured heart next to each name in the catalog.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-icon" role="switch" data-health-setting="icon" checked>
-                </div>
                 <div class="setting-row">
                     <label for="catalog-health-card"><strong>Health card on library pages</strong><span>The score, verdict and outlook on a library’s overview.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-card" role="switch" data-health-setting="card" checked>
@@ -639,7 +747,7 @@
     {% elif settings in ('look', 'account') %}
     <div class="settings-stack settings-page" data-detail-content="settings">
         <section class="settings-group" aria-labelledby="settings-appearance">
-            <h2 class="settings-group__title" id="settings-appearance">Appearance</h2>
+            <h2 class="settings-group__title" id="settings-appearance">Theme</h2>
             <div class="settings-card">
                 <div class="segmented" role="radiogroup" aria-label="Appearance">
                 <label><input type="radio" name="catalog-mode" value="device"><span data-icon="monitor"></span>Device</label>
@@ -659,15 +767,6 @@
                     <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="catalog-accent" value="#ed4245"><span class="sr-only">Red</span></label>
                     <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="catalog-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
                     <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="catalog-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
-                </div>
-            </div>
-        </section>
-        <section class="settings-group" aria-labelledby="settings-images">
-            <h2 class="settings-group__title" id="settings-images">Images</h2>
-            <div class="settings-card">
-                <div class="setting-row">
-                    <label for="catalog-artwork"><strong>Show repository images</strong><span>Avatars and banners from GitHub.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-artwork" role="switch" checked>
                 </div>
             </div>
         </section>
@@ -922,13 +1021,13 @@
             <h2>Health</h2>
             <p>Every library gets a status, a score from 0 to 100 and a verdict, worked out from data the catalog already keeps, so judging the whole catalog costs no extra GitHub requests. Open a library's Health tab to see each part.</p>
             <h3>Status</h3>
-            <p>From the last commit (or push, when no commit is known):</p>
+            <p>Status follows the most recent non-bot commit or qualifying pull request merge in the available history.</p>
             <table class="about-table"><tbody>
-                <tr><th>Active</th><td>A commit in the last 45 days and at least 6 in the last 3 months.</td></tr>
-                <tr><th>Maintained</th><td>A commit in the last 6 months.</td></tr>
-                <tr><th>Slowing down</th><td>The last commit was 6 to 12 months ago.</td></tr>
+                <tr><th>Active</th><td>An update in the last 45 days and at least 6 in the last 3 months, or at least 3 when only the short commit sample is available.</td></tr>
+                <tr><th>Maintained</th><td>An update in the last 6 months.</td></tr>
+                <tr><th>Slowing down</th><td>The last maintenance activity was 6 to 12 months ago.</td></tr>
                 <tr><th>Dormant</th><td>1 to 2 years ago.</td></tr>
-                <tr><th>Abandoned</th><td>More than 2 years ago.</td></tr>
+                <tr><th>Abandoned</th><td>More than 2 years ago or no qualifying activity in the available history.</td></tr>
                 <tr><th>Archived</th><td>The owner made the repository read-only.</td></tr>
             </tbody></table>
             <h3>Score</h3>
@@ -937,12 +1036,12 @@
                 {% for name, weight in a.health_weights %}<li><span>{{ name }}</span><span class="about-bar" style="--w: {{ weight * 4 }}%"></span><b>{{ weight }}%</b></li>{% endfor %}
             </ul>
             <ul>
-                <li><strong>Last commit</strong> falls from full marks within a week to nothing after four years.</li>
-                <li><strong>Development pace</strong> counts commits over the past year; the larger the share made by bots (Dependabot, Renovate and the like), the less it counts.</li>
+                <li><strong>Last maintenance activity</strong> falls from full marks within a week to nothing after four years.</li>
+                <li><strong>Development pace</strong> uses the available history of non-bot commits and default-branch pull requests with a human author or merger. Bot-only activity and routine branch merges are excluded.</li>
                 <li><strong>Contributors</strong> weighs how many people committed in the past year, how many did 80% of the work, and how many committed in the last 3 months.</li>
                 <li><strong>Adoption</strong> is stars and forks. The Health tab also shows where the library ranks by stars among others in its language (or add-ons for the same library), but the rank doesn't change the score.</li>
                 <li><strong>Releases</strong> looks at the last release and how many came out in the past year.</li>
-                <li><strong>Issue handling</strong> is the share of issues closed and pull requests merged or closed, halved when nobody has committed for a year.</li>
+                <li><strong>Issue handling</strong> is the share of issues closed and pull requests merged or closed, halved when there has been no qualifying maintenance activity for a year.</li>
                 <li><strong>Star trend</strong> is stars gained per month recently, against the library's lifetime pace.</li>
                 <li><strong>License &amp; docs</strong>: a licence, a documentation link and a changelog or release.</li>
             </ul>
@@ -976,7 +1075,7 @@
                 <li><strong>Releases</strong> lists the newest version of each library by the day it was published.</li>
                 <li><strong>Activity</strong> shows what changed each time the catalog checked GitHub.</li>
                 <li><strong>New</strong> lists libraries the catalog found or removed.</li>
-                <li>Changes to the catalog itself are listed under Settings → What's new. When a new one arrives, a short tour of it opens once on the home page.</li>
+                <li>Changes to the catalog itself are listed under Settings → What's new. The latest update opens once on the home page.</li>
             </ul>
         </section>
 
@@ -1207,43 +1306,6 @@
     </section>
     </div>
     {% else %}
-    {% macro card(row, relation=true) %}
-    <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
-        <div class="card-head">
-            <span class="language-tile{% if row.avatar %} has-avatar{% endif %}">
-                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
-                <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
-            </span>
-            <div class="card-name">
-                <div class="card-title-line">
-                    <h3><a class="card-title" href="{{ url(library=row.id) }}">{{ row.name }}</a></h3>
-                    
-                    
-                    {% set h = row.health %}
-                    <button type="button" class="health-icon health-icon--{{ h.status_tone }}" popovertarget="health-peek-{{ row.id }}" data-health-peek aria-label="Health: {{ h.status_label }}, {{ h.score }} of 100. Show summary"><span data-icon="heart-pulse" aria-hidden="true"></span></button>
-                    <div class="health-peek" id="health-peek-{{ row.id }}" popover role="dialog" aria-label="{{ row.name }} health">
-                        <div class="health-peek__head">{{ health_gauge(h, 'tiny') }}<span><strong class="health-status health-status--{{ h.status_tone }}">{{ h.status_label }}</strong><span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span></div>
-                        <p class="health-peek__summary">{{ h.summary }}</p>
-                        <p class="health-peek__line">{{ h.release_frequency }}.</p>
-                        {% if h.cons %}<p class="health-peek__line health-peek__con">{{ h.cons[0] }}</p>{% elif h.pros %}<p class="health-peek__line">{{ h.pros[0] }}</p>{% endif %}
-                        <a class="health-peek__more" href="{{ url(library=row.id, tab='health') }}">Health details<span data-icon="chevron-right" aria-hidden="true"></span></a>
-                    </div>
-                    {% if row.archived %}<span class="status-badge status-badge--warning">Archived</span>{% endif %}
-                </div>
-                <p class="repo">{{ row.repository }}</p>
-            </div>
-            {% if row.language %}<span class="language-badge language-pill"><span data-language-icon="{{ row.language }}"></span>{{ row.language }}</span>{% endif %}
-                {% if not relation %}{% elif row.parents %}{% set host = by_repository.get(row.parents[0] | lower) %}<p class="card-relation" title="Works with {{ row.parents | join(', ') }}"><span data-icon="blocks"></span>Add-on for {{ host.name if host else row.parents[0].split('/')[-1] }}{% if row.parents | length > 1 %} +{{ row.parents | length - 1 }}{% endif %}</p>
-                {% elif row.fork %}{% set origin = by_repository.get((row.fork_parent or '') | lower) %}<p class="card-relation card-relation--fork"{% if row.fork_parent %} title="Fork of {{ row.fork_parent }}"{% endif %}><span data-icon="git-fork"></span>{% if row.fork_parent %}Fork of {{ origin.name if origin else row.fork_parent.split('/')[-1] }}{% else %}Fork{% endif %}</p>{% endif %}
-        </div>
-        {% if row.description %}<p class="description">{{ row.description }}</p>{% endif %}
-        <div class="card-meta">
-            <span class="meta-item" title="GitHub stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
-            {% if row.fork_count is not none %}<span class="meta-item" title="Forks"><span data-icon="git-fork"></span>{{ "{:,}".format(row.fork_count) }}<span class="sr-only"> forks</span></span>{% endif %}
-            {% if row.pushed %}<span class="meta-item" title="Last activity"><span data-icon="history"></span><time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time></span>{% endif %}
-        </div>
-    </article>
-    {% endmacro %}
     {% set tab_name = 'add-ons' if filters.kind == 'addon' else 'libraries' if filters.kind == 'wrapper' else 'forks' if filters.fork == 'fork' else 'languages' if view == 'language' else '' %}
     <div class="catalog-controls" data-catalog-controls>
         <div class="catalog-controls__row">
@@ -1391,10 +1453,11 @@
                 <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
             </div>
             <div data-navbar-section {% if two_rows %}data-navbar-row="2" {% endif %}data-navbar-key="preferences" aria-label="Preferences">
-                <a data-navbar-overflow="never" href="{{ page }}?settings=look" data-catalog-destination="look"{% if settings in ('look', 'account') %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
+                <a data-navbar-overflow="never" href="{{ page }}?settings=look" data-catalog-destination="look" aria-label="Appearance"{% if settings in ('look', 'account') %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Appearance</span></a>
                 <a data-navbar-overflow="never" href="{{ page }}?settings=features" data-catalog-destination="features" aria-label="What's new"{% if settings == 'features' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="sparkles"></span><span data-navbar-label>New</span></a>
+                <a data-navbar-overflow="never" href="{{ page }}?settings=cards" data-catalog-destination="cards" aria-label="Cards"{% if settings == 'cards' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>Cards</span></a>
                 <a data-navbar-overflow="never" href="{{ page }}?settings=health" data-catalog-destination="health-settings" aria-label="Health"{% if settings == 'health' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="heart-pulse"></span><span data-navbar-label>Health</span></a>
-                <a data-navbar-overflow="never" href="{{ page }}?settings=embeds" data-catalog-destination="embeds" aria-label="Embeds"{% if settings == 'embeds' %} aria-current="page"{% endif %}>
+                <a href="{{ page }}?settings=embeds" data-catalog-destination="embeds" aria-label="Embeds"{% if settings == 'embeds' %} aria-current="page"{% endif %}>
                     <span data-navbar-icon aria-hidden="true">
                         <svg class="lucide lucide-layers" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/>
@@ -1404,7 +1467,7 @@
                     </span>
                     <span data-navbar-label>Embeds</span>
                 </a>
-                <a data-navbar-overflow="never" href="{{ page }}?settings=images" data-catalog-destination="images" aria-label="Images"{% if settings == 'images' %} aria-current="page"{% endif %}>
+                <a href="{{ page }}?settings=images" data-catalog-destination="images" aria-label="Images"{% if settings == 'images' %} aria-current="page"{% endif %}>
                     <span data-navbar-icon aria-hidden="true">
                         <svg class="lucide lucide-image" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
@@ -1463,63 +1526,75 @@
 </div>
 {% set home_page = not selected and not settings and not admin %}
 {% if home_page or preview_tools or settings == 'features' %}
-    {% set th, ts, tp = tour_picks.health, tour_picks.stars, tour_picks.pages %}
-    {% macro wn_avatar(row, fallback) %}{% if row and row.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ row.avatar }}" alt="" referrerpolicy="no-referrer">{% else %}<span class="wn-avatar">{{ fallback }}</span>{% endif %}{% endmacro %}
-    {% macro tour_mockup(kind) %}
-    {% if kind == 'health' %}
-    {% set h = th.health if th else none %}
-    <div class="wn-mock wn-mock--health" aria-hidden="true">
-        <div class="wn-card">
-            {{ wn_avatar(th, (th.name if th else '?')[:2]) }}
-            <span class="wn-lines"><b>{{ th.name if th else '' }}</b><i>{{ th.repository if th else '' }}</i></span>
-            <span class="wn-heart wn-heart--{{ h.status_tone if h else 'good' }}" data-icon="heart-pulse"></span>
+    {% macro tour_row(icon, label, detail) %}
+    <div class="wn-card wn-panel-row"><span class="wn-tile"><span data-icon="{{ icon }}"></span></span><span class="wn-lines"><b>{{ label }}</b><i>{{ detail }}</i></span></div>
+    {% endmacro %}
+    {% macro tour_switch(label, enabled) %}
+    <span class="wn-switch-row"><span>{{ label }}</span><span class="wn-switch{% if enabled %} wn-switch--on{% endif %}"></span></span>
+    {% endmacro %}
+    {% macro tour_repo(repo, style='heart') %}
+    <div class="wn-card wn-panel-row">
+        {% if repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        <span class="wn-lines"><b>{{ repo.name }}</b><i>{{ repo.repository }}</i></span>
+        <span class="card-health wn-card-health">
+            {% if style == 'round' %}{{ health_gauge(repo.health, 'tiny') }}
+            {% else %}
+                {% if style == 'minimal' %}<b>{{ repo.health.score }}</b>{% endif %}
+                <span class="health-status--{{ repo.health.status_tone }}" data-icon="heart-pulse"></span>
+            {% endif %}
+        </span>
+    </div>
+    {% endmacro %}
+    {% macro tour_mockup(kind, repo) %}
+    <div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
+        {% if kind == 'customize' and repo %}
+        <div class="wn-chips"><span class="wn-chip wn-chip--on">Library</span><span class="wn-chip">Add-on</span><span class="wn-chip">Fork</span></div>
+        {{ tour_repo(repo) }}
+        <div class="wn-control-list">{{ tour_switch('Description', true) }}{{ tour_switch('Last activity', false) }}</div>
+        {% elif kind == 'compact' and repo %}
+        <div class="wn-density">
+            <section><span class="wn-variant">Standard</span>{{ tour_repo(repo) }}<p>{{ repo.description }}</p></section>
+            <section><span class="wn-variant">Compact</span>{{ tour_repo(repo) }}</section>
         </div>
-        {% if h %}
-        <div class="wn-peek">
-            <span class="wn-gauge wn-gauge--{{ h.tone }}"><svg viewBox="0 0 36 36"><circle class="wn-gauge__track" cx="18" cy="18" r="15.5" pathLength="100"/><circle class="wn-gauge__value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="{{ h.score }} 100"/></svg><b>{{ h.score }}</b></span>
-            <span class="wn-lines"><b class="wn-{{ h.status_tone }}">{{ h.status_label }} · {{ h.verdict_label }}</b><i>{{ h.summary }}</i></span>
+        {% elif kind == 'score' and repo %}
+        <div class="wn-variant">Round gauge</div>
+        {{ tour_repo(repo, 'round') }}
+        <div class="wn-variant">Minimal</div>
+        {{ tour_repo(repo, 'minimal') }}
+        {% elif kind == 'artwork' and repo %}
+        <div class="wn-artwork-card">
+            {% if repo.banner %}<img class="wn-repo-banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+            {{ tour_repo(repo) }}
         </div>
-        <div class="wn-reasons">{% for item in h.pros[:2] %}<span class="wn-good">＋ {{ item }}</span>{% endfor %}{% for item in h.cons[:1] %}<span class="wn-bad">－ {{ item }}</span>{% endfor %}</div>
+        <div class="wn-control-list">{{ tour_switch('Library icon', true) }}{{ tour_switch('Repository banner', true) }}</div>
+        {% elif kind == 'health' and repo %}
+        {{ tour_repo(repo, 'round') }}
+        <div class="wn-control-list">
+            {% for signal in repo.health.signals[:2] %}
+            <div class="wn-signal"><span>{{ signal.label }}</span><span class="wn-signal__track"><span style="width: {{ signal.score }}%"></span></span></div>
+            {% endfor %}
+        </div>
+        {% elif kind == 'releases' %}
+        {{ tour_row('tag', 'Latest release', repo.name ~ ' · ' ~ (repo.release | bare_version) if repo and repo.release else 'Library releases') }}
+        {% if repo and repo.latest_commit %}{{ tour_row('git-commit', 'Recent commit', repo.latest_commit.message) }}{% endif %}
+        {% elif kind == 'search' %}
+        <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>{{ repo.name if repo else 'Search libraries' }}</i><span class="wn-glass__button">Search</span></div>
+        {% if repo %}{{ tour_repo(repo) }}{% endif %}
+        {% elif kind == 'packages' %}
+        {% set package = (repo.packages | first) if repo and repo.packages else none %}
+        {{ tour_row('package', (package.name or package.file) if package else (repo.name if repo else 'Packages'), package.file if package and package.name else 'Package manifest') }}
+        <div class="wn-chips"><span class="wn-chip wn-chip--on">Metadata</span><span class="wn-chip">Dependencies</span>{% if repo and repo.license %}<span class="wn-chip">{{ repo.license }}</span>{% endif %}</div>
+        {% elif kind == 'people' %}
+        {% set person = (repo.people | first) if repo and repo.people else none %}
+        {{ tour_row('users', (repo.name ~ ' · People') if repo else 'People', (person.name or person.login) if person else 'Maintainers and contributors') }}
+        {% if person and person.roles %}
+        <div class="wn-chips">{% for role in person.roles[:3] %}<span class="wn-chip">{{ role | capitalize }}</span>{% endfor %}</div>
+        {% endif %}
+        {% elif kind == 'discovery' %}
+        {{ tour_row('search', 'Recent sweep', 'Find recently updated repositories') }}
+        {{ tour_row('layers', 'Deep crawl', 'Search beyond the newest results') }}
         {% endif %}
     </div>
-    {% elif kind == 'stars' %}
-    {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
-    <div class="wn-mock wn-mock--stars" aria-hidden="true">
-        <div class="wn-card">{{ wn_avatar(ts, (ts.name if ts else '?')[:2]) }}<span class="wn-lines"><b>{{ ts.name if ts else '' }} · Stars</b><i>New stars per week, a bar per day</i></span></div>
-        {% for week in tour_star_weeks[1:5] %}
-        <div class="wn-week"><i>{{ week.week[8:10] | int }} {{ months[(week.week[5:7] | int) - 1] }}</i><span class="wn-days">{% for d in week.days %}<span class="wn-day"><span class="wn-bar" data-height="{{ (d.height * 10) | round | int }}"></span></span>{% endfor %}</span><b>+{{ week.total }}</b></div>
-        {% endfor %}
-    </div>
-    {% elif kind == 'browsing' %}
-    <div class="wn-mock wn-mock--browsing" aria-hidden="true">
-        <div class="wn-chips"><span class="wn-chip"><span data-icon="list-filter"></span>Sort <b>Healthiest</b></span><span class="wn-chip"><span data-icon="arrow-up"></span>Asc</span><span class="wn-chip wn-chip--on"><span data-icon="arrow-down"></span>Desc</span></div>
-        <div class="wn-pages"><span>‹</span><span class="wn-page--on">1</span><span>2</span><span>3</span><span>›</span></div>
-        <div class="wn-swipe"><span data-icon="arrow-up"></span><span class="wn-swipe__bar"><span data-icon="layout-grid"></span><span data-icon="library"></span><span data-icon="blocks"></span><span data-icon="git-fork"></span></span><span data-icon="arrow-down"></span><i>Swipe the bar to jump</i></div>
-    </div>
-    {% elif kind == 'glass' %}
-    <div class="wn-mock wn-mock--glass" aria-hidden="true">
-        <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>Search 565 libraries…</i><span class="wn-glass__button">Search</span></div>
-        <div class="wn-glass wn-glass--bar">{% for icon, label in [('layout-grid', 'All'), ('library', 'Libraries'), ('blocks', 'Add-ons'), ('git-fork', 'Forks')] %}<span class="wn-tab{% if loop.first %} wn-tab--on{% endif %}"><span data-icon="{{ icon }}"></span>{{ label }}</span>{% endfor %}</div>
-    </div>
-    {% elif kind == 'themes' %}
-    <div class="wn-mock wn-mock--themes" aria-hidden="true">
-        <div class="wn-modes">{% for mode, icon in [('Device', 'monitor'), ('Light', 'sun'), ('Dark', 'moon')] %}<span class="wn-mode wn-mode--{{ mode | lower }}{% if loop.first %} wn-mode--on{% endif %}"><span class="wn-mode__screen"></span><span data-icon="{{ icon }}"></span>{{ mode }}</span>{% endfor %}</div>
-        <div class="wn-accents">{% for c in ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'] %}<span class="wn-accent wn-accent--{{ loop.index }}{% if loop.first %} wn-accent--on{% endif %}"></span>{% endfor %}</div>
-    </div>
-    {% elif kind == 'pages' %}
-    <div class="wn-mock wn-mock--pages" aria-hidden="true">
-        <div class="wn-page-head">{{ wn_avatar(tp, (tp.name if tp else '?')[:2]) }}<span class="wn-lines"><b class="wn-page-title">{{ tp.name if tp else '' }}</b><i>{{ tp.repository if tp else '' }}</i></span></div>
-        <div class="wn-card wn-card--stats">
-            <span class="wn-desc">{{ tp.description if tp else '' }}</span>
-            <span class="wn-stat"><span data-icon="star"></span><b>{{ "{:,}".format(tp.stars) if tp else '' }}</b><i>stars</i></span>
-            <span class="wn-stat"><span data-icon="git-fork"></span><b>{{ "{:,}".format(tp.fork_count or 0) if tp else '' }}</b><i>forks</i></span>
-        </div>
-        <div class="wn-bottom">
-            <span class="wn-glass wn-glass--home"><span class="wn-tab"><span data-icon="house"></span>Home</span></span>
-            <span class="wn-glass wn-glass--bar">{% for icon, label in [('book-open', 'Overview'), ('heart-pulse', 'Health'), ('git-pull-request', 'Activities'), ('ellipsis', 'More')] %}<span class="wn-tab{% if loop.first %} wn-tab--on{% endif %}"><span data-icon="{{ icon }}"></span>{{ label }}</span>{% endfor %}</span>
-        </div>
-    </div>
-    {% endif %}
     {% endmacro %}
     <div class="wn-tour" data-whats-new-tour data-latest="{{ features_latest }}"{% if home_page %} data-autoshow{% endif %} hidden>
         <div class="wn-tour__backdrop" data-tour-close></div>
@@ -1529,34 +1604,26 @@
                 <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
             </header>
             <div class="wn-tour__slides" data-tour-slides tabindex="0" aria-label="New features, swipe for more">
-                {% for entry in feature_updates %}
+                {% for entry in latest_slides %}
                 <article class="wn-slide" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ entry.title }}">
-                    {{ tour_mockup(entry.mockup) }}
+                    {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
                     <h3>{{ entry.title }}</h3>
-                    <p>{{ entry.blurb }}</p>
-                    {% set links = {
-                        'health': (url(library=th.id, tab='health') if th else none, 'Open ' ~ (th.name if th else '') ~ ' health'),
-                        'stars': (url(library=ts.id, tab='stars') if ts else none, 'Open ' ~ (ts.name if ts else '') ~ "'s stars"),
-                        'browsing': (page ~ '?sort=health&direction=desc', 'Browse by health'),
-                        'glass': (page, 'Go to the catalog'),
-                        'themes': (page ~ '?settings=look', 'Open appearance settings'),
-                        'pages': (url(library=tp.id) if tp else none, 'Open ' ~ (tp.name if tp else '')),
-                    } %}
-                    {% set link = links.get(entry.mockup) %}
-                    {% if link and link[0] %}<a class="wn-slide__link" href="{{ link[0] }}" data-tour-done>{{ link[1] }}<span data-icon="chevron-right" aria-hidden="true"></span></a>{% endif %}
-                    {% if entry.mockup == 'health' %}<p class="wn-slide__note">Tap the heart on any card, or hide parts of it in <a href="{{ page }}?settings=health" data-tour-done>Settings → Health</a>.</p>{% endif %}
+                    <p>{{ entry.description }}</p>
+                    {% if entry.mockup in ('customize', 'compact', 'score', 'artwork') %}
+                    <a class="wn-slide__link" href="{{ page }}?settings=cards" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                    {% endif %}
                 </article>
                 {% endfor %}
             </div>
             <footer class="wn-tour__foot">
                 <button type="button" class="button" data-tour-step="-1">Back</button>
-                <span class="wn-tour__middle"><span class="wn-tour__count" data-tour-count aria-live="polite">1 of {{ feature_updates | length }}</span><span class="wn-tour__hint" data-tour-hint><span class="wn-hint--touch">Swipe for more</span><span class="wn-hint--keys">Or use the ← → keys</span></span></span>
+                <span class="wn-tour__middle"><span class="wn-tour__count" data-tour-count aria-live="polite">1 of {{ latest_slides | length }}</span><span class="wn-tour__hint" data-tour-hint><span class="wn-hint--touch">Swipe for more</span><span class="wn-hint--keys">Or use the ← → keys</span></span></span>
                 <button type="button" class="button primary" data-tour-step="1" data-next-label="Next" data-done-label="Done">Next</button>
             </footer>
             <a class="wn-tour__all" href="{{ page }}?settings=features" data-tour-done>See everything in What's new</a>
         </section>
     </div>
 {% endif %}
-{% if preview_tools %}<button type="button" class="wn-preview-button" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>What's new tour</button>{% endif %}
+{% if preview_tools %}<button type="button" class="wn-preview-button" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>What's new</button>{% endif %}
 </body>
 </html>

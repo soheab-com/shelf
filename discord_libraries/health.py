@@ -7,9 +7,12 @@ pulse numbers and the daily star counts), so assessing the whole catalog costs n
 from __future__ import annotations
 
 import math
+import re
 from datetime import UTC, date, datetime
 from statistics import median
 from typing import Any
+
+from .catalog import BOT_AUTHOR, is_branch_merge
 
 # Discord made message content a privileged intent on 1 September 2022; a wrapper untouched since
 # then predates most of today's API (application commands only became common around the same time).
@@ -17,11 +20,11 @@ MESSAGE_CONTENT_CHANGE = "2022-09-01"
 STAR_TREND_DAYS = 14
 
 STATUSES = {
-    "active": ("Active", "good", "Commits land often."),
-    "maintained": ("Maintained", "good", "Still gets commits, just not often."),
-    "slowing": ("Slowing down", "warn", "No commits for months."),
-    "dormant": ("Dormant", "bad", "No commits for over a year."),
-    "abandoned": ("Abandoned", "bad", "No commits for over two years."),
+    "active": ("Active", "good", "Maintenance activity is frequent."),
+    "maintained": ("Maintained", "good", "Still gets occasional updates."),
+    "slowing": ("Slowing down", "warn", "No maintenance activity for months."),
+    "dormant": ("Dormant", "bad", "No maintenance activity for over a year."),
+    "abandoned": ("Abandoned", "bad", "No maintenance activity for over two years."),
     "archived": ("Archived", "bad", "Read-only on GitHub."),
 }
 VERDICTS = {
@@ -37,7 +40,7 @@ WEIGHTS = {
     "releases": 0.10, "responsiveness": 0.10, "interest": 0.05, "basics": 0.05,
 }
 SIGNALS = {
-    "recency": ("Last commit", "git-commit"),
+    "recency": ("Last maintenance activity", "git-commit"),
     "development": ("Development pace", "activity"),
     "people": ("Contributors", "users"),
     "adoption": ("Adoption", "star"),
@@ -163,6 +166,38 @@ def release_rhythm(row: dict[str, Any], pulse: dict[str, Any] | None, now: datet
     }
 
 
+def maintenance_activity(row: dict[str, Any]) -> tuple[list[datetime], list[dict[str, Any]]]:
+    """Collect human commits and PR merges, keyed by SHA where GitHub supplies one."""
+    pulse = row.get("pulse") or {}
+    activity = dict(pulse.get("maintenance_commits") or [])
+    pulls = {pull["number"]: pull for pull in row.get("recent_pulls") or []}
+    commits = row.get("recent_commits") or ([row["latest_commit"]] if row.get("latest_commit") else [])
+    human_commits = []
+    for commit in commits:
+        message = commit.get("message") or ""
+        if commit.get("bot") or BOT_AUTHOR.search(commit.get("login") or commit.get("author") or ""):
+            continue
+        if commit.get("branch_merge") or is_branch_merge(message):
+            continue
+        match = re.match(r"merge pull request #(\d+)", message, re.I)
+        pull = pulls.get(int(match[1])) if match else None
+        if pull and BOT_AUTHOR.search(pull.get("author") or "") and not pull.get("human_merge"):
+            activity.pop(commit.get("sha"), None)
+            continue
+        if stamp := commit.get("date"):
+            activity[commit["sha"]] = stamp
+        human_commits.append(commit)
+    for pull in pulls.values():
+        if not (merged_at := pull.get("merged_at")):
+            continue
+        sha = pull.get("merge_sha")
+        if sha:
+            activity.pop(sha, None)
+        if pull.get("human_merge") and pull.get("base_branch") == row.get("default_branch"):
+            activity[sha or f"pull/{pull['number']}"] = merged_at
+    return [stamp for value in activity.values() if (stamp := parse(value))], human_commits
+
+
 def assess(
     row: dict[str, Any], *, now: datetime, stars: list[tuple[str, int]] | None = None,
     upstream: dict[str, Any] | None = None, host: dict[str, Any] | None = None, rank: tuple[int, int] | None = None,
@@ -171,32 +206,37 @@ def assess(
     add-on's library row (both already assessed when given) and `rank` its (position, out of) among
     comparable originals by stars."""
     pulse = row.get("pulse")
-    commit = row.get("latest_commit") or {}
-    last_commit = days_since(commit.get("date") or "", now)
-    last_push = days_since(row.get("pushed") or "", now)
-    quiet = last_commit if last_commit is not None else last_push if last_push is not None else 9e9
+    activity, human_commits = maintenance_activity(row)
+    last_activity = max(activity, default=None)
+    quiet = max(0.0, (now - last_activity).total_seconds() / 86_400) if last_activity else 9e9
     age = days_since(row.get("created") or "", now)
     wrapper = not row.get("parents")
     kind = "fork" if row.get("fork") else "add-on" if not wrapper else "library"
 
+    commits_year = sum((now - stamp).total_seconds() <= 365 * 86_400 for stamp in activity)
+    commits_quarter = sum((now - stamp).total_seconds() <= 90 * 86_400 for stamp in activity)
+    full_sample = pulse is not None and pulse.get("maintenance_commits") is not None
     if pulse:
-        commits_quarter, commits_year = pulse["commits_quarter"], pulse["commits_year"]
         people, top_share, bot_share = pulse["committers_year"], pulse["top_committer_share"], pulse["bot_share"]
         recent_people, core = pulse.get("committers_quarter"), pulse.get("core_team")
-    else:  # Fall back to the 15 newest commits the catalog always keeps.
-        recent = [item for item in row.get("recent_commits") or [] if (days_since(item.get("date") or "", now) or 9e9) <= 365]
-        commits_year = len(recent)
-        commits_quarter = sum(1 for item in recent if (days_since(item.get("date") or "", now) or 9e9) <= 90)
-        humans = [item.get("login") or item.get("author") for item in recent]
-        people = len({name for name in humans if name})
+    else:
+        def contributors_since(days: int) -> list[str]:
+            return [
+                name for item in human_commits
+                if (name := item.get("login") or item.get("author"))
+                and (elapsed := days_since(item.get("date") or "", now)) is not None and elapsed <= days
+            ]
+
+        humans = contributors_since(365)
+        people = len(set(humans))
         top_share = max((humans.count(name) for name in set(humans)), default=0) / len(humans) if humans else 0.0
         bot_share = 0.0
-        recent_people = len({item.get("login") or item.get("author") for item in recent if (days_since(item.get("date") or "", now) or 9e9) <= 90} - {None, ""})
+        recent_people = len(set(contributors_since(90)))
         core = None
 
     if row.get("archived"):
         status = "archived"
-    elif quiet <= 45 and (commits_quarter >= 6 or (not pulse and commits_quarter >= 3)):
+    elif quiet <= 45 and commits_quarter >= (6 if full_sample else 3):
         status = "active"
     elif quiet <= 180:
         status = "maintained"
@@ -221,9 +261,9 @@ def assess(
     details: dict[str, str] = {}
 
     scores["recency"] = ramp(quiet, ((7, 1), (45, 0.9), (90, 0.75), (180, 0.55), (365, 0.3), (730, 0.1), (1460, 0)))
-    details["recency"] = f"Last commit {ago(quiet)}" if quiet < 9e9 else "No commits found"
+    details["recency"] = f"Last maintenance activity {ago(quiet)}" if last_activity else "No maintenance activity found in the available history"
 
-    scores["development"] = log_score(commits_year, 150) * (1 - 0.5 * bot_share)
+    scores["development"] = log_score(commits_year, 150)
     if commits_year and commits_quarter * 4 >= commits_year * 1.3 and commits_year >= 8:
         pace = ", speeding up"
     elif commits_year >= 8 and commits_quarter * 4 <= commits_year * 0.5:
@@ -231,8 +271,8 @@ def assess(
     else:
         pace = ""
     details["development"] = (
-        f"{plural(commits_year, 'commit')} in the past year, {commits_quarter:,} in the last 3 months{pace}"
-        + ("" if pulse else " (from the newest 15)")
+        f"{commits_year:,} in the past year, {commits_quarter:,} in the last 3 months{pace}. "
+        "Counts non-bot commits and pull requests with human involvement from the available history."
     )
 
     # Breadth (how many people) and depth (how many carry the work) both count, and so does who's around now.
@@ -330,7 +370,7 @@ def assess(
     if status == "archived":
         outlook, outlook_tone = "No more updates. The owner made the repository read-only.", "bad"
     elif status in ("abandoned", "dormant"):
-        outlook, outlook_tone = "Updates are unlikely. Nothing has been committed in over a year.", "bad"
+        outlook, outlook_tone = "Updates are unlikely. No maintenance activity was found in the past year.", "bad"
     elif releases["every"] and releases["last_days"] is not None and releases["last_days"] <= max(releases["every"] * 2, releases["every"] + 30) and releases["last_days"] <= 365:
         remaining = releases["every"] - releases["last_days"]
         when = "soon" if remaining <= 7 else f"in about {span(remaining)}"
@@ -341,11 +381,11 @@ def assess(
     elif releases["every"] and releases["last_days"] is not None and releases["last_days"] <= 730:
         outlook = (
             f"Releases used to come about every {span(releases['every'])}, but the last was {ago(releases['last_days'])}."
-            + (" Commits continue, so a release may still come." if commits_quarter else "")
+            + (" Maintenance continues, so a release may still come." if commits_quarter else "")
         )
         outlook_tone = "warn"
     elif status == "active":
-        outlook, outlook_tone = "Updates are very likely: it gets commits every week or so.", "good"
+        outlook, outlook_tone = "Updates are very likely: maintenance activity is frequent.", "good"
     elif status == "maintained":
         outlook, outlook_tone = "Occasional updates are likely, mostly fixes.", "good" if commits_quarter else "warn"
     else:
@@ -355,9 +395,9 @@ def assess(
     pros: list[str] = []
     cons: list[str] = []
     if status == "active":
-        pros.append(f"Actively developed: {plural(commits_quarter, 'commit')} in the last 3 months.")
+        pros.append(f"Actively developed: {plural(commits_quarter, 'update')} in the last 3 months.")
     elif status == "maintained" and commits_year:
-        pros.append(f"Still maintained: {plural(commits_year, 'commit')} in the past year.")
+        pros.append(f"Still maintained: {plural(commits_year, 'update')} in the past year.")
     if people >= 3 and (core or 2) >= 2:
         pros.append(f"Not a one-person project: {people} people committed in the past year"
                     + (f", and {core} share most of the work." if core and core >= 2 else "."))
@@ -387,8 +427,8 @@ def assess(
     if status == "archived":
         cons.append("Archived: read-only, so bugs and Discord API changes won't be fixed.")
     elif quiet > 180 and quiet < 9e9:
-        cons.append(f"No commits for {span(quiet)}.")
-    if wrapper and kind != "add-on" and quiet < 9e9 and (commit.get("date") or row.get("pushed") or "") < MESSAGE_CONTENT_CHANGE:
+        cons.append(f"No maintenance activity for {span(quiet)}.")
+    if wrapper and kind != "add-on" and quiet < 9e9 and last_activity and last_activity.date().isoformat() < MESSAGE_CONTENT_CHANGE:
         cons.append("Last changed before Discord's September 2022 API changes (privileged message content), so newer features are likely missing.")
     if people == 1 and commits_year >= 5:
         cons.append("One-person project: if the maintainer stops, so does the library.")
@@ -398,7 +438,7 @@ def assess(
         cons.append(f"{people} people committed in the past year, but nobody in the last 3 months.")
     elif people >= 2 and top_share >= 0.85 and commits_year >= 10:
         cons.append(f"Relies on one person: {round(top_share * 100)}% of the past year's commits are theirs.")
-    if bot_share >= 0.5 and commits_year >= 4:
+    if bot_share >= 0.5 and (pulse or {}).get("commits_year", 0) >= 4:
         cons.append(f"Mostly bot commits lately ({round(bot_share * 100)}%), such as dependency updates.")
     if not row.get("license"):
         cons.append("No license, so you have no clear right to use or change the code.")
@@ -426,8 +466,8 @@ def assess(
         frequency = "No dated releases, version tags or changelog entries found"
     measured = []
     measured.append(
-        f"{plural(commits_year, 'commit')} from {plural(people, 'person', 'people')} in the past year" if commits_year
-        else "no commits in the past year"
+        f"{plural(commits_year, 'update')} in the past year" if commits_year
+        else "no maintenance activity found in the past year"
     )
     if releases["count_year"]:
         measured.append(plural(releases["count_year"], "release") + " in that year")
@@ -446,6 +486,8 @@ def assess(
     basis = "Based on " + ", ".join(measured[:-1]) + " and " + measured[-1] + f", {conclusion}."
     frequency += source if releases["last_days"] is not None else ""
     status_label, status_tone, status_hint = STATUSES[status]
+    if status == "abandoned" and not last_activity:
+        status_hint = details["recency"]
     verdict_label, verdict_tone = VERDICTS[verdict]
     return {
         "score": score, "status": status, "status_label": status_label, "status_tone": status_tone,
@@ -470,7 +512,9 @@ def summary(row: dict[str, Any], kind: str, status: str, verdict: str, people: i
     if status == "archived":
         return f"This {kind} is archived. Existing code keeps running until Discord changes something, but nothing will be fixed."
     if status in ("abandoned", "dormant"):
-        return f"This {kind} hasn't changed in {span(quiet)}. Fine to read for ideas; risky to build on."
+        if quiet >= 9e9:
+            return f"No maintenance activity was found in the available history for this {kind}."
+        return f"This {kind} shows no maintenance activity for {span(quiet)}. Fine to read for ideas; risky to build on."
     rhythm = f", releasing about every {span(releases['every'])}" if releases["every"] and (releases["last_days"] or 9e9) <= 365 else ""
     if verdict == "new":
         return f"New and actively worked on by {who}. Too young to judge how long it will last."

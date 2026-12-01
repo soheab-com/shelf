@@ -5306,7 +5306,7 @@ function tabPosition(url) {
   const settings = params.get("settings");
   if (settings === "news") return ["news", ["releases", "activity", "catalog"].indexOf(params.get("section") || "releases")];
   if (settings) {
-    const index2 = ["look", "embeds", "images", "about", "news"].indexOf(settings === "true" || settings === "account" ? "look" : settings);
+    const index2 = ["look", "features", "cards", "health", "embeds", "images", "about"].indexOf(settings === "true" || settings === "account" ? "look" : settings);
     return index2 < 0 ? void 0 : ["settings", index2];
   }
   const index = params.get("view") === "language" ? 4 : params.get("fork") === "fork" ? 3 : params.get("kind") === "addon" ? 2 : params.get("kind") === "wrapper" ? 1 : 0;
@@ -5723,7 +5723,7 @@ function initializePage() {
     };
     const background = [];
     let returnFocus = opener;
-    const root = document.documentElement;
+    const root2 = document.documentElement;
     let pageScroll = 0;
     const openFilters = (trigger) => {
       returnFocus = trigger;
@@ -5735,8 +5735,8 @@ function initializePage() {
         }
       }
       pageScroll = window.scrollY;
-      root.style.setProperty("--catalog-filters-scroll-top", `-${pageScroll}px`);
-      root.setAttribute("data-catalog-filters-open", "");
+      root2.style.setProperty("--catalog-filters-scroll-top", `-${pageScroll}px`);
+      root2.setAttribute("data-catalog-filters-open", "");
       place();
       panel.hidden = false;
       setExpanded();
@@ -5749,8 +5749,8 @@ function initializePage() {
     const closeFilters = (restoreFocus = true) => {
       if (panel.hidden) return;
       panel.hidden = true;
-      root.removeAttribute("data-catalog-filters-open");
-      root.style.removeProperty("--catalog-filters-scroll-top");
+      root2.removeAttribute("data-catalog-filters-open");
+      root2.style.removeProperty("--catalog-filters-scroll-top");
       window.scrollTo({ top: pageScroll, behavior: "instant" });
       setExpanded();
       for (const element of background.splice(0)) element.inert = false;
@@ -6002,32 +6002,44 @@ function initializePage() {
     });
     suggestions.addEventListener("click", hide);
   }
-  for (const toggle of document.querySelectorAll("input[data-health-setting]")) {
-    const key = `catalog-health-${toggle.dataset.healthSetting}`;
+  for (const toggle of document.querySelectorAll("input[data-health-setting], input[data-card-setting]")) {
+    const setting = toggle.dataset.healthSetting ? `health-${toggle.dataset.healthSetting}` : `card-${toggle.dataset.cardSetting}`;
+    const key = `catalog-${setting}`;
+    const attribute = `data-${setting}`;
+    const defaultValue = toggle.dataset.healthDefault ?? toggle.dataset.cardDefault ?? "on";
     try {
-      toggle.checked = localStorage.getItem(key) !== "off";
+      toggle.checked = (localStorage.getItem(key) ?? defaultValue) === "on";
     } catch {
     }
     toggle.addEventListener("change", () => {
-      saveChoice(key, toggle.checked ? "on" : "off", "on");
-      document.documentElement.toggleAttribute(`data-health-${toggle.dataset.healthSetting}`, !toggle.checked);
-      if (!toggle.checked) document.documentElement.setAttribute(`data-health-${toggle.dataset.healthSetting}`, "off");
-    });
-  }
-  const artworkToggle = document.querySelector("#catalog-artwork");
-  let savedArtwork = null;
-  try {
-    savedArtwork = localStorage.getItem("catalog-artwork");
-  } catch {
-  }
-  document.documentElement.dataset.catalogArtwork = savedArtwork === "off" ? "off" : "on";
-  if (artworkToggle) {
-    artworkToggle.checked = savedArtwork !== "off";
-    artworkToggle.addEventListener("change", () => {
-      saveChoice("catalog-artwork", artworkToggle.checked ? "on" : "off", "on");
-      document.documentElement.dataset.catalogArtwork = artworkToggle.checked ? "on" : "off";
+      const value = toggle.checked ? "on" : "off";
+      saveChoice(key, value, defaultValue);
+      if (value === defaultValue) document.documentElement.removeAttribute(attribute);
+      else document.documentElement.setAttribute(attribute, value);
+      if (setting === "card-banner") showBanners();
     }, { signal: listeners.signal });
   }
+  const root = document.documentElement;
+  const scoreStyle = document.querySelector("#catalog-health-score-style");
+  if (scoreStyle) {
+    scoreStyle.value = root.dataset.healthScoreStyle === "minimal" ? "minimal" : "round";
+    scoreStyle.addEventListener("change", () => {
+      const value = scoreStyle.value;
+      saveChoice("catalog-health-score-style", value, "round");
+      if (value === "minimal") root.dataset.healthScoreStyle = value;
+      else delete root.dataset.healthScoreStyle;
+    }, { signal: listeners.signal });
+  }
+  const showBanners = () => {
+    if (root.dataset.cardBanner === "off") return;
+    for (const template of document.querySelectorAll("template[data-card-banner]")) {
+      const image = template.content.querySelector("img")?.cloneNode();
+      if (!(image instanceof HTMLImageElement)) continue;
+      image.addEventListener("error", () => image.remove(), { once: true });
+      template.replaceWith(image);
+    }
+  };
+  showBanners();
   for (const avatar of document.querySelectorAll(".repo-avatar")) {
     const useFallback = () => {
       avatar.hidden = true;
@@ -6135,7 +6147,7 @@ function replacePage(next) {
     renderIcons(nextDetail);
     renderRelativeTimes(nextDetail);
     mountNavbars(nextDetail);
-    if (nextDetail.dataset.detailContent === "settings") initializePage();
+    if (nextDetail.dataset.detailContent?.startsWith("settings")) initializePage();
   } else {
     disposePage?.();
     disposePage = void 0;

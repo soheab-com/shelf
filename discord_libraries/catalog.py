@@ -139,6 +139,10 @@ class ActivityItem(msgspec.Struct):
     author: str
     updated: str
     labels: list[str]
+    merged_at: str = ""
+    merge_sha: str = ""
+    base_branch: str = ""
+    human_merge: bool = False
 
 
 ACTIVITY_LIMIT = 15
@@ -154,6 +158,8 @@ class Commit(msgspec.Struct):
     avatar: str = ""
     additions: int | None = None
     deletions: int | None = None
+    bot: bool = False
+    branch_merge: bool = False
 
 
 class Fork(msgspec.Struct):
@@ -167,6 +173,18 @@ class Fork(msgspec.Struct):
 FORK_LIMIT = 20
 RELEASE_SAMPLE = 20
 BOT_AUTHOR = re.compile(r"\[bot\]$|^(?:dependabot|renovate|github-actions|pre-commit-ci|allcontributors|snyk-bot)\b", re.I)
+
+
+def is_branch_merge(message: str, parents: int = 0) -> bool:
+    headline = message.casefold()
+    return not headline.startswith("merge pull request #") and (
+        parents > 1 or headline.startswith(("merge branch ", "merge remote-tracking branch "))
+    )
+
+
+def human_pull(*actors: dict[str, Any] | None) -> bool:
+    return any(actor and (login := actor.get("login")) and not BOT_AUTHOR.search(login)
+               and (actor.get("__typename") or actor.get("type")) != "Bot" for actor in actors)
 
 
 class StarWeek(msgspec.Struct, array_like=True):
@@ -209,6 +227,7 @@ class Pulse(msgspec.Struct):
     release_dates_from: str = ""
     # The most active committers among the past year's sampled commits: [login, name, commits], bots left out.
     top_committers: list[tuple[str, str, int]] = msgspec.field(default_factory=list)
+    maintenance_commits: list[tuple[str, str]] | None = None
 
 
 class Library(msgspec.Struct):
@@ -800,7 +819,10 @@ GRAPHQL_PULSE = f"""
       totalCount nodes {{ author {{ email name user {{ login }} }} }}
     }} }} }} }}
     pulseYear: defaultBranchRef {{ target {{ ... on Commit {{ history(since: $year, first: 100) {{
-      totalCount nodes {{ author {{ email name user {{ login name }} }} }}
+      totalCount nodes {{
+        oid committedDate messageHeadline parents(first: 1) {{ totalCount }}
+        author {{ email name user {{ login name }} }}
+      }}
     }} }} }} }}
     releaseLog: releases(first: {RELEASE_SAMPLE}, orderBy: {{field: CREATED_AT, direction: DESC}}) {{
       totalCount nodes {{ publishedAt isDraft isPrerelease }}
@@ -840,7 +862,18 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
                 people.append(identity.casefold())
         return people, bots
 
-    people, bots = authors(year.get("nodes") or [])
+    year_nodes = year.get("nodes") or []
+    maintenance_commits = []
+    for node in year_nodes:
+        if not node or not node.get("committedDate"):
+            continue
+        author = node.get("author") or {}
+        identity = (author.get("user") or {}).get("login") or author.get("name") or ""
+        if not BOT_AUTHOR.search(identity) and not is_branch_merge(
+            node.get("messageHeadline") or "", (node.get("parents") or {}).get("totalCount") or 0,
+        ):
+            maintenance_commits.append((node["oid"], node["committedDate"]))
+    people, bots = authors(year_nodes)
     recent, _ = authors(quarter.get("nodes") or [])
     # Who those commits came from, with a GitHub account: [login, display name, commits].
     active: Counter[str] = Counter()
@@ -881,6 +914,7 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
         closed_issues=closed_issues["totalCount"] if closed_issues else None,
         merged_pulls=merged["totalCount"], closed_pulls=closed["totalCount"],
         committers_quarter=len(set(recent)), core_team=core, top_committers=top_committers,
+        maintenance_commits=maintenance_commits,
     )
 
 
@@ -1145,25 +1179,29 @@ class GitHub:
             repository(owner: $owner, name: $name) {
               __DETAILS__
               defaultBranchRef { name target { ... on Commit { history(first: $count) { nodes {
-                oid message committedDate url additions deletions
+                oid message committedDate url additions deletions parents(first: 1) { totalCount }
                 author { name avatarUrl user { login } }
               } } } } }
               issues(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) @include(if: $issues) {
                 nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
               }
               pullRequests(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) {
-                nodes { number title state isDraft updatedAt author { login } labels(first: 6) { nodes { name } } }
+                nodes { number title state isDraft updatedAt __MERGE__ labels(first: 6) { nodes { name } } }
               }
               openIssues: issues(states: [OPEN]) { totalCount }
               openPulls: pullRequests(states: [OPEN]) { totalCount }
               recentMerged: pullRequests(first: $count, states: [MERGED], orderBy: {field: UPDATED_AT, direction: DESC}) {
-                nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
+                nodes { number title state updatedAt __MERGE__ labels(first: 6) { nodes { name } } }
               }
               __PULSE__
             }
           }
         """
         query = query.replace("__DETAILS__", GRAPHQL_DETAILS if details else "").replace("__PULSE__", GRAPHQL_PULSE)
+        query = query.replace("__MERGE__", """
+            mergedAt baseRefName mergeCommit { oid }
+            author { login __typename } mergedBy { login __typename }
+        """)
         today = datetime.now(UTC).replace(microsecond=0)
         try:
             async with self.request(
@@ -1299,6 +1337,9 @@ class GitHub:
                     number=node["number"], title=node["title"],
                     state="draft" if node["state"] == "OPEN" and node.get("isDraft") else node["state"].lower(),
                     author=(node.get("author") or {}).get("login") or "", updated=node["updatedAt"],
+                    merged_at=node.get("mergedAt") or "", merge_sha=(node.get("mergeCommit") or {}).get("oid") or "",
+                    base_branch=node.get("baseRefName") or "",
+                    human_merge=bool(node.get("mergedAt")) and human_pull(node.get("author"), node.get("mergedBy")),
                     labels=[label["name"] for label in ((node.get("labels") or {}).get("nodes") or []) if label],
                 )
                 for node in result if node
@@ -1306,8 +1347,8 @@ class GitHub:
 
         pulls = items("pullRequests")
         merged = items("recentMerged") or []
-        if pulls is not None:
-            by_number = {item.number: item for item in [*pulls, *merged]}
+        if pulls is not None or merged:
+            by_number = {item.number: item for item in [*(pulls or []), *merged]}
             pulls = sorted(by_number.values(), key=lambda item: item.updated, reverse=True)
         target = (repo.get("defaultBranchRef") or {}).get("target") or {}
         nodes = (target.get("history") or {}).get("nodes")
@@ -1324,6 +1365,7 @@ class GitHub:
                     date=node.get("committedDate") or "", url=safe_url(node.get("url") or ""),
                     avatar=safe_url(author.get("avatarUrl") or ""),
                     additions=node.get("additions"), deletions=node.get("deletions"),
+                    branch_merge=is_branch_merge(node.get("message") or "", (node.get("parents") or {}).get("totalCount") or 0),
                 ))
         return items("issues"), pulls, commits, total("openIssues"), total("openPulls")
 
@@ -1359,6 +1401,8 @@ class GitHub:
                 author=(details.get("author") or {}).get("name") or "", login=user.get("login") or "",
                 date=(details.get("committer") or {}).get("date") or "", url=safe_url(item.get("html_url") or ""),
                 avatar=safe_url(user.get("avatar_url") or ""),
+                bot=user.get("type") == "Bot",
+                branch_merge=is_branch_merge(details.get("message") or "", len(item.get("parents") or [])),
             ))
         return commits
 
@@ -1381,10 +1425,13 @@ class GitHub:
         return [
             ActivityItem(
                 number=item["number"], title=item["title"],
-                state="draft" if item["state"] == "open" and item.get("draft") else item["state"],
+                state="merged" if item.get("merged_at") else "draft" if item["state"] == "open" and item.get("draft") else item["state"],
                 author=(item.get("user") or {}).get("login", ""),
                 updated=item.get("updated_at") or "",
                 labels=[label["name"] for label in item.get("labels", []) if isinstance(label, dict)][:6],
+                merged_at=item.get("merged_at") or "", merge_sha=item.get("merge_commit_sha") or "",
+                base_branch=(item.get("base") or {}).get("ref") or "",
+                human_merge=bool(item.get("merged_at")) and human_pull(item.get("user"), item.get("merged_by")),
             )
             for item in entries[:ACTIVITY_LIMIT]
         ]
@@ -1627,10 +1674,13 @@ class GitHub:
             if refreshed.recent_pulls is None:
                 refreshed.recent_pulls = library.recent_pulls
             elif library.recent_pulls:
-                merged = {item.number for item in library.recent_pulls if item.state == "merged"}
+                merged = {item.number: item for item in library.recent_pulls if item.state == "merged"}
                 for item in refreshed.recent_pulls:
                     if item.state == "closed" and item.number in merged:
                         item.state = "merged"
+                        prior = merged[item.number]
+                        item.merged_at, item.merge_sha = prior.merged_at, prior.merge_sha
+                        item.base_branch, item.human_merge = prior.base_branch, prior.human_merge
         return refreshed
 
 
