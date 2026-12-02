@@ -465,3 +465,54 @@ html[data-tour-showing] { overflow: hidden; }
     border: 1px solid var(--c-separator); border-radius: 12px; background: var(--c-surface);
 }
 .wn-fav-large { display: block; flex: none; border-radius: 11px; box-shadow: 0 4px 12px color-mix(in srgb, #000 14%, transparent); }
+
+.wn-calendar { display: grid; gap: .45rem; }
+
+.wn-calendar__month { display: flex; align-items: center; justify-content: space-between; }
+
+.wn-calendar__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: .15rem;
+    text-align: center;
+}
+
+.wn-calendar__grid > span {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    min-height: 3.2rem;
+    padding: .2rem .05rem;
+    border-radius: .35rem;
+    background: var(--c-muted-tint);
+}
+
+.wn-calendar__grid > span:empty { background: none; }
+
+.wn-calendar__grid > .wn-calendar__selected { background: var(--c-accent-soft); color: var(--c-accent-text); }
+
+.wn-calendar__selected small { display: inline-flex; align-items: center; gap: .15rem; }
+
+.wn-calendar__detail { flex-wrap: wrap; gap: .35rem .65rem; font-size: .73rem; }
+
+.wn-calendar__detail > span { display: inline-flex; align-items: center; gap: .2rem; }
+
+.wn-search-results { display: grid; gap: .45rem; }
+
+.wn-search-result { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+
+.wn-search-result__name { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .35rem; }
+
+.wn-search-result__name b { white-space: normal; overflow-wrap: anywhere; }
+
+.wn-search-result__language { background: color-mix(in srgb, var(--mock-language) 20%, var(--c-surface)); }
+
+.wn-library-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+
+.wn-release-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
+
+.wn-release-previews article { display: grid; align-content: start; gap: .55rem; min-width: 0; }
+
+.wn-release-previews h3, .wn-release-previews p { margin: 0; }
+
+.wn-release-previews .wn-mock { min-height: 0; }

@@ -1,4 +1,5 @@
 {% extends "base.html.jinja2" %}
+{% from "components/whats_new_tour.html.jinja2" import tour_mockup with context %}
 
 {% block title %}What's new · Discord libraries &amp; extensions{% endblock %}
 
@@ -23,7 +24,19 @@
         {% for entry in feature_updates %}
         <section class="settings-group feature-update" aria-labelledby="feature-{{ loop.index }}">
             <h2 class="settings-group__title" id="feature-{{ loop.index }}"><time datetime="{{ entry.date }}">{{ entry.date[8:10] | int }} {{ months[(entry.date[5:7] | int) - 1] }}</time> · {{ entry.title }}</h2>
+            {% if loop.first %}
+            <div class="wn-release-previews">
+                {% for slide in latest_slides %}
+                <article class="settings-card">
+                    {{ tour_mockup(slide.mockup, tour_library) }}
+                    <h3>{{ slide.title }}</h3>
+                    <p>{{ slide.description | safe }}</p>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
             <div class="settings-card"><ul class="feature-update__items">{% for item in entry['items'] %}<li>{{ item | safe }}</li>{% endfor %}</ul></div>
+            {% endif %}
         </section>
         {% endfor %}
     </div>

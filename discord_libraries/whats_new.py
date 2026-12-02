@@ -4,38 +4,39 @@ from __future__ import annotations
 
 LATEST_SLIDES = [
     {
-        "title": "Discord feature tracking",
-        "mockup": "feature-tracking",
-        "description": 'Each tracked library now has a Discord features tab. Check which Discord features are supported, jump straight to the PR or commit, and open adoption charts. Thanks to the <a href="https://lib-tracking.discord.aitsys.dev/features" target="_blank" rel="noopener noreferrer">Discord Library Development Tracking</a> project.',
+        "title": "A calendar for library activity",
+        "mockup": "activity-calendar",
+        "description": "Open Calendar under Activity to browse stars, commits, pull requests, issues, and new forks by month. Select a day to see the recorded activity and open individual entries on GitHub.",
     },
     {
-        "title": "Support servers and Community tab",
-        "mockup": "community",
-        "description": "Libraries with a Discord server now show an invite card on their overview and a dedicated Community tab with live online and member counts, high-res server banners, and a server widget.",
+        "title": "Faster search with richer suggestions",
+        "mockup": "catalog-search",
+        "description": "Search puts exact library and repository names first. Suggestions show avatars, language colours, and Fork or Add-on badges. They load as you type, keeping the initial home page smaller.",
     },
     {
-        "title": "Cleaner navigation and layout",
-        "mockup": "navbar",
-        "description": "The navbar now sits in a single centered row at the top on desktop with smooth hover pills, consistent full-width headers, and updated icons across the site.",
-    },
-    {
-        "title": "Better banners",
-        "mockup": "banners",
-        "description": "Repository banners now fit inside cards without getting stretched or cut off, and Discord server banners load in full high resolution.",
-    },
-    {
-        "title": "New favicon",
-        "mockup": "favicon",
-        "description": "The site now has its own vector SVG favicon so it stands out cleanly in browser tabs and bookmarks.",
+        "title": "Library pages are easier to scan",
+        "mockup": "library-refresh",
+        "description": "Overview puts quick links and repository stats together. Health gives key facts their own cards, People lines up names and commit counts, and the Discord shortcut opens the library’s server details here.",
     },
 ]
 
 
 FEATURES: list[dict[str, object]] = [
     {
+        "date": "2026-12-02",
+        "title": "Activity calendar, faster search & clearer library pages",
+        "items": [slide["description"] for slide in LATEST_SLIDES],
+    },
+    {
         "date": "2026-12-01",
         "title": "Discord feature tracking & support servers",
-        "items": [slide["description"] for slide in LATEST_SLIDES],
+        "items": [
+            'Each tracked library now has a Discord features tab. Check which Discord features are supported, jump straight to the PR or commit, and open adoption charts. Thanks to the <a href="https://lib-tracking.discord.aitsys.dev/features" target="_blank" rel="noopener noreferrer">Discord Library Development Tracking</a> project.',
+            'Libraries with a Discord server now show an invite card on their overview and a dedicated Community tab with live online and member counts, high-res server banners, and a server widget.',
+            'The navbar now sits in a single centered row at the top on desktop with smooth hover pills, consistent full-width headers, and updated icons across the site.',
+            'Repository banners now fit inside cards without getting stretched or cut off, and Discord server banners load in full high resolution.',
+            'The site now has its own vector SVG favicon so it stands out cleanly in browser tabs and bookmarks.',
+        ],
     },
     {
         "date": "2026-12-01",

@@ -50,6 +50,34 @@
     {% elif kind == 'releases' %}
     {{ tour_row('tag', 'Latest release', repo.name ~ ' · ' ~ (repo.release | bare_version) if repo and repo.release else 'Library releases') }}
     {% if repo and repo.latest_commit %}{{ tour_row('git-commit', 'Recent commit', repo.latest_commit.message) }}{% endif %}
+    {% elif kind == 'activity-calendar' %}
+    <div class="wn-card wn-calendar">
+        <div class="wn-calendar__month"><span data-icon="chevron-left"></span><b>December 2026</b><span data-icon="chevron-right"></span></div>
+        <div class="wn-calendar__grid">
+            {% for day in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] %}<i>{{ day }}</i>{% endfor %}
+            <span></span>
+            <span class="wn-calendar__selected"><b>1</b><small><span data-icon="star"></span>4</small><small><span data-icon="git-pull-request"></span>2</small></span>
+            {% for day in range(2, 7) %}<span>{{ day }}</span>{% endfor %}
+        </div>
+    </div>
+    <div class="wn-card wn-calendar__detail"><b>1 December</b><span><span data-icon="git-pull-request"></span> Pull requests (2)</span><span><span data-icon="git-fork"></span> New forks (2)</span></div>
+    {% elif kind == 'catalog-search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>discord</i><span class="wn-glass__button">Search</span></div>
+    <div class="wn-card wn-search-results">
+        {% for name, path, language, kind, color in [('discord.js', 'discordjs/discord.js', 'TypeScript', '', '#3478bf'), ('discord.py', 'Rapptz/discord.py', 'Python', '', '#926b12'), ('discord-ext-voice-recv', 'imayhaveborkedit/discord-ext-voice-recv', 'Python', 'Add-on', '#926b12')] %}
+        <div class="wn-search-result">
+            <img class="wn-avatar wn-avatar--img" src="https://github.com/{{ path.split('/')[0] }}.png?size=64" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">
+            <span class="wn-lines"><span class="wn-search-result__name"><b>{{ name }}</b><span class="wn-chip wn-search-result__language" style="--mock-language: {{ color }}">{{ language }}</span>{% if kind %}<span class="wn-chip">{{ kind }}</span>{% endif %}</span><i>{{ path }}</i></span>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'library-refresh' %}
+    {% if repo %}{{ tour_repo(repo, 'round') }}{% else %}{{ tour_row('heart-pulse', 'Library health', 'Score and recommendation') }}{% endif %}
+    <div class="wn-chips"><span class="wn-chip"><span data-icon="github"></span> GitHub</span><span class="wn-chip"><span data-icon="book-open"></span> Docs</span><span class="wn-chip"><span data-icon="discord"></span> Discord</span></div>
+    <div class="wn-library-facts">
+        {{ tour_row('calendar-clock', 'Release frequency', 'Recent releases') }}
+        {{ tour_row('users', 'People', 'Maintainers and contributors') }}
+    </div>
     {% elif kind == 'search' %}
     <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>{{ repo.name if repo else 'Search libraries' }}</i><span class="wn-glass__button">Search</span></div>
     {% if repo %}{{ tour_repo(repo) }}{% endif %}
@@ -149,7 +177,11 @@
                 {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
                 <h3>{{ entry.title }}</h3>
                 <p>{{ entry.description | safe }}</p>
-                {% if entry.mockup in ('customize', 'compact', 'score', 'artwork', 'banners') %}
+                {% if entry.mockup == 'activity-calendar' and tour_library %}
+                <a class="wn-slide__link" href="{{ library_url(tour_library.id, 'stars') }}" data-tour-done>Open Activity Calendar <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'library-refresh' and tour_library %}
+                <a class="wn-slide__link" href="{{ library_url(tour_library.id) }}" data-tour-done>Open library overview <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup in ('customize', 'compact', 'score', 'artwork', 'banners') %}
                 <a class="wn-slide__link" href="{{ page }}/settings/cards" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'navbar' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/navbar" data-tour-done>Open Navbar settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
