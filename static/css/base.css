@@ -1502,6 +1502,16 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 
 [data-health-score="on"]:not([data-health-score-style="minimal"]) .health-icon > .health-gauge { display: grid; }
 
+.health-gauge__track { stroke: var(--c-muted-tint); }
+
+.health-gauge__value { stroke: var(--tone); stroke-linecap: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .health-gauge__value { animation: health-gauge-fill .9s cubic-bezier(.32, 1.1, .5, 1) both; }
+}
+
+@keyframes health-gauge-fill { from { stroke-dasharray: 0 100; } }
+
 /* Health, plain: coloured text instead of pills and dots */
 .health-status { font-size: 13px; font-weight: 650; color: var(--c-secondary); }
 
@@ -1751,12 +1761,12 @@ html, body {
 }
 
 /* Consistent icon sizing inside buttons, pills, and headings */
-:root:root main :is(a.button, button) {
+:root:root main :is(a.button, button):where(:not(.health-icon)) {
     display: inline-flex;
     align-items: center;
     gap: .4rem;
 }
-:root:root main :is(a.button, button) [data-icon] {
+:root:root main :is(a.button, button):where(:not(.health-icon)) [data-icon] {
     display: inline-grid;
     place-items: center;
     width: 15px;
@@ -1764,7 +1774,7 @@ html, body {
     flex: none;
     line-height: 0;
 }
-:root:root main :is(a.button, button) [data-icon] svg {
+:root:root main :is(a.button, button):where(:not(.health-icon)) [data-icon] svg {
     width: 15px;
     height: 15px;
     display: block;

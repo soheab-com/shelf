@@ -39,7 +39,6 @@
         </section>
         {% endif %}
     </header>
-    <script type="application/json" id="catalog-search-index">{{ search_index | tojson }}</script>
 {% endblock %}
 
 {% block content %}
@@ -132,7 +131,7 @@
     </section>
     {% endfor %}
     {% if rows %}
-    <section aria-label="Libraries">
+    <section aria-label="{{ 'Search results' if flat_search else 'Libraries' }}">
         <div class="card-grid">{% for row in rows %}{{ card(row, by_repository, library_url, now_iso, true, sort, added_dates) }}{% endfor %}</div>
     </section>
     {% endif %}

@@ -1,7 +1,7 @@
 {% macro choices(key, label, options, default_label='All') %}
     <label>{{ label }}<select name="{{ key }}">
         {% if default_label %}<option value="">{{ default_label }}</option>{% endif %}
-        {% for value, title in options %}<option value="{{ value }}"{% if filters.get(key, sort) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+        {% for value, title in options %}<option value="{{ value }}"{% if (sort_choice if key == 'sort' else filters.get(key)) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
     </select></label>
 {% endmacro %}
 <div class="filter-backdrop" aria-hidden="true"></div>
@@ -29,7 +29,7 @@
             <fieldset class="filter-section">
                 <legend>Sort</legend>
                 <div class="filter-grid filter-sort-grid">
-                    {{ choices('sort', 'Sort by', sorts.items(), '') }}
+                    {{ choices('sort', 'Sort by', sorts.items(), 'Automatic') }}
                     <fieldset class="filter-direction">
                         <legend>Direction</legend>
                         <div class="filter-direction__options">

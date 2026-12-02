@@ -107,6 +107,12 @@ const languages: Record<string, SimpleIcon> = {
 // Where the icon's brand colour isn't the language's own: OpenJDK's mark is black, Java's cup is orange.
 const languageColors: Record<string, string> = { java: 'E76F00' };
 
+export function languageColor(language: string): string | undefined {
+  const key = language.toLowerCase();
+  const hex = languageColors[key] ?? languages[key]?.hex;
+  return hex ? `#${hex}` : undefined;
+}
+
 export function renderIcons(root: ParentNode = document): void {
   for (const slot of root.querySelectorAll<HTMLElement>('[data-icon], [data-language-icon]')) {
     const language = slot.dataset.languageIcon;
@@ -114,6 +120,7 @@ export function renderIcons(root: ParentNode = document): void {
     slot.innerHTML = language ? (brand ? brand.svg : code) : icons[slot.dataset.icon ?? ''] ?? '';
     slot.setAttribute('aria-hidden', 'true');
     // Language labels take the colour of their logo (the stylesheet keeps it readable on the theme).
-    if (brand) slot.closest<HTMLElement>('.language-pill, .info-language')?.style.setProperty('--language-color', `#${languageColors[language.toLowerCase()] ?? brand.hex}`);
+    const color = language && languageColor(language);
+    if (color) slot.closest<HTMLElement>('.language-pill, .info-language')?.style.setProperty('--language-color', color);
   }
 }

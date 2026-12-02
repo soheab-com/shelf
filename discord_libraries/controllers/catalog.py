@@ -4,18 +4,20 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from heapq import nlargest
 from random import choice
 from typing import Any
 from urllib.parse import urlencode
 
-from litestar import Controller, Litestar, Request, get
+from litestar import Controller, Litestar, Request, Response, get
 from litestar.exceptions import PermissionDeniedException
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
 from .. import health as health_checks
-from ..catalog import first_catalog_days, load
+from ..catalog import first_catalog_days, load, safe_url
 from ..models import Library
+from ..search import normalize
 from .common import (
     HEADERS,
     PAGE_SIZES,
@@ -187,7 +189,7 @@ class CatalogController(Controller):
         request: Request,
         q: FromQuery[str] = "",
         language: FromQuery[str] = "",
-        sort: FromQuery[str] = "stars",
+        sort: FromQuery[str] = "",
         direction: FromQuery[str] = "",
         excluded: FromQuery[bool] = False,
         kind: FromQuery[str] = "",
@@ -222,7 +224,7 @@ class CatalogController(Controller):
         submitted: FromQuery[bool] = False,
         suggestion_error: FromQuery[str] = "",
         share_library: FromQuery[str] = "",
-    ) -> Template | Redirect:
+    ) -> Template | Redirect | Response[list[dict[str, Any]]]:
         if redirected := _legacy_redirect(
             request.app,
             library=library,
@@ -250,30 +252,19 @@ class CatalogController(Controller):
         else:
             upstream = request.query_params.get("upstream", "")
 
+        query = normalize(q)
+        terms = query.split()
+        compact = query.replace(" ", "")
+        autocomplete = request.query_params.get("autocomplete") == "1"
+        if autocomplete and len(query) < 2:
+            return Response([], headers=HEADERS)
+
         busy = scan_busy(owner)
         catalog, all_rows = await assessed_catalog()
         rows = list(all_rows)
-        first_days = await first_catalog_days() if sort == "added" else {}
-        added_dates = {}
-        if sort == "added":
-            discoveries = {
-                repository.casefold(): run.finished
-                for run in reversed(catalog.history)
-                if run.finished
-                for repository in run.added
-            }
-            added_dates = {
-                row["id"]: row["manually_added"]
-                or row["discovered_at"]
-                or discoveries.get(row["repository"].casefold())
-                or first_days.get(row["id"], "")
-                for row in rows
-            }
-
         excluded_ids = set(catalog.excluded)
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
         by_repository = {row["repository"].casefold(): row for row in active_rows}
-        tour_library = tour_library_for(active_rows)
 
         def fork_library(row: dict[str, Any]) -> str:
             root = row["fork_source"] or row["fork_parent"]
@@ -281,13 +272,6 @@ class CatalogController(Controller):
             return known["parents"][0] if known and known["parents"] else root
 
         rows = [row for row in rows if (row["id"] in excluded_ids) == excluded]
-        languages = sorted({row["language"] for row in rows}, key=str.casefold)
-        licenses = sorted(
-            {row["license"] for row in rows if row["license"]}, key=str.casefold
-        )
-        features = sorted(
-            {item for row in rows for item in row["features"]}, key=str.casefold
-        )
         stars_threshold = (
             int(min_stars)
             if min_stars.isascii() and min_stars.isdecimal() and len(min_stars) <= 9
@@ -312,13 +296,13 @@ class CatalogController(Controller):
             upstream=upstream,
             health=health if health in health_checks.HEALTH_FILTERS else "",
         )
-        terms = q.casefold().split()
         cutoff = (
             (datetime.now(UTC) - timedelta(days=activity)).date().isoformat()
             if activity in (30, 90, 365)
             else ""
         )
-        sort = sort if sort in SORTS else "stars"
+        sort_choice = sort if sort in SORTS else ""
+        sort = sort_choice or ("relevance" if terms else "stars")
         direction = direction if direction in SORT_DIRECTIONS else ""
         descending = direction == "desc" if direction else sort != "name"
         size = size if size in PAGE_SIZES else PAGE_SIZES[0]
@@ -345,22 +329,6 @@ class CatalogController(Controller):
             if view == "push" and name != "Unknown":
                 return datetime.strptime(name, "%Y-%m").strftime("%B %Y")
             return name
-
-        def searchable_text(row: dict[str, Any]) -> str:
-            return " ".join(
-                (
-                    row["repository"],
-                    row["name"],
-                    row["description"],
-                    row["language"],
-                    row["fork_parent"] or "",
-                    row["fork_source"] or "",
-                    *row["topics"],
-                    *row["features"],
-                    *row["maintainers"],
-                    *row["parents"],
-                )
-            ).casefold()
 
         def matches_filters(row: dict[str, Any]) -> bool:
             return (
@@ -407,15 +375,71 @@ class CatalogController(Controller):
             )
 
         scoped_rows = [row for row in rows if matches_filters(row)]
-        search_rows = [(row, searchable_text(row)) for row in scoped_rows]
-        visible = [
-            row for row, text in search_rows if all(term in text for term in terms)
-        ]
+        if terms:
+            scores = {
+                row["id"]: row["search_entry"].score(query, terms, compact)
+                for row in scoped_rows
+            }
+            visible = [row for row in scoped_rows if scores[row["id"]]]
+        else:
+            scores = {}
+            visible = scoped_rows
+
+        if autocomplete:
+            matches = nlargest(
+                7, visible, key=lambda row: (scores[row["id"]], row["stars"])
+            )
+            return Response(
+                [
+                    {
+                        "name": row["name"],
+                        "repo": row["repository"],
+                        "lang": row["language"],
+                        "href": library_url(request.app, row["id"]),
+                        "avatar": safe_url(row["avatar"] or ""),
+                        "fork": row["fork"],
+                        "addon": bool(row["parents"]),
+                    }
+                    for row in matches
+                ],
+                headers=HEADERS,
+            )
+
+        languages = sorted({row["language"] for row in rows}, key=str.casefold)
+        licenses = sorted(
+            {row["license"] for row in rows if row["license"]}, key=str.casefold
+        )
+        features = sorted(
+            {item for row in rows for item in row["features"]}, key=str.casefold
+        )
+        tour_library = tour_library_for(active_rows)
+        first_days = await first_catalog_days() if sort == "added" else {}
+        added_dates = {}
+        if sort == "added":
+            discoveries = {
+                repository.casefold(): run.finished
+                for run in reversed(catalog.history)
+                if run.finished
+                for repository in run.added
+            }
+            added_dates = {
+                row["id"]: row["manually_added"]
+                or row["discovered_at"]
+                or discoveries.get(row["repository"].casefold())
+                or first_days.get(row["id"], "")
+                for row in rows
+            }
+
         visible.sort(
             key=lambda row: row["name"].casefold(),
             reverse=sort == "name" and descending,
         )
-        if sort == "health":
+        if sort == "relevance":
+            visible.sort(
+                key=lambda row: (scores.get(row["id"], 0), row["stars"]),
+                reverse=descending,
+            )
+        elif sort == "health":
             visible.sort(
                 key=lambda row: (row["health"]["score"], row["stars"]),
                 reverse=descending,
@@ -470,7 +494,7 @@ class CatalogController(Controller):
         def url(**updates: str | int) -> str:
             query = {
                 **filters,
-                "sort": sort if sort != "stars" else "",
+                "sort": sort_choice,
                 "direction": direction,
                 "size": size if size != PAGE_SIZES[0] else 0,
             }
@@ -517,7 +541,8 @@ class CatalogController(Controller):
         grouped: dict[str, list[dict[str, Any]]] = {}
         wrappers = []
         mixed_sections: dict[str, list[dict[str, Any]]] = {}
-        if view == "catalog" and not kind and fork != "fork":
+        flat_search = bool(terms) and view == "catalog" and not kind and fork != "fork"
+        if view == "catalog" and not kind and fork != "fork" and not flat_search:
             mixed_sections = {"Libraries": [], "Add-ons": [], "Forks": []}
         for row in visible if mixed_sections else visible[start : start + size]:
             if view != "catalog":
@@ -534,7 +559,7 @@ class CatalogController(Controller):
                 )
                 if len(mixed_sections[section_name]) < PREVIEW_LIMIT:
                     mixed_sections[section_name].append(row)
-            elif row["parents"]:
+            elif row["parents"] and not flat_search:
                 for repository in row["parents"]:
                     if not parent or repository.casefold() == parent.casefold():
                         addons.setdefault(repository.casefold(), []).append(row)
@@ -603,17 +628,6 @@ class CatalogController(Controller):
                 "matches": len(visible),
                 "mixed_sections": mixed_sections,
                 "surprise_count": len(surprise_candidates),
-                "search_index": [
-                    {
-                        "name": row["name"],
-                        "repo": row["repository"],
-                        "lang": row["language"],
-                        "href": library_url(request.app, row["id"]),
-                        "stars": row["stars"],
-                        "search": text,
-                    }
-                    for row, text in search_rows
-                ],
                 "total": len(rows),
                 "result_start": start + 1 if visible else 0,
                 "result_end": min(start + size, len(visible)),
@@ -626,6 +640,8 @@ class CatalogController(Controller):
                 "features": features,
                 "filters": filters,
                 "sort": sort,
+                "sort_choice": sort_choice,
+                "flat_search": flat_search,
                 "sorts": SORTS,
                 "direction": direction,
                 "sort_directions": SORT_DIRECTIONS,

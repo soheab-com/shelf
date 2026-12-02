@@ -18,6 +18,7 @@ class ActivityItem(msgspec.Struct, omit_defaults=True):
     merge_sha: str | None = None
     base_branch: str | None = None
     human_merge: bool = False
+    created: str = ""
 
 
 class Commit(msgspec.Struct, omit_defaults=True):
@@ -40,6 +41,7 @@ class Fork(msgspec.Struct, omit_defaults=True):
     stars: int
     pushed: str
     avatar: str | None = None
+    created: str = ""
 
 
 class StarWeek(msgspec.Struct, array_like=True):
@@ -134,6 +136,7 @@ class Library(msgspec.Struct):
     open_pull_count: int | None = None
     latest_commit: Commit | None = None
     top_forks: list[Fork] | None = None
+    recent_forks: list[Fork] | None = None
     recent_commits: list[Commit] | None = None
     pulse: Pulse | None = None
     # Up to 30 weeks of new stars, newest first. GitHub no longer lists stargazers, only these totals.

@@ -6,7 +6,8 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from litestar import Litestar, Router, get
+from litestar import Litestar, Request, Router, get
+from litestar.config.compression import CompressionConfig
 from litestar.contrib.jinja import JinjaTemplateEngine
 from litestar.exceptions import NotFoundException
 from litestar.response import File
@@ -36,9 +37,13 @@ ASSET_FILES = {
 
 
 @get("/assets/{asset:str}", name="catalog-asset", sync_to_thread=False)
-def serve_asset(asset: str) -> File:
+def serve_asset(asset: str, request: Request) -> File:
     if asset not in ASSET_FILES:
         raise NotFoundException()
+    file = ASSET_FILES[asset]
+    if not file.is_file():
+        raise NotFoundException()
+    versioned = request.query_params.get("v") == str(file.stat().st_mtime_ns)
     media_type = (
         "text/javascript"
         if asset == "script"
@@ -47,7 +52,12 @@ def serve_asset(asset: str) -> File:
         else "text/css"
     )
     return File(
-        ASSET_FILES[asset], media_type=media_type, content_disposition_type="inline"
+        file,
+        media_type=media_type,
+        content_disposition_type="inline",
+        headers={
+            "Cache-Control": "public, max-age=31536000, immutable" if versioned else "no-cache",
+        },
     )
 
 
@@ -103,6 +113,7 @@ application = Litestar(
     on_shutdown=[on_shutdown],
     route_handlers=[catalog_router],
     openapi_config=None,
+    compression_config=CompressionConfig(backend="gzip", gzip_compress_level=3),
     template_config=TemplateConfig(
         directory=PROJECT / "templates",
         engine=JinjaTemplateEngine,

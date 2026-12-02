@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import re
+from calendar import Calendar
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Any
 from urllib.parse import quote
 
@@ -34,6 +36,8 @@ from .common import (
     scan_busy,
     star_weeks_view,
 )
+
+FORK_COUNT_CHANGE = re.compile(r"([+-][0-9][0-9,]*) forks?")
 
 
 def _paginate(
@@ -218,41 +222,87 @@ class LibraryController(Controller):
                 **{k: v for k, v in pages.items() if v > 1},
             )
 
-        library_changes = (
-            [
-                (run.finished, change.items, change.release, change.health)
-                for run in catalog.history
-                if run.finished
-                for change in run.changes
-                if change.id == library_id and (change.items or change.health)
-            ]
-            if tab == "changes"
-            else []
-        )
-        if library_changes and selected.get("star_weeks"):
-            library_changes = [
-                (finished, kept, release, health_items)
-                for finished, items, release, health_items in library_changes
-                if (
-                    kept := [
-                        item for item in items if not item.endswith((" star", " stars"))
+        activity_calendar = None
+        star_weeks = None
+        if tab in ("stars", "changes"):
+            star_weeks = star_weeks_view(selected)
+            star_days = {
+                day["date"]: day["count"]
+                for week in star_weeks["weeks"]
+                for day in week["days"]
+                if not day["future"]
+            }
+            change_days: dict[str, list[tuple[list[str], str | None]]] = {}
+            for run in sorted(catalog.history, key=lambda run: run.finished or "", reverse=True):
+                if not run.finished:
+                    continue
+                day = run.finished[:10]
+                for change in run.changes:
+                    if change.id != library_id:
+                        continue
+                    items = [
+                        item
+                        for item in change.items
+                        if not item.startswith("Open issues and PRs ")
+                        and not FORK_COUNT_CHANGE.fullmatch(item)
+                        and (day not in star_days or not item.endswith((" star", " stars")))
                     ]
-                )
-                or health_items
-            ]
-        if tab == "changes":
-            oldest = min(
-                [finished[:10] for finished, _, _, _ in library_changes]
-                + [(datetime.now(UTC) - timedelta(days=30)).date().isoformat()],
+                    if items or change.health:
+                        change_days.setdefault(day, []).append((items + change.health, change.release))
+
+            commit_days: dict[str, list[dict[str, Any]]] = {}
+            commits = selected.get("recent_commits")
+            if commits is None:
+                commits = [selected["latest_commit"]] if selected.get("latest_commit") else []
+            for commit in commits:
+                if commit["date"]:
+                    commit_days.setdefault(commit["date"][:10], []).append(commit)
+
+            def opening_days(field: str) -> dict[str, list[dict[str, Any]]]:
+                grouped: dict[str, list[dict[str, Any]]] = {}
+                for item in selected.get(field) or []:
+                    if created := item.get("created"):
+                        grouped.setdefault(created[:10], []).append(item)
+                return grouped
+
+            pull_days = opening_days("recent_pulls")
+            issue_days = opening_days("recent_issues")
+            forks_by_name = {
+                fork["repository"].casefold(): fork
+                for fork in related_forks
+                if (fork["fork_parent"] or "").casefold() == repository
+            }
+            forks_by_name.update({
+                fork["repository"].casefold(): fork
+                for fork in selected.get("recent_forks") or []
+                if fork.get("created")
+            })
+            fork_days: dict[str, list[str]] = {}
+            for fork in forks_by_name.values():
+                if created := fork.get("created"):
+                    fork_days.setdefault(created[:10], []).append(fork["repository"])
+
+            days = (
+                star_days.keys() | change_days.keys() | commit_days.keys()
+                | pull_days.keys() | issue_days.keys() | fork_days.keys()
             )
-            for week in star_weeks_view(selected)["weeks"]:
-                for day in week["days"]:
-                    if day["count"] and day["date"] >= oldest:
-                        label = f"+{day['count']} star{'s' if day['count'] != 1 else ''} on GitHub"
-                        library_changes.append(
-                            (day["date"] + "T23:59:59+00:00", [label], "", [])
-                        )
-            library_changes.sort(key=lambda entry: entry[0], reverse=True)
+            months = sorted({day[:7] for day in days})
+            if months:
+                month = request.query_params.get("month", "")
+                index = months.index(month) if month in months else len(months) - 1
+                stamp = date.fromisoformat(months[index] + "-01")
+                activity_calendar = {
+                    "month": stamp,
+                    "dates": list(Calendar().itermonthdates(stamp.year, stamp.month)),
+                    "previous": months[index - 1] if index else "",
+                    "next": months[index + 1] if index + 1 < len(months) else "",
+                    "stars": star_days,
+                    "changes": change_days,
+                    "commits": commit_days,
+                    "pulls": pull_days,
+                    "issues": issue_days,
+                    "forks": fork_days,
+                }
 
         activity_states = {"open": "Open", "closed": "Closed"}
         if tab == "pulls":
@@ -318,8 +368,8 @@ class LibraryController(Controller):
                 "feature_tracking": feature_tracking,
                 "support_server": support_server,
                 "activity_state": activity_state,
-                "library_changes": library_changes,
-                "star_weeks": star_weeks_view(selected) if tab == "stars" else None,
+                "activity_calendar": activity_calendar,
+                "star_weeks": star_weeks,
                 "health_topics": HEALTH_TOPICS,
                 "health_alternatives": health_checks.alternatives(selected, active_rows)
                 if tab == "health"

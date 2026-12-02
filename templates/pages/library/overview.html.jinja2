@@ -7,30 +7,31 @@
         {% if selected.open_items is not none %}<a href="{{ library_url(selected.id, 'issues') }}"><span data-icon="git-pull-request"></span><strong>{{ "{:,}".format(selected.open_items) }}</strong><span>open issues &amp; PRs</span></a>{% endif %}
         {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ release_text(selected.release) }}</strong><span>latest version</span></a>{% endif %}
     </div>
-</section>
-<div class="overview">
-    <section class="overview-intro overview-links" aria-label="Links">
-        <div class="overview-actions">
+    <div class="overview-links">
+        <div class="overview-actions" role="group" aria-label="Library links">
             <a class="button primary" href="https://github.com/{{ selected.repository }}"><span data-icon="github"></span>GitHub</a>
             {% if selected.documentation %}<a class="button" href="{{ selected.documentation }}"><span data-icon="book-open"></span>Docs</a>{% endif %}
             {% if selected.homepage and selected.homepage != selected.documentation %}<a class="button" href="{{ selected.homepage }}"><span data-icon="external-link"></span>Website</a>{% endif %}
             {% if selected.changelog %}<a class="button" href="{{ selected.changelog }}"><span data-icon="list-filter"></span>Changelog</a>{% endif %}
-            {% if support_server %}<a class="button support-join-btn" href="{{ support_server.invite_url }}" rel="noopener"><span data-icon="discord"></span>Discord</a>{% endif %}
+            {% if support_server %}<a class="button" href="{{ library_url(selected.id, 'community') }}"><span data-icon="discord"></span>Discord</a>{% endif %}
             {% if not is_excluded %}<a class="button library-share" href="{{ page }}/settings/embeds?share_library={{ selected.id }}"><span data-share-icon><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>Share</a>{% endif %}
         </div>
-    </section>
-
+    </div>
+</section>
+<div class="overview">
     {% set h = selected.health %}
     <section class="info-group health-card health-card--{{ h.tone }}" aria-labelledby="health-title">
         <h2 class="info-title" id="health-title"><span data-icon="heart-pulse"></span>Health</h2>
-        <div class="health-hero">
-            {{ health_gauge(h, 'small') }}
-            <div class="health-hero__body">
-                <p class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
-                <p class="health-hero__summary">{{ h.summary }}</p>
+        <div class="health-summary-panel">
+            <div class="health-hero">
+                {{ health_gauge(h, 'small') }}
+                <div class="health-hero__body">
+                    <p class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
+                    <p class="health-hero__summary">{{ h.summary }}</p>
+                </div>
             </div>
+            <p class="health-basis">{{ h.basis }}</p>
         </div>
-        <p class="health-basis">{{ h.basis }}</p>
         <a class="health-more" href="{{ library_url(selected.id, 'health') }}">Why use it, why not, and how it's scored<span data-icon="chevron-right" aria-hidden="true"></span></a>
         <p class="health-hint">You can hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings → Health</a>.</p>
     </section>
@@ -79,7 +80,21 @@
     {% endif %}
 
     {% set role_names = {'maintainer': 'maintainer', 'codeowner': 'code owner', 'author': 'author', 'sponsorable': 'accepts sponsorships', 'owner': 'owns the repository', 'member': 'organisation member', 'committer': 'active committer', 'team': 'code-owner team'} %}
-    {% macro person_chip(p, extra='') %}<li class="person"{% if p.roles %} title="{% for role in p.roles %}{{ role_names.get(role, role) | capitalize if loop.first else role_names.get(role, role) }}{{ ', ' if not loop.last }}{% endfor %} · from {{ p.sources | join(', ') }}"{% endif %}>{% if p.login %}<a href="https://github.com/{{ p.login }}" rel="noopener"><img src="https://github.com/{{ p.login }}.png?size=64" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer"><span><strong>{{ p.name or p.login }}</strong>{% if p.name %}<small>{{ p.login }}</small>{% endif %}{% if extra %}<small>{{ extra }}</small>{% endif %}</span></a>{% else %}<span class="person__plain"><span class="person__initial" aria-hidden="true">{{ p.name[:1] | upper }}</span><span><strong>{{ p.name }}</strong>{% if extra %}<small>{{ extra }}</small>{% endif %}</span></span>{% endif %}</li>{% endmacro %}
+    {% macro person_chip(p, extra='') %}
+    <li class="person"{% if p.roles %} title="{% for role in p.roles %}{{ role_names.get(role, role) | capitalize if loop.first else role_names.get(role, role) }}{{ ', ' if not loop.last }}{% endfor %} · from {{ p.sources | join(', ') }}"{% endif %}>
+        {% if p.login %}<a class="person__row" href="https://github.com/{{ p.login }}" rel="noopener">
+            <img class="person__avatar" src="https://github.com/{{ p.login }}.png?size=72" alt="" width="36" height="36" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        {% else %}<div class="person__row">
+            <span class="person__avatar person__initial" aria-hidden="true">{{ p.name[:1] | upper }}</span>
+        {% endif %}
+            <span class="person__identity">
+                <strong>{{ p.name or p.login }}</strong>
+                {% if p.login and p.name and p.name | lower != p.login | lower %}<small>@{{ p.login }}</small>{% endif %}
+            </span>
+            {% if extra %}<small class="person__activity">{{ extra }}</small>{% endif %}
+        {% if p.login %}</a>{% else %}</div>{% endif %}
+    </li>
+    {% endmacro %}
     {% set everyone = selected.people or [] %}
     {% set leads = everyone | selectattr('login') | selectattr('login', 'in', selected.maintainers) | list %}
     {% if not leads and selected.maintainers %}{% set leads = [] %}{% endif %}

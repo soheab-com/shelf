@@ -1063,15 +1063,15 @@ class GitHub:
                 author { name avatarUrl user { login } }
               } } } } }
               issues(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) @include(if: $issues) {
-                nodes { number title state updatedAt author { login } labels(first: 6) { nodes { name } } }
+                nodes { number title state createdAt updatedAt author { login } labels(first: 6) { nodes { name } } }
               }
               pullRequests(first: $count, orderBy: {field: UPDATED_AT, direction: DESC}) {
-                nodes { number title state isDraft updatedAt __MERGE__ labels(first: 6) { nodes { name } } }
+                nodes { number title state isDraft createdAt updatedAt __MERGE__ labels(first: 6) { nodes { name } } }
               }
               openIssues: issues(states: [OPEN]) { totalCount }
               openPulls: pullRequests(states: [OPEN]) { totalCount }
               recentMerged: pullRequests(first: $count, states: [MERGED], orderBy: {field: UPDATED_AT, direction: DESC}) {
-                nodes { number title state updatedAt __MERGE__ labels(first: 6) { nodes { name } } }
+                nodes { number title state createdAt updatedAt __MERGE__ labels(first: 6) { nodes { name } } }
               }
               __PULSE__
             }
@@ -1280,6 +1280,7 @@ class GitHub:
                     else node["state"].lower(),
                     author=(node.get("author") or {}).get("login") or "",
                     updated=node["updatedAt"],
+                    created=node.get("createdAt") or "",
                     merged_at=node.get("mergedAt") or "",
                     merge_sha=(node.get("mergeCommit") or {}).get("oid") or "",
                     base_branch=node.get("baseRefName") or "",
@@ -1330,12 +1331,12 @@ class GitHub:
                 )
         return items("issues"), pulls, commits, total("openIssues"), total("openPulls")
 
-    async def top_forks(self, path: str) -> list[Fork] | None:
+    async def repository_forks(self, path: str, *, sort: str) -> list[Fork] | None:
         try:
             page = await self.get(
                 path + "/forks",
                 optional=True,
-                sort="stargazers",
+                sort=sort,
                 per_page=str(FORK_LIMIT),
             )
         except (HTTPError, TimeoutError):
@@ -1348,6 +1349,7 @@ class GitHub:
                 description=item.get("description") or "",
                 stars=item.get("stargazers_count") or 0,
                 pushed=item.get("pushed_at") or "",
+                created=item.get("created_at") or "",
                 avatar=safe_url((item.get("owner") or {}).get("avatar_url") or ""),
             )
             for item in page
@@ -1424,6 +1426,7 @@ class GitHub:
                 else item["state"],
                 author=(item.get("user") or {}).get("login", ""),
                 updated=item.get("updated_at") or "",
+                created=item.get("created_at") or "",
                 labels=[
                     label["name"]
                     for label in item.get("labels", [])
@@ -1733,10 +1736,16 @@ class GitHub:
             and previous.fork_count == repo.get("forks_count")
         )
         forks = (
-            (previous.top_forks if same_forks else await self.top_forks(path))
+            (previous.top_forks if same_forks else await self.repository_forks(path, sort="stargazers"))
             if repo.get("forks_count")
             else []
         )
+        recent_forks = []
+        if repo.get("forks_count"):
+            if same_forks and previous.recent_forks is not None:
+                recent_forks = previous.recent_forks
+            else:
+                recent_forks = await self.repository_forks(path, sort="newest")
         same_stars = (
             previous is not None
             and previous.star_weeks is not None
@@ -1803,6 +1812,7 @@ class GitHub:
             recent_commits=commits,
             latest_commit=commits[0] if commits else None,
             top_forks=forks,
+            recent_forks=recent_forks,
             open_issue_count=open_issue_count,
             open_pull_count=open_pull_count,
             pulse=pulse,
@@ -1845,6 +1855,8 @@ class GitHub:
                 refreshed.open_pull_count = library.open_pull_count
             if refreshed.top_forks is None:
                 refreshed.top_forks = library.top_forks
+            if refreshed.recent_forks is None:
+                refreshed.recent_forks = library.recent_forks
             if refreshed.pulse is None:
                 refreshed.pulse = library.pulse
             if refreshed.star_weeks is None:

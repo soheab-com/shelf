@@ -71,7 +71,7 @@
                 {% endif %}
                 <a class="button feature-action" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right"></span>Tracker</a>
                 {% if adoption and adoption.total_libraries %}
-                <button type="button" class="button feature-action" data-feature-modal="feature-dialog-{{ loop.index }}"><span data-icon="chart-bar"></span>Charts</button>
+                <button type="button" class="button feature-action" data-dialog-open="feature-dialog-{{ loop.index }}"><span data-icon="chart-bar"></span>Charts</button>
                 {% endif %}
             </div>
 

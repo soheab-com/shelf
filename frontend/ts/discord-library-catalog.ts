@@ -1,6 +1,6 @@
 import { mountLiquidGlassNavbar, watchScrollDirection, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
 import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css' with { type: 'text' };
-import { renderIcons } from "./catalog-icons.js";
+import { languageColor, renderIcons } from "./catalog-icons.js";
 import { createSpring, reducedMotion, type Spring } from './motion.js';
 
 const stylesheet = document.createElement('style');
@@ -1006,16 +1006,19 @@ function initializePage(): void {
     repo: string;
     lang: string;
     href: string;
-    stars: number;
-    search: string;
+    avatar: string;
+    fork: boolean;
+    addon: boolean;
   }
 
   const searchInput = document.querySelector<HTMLInputElement>('#catalog-search-input');
   const suggestions = document.getElementById('catalog-suggestions');
-  const index = document.getElementById('catalog-search-index');
-
-  if (searchInput && suggestions && index) {
-    const entries: CatalogSuggestion[] = JSON.parse(index.textContent ?? '[]');
+  if (searchInput && suggestions) {
+    const searchUrl = new URL(location.href);
+    searchUrl.searchParams.set('autocomplete', '1');
+    let cached: { query: string; matches: CatalogSuggestion[] } | undefined;
+    let pending: AbortController | undefined;
+    let timer: number | undefined;
     let links: HTMLAnchorElement[] = [];
     let active = -1;
     searchInput.setAttribute('role', 'combobox');
@@ -1040,20 +1043,11 @@ function initializePage(): void {
       }
     };
 
-    const update = (): void => {
-      const value = searchInput.value.trim().toLowerCase();
-      if (value.length < 2) return hide();
-      const terms = value.split(/\s+/);
-      const matches = entries.flatMap(entry => {
-        const name = entry.name.toLowerCase();
-        const repo = entry.repo.toLowerCase();
-        if (!terms.every(term => entry.search.includes(term))) return [];
-        return [{ entry, score: name === value ? 4 : name.startsWith(value) ? 3 : repo.startsWith(value) ? 2 : 1 }];
-      }).sort((a, b) => b.score - a.score || b.entry.stars - a.entry.stars).slice(0, 7);
+    const show = (matches: CatalogSuggestion[]): void => {
       if (!matches.length) return hide();
 
       suggestions.replaceChildren();
-      links = matches.map(({ entry }, i) => {
+      links = matches.map((entry, i) => {
         const option = document.createElement('li');
         option.id = `catalog-option-${i}`;
         option.setAttribute('role', 'option');
@@ -1062,15 +1056,47 @@ function initializePage(): void {
         link.href = entry.href;
         link.className = 'button';
         link.tabIndex = -1;
+        const artwork = document.createElement('span');
+        artwork.className = 'suggestion-avatar';
+        artwork.setAttribute('aria-hidden', 'true');
         const icon = document.createElement('span');
-        icon.dataset.languageIcon = entry.lang;
+        icon.dataset.icon = 'github';
+        artwork.append(icon);
+        if (entry.avatar && document.documentElement.dataset.cardAvatar !== 'off') {
+          const image = document.createElement('img');
+          image.alt = '';
+          image.decoding = 'async';
+          image.referrerPolicy = 'no-referrer';
+          image.addEventListener('error', () => image.remove(), { once: true });
+          image.src = entry.avatar;
+          artwork.append(image);
+        }
         const text = document.createElement('span');
+        text.className = 'suggestion-text';
+        const heading = document.createElement('span');
+        heading.className = 'suggestion-heading';
         const title = document.createElement('strong');
         title.textContent = entry.name;
+        heading.append(title);
+        if (entry.lang) {
+          const language = document.createElement('span');
+          language.className = 'language-pill suggestion-language';
+          language.textContent = entry.lang;
+          const color = languageColor(entry.lang);
+          if (color) language.style.setProperty('--language-color', color);
+          heading.append(language);
+        }
+        for (const [kind, label] of [['fork', 'Fork'], ['addon', 'Add-on']] as const) {
+          if (!entry[kind]) continue;
+          const badge = document.createElement('span');
+          badge.className = `kind-badge kind-badge--${kind}`;
+          badge.textContent = label;
+          heading.append(badge);
+        }
         const repo = document.createElement('small');
         repo.textContent = entry.repo;
-        text.append(title, repo);
-        link.append(icon, text);
+        text.append(heading, repo);
+        link.append(artwork, text);
         option.append(link);
         suggestions.append(option);
         return link;
@@ -1082,16 +1108,65 @@ function initializePage(): void {
       searchInput.removeAttribute('aria-activedescendant');
     };
 
-    searchInput.addEventListener('input', update);
-    searchInput.addEventListener('focus', update);
-    searchInput.addEventListener('blur', hide);
-    suggestions.addEventListener('mousedown', event => event.preventDefault());
+    const cancelLookup = (): void => {
+      clearTimeout(timer);
+      timer = undefined;
+      pending?.abort();
+      pending = undefined;
+    };
+
+    const lookup = async (query: string): Promise<void> => {
+      timer = undefined;
+      const controller = new AbortController();
+      pending = controller;
+      searchUrl.searchParams.set('q', query);
+      try {
+        const response = await fetch(searchUrl, { signal: controller.signal });
+        if (!response.ok) return;
+        const matches: CatalogSuggestion[] = await response.json();
+        if (controller.signal.aborted) return;
+        cached = { query, matches };
+        show(matches);
+      } catch {
+        // Form submission is available if the suggestions request fails.
+      } finally {
+        if (pending === controller) pending = undefined;
+      }
+    };
+
+    const update = (delay = 0): void => {
+      cancelLookup();
+      hide();
+      const query = searchInput.value.trim();
+      if (query.length < 2) return;
+      if (cached?.query === query) {
+        show(cached.matches);
+        return;
+      }
+      if (delay) timer = window.setTimeout(() => void lookup(query), delay);
+      else void lookup(query);
+    };
+
+    const dismiss = (): void => {
+      cancelLookup();
+      hide();
+    };
+
+    const options = { signal: listeners.signal };
+    listeners.signal.addEventListener('abort', cancelLookup, { once: true });
+    searchInput.addEventListener('input', event => {
+      if (!(event instanceof InputEvent && event.isComposing)) update(90);
+      else dismiss();
+    }, options);
+    searchInput.addEventListener('focus', () => update(), options);
+    searchInput.addEventListener('blur', dismiss, options);
+    suggestions.addEventListener('mousedown', event => event.preventDefault(), options);
     searchInput.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !suggestions.hidden) {
+      if (event.key === 'Escape' && (!suggestions.hidden || timer !== undefined || pending)) {
         event.preventDefault();
-        hide();
+        dismiss();
       } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        if (suggestions.hidden) update();
+        if (suggestions.hidden && timer === undefined && !pending) update();
         if (suggestions.hidden || !links.length) return;
         event.preventDefault();
         select(event.key === 'ArrowDown' ? active + 1 : active < 0 ? links.length - 1 : active - 1);
@@ -1100,8 +1175,8 @@ function initializePage(): void {
         links[active].click();
         hide();
       }
-    });
-    suggestions.addEventListener('click', hide);
+    }, options);
+    suggestions.addEventListener('click', dismiss, options);
   }
 
   // Appearance switches are applied by the head script before first paint.
@@ -1513,9 +1588,9 @@ document.addEventListener('click', event => {
     }
     return;
   }
-  const opener = target.closest<HTMLElement>('[data-feature-modal]');
+  const opener = target.closest<HTMLElement>('[data-dialog-open]');
   if (opener) {
-    const id = opener.dataset.featureModal;
+    const id = opener.dataset.dialogOpen;
     const dialog = id ? document.getElementById(id) : null;
     if (dialog instanceof HTMLDialogElement) dialog.showModal();
     return;

@@ -1,40 +1,7 @@
 {% from "components/macros.html.jinja2" import release_text %}
 <section class="surface detail activity-section">
-    {% if detail_tab == 'stars' %}
-    {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
-    <h2 class="info-title"><span data-icon="star"></span>Stars</h2>
-    {% if star_weeks and star_weeks.weeks %}
-    <p class="activity-scope">{{ "{:+,}".format(star_weeks.total) }} stars in the last {{ star_weeks.count }} weeks{% if star_weeks.best and star_weeks.best.total %}; the busiest week started {{ star_weeks.best.week[8:10] | int }} {{ months[(star_weeks.best.week[5:7] | int) - 1] }} with {{ star_weeks.best.total }}{% endif %}. From <a href="https://github.com/{{ selected.repository }}/stargazers">GitHub's star history</a>, which doesn't subtract removed stars.</p>
-    <ol class="star-weeks activity-list">
-        {% for week in star_weeks.weeks %}
-        <li class="star-week">
-            <span class="star-week__label"><time datetime="{{ week.week }}">{{ week.week[8:10] | int }} {{ months[(week.week[5:7] | int) - 1] }}{% if week.week[:4] != now_iso[:4] %} {{ week.week[:4] }}{% endif %}</time></span>
-            <span class="star-week__days" role="img" aria-label="{{ week.days | map(attribute='count') | join(', ') }} new stars, Sunday to Saturday">
-                {% for day in week.days %}<span class="star-day{% if day.future %} star-day--future{% endif %}" title="{{ day.date }}: {{ day.count }}"><span class="star-day__bar" data-height="{{ (day.height * 10) | round | int }}"></span></span>{% endfor %}
-            </span>
-            <strong class="star-week__total">{{ "{:+,}".format(week.total) if week.total else '0' }}</strong>
-        </li>
-        {% endfor %}
-    </ol>
-    {% else %}
-    <p class="info-empty">GitHub hasn't returned star history for this repository yet.</p>
-    {% endif %}
-    {% elif detail_tab == 'changes' %}
-    <h2 class="info-title"><span data-icon="history"></span>Catalog changes</h2>
-    {% if library_changes %}
-    <ol class="library-changes activity-list">
-        {% for finished, items, release, health_items in library_changes %}
-        <li>
-            <time datetime="{{ finished }}" data-relative-time>{{ finished[:10] }}</time>
-            <ul>{% for item in items %}<li>{% if release and release in item %}{{ release_text(item) }}{% else %}{{ item }}{% endif %}</li>{% endfor %}
-                {% for item in health_items %}<li>{{ item }}</li>{% endfor %}
-            </ul>
-        </li>
-        {% endfor %}
-    </ol>
-    {% else %}
-    <p class="info-empty">No changes recorded for this library in the recent catalog checks.</p>
-    {% endif %}
+    {% if detail_tab in ('stars', 'changes') %}
+    {% include "pages/library/activity-calendar.html.jinja2" %}
     {% elif detail_tab == 'commits' %}
     {% set history_url = 'https://github.com/' ~ selected.repository ~ '/commits' %}
     {% if selected.default_branch %}

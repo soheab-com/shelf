@@ -3,15 +3,17 @@
     {% set h = selected.health %}
     <section class="info-group health-card health-page health-card--{{ h.tone }}" aria-labelledby="health-title">
         <h2 class="info-title" id="health-title"><span data-icon="heart-pulse"></span>Health</h2>
-        <div class="health-hero">
-            {{ health_gauge(h) }}
-            <div class="health-hero__body">
-                <p class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
-                <p class="health-hero__summary">{{ h.summary }}</p>
+        <div class="health-summary-panel">
+            <div class="health-hero">
+                {{ health_gauge(h) }}
+                <div class="health-hero__body">
+                    <p class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
+                    <p class="health-hero__summary">{{ h.summary }}</p>
+                </div>
             </div>
+            <p class="health-basis">{{ h.basis }}</p>
         </div>
-        <p class="health-basis">{{ h.basis }}</p>
-        <dl class="info-list">
+        <dl class="info-list health-page__facts">
             {% call info_row('Future updates') %}<span class="health-outlook--{{ h.outlook_tone }}">{{ h.outlook }}</span>{% endcall %}
             {% call info_row('Contributors') %}{{ h.contributors }}{% endcall %}
             {% call info_row('Release frequency') %}{{ h.release_frequency }}{% endcall %}

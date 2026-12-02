@@ -48,6 +48,7 @@ from ..http import HTTPClient, HTTPError
 from ..lala_library_tracking import BASE_URL as TRACKING_BASE_URL
 from ..lala_library_tracking import SOURCE_CREDIT, SOURCE_NAME, SOURCE_REPO_URL
 from ..models import Library
+from ..search import SearchEntry
 from ..whats_new import FEATURES, LATEST, LATEST_SLIDES
 
 PAGE_SIZES = (12, 24, 48)
@@ -55,6 +56,7 @@ PREVIEW_LIMIT = 5
 NEWS_LIMIT = 80
 
 SORTS = {
+    "relevance": "Relevance",
     "stars": "Stars",
     "health": "Health",
     "updated": "Last push",
@@ -66,6 +68,7 @@ SORTS = {
 }
 SORT_DIRECTIONS = {"asc": "Ascending", "desc": "Descending"}
 SORT_LABELS = {
+    "relevance": ("Least relevant", "Most relevant"),
     "stars": ("Fewest stars", "Most stars"),
     "health": ("Least healthy", "Healthiest"),
     "updated": ("Oldest push", "Latest push"),
@@ -261,6 +264,8 @@ async def assessed_catalog() -> tuple[Any, list[dict[str, Any]]]:
                 display(lib, catalog.edits.get(lib.id, {}))
                 for lib in catalog.libraries.values()
             ]
+            for row in rows:
+                row["search_entry"] = SearchEntry.from_row(row)
             health_checks.assess_catalog(rows, stars)
             return rows
 
