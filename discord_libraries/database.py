@@ -458,20 +458,20 @@ class Database:
 
     # -- Discovery state & seen cache ----------------------------------------------------------------
 
-    async def load_discovery_state(self) -> str | None:
+    async def load_discovery_state(self, key: str = "discovery") -> str | None:
         async with self.catalog_connection() as conn:
             try:
                 row = await conn.fetchone(
-                    "SELECT value FROM scan_state WHERE key = 'discovery'"
+                    "SELECT value FROM scan_state WHERE key = ?", (key,)
                 )
             except sqlite3.OperationalError:
                 return None
         return row[0] if row else None
 
-    async def save_discovery_state(self, payload: str) -> None:
+    async def save_discovery_state(self, payload: str, key: str = "discovery") -> None:
         async with self.catalog_transaction(immediate=True) as conn:
             await conn.execute(
-                "INSERT OR REPLACE INTO scan_state VALUES ('discovery', ?)", (payload,)
+                "INSERT OR REPLACE INTO scan_state VALUES (?, ?)", (key, payload)
             )
 
     async def load_discovery_seen(self) -> dict[int, str]:

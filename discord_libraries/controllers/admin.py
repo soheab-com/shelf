@@ -21,7 +21,7 @@ from ..catalog import (
     running_scan,
     save,
 )
-from ..discovery import PAGE_SIZE, describe_state
+from ..discovery import describe_state
 from ..models import Library
 from .common import (
     DISCOVER_INTERVALS,
@@ -149,7 +149,6 @@ class AdminController(Controller):
                 if check_query.strip()
                 else None,
                 "discovery_query_count": len(QUERIES),
-                "popular_page_size": PAGE_SIZE,
             },
         )
 

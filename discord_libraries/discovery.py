@@ -43,8 +43,8 @@ FIRST_REPOSITORY = date(2008, 1, 1)
 SCOPE = "is:public fork:true"
 
 
-async def load_state() -> State:
-    raw = await database.load_discovery_state()
+async def load_state(key: str = "discovery") -> State:
+    raw = await database.load_discovery_state(key)
     if raw:
         try:
             return msgspec.json.decode(raw, type=State)
@@ -53,8 +53,8 @@ async def load_state() -> State:
     return State()
 
 
-async def save_state(state: State) -> None:
-    await database.save_discovery_state(msgspec.json.encode(state).decode())
+async def save_state(state: State, key: str = "discovery") -> None:
+    await database.save_discovery_state(msgspec.json.encode(state).decode(), key)
 
 
 class Seen:
@@ -108,6 +108,7 @@ class Discovery:
         self.catalog = catalog
         self.log = log
         self.state = State()
+        self.scope = SCOPE
         self.seen = Seen()
         self.outcome = Outcome()
 
@@ -118,7 +119,7 @@ class Discovery:
         try:
             result = await self.github.get(
                 "/search/repositories",
-                q=f"{query} {SCOPE}",
+                q=f"{query} {self.scope}",
                 per_page=str(PAGE_SIZE),
                 **params,
             )
@@ -130,7 +131,7 @@ class Discovery:
     async def count(self, query: str) -> int:
         self.outcome.searches += 1
         result = await self.github.get(
-            "/search/repositories", q=f"{query} {SCOPE}", per_page="1"
+            "/search/repositories", q=f"{query} {self.scope}", per_page="1"
         )
         return int((result or {}).get("total_count") or 0)
 
@@ -240,25 +241,6 @@ class Discovery:
         )
         return found
 
-    async def popular(self) -> list[dict[str, Any]]:
-        minimum = self.catalog.popular_min_stars
-        results = await asyncio.gather(
-            *(
-                self.search(
-                    f"{query} stars:>={minimum}", sort="stars", order="desc"
-                )
-                for query in QUERIES
-            )
-        )
-        found = [
-            repo for result in results if result for repo in result.get("items") or []
-        ]
-        await self.log.add(
-            f"Popular discovery: {len(found)} results with at least {minimum} stars "
-            f"from the first page of each search."
-        )
-        return found
-
     # -- Judging -------------------------------------------------------------------------------------
 
     async def judge(self, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -306,15 +288,18 @@ class Discovery:
         started = now()
         await self.seen.load()
         await self.seen.forget(set(self.catalog.libraries) & set(self.seen.known))
+        state_key = "discovery"
+        self.scope = SCOPE
         if popular:
-            found = await self.popular()
-        else:
-            self.state = await load_state()
-            recent, deep = await asyncio.gather(self.sweep(), self.crawl())
-            found = [*recent, *deep]
+            minimum = self.catalog.popular_min_stars
+            self.scope = f"{SCOPE} stars:>={minimum}"
+            state_key = f"discovery_popular:{minimum}"
+            await self.log.add(f"Searching for repositories with at least {minimum} stars.")
+        self.state = await load_state(state_key)
+        recent, deep = await asyncio.gather(self.sweep(), self.crawl())
         candidates: dict[int, dict[str, Any]] = {}
         known = unchanged = 0
-        for repo in found:
+        for repo in [*recent, *deep]:
             if repo["id"] in candidates:
                 continue
             if repo["id"] in self.catalog.libraries:
@@ -371,13 +356,14 @@ class Discovery:
             )
         await self.seen.save()
         # An interrupted run may have read pages it couldn't fully inspect.
-        if not popular and not self.github.http.rate_wait_exceeded:
+        if not self.github.http.rate_wait_exceeded:
             self.state.swept = started
-            await save_state(self.state)
-            # The deep crawl's position, for the About page.
-            self.catalog.discovery_page = max(
-                (cursor.page for cursor in self.state.cursors.values()), default=1
-            )
+            await save_state(self.state, state_key)
+            if not popular:
+                # The regular deep crawl's position, for the About page.
+                self.catalog.discovery_page = max(
+                    (cursor.page for cursor in self.state.cursors.values()), default=1
+                )
         return self.outcome
 
 

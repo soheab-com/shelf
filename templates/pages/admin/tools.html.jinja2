@@ -18,7 +18,7 @@
     <div class="settings-stack" data-detail-content="settings">
         <section class="settings-card">
             <h2>Run now</h2>
-            <p class="settings-note">Discover popular checks up to {{ popular_page_size }} of the most-starred repositories per search.</p>
+            <p class="settings-note">Discover popular checks recent matches and resumes its crawl from where it left off at the selected minimum star count.</p>
             <form method="post" action="{{ page }}/manage" class="actions schedule-actions">
                 <button name="action" value="refresh-all"{% if busy or not can_refresh %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh all</button>
                 <button class="primary" name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover more</button>
