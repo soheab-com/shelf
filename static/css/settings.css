@@ -449,9 +449,9 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 
 :is([data-detail-content="settings-health"], [data-detail-content="settings-cards"]) .setting-row > .switch { flex: none; }
 
-:root:root main .settings-page .setting-row--score-style { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+:root:root main .settings-page :is(.setting-row--score-style, .setting-row--banner-size) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 
-.setting-row--score-style select {
+:is(.setting-row--score-style, .setting-row--banner-size) select {
     appearance: auto;
     background-image: none;
     width: 100%;
