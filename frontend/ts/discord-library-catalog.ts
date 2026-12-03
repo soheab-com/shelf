@@ -751,6 +751,92 @@ function scheduleSwipeTip(signal: AbortSignal): void {
 
 let disposePage: (() => void) | undefined;
 let unlockFiltersForNavigation: (() => void) | undefined;
+// Dark mode dims bright repository banners. Each banner is measured once through the catalog's own copy
+// (GitHub's social preview host doesn't allow reading pixels across origins) and the result is remembered.
+const BANNER_TONES_KEY = 'catalog-banner-tones';
+let bannerTones: Record<string, 'light' | 'dark'> | null = null;
+const bannerQueue: HTMLElement[] = [];
+let bannerWorkers = 0;
+
+function readBannerTones(): Record<string, 'light' | 'dark'> {
+  if (bannerTones) return bannerTones;
+  try { bannerTones = JSON.parse(localStorage.getItem(BANNER_TONES_KEY) || '{}') || {}; } catch { bannerTones = {}; }
+  return bannerTones!;
+}
+
+function saveBannerTone(source: string, tone: 'light' | 'dark'): void {
+  const tones = readBannerTones();
+  tones[source] = tone;
+  const keys = Object.keys(tones);
+  for (const key of keys.slice(0, Math.max(0, keys.length - 600))) delete tones[key];
+  try { localStorage.setItem(BANNER_TONES_KEY, JSON.stringify(tones)); } catch { /* The tone still applies to this page. */ }
+}
+
+async function bannerTone(id: string): Promise<'light' | 'dark' | null> {
+  const response = await fetch(`${catalogBase}/banner/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+  if (!response.ok) return null;
+  const url = URL.createObjectURL(await response.blob());
+  try {
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 40;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(image, 0, 0, 40, 40);
+    const pixels = context.getImageData(0, 0, 40, 40).data;
+    let light = 0;
+    let cover = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const alpha = pixels[index + 3] / 255;
+      light += alpha * (0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2]) / 255;
+      cover += alpha;
+    }
+    // Mostly transparent artwork sits on the page's dark tint, so only its opaque parts count.
+    if (cover < pixels.length / 4 * 0.15) return 'dark';
+    return light / cover > 0.5 ? 'light' : 'dark';
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function bannerWorker(): Promise<void> {
+  bannerWorkers += 1;
+  try {
+    for (let frame = bannerQueue.shift(); frame; frame = bannerQueue.shift()) {
+      const id = frame.dataset.bannerId;
+      const source = frame.dataset.bannerSrc;
+      if (!id || !source) continue;
+      const tone = await bannerTone(id).catch(() => null);
+      if (!tone) continue;
+      saveBannerTone(source, tone);
+      for (const match of document.querySelectorAll<HTMLElement>('.banner-frame[data-banner-src]')) {
+        if (match.dataset.bannerSrc === source) match.dataset.tone = tone;
+      }
+    }
+  } finally {
+    bannerWorkers -= 1;
+  }
+}
+
+function measureBanners(root: HTMLElement): void {
+  const dark = root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  const tones = readBannerTones();
+  const waiting = new Set(bannerQueue.map(frame => frame.dataset.bannerSrc));
+  for (const frame of document.querySelectorAll<HTMLElement>('.banner-frame[data-banner-src]')) {
+    const source = frame.dataset.bannerSrc!;
+    if (tones[source]) { frame.dataset.tone = tones[source]; continue; }
+    if (!dark || root.dataset.cardBannerTheme === 'off' || waiting.has(source)) continue;
+    waiting.add(source);
+    bannerQueue.push(frame);
+  }
+  while (bannerWorkers < 3 && bannerQueue.length) void bannerWorker();
+}
+
 function initializePage(): void {
   disposePage?.();
   const listeners = new AbortController();
@@ -1191,7 +1277,8 @@ function initializePage(): void {
       saveChoice(key, value, defaultValue);
       if (value === defaultValue) document.documentElement.removeAttribute(attribute);
       else document.documentElement.setAttribute(attribute, value);
-      if (setting === 'card-banner') showBanners();
+      if (setting === 'card-banner') { showBanners(); measureBanners(root); }
+      if (setting === 'card-banner-theme') measureBanners(root);
     }, { signal: listeners.signal });
   }
   const root = document.documentElement;
@@ -1254,17 +1341,58 @@ function initializePage(): void {
       else root.dataset.bannerSize = value;
     }, { signal: listeners.signal });
   }
+  const previewToggle = document.querySelector<HTMLButtonElement>('[data-card-preview-toggle]');
+  if (previewToggle) {
+    const sync = (): void => previewToggle.setAttribute('aria-expanded', String(root.dataset.cardPreview !== 'collapsed'));
+    sync();
+    previewToggle.addEventListener('click', () => {
+      const collapsed = root.dataset.cardPreview !== 'collapsed';
+      if (collapsed) root.dataset.cardPreview = 'collapsed';
+      else delete root.dataset.cardPreview;
+      saveChoice('catalog-card-preview', collapsed ? 'collapsed' : 'open', 'open');
+      sync();
+    }, { signal: listeners.signal });
+  }
+  // The "Dimmed" badge on a banner leads to the setting that controls it, and highlights it.
+  const highlightBannerTheme = (): boolean => {
+    const row = document.getElementById('banner-theme-setting');
+    if (!row) return false;
+    // On phones the card preview is pinned at the top, so centre the row in the space below it.
+    const preview = document.querySelector<HTMLElement>('.card-preview');
+    const covered = preview && getComputedStyle(preview).position === 'sticky' ? preview.getBoundingClientRect().height : 0;
+    const visible = innerHeight - covered;
+    const box = row.getBoundingClientRect();
+    scrollTo({
+      top: scrollY + box.top - covered - Math.max(16, (visible - box.height) / 2),
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    row.classList.remove('setting-row--highlight');
+    void row.offsetWidth;
+    row.classList.add('setting-row--highlight');
+    row.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    return true;
+  };
+  if (location.hash === '#banner-theme-setting') setTimeout(() => highlightBannerTheme(), 60);
+  document.addEventListener('click', event => {
+    const badge = event.target instanceof Element ? event.target.closest('.banner-adapted') : null;
+    if (!badge) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!highlightBannerTheme()) location.assign(`${catalogBase}/settings/cards#banner-theme-setting`);
+  }, { capture: true, signal: listeners.signal });
   const showBanners = (): void => {
     if (root.dataset.cardBanner === 'off') return;
     for (const template of document.querySelectorAll<HTMLTemplateElement>('template[data-card-banner]')) {
-      const image = template.content.querySelector('img')?.cloneNode();
-      if (!(image instanceof HTMLImageElement)) continue;
-      image.addEventListener('error', () => image.remove(), { once: true });
-      template.replaceWith(image);
+      const frame = template.content.firstElementChild?.cloneNode(true);
+      const image = frame instanceof HTMLElement ? frame.querySelector('img') : null;
+      if (!(frame instanceof HTMLElement) || !image) continue;
+      image.addEventListener('error', () => frame.remove(), { once: true });
+      template.replaceWith(frame);
     }
   };
 
   showBanners();
+  measureBanners(root);
 
   for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
     const useFallback = (): void => {

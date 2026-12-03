@@ -21,7 +21,11 @@
         {% if card_examples %}
         {% set examples = [('library', 'Library'), ('addon', 'Add-on'), ('fork', 'Fork')] | selectattr(0, 'in', card_examples) | list %}
         <section class="settings-group card-preview" aria-labelledby="card-preview-title">
-            <h2 class="settings-group__title" id="card-preview-title">Card preview</h2>
+            <div class="card-preview__head">
+                <h2 class="settings-group__title" id="card-preview-title">Card preview</h2>
+                <button type="button" class="card-preview__toggle" data-card-preview-toggle aria-expanded="true" aria-controls="card-preview-body"><span data-show>Show</span><span data-hide>Hide</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+            </div>
+            <div class="card-preview__body" id="card-preview-body">
             <div class="card-preview__choices" role="group" aria-label="Example card type">
                 {% for kind, label in examples %}
                 <label><input type="radio" name="card-preview-kind" value="{{ kind }}"{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
@@ -30,6 +34,7 @@
             {% for kind, label in examples %}
             <div class="card-preview__example" data-card-example="{{ kind }}">{{ card(card_examples[kind], by_repository, library_url, now_iso) }}</div>
             {% endfor %}
+            </div>
         </section>
         {% endif %}
         <section class="settings-group" aria-labelledby="settings-card-content">
@@ -47,7 +52,7 @@
                         <option value="large">Large</option>
                     </select>
                 </div>
-                <div class="setting-row">
+                <div class="setting-row" id="banner-theme-setting">
                     <label for="catalog-card-banner-theme"><strong>Adapt banners to theme</strong><span>Tone down bright banners in dark mode so they don’t glare.</span></label>
                     <input type="checkbox" class="switch" id="catalog-card-banner-theme" role="switch" data-card-setting="banner-theme" checked>
                 </div>

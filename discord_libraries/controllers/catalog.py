@@ -7,10 +7,11 @@ from datetime import UTC, datetime, timedelta
 from heapq import nlargest
 from random import choice
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from litestar import Controller, Litestar, Request, Response, get
-from litestar.exceptions import PermissionDeniedException
+import aiohttp
+from litestar.exceptions import NotFoundException, PermissionDeniedException
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
@@ -122,8 +123,53 @@ def _legacy_redirect(
     return None
 
 
+BANNER_LIMIT = 6_000_000
+BANNER_HOSTS = (
+    "raw.githubusercontent.com",
+    "repository-images.githubusercontent.com",
+    "user-images.githubusercontent.com",
+    "images.githubusercontent.com",
+    "github.com",
+)
+
+
 class CatalogController(Controller):
     path = "/"
+
+    @get("/banner/{library_id:int}", name="catalog-banner", cache=False)
+    async def banner(self, library_id: int) -> Response[bytes]:
+        """A library's banner from this origin, so the page can measure how bright it is and only dim
+        bright ones in dark mode. It serves catalog banners only, never an arbitrary address."""
+        catalog = await load()
+        library = catalog.libraries.get(library_id)
+        url = safe_url((library.banner or "") if library else "")
+        if not url or library_id in set(catalog.excluded):
+            raise NotFoundException()
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or parsed.hostname not in BANNER_HOSTS:
+            raise NotFoundException()
+        try:
+            async with aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=15),
+                headers={"User-Agent": "discord-library-catalog", "Accept": "image/*"},
+            ) as session, session.get(url) as upstream:
+                media = upstream.headers.get("Content-Type", "").split(";")[0].strip()
+                if upstream.status != 200 or not media.startswith("image/"):
+                    raise NotFoundException()
+                body = await upstream.content.read(BANNER_LIMIT + 1)
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            raise NotFoundException() from exc
+        if len(body) > BANNER_LIMIT:
+            raise NotFoundException()
+        return Response(
+            body,
+            media_type=media,
+            headers={
+                "Cache-Control": "public, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            },
+        )
 
     @get("/summary.json", name="catalog-summary", cache=False)
     async def summary(self) -> dict[str, Any]:

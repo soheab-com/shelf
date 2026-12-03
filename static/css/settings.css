@@ -671,3 +671,14 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 .feature-update + .feature-update { margin-top: var(--space-2); }
 .feature-update__title { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--c-secondary); }
 .wn-release-previews h4 { margin: 0; font-size: 1.05rem; }
+
+/* The card preview can fold away to a single row, which matters most while it's pinned on phones. */
+.card-preview__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.card-preview__head .settings-group__title { margin: 0; }
+.card-preview__toggle { display: inline-flex; align-items: center; gap: .3rem; width: auto; min-height: 2rem; padding: .25rem .7rem; border-radius: 99rem; font-size: .85rem; font-weight: 650; }
+.card-preview__toggle svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: rotate .2s ease; }
+.card-preview__toggle [data-show], [data-card-preview="collapsed"] .card-preview__toggle [data-hide] { display: none; }
+[data-card-preview="collapsed"] .card-preview__toggle [data-show] { display: inline; }
+[data-card-preview="collapsed"] .card-preview__toggle svg { rotate: 180deg; }
+.card-preview__body { display: grid; gap: var(--space-2); min-width: 0; }
+[data-card-preview="collapsed"] .card-preview__body { display: none; }
