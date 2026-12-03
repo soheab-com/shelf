@@ -4,28 +4,27 @@ from __future__ import annotations
 
 LATEST_SLIDES = [
     {
-        "title": "A calendar for library activity",
-        "mockup": "activity-calendar",
-        "description": "Open Calendar under Activity to browse stars, commits, pull requests, issues, and new forks by month. Select a day to see the recorded activity and open individual entries on GitHub.",
-    },
-    {
-        "title": "Faster search with richer suggestions",
-        "mockup": "catalog-search",
-        "description": "Search puts exact library and repository names first. Suggestions show avatars, language colours, and Fork or Add-on badges. They load as you type, keeping the initial home page smaller.",
-    },
-    {
-        "title": "Library pages are easier to scan",
-        "mockup": "library-refresh",
-        "description": "Overview puts quick links and repository stats together. Health gives key facts their own cards, People lines up names and commit counts, and the Discord shortcut opens the library’s server details here.",
+        "title": "Bigger, clearer repository banners",
+        "mockup": "banners",
+        "description": "Banners now use a repository’s own GitHub social preview when it has one, and fall back to a README image. They show larger on cards and at the top of library pages. Pick Small, Medium or Large under Banner size in Settings → Cards.",
     },
 ]
 
 
 FEATURES: list[dict[str, object]] = [
     {
+        "date": "2026-12-03",
+        "title": "Bigger repository banners with a size setting",
+        "items": [slide["description"] for slide in LATEST_SLIDES],
+    },
+    {
         "date": "2026-12-02",
         "title": "Activity calendar, faster search & clearer library pages",
-        "items": [slide["description"] for slide in LATEST_SLIDES],
+        "items": [
+            "Open Calendar under Activity to browse stars, commits, pull requests, issues, and new forks by month. Select a day to see the recorded activity and open individual entries on GitHub.",
+            "Search puts exact library and repository names first. Suggestions show avatars, language colours, and Fork or Add-on badges. They load as you type, keeping the initial home page smaller.",
+            "Overview puts quick links and repository stats together. Health gives key facts their own cards, People lines up names and commit counts, and the Discord shortcut opens the library’s server details here.",
+        ],
     },
     {
         "date": "2026-12-01",
