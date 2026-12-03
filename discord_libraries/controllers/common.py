@@ -49,7 +49,7 @@ from ..lala_library_tracking import BASE_URL as TRACKING_BASE_URL
 from ..lala_library_tracking import SOURCE_CREDIT, SOURCE_NAME, SOURCE_REPO_URL
 from ..models import Library
 from ..search import SearchEntry
-from ..whats_new import FEATURES, LATEST, LATEST_SLIDES
+from ..whats_new import FEATURES, LATEST, LATEST_SLIDES, weeks as feature_weeks
 
 PAGE_SIZES = (12, 24, 48)
 PREVIEW_LIMIT = 5
@@ -323,6 +323,7 @@ def base_context(
         "now_iso": now(),
         "preview_tools": os.environ.get("CATALOG_PREVIEW_TOOLS") == "1",
         "feature_updates": FEATURES,
+        "feature_weeks": feature_weeks(datetime.now(UTC).date()),
         "features_latest": LATEST,
         "latest_slides": LATEST_SLIDES,
         "tracking_source": TRACKING_SOURCE,

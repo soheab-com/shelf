@@ -17,29 +17,46 @@
 {% endblock %}
 
 {% block content %}
-    {% set months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
     <div class="settings-stack settings-page" data-detail-content="settings-features">
         <p class="feature-updates__intro">New in the catalog itself. For library releases, see <a href="{{ page }}/news">releases and changes</a>.</p>
         <button type="button" class="button feature-updates__tour" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>Show the latest update</button>
-        {% for entry in feature_updates %}
-        <section class="settings-group feature-update" aria-labelledby="feature-{{ loop.index }}">
-            <h2 class="settings-group__title" id="feature-{{ loop.index }}"><time datetime="{{ entry.date }}">{{ entry.date[8:10] | int }} {{ months[(entry.date[5:7] | int) - 1] }}</time> · {{ entry.title }}</h2>
-            {% if entry.get('slides') %}
-            <div class="wn-release-previews">
-                {% for slide in entry.get('slides') %}
-                <article class="settings-card">
-                    {{ tour_mockup(slide.mockup, tour_library) }}
-                    <h3>{{ slide.title }}</h3>
-                    <p>{{ slide.description | safe }}</p>
-                </article>
+        <style>{% for week in feature_weeks %}.feature-weeks:has([value="{{ week.key }}"]:checked) [data-week="{{ week.key }}"]{% if not loop.last %},{% endif %}{% endfor %} { display: grid; }</style>
+        <div class="feature-weeks">
+            <div class="feature-weeks__tabs" role="radiogroup" aria-label="Week">
+                {% for week in feature_weeks %}
+                <label><input type="radio" name="feature-week" value="{{ week.key }}"{% if loop.first %} checked{% endif %}><span>{{ week.label }}<small>{{ week.count }}</small></span></label>
                 {% endfor %}
             </div>
-            {% endif %}
-            {% if entry.get('items') %}
-            <div class="settings-card"><ul class="feature-update__items">{% for item in entry['items'] %}<li>{{ item | safe }}</li>{% endfor %}</ul></div>
-            {% endif %}
-        </section>
-        {% endfor %}
+            {% for week in feature_weeks %}
+            <section class="feature-week" data-week="{{ week.key }}" aria-label="{{ week.range }}">
+                <p class="feature-week__range">{{ week.range }}</p>
+                {% for day in week.days %}
+                <div class="feature-day">
+                    <h2 class="feature-day__date"><time datetime="{{ day.date }}">{{ day.label }}</time></h2>
+                    {% for entry in day.entries %}
+                    <section class="feature-update" aria-labelledby="feature-{{ day.date }}-{{ loop.index }}">
+                        <h3 class="feature-update__title" id="feature-{{ day.date }}-{{ loop.index }}">{{ entry.title }}</h3>
+                        {% if entry.get('slides') %}
+                        <div class="wn-release-previews">
+                            {% for slide in entry.get('slides') %}
+                            <article class="settings-card">
+                                {{ tour_mockup(slide.mockup, tour_library) }}
+                                <h4>{{ slide.title }}</h4>
+                                <p>{{ slide.description | safe }}</p>
+                            </article>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        {% if entry.get('items') %}
+                        <div class="settings-card"><ul class="feature-update__items">{% for item in entry['items'] %}<li>{{ item | safe }}</li>{% endfor %}</ul></div>
+                        {% endif %}
+                    </section>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </section>
+            {% endfor %}
+        </div>
     </div>
 {% endblock %}
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-03",
@@ -200,3 +202,38 @@ LATEST_SLIDES = FEATURES[0]["slides"]
 
 # Changes whenever a new entry is added, so the home screen shows the tour again.
 LATEST = f"{FEATURES[0]['date']}:{FEATURES[0]['title']}"
+
+
+def weeks(today: date) -> list[dict[str, object]]:
+    """FEATURES grouped by week (Monday first) and then by day, newest first, for What's new tabs."""
+    this_monday = today - timedelta(days=today.weekday())
+    grouped: dict[date, dict[str, list[dict[str, object]]]] = {}
+    for entry in FEATURES:
+        day = date.fromisoformat(str(entry["date"]))
+        monday = day - timedelta(days=day.weekday())
+        grouped.setdefault(monday, {}).setdefault(day.isoformat(), []).append(entry)
+    result = []
+    for monday, days in grouped.items():
+        sunday = monday + timedelta(days=6)
+        offset = (this_monday - monday).days // 7
+        if offset == 0:
+            label = "This week"
+        elif offset == 1:
+            label = "Last week"
+        elif monday.month == sunday.month:
+            label = f"{monday.day}–{sunday.day} {sunday:%b}"
+        else:
+            label = f"{monday.day} {monday:%b} – {sunday.day} {sunday:%b}"
+        result.append(
+            {
+                "key": monday.isoformat(),
+                "label": label,
+                "range": f"{monday.day} {monday:%B} – {sunday.day} {sunday:%B}",
+                "days": [
+                    {"date": key, "label": f"{date.fromisoformat(key):%A} {date.fromisoformat(key).day} {date.fromisoformat(key):%B}", "entries": entries}
+                    for key, entries in days.items()
+                ],
+                "count": sum(len(entries) for entries in days.values()),
+            }
+        )
+    return result
