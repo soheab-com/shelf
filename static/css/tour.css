@@ -516,3 +516,14 @@ html[data-tour-showing] { overflow: hidden; }
 .wn-release-previews h3, .wn-release-previews p { margin: 0; }
 
 .wn-release-previews .wn-mock { min-height: 0; }
+
+/* A Discord component embed, as the health embeds look in a chat */
+.wn-embed { display: grid; gap: 10px; padding: 12px 14px; border-radius: 8px; background: #2b2d31; color: #f2f3f5; border-inline-start: 4px solid #3ba55d; text-align: start; }
+.wn-embed--warn { border-inline-start-color: #f0a020; }
+.wn-embed--bad { border-inline-start-color: #ed4245; }
+.wn-embed__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wn-embed .wn-lines i { color: #b5bac1; font-size: .68rem; letter-spacing: .04em; font-style: normal; }
+.wn-embed .wn-lines b { color: #f2f3f5; }
+.wn-embed__score { font-size: 1.6rem; line-height: 1.15; }
+.wn-embed .wn-avatar { width: 44px; height: 44px; border-radius: 8px; }
+.wn-embed .wn-ft-btn { background: #4e5058; color: #fff; }

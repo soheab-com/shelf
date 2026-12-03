@@ -144,6 +144,15 @@
         {% endif %}
         {% if repo %}{{ tour_repo(repo) }}{% else %}{{ tour_row('image', 'Repository card', 'No stretching or cropping') }}{% endif %}
     </div>
+    {% elif kind == 'embeds' %}
+    {% set h = repo.health if repo else none %}
+    <div class="wn-embed wn-embed--{{ h.tone if h else 'good' }}">
+        <div class="wn-embed__head">
+            <span class="wn-lines"><i>HEALTH SCORE</i><b class="wn-embed__score">{{ h.score if h else 97 }} / 100</b><b>{{ (h.verdict_label ~ ' · ' ~ h.status_label) if h else 'Recommended · Active' }}</b></span>
+            {% if repo and repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        </div>
+        <div class="wn-ft-card__actions"><span class="wn-ft-btn">Health details</span><span class="wn-ft-btn">Catalog entry</span></div>
+    </div>
     {% elif kind == 'favicon' %}
     <div class="wn-fav-stage">
         <div class="wn-browser-bar">
@@ -183,6 +192,8 @@
                 <a class="wn-slide__link" href="{{ library_url(tour_library.id) }}" data-tour-done>Open library overview <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup in ('customize', 'compact', 'score', 'artwork', 'banners') %}
                 <a class="wn-slide__link" href="{{ page }}/settings/cards" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'embeds' %}
+                <a class="wn-slide__link" href="{{ page }}/settings/embeds" data-tour-done>Open Embeds settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'navbar' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/navbar" data-tour-done>Open Navbar settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% endif %}

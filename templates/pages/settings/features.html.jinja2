@@ -24,9 +24,9 @@
         {% for entry in feature_updates %}
         <section class="settings-group feature-update" aria-labelledby="feature-{{ loop.index }}">
             <h2 class="settings-group__title" id="feature-{{ loop.index }}"><time datetime="{{ entry.date }}">{{ entry.date[8:10] | int }} {{ months[(entry.date[5:7] | int) - 1] }}</time> · {{ entry.title }}</h2>
-            {% if loop.first %}
+            {% if entry.get('slides') %}
             <div class="wn-release-previews">
-                {% for slide in latest_slides %}
+                {% for slide in entry.get('slides') %}
                 <article class="settings-card">
                     {{ tour_mockup(slide.mockup, tour_library) }}
                     <h3>{{ slide.title }}</h3>
@@ -34,7 +34,8 @@
                 </article>
                 {% endfor %}
             </div>
-            {% else %}
+            {% endif %}
+            {% if entry.get('items') %}
             <div class="settings-card"><ul class="feature-update__items">{% for item in entry['items'] %}<li>{{ item | safe }}</li>{% endfor %}</ul></div>
             {% endif %}
         </section>
