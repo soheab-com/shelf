@@ -313,7 +313,7 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
     box-shadow: none;
 }
 
-.catalog-sharing__discord :is(p, h3, h4) { margin: 0; overflow-wrap: anywhere; }
+.catalog-sharing__discord :is(p, h2, h3, h4) { margin: 0; overflow-wrap: anywhere; }
 
 .catalog-sharing__discord h3 { font-size: 1.23rem; }
 
@@ -334,6 +334,12 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 .catalog-sharing__discord .discord-button { flex-shrink: 0; background: #404249; color: #f2f1f7; padding: 6px 9px; border-radius: 5px; text-decoration: none; }
 
 .catalog-sharing__discord :is(.thumbnail, .gallery) { flex-shrink: 0; object-fit: cover; max-width: 100%; border-radius: 7px; }
+
+.catalog-sharing__discord .gallery--banner { display: block; width: 100%; height: auto; max-height: 260px; object-fit: contain; background: #232428; }
+
+.catalog-sharing__discord h2 { margin: 0; font-size: 1.9rem; line-height: 1.15; }
+
+.catalog-sharing__discord code { font: .86em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: #222327; padding: 1px 4px; border-radius: 4px; white-space: pre; }
 
 .catalog-sharing__discord details { margin-top: 10px; }
 
