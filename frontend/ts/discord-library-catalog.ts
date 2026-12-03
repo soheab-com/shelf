@@ -1767,7 +1767,7 @@ document.addEventListener('click', event => {
       const scaleBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-zoom="reset"]');
       const resetBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-zoom="reset-btn"]');
 
-      const applyTransform = () => {
+      const applyTransform = (animate = false) => {
         if (scale <= 1) {
           panX = 0;
           panY = 0;
@@ -1778,7 +1778,10 @@ document.addEventListener('click', event => {
           panY = Math.min(maxY, Math.max(-maxY, panY));
         }
         if (img) {
-          img.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+          img.dataset.animate = animate ? '1' : '';
+          img.style.transform = scale === 1 && panX === 0 && panY === 0
+            ? ''
+            : `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
           img.dataset.zoomed = scale > 1 ? '1' : '';
         }
         if (scaleBtn) scaleBtn.textContent = `${Math.round(scale * 100)}%`;
@@ -1787,28 +1790,34 @@ document.addEventListener('click', event => {
         if (resetBtn) resetBtn.disabled = scale === 1 && panX === 0 && panY === 0;
       };
 
-      const setZoom = (nextScale: number) => {
+      const setZoom = (nextScale: number, animate = false) => {
         scale = Math.min(4, Math.max(1, Math.round(nextScale * 4) / 4));
-        applyTransform();
+        applyTransform(animate);
       };
 
-      const resetView = () => {
+      const resetView = (animate = false) => {
         scale = 1;
         panX = 0;
         panY = 0;
-        applyTransform();
+        applyTransform(animate);
       };
 
+      // Preload sibling gallery images so Prev/Next switches are instant.
+      const preloaded = items.map(el => {
+        const pre = new Image();
+        pre.decoding = 'async';
+        pre.src = el.dataset.mediaSrc || '';
+        return pre;
+      });
+      void preloaded;
+
+      let loadSeq = 0;
       const show = (nextIndex: number) => {
         index = (nextIndex + items.length) % items.length;
         const current = items[index];
         const src = current.dataset.mediaSrc || '';
         const alt = current.dataset.mediaAlt || '';
         const text = current.dataset.mediaCaption || alt;
-        if (img) {
-          img.src = src;
-          img.alt = alt;
-        }
         if (caption) caption.textContent = text;
         if (openLink) openLink.href = src;
         const multi = items.length > 1;
@@ -1818,33 +1827,51 @@ document.addEventListener('click', event => {
         }
         if (prevBtn) prevBtn.hidden = !multi;
         if (nextBtn) nextBtn.hidden = !multi;
-        resetView();
+        resetView(false);
+        if (img) {
+          const seq = ++loadSeq;
+          img.alt = alt;
+          if (img.getAttribute('src') !== src) {
+            img.dataset.loading = '1';
+            const done = () => {
+              if (seq === loadSeq) img.dataset.loading = '';
+            };
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+            img.src = src;
+            if (img.complete && img.naturalWidth > 0) done();
+          }
+        }
       };
 
       const onClick = (ev: MouseEvent) => {
         const stepEl = ev.target instanceof Element ? ev.target.closest<HTMLElement>('[data-lightbox-step]') : null;
         if (stepEl) {
+          ev.preventDefault();
+          ev.stopPropagation();
           show(index + Number(stepEl.dataset.lightboxStep || 0));
           return;
         }
         const zoomEl = ev.target instanceof Element ? ev.target.closest<HTMLElement>('[data-lightbox-zoom]') : null;
         if (!zoomEl) return;
+        ev.preventDefault();
+        ev.stopPropagation();
         const action = zoomEl.dataset.lightboxZoom;
-        if (action === 'in') setZoom(scale + 0.5);
-        else if (action === 'out') setZoom(scale - 0.5);
-        else resetView();
+        if (action === 'in') setZoom(scale + 0.5, true);
+        else if (action === 'out') setZoom(scale - 0.5, true);
+        else resetView(true);
       };
 
       const onKey = (ev: KeyboardEvent) => {
         if (ev.key === '+' || ev.key === '=') {
           ev.preventDefault();
-          setZoom(scale + 0.5);
+          setZoom(scale + 0.5, true);
         } else if (ev.key === '-' || ev.key === '_') {
           ev.preventDefault();
-          setZoom(scale - 0.5);
+          setZoom(scale - 0.5, true);
         } else if (ev.key === '0') {
           ev.preventDefault();
-          resetView();
+          resetView(true);
         } else if (items.length > 1 && ev.key === 'ArrowLeft') {
           ev.preventDefault();
           show(index - 1);
@@ -1856,12 +1883,12 @@ document.addEventListener('click', event => {
 
       const onWheel = (ev: WheelEvent) => {
         ev.preventDefault();
-        setZoom(scale + (ev.deltaY < 0 ? 0.25 : -0.25));
+        setZoom(scale + (ev.deltaY < 0 ? 0.25 : -0.25), false);
       };
 
       const onDblClick = () => {
-        if (scale > 1) resetView();
-        else setZoom(2);
+        if (scale > 1) resetView(true);
+        else setZoom(2, true);
       };
 
       const onPointerDown = (ev: PointerEvent) => {
@@ -1879,7 +1906,7 @@ document.addEventListener('click', event => {
         if (dragPointer !== ev.pointerId) return;
         panX = originX + (ev.clientX - dragStartX);
         panY = originY + (ev.clientY - dragStartY);
-        applyTransform();
+        applyTransform(false);
       };
 
       const onPointerUp = (ev: PointerEvent) => {
