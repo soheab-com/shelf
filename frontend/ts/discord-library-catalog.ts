@@ -112,6 +112,9 @@ function themeNavbar(navbar: LiquidGlassNavbar): void {
   navbar.setColors({ selected: 'var(--c-glass-accent)', unselected: 'var(--c-text)' });
 }
 
+/** Styles Settings offers besides the default look; each has a light and a dark set in base.css. */
+const STYLES = ['matte','discord','nord','solarized','rose-pine','midnight'];
+
 /** The accent swatches Settings offers ('' is the default). Anything else saved earlier is ignored. */
 const ACCENTS = ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'];
 function currentAccent(): string {
@@ -164,6 +167,8 @@ function syncThemeControl(): void {
   const accent = currentAccent();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
+  const style = document.documentElement.dataset.style ?? 'default';
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-style"]')) radio.checked = radio.value === style;
   const navbarSticky = document.querySelector<HTMLInputElement>('input[name="catalog-navbar-sticky"]');
   if (navbarSticky) navbarSticky.checked = document.documentElement.dataset.navbarSticky !== 'off';
   const position = currentNavbarPosition();
@@ -352,6 +357,15 @@ document.addEventListener('change', event => {
       navbar.sync();
     }
     updateScrollJump(true);
+    return;
+  }
+  if (target.name === 'catalog-style') {
+    saveChoice('catalog-style', target.value, 'default');
+    void smoothly(() => {
+      if (STYLES.includes(target.value)) document.documentElement.dataset.style = target.value;
+      else delete document.documentElement.dataset.style;
+      applyAccent();
+    });
     return;
   }
   if (target.name !== 'catalog-mode') return;

@@ -1464,7 +1464,7 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
 
 .health-intro__actions .button { border-radius: 99rem; min-height: 2.2rem; padding-inline: .95rem; }
 
-.health-intro__actions .button.primary { background: var(--c-accent); border-color: var(--c-accent); color: #fff; }
+.health-intro__actions .button.primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--on-accent, #fff); }
 
 .health-intro__actions .text-button { margin-inline-start: auto; }
 
