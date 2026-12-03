@@ -282,79 +282,12 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
     display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .7rem; font-size: .875rem;
 }
 
-/* Discord themes. Colors follow Discord's own dark and light clients. */
-:root[data-theme="discord-dark"] {
-    color-scheme: dark;
-    --background: #313338;
-    --surface: #2b2d31;
-    --text: #f2f3f5;
-    --muted: #b5bac1;
-    --border: #3f4147;
-    --link: #00a8fc;
-    --accent: #5865f2;
-    --halo: #313338;
-    --mint: #23a55a;
-    --amber: #f0b232;
-    --rose: #eb459e;
-    --violet: #5865f2;
-    --ocean: #00a8fc;
-    --shadow: 0 8px 24px #0000003d, 0 1px 3px #00000033;
-    --glass-inset: inset 0 1px 0 #ffffff12, inset 0 -1px 0 #0000004d;
-}
-
-:root[data-theme="discord-light"] {
-    color-scheme: light;
-    --background: #f2f3f5;
-    --surface: #ffffff;
-    --text: #060607;
-    --muted: #4e5058;
-    --border: #e1e2e4;
-    --link: #006ce7;
-    --accent: #5865f2;
-    --halo: #f2f3f5;
-    --mint: #248046;
-    --amber: #a35f00;
-    --rose: #c22e7f;
-    --violet: #5865f2;
-    --ocean: #006ce7;
-    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
-    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
-}
-
-:root[data-theme^="discord"] {
-    background:
-        radial-gradient(44rem 30rem at 8% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent),
-        var(--background);
-}
-
-:root[data-theme^="discord"] .hero {
-    background: radial-gradient(ellipse at 105% -10%, #7983f5, transparent 60%), radial-gradient(ellipse at 0% 130%, #3c45a5, transparent 65%), #5865f2;
-    box-shadow: 0 14px 32px #5865f240;
-}
-
-:root[data-theme^="discord"] .hero button.primary { background: #fff; color: #4752c4; border-color: #fff; }
-
-:root[data-theme^="discord"] button.primary { background: #5865f2; border-color: #5865f2; }
-
-:root[data-theme^="discord"] button.primary:not(:disabled):hover { background: #4752c4; border-color: #4752c4; }
-
-:root[data-theme="discord-dark"] .catalog-floating-navigation {
-    --lg-nav-rim: rgb(255 255 255 / .12);
-    --lg-nav-highlight: rgb(255 255 255 / .14);
-    --lg-nav-on-dark-rim: var(--lg-nav-rim);
-    --lg-nav-on-dark-highlight: var(--lg-nav-highlight);
-}
-
 /* More menu: readable in every theme. */
 :root { --lg-popover-background: #f7f9fe; --lg-popover-color: #1b2a40; }
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) { --lg-popover-background: #1f2a40; --lg-popover-color: #e6ecfa; }
 }
-
-:root[data-theme="discord-dark"] { --lg-popover-background: #111214; --lg-popover-color: #dbdee1; }
-
-:root[data-theme="discord-light"] { --lg-popover-background: #ffffff; --lg-popover-color: #313338; }
 
 .lg-popover { box-shadow: 0 12px 32px #0000004d, 0 0 0 1px color-mix(in srgb, var(--lg-popover-color) 12%, transparent); }
 
@@ -471,184 +404,6 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 
 :root[data-theme="dark"] { --lg-popover-background: #1f2a40; --lg-popover-color: #e6ecfa; }
 
-/* Extra themes. Each has a light and a dark variant; shared rules key off data-palette. */
-:root[data-theme="nord-dark"] {
-    color-scheme: dark;
-    --background: #2e3440;
-    --surface: #3b4252;
-    --text: #eceff4;
-    --muted: #aeb7c7;
-    --border: #4c566a;
-    --link: #88c0d0;
-    --accent: #5e81ac;
-    --mint: #a3be8c;
-    --amber: #ebcb8b;
-    --rose: #b48ead;
-    --violet: #81a1c1;
-    --ocean: #88c0d0;
-    --halo: #2e3440;
-    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
-    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
-}
-
-:root[data-theme="nord-light"] {
-    color-scheme: light;
-    --background: #eceff4;
-    --surface: #ffffff;
-    --text: #2e3440;
-    --muted: #4c566a;
-    --border: #d8dee9;
-    --link: #3b6e8f;
-    --accent: #5e81ac;
-    --mint: #4f7a3a;
-    --amber: #8a6410;
-    --rose: #8d5a85;
-    --violet: #5e81ac;
-    --ocean: #3b6e8f;
-    --halo: #eceff4;
-    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
-    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
-}
-
-:root[data-theme="solarized-dark"] {
-    color-scheme: dark;
-    --background: #002b36;
-    --surface: #073642;
-    --text: #eee8d5;
-    --muted: #a3b1b1;
-    --border: #0f4b59;
-    --link: #4aa3e0;
-    --accent: #268bd2;
-    --mint: #a5b800;
-    --amber: #d9a400;
-    --rose: #e05aa0;
-    --violet: #9599e0;
-    --ocean: #2aa198;
-    --halo: #002b36;
-    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
-    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
-}
-
-:root[data-theme="solarized-light"] {
-    color-scheme: light;
-    --background: #fdf6e3;
-    --surface: #fffbf0;
-    --text: #073642;
-    --muted: #586e75;
-    --border: #eee2c4;
-    --link: #1d6fa8;
-    --accent: #268bd2;
-    --mint: #5f7000;
-    --amber: #8a6600;
-    --rose: #c0307a;
-    --violet: #6c71c4;
-    --ocean: #1f7f79;
-    --halo: #fdf6e3;
-    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
-    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
-}
-
-:root[data-theme="rose-pine-dark"] {
-    color-scheme: dark;
-    --background: #191724;
-    --surface: #1f1d2e;
-    --text: #e0def4;
-    --muted: #a29fbf;
-    --border: #2e2a45;
-    --link: #9ccfd8;
-    --accent: #8a6fc7;
-    --mint: #9ccfd8;
-    --amber: #f6c177;
-    --rose: #ebbcba;
-    --violet: #c4a7e7;
-    --ocean: #31748f;
-    --halo: #191724;
-    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
-    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
-}
-
-:root[data-theme="rose-pine-light"] {
-    color-scheme: light;
-    --background: #faf4ed;
-    --surface: #fffaf3;
-    --text: #575279;
-    --muted: #6e6a8a;
-    --border: #efe4d8;
-    --link: #286983;
-    --accent: #907aa9;
-    --mint: #56949f;
-    --amber: #a36d12;
-    --rose: #b4637a;
-    --violet: #907aa9;
-    --ocean: #286983;
-    --halo: #faf4ed;
-    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
-    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
-}
-
-:root[data-theme="midnight-dark"] {
-    color-scheme: dark;
-    --background: #000000;
-    --surface: #0e0e11;
-    --text: #f5f5f7;
-    --muted: #a1a1aa;
-    --border: #26262b;
-    --link: #7cc4ff;
-    --accent: #3b82f6;
-    --mint: #34d399;
-    --amber: #fbbf24;
-    --rose: #f472b6;
-    --violet: #a78bfa;
-    --ocean: #38bdf8;
-    --halo: #000000;
-    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
-    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
-}
-
-:root[data-theme="midnight-light"] {
-    color-scheme: light;
-    --background: #ffffff;
-    --surface: #fafafa;
-    --text: #111113;
-    --muted: #52525b;
-    --border: #e4e4e7;
-    --link: #1d4ed8;
-    --accent: #2563eb;
-    --mint: #047857;
-    --amber: #92400e;
-    --rose: #be185d;
-    --violet: #6d28d9;
-    --ocean: #0369a1;
-    --halo: #ffffff;
-    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
-    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
-}
-
-:root[data-palette] {
-    background: radial-gradient(44rem 30rem at 8% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent), var(--background);
-    --lg-popover-background: var(--surface); --lg-popover-color: var(--text);
-}
-
-:root[data-palette] .hero {
-    background: radial-gradient(ellipse at 105% -10%, color-mix(in srgb, var(--accent) 60%, #fff), transparent 60%),
-        radial-gradient(ellipse at 0% 130%, color-mix(in srgb, var(--accent) 70%, #000), transparent 65%), var(--accent);
-    box-shadow: 0 14px 32px color-mix(in srgb, var(--accent) 25%, transparent);
-}
-
-:root[data-palette] .hero button.primary { background: #fff; color: color-mix(in srgb, var(--accent) 80%, #000); border-color: #fff; }
-
-:root[data-palette] button.primary { background: var(--accent); border-color: var(--accent); }
-
-:root[data-palette] button.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 82%, #000); }
-
-:root[data-palette][data-theme$="-dark"] .catalog-floating-navigation {
-    --lg-nav-rim: rgb(255 255 255 / .12); --lg-nav-highlight: rgb(255 255 255 / .14);
-    --lg-nav-on-dark-rim: var(--lg-nav-rim); --lg-nav-on-dark-highlight: var(--lg-nav-highlight);
-}
-
-/* Discord keeps its own darker menu. */
-:root[data-theme="discord-dark"] { --lg-popover-background: #111214; --lg-popover-color: #dbdee1; }
-
 /* Extra fonts use what the device already has; nothing is downloaded. */
 :root[data-catalog-font="rounded"] { --catalog-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif; }
 
@@ -749,8 +504,6 @@ main h1[tabindex="-1"]:focus { outline: none; }
 
 /* Text on accent-coloured surfaces follows the accent's brightness. */
 :root :is(button.primary, .pagination .current, .hp-primary) { color: var(--on-accent, #fff); }
-
-:root[data-palette] button.primary { color: var(--on-accent, #fff); }
 
 /* Catalog header: large type on the page itself, no panel or gradient. */
 .site-header { padding: clamp(1.5rem, 6vw, 4rem) .25rem clamp(1.25rem, 4vw, 2.5rem); }
@@ -1169,6 +922,358 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 :root[data-theme="light"]:not([data-palette]) {
     --background: #f2f2f7; --surface: #ffffff; --text: #1c1c1e; --muted: #636366;
     --border: #e1e1e6; --accent: #5865f2; --link: #4752c4;
+}
+
+/* Styles. Each has a light and a dark set and follows Device, Light and Dark like the default look, so every
+   dark-mode rule keeps working. An accent picked in Settings still wins over a style's own accent. */
+:root:root[data-style="discord"]:not([data-palette]) {
+    --background: #f2f3f5;
+    --surface: #ffffff;
+    --text: #060607;
+    --muted: #4e5058;
+    --border: #e1e2e4;
+    --link: #006ce7;
+    --accent: #5865f2;
+    --halo: #f2f3f5;
+    --mint: #248046;
+    --amber: #a35f00;
+    --rose: #c22e7f;
+    --violet: #5865f2;
+    --ocean: #006ce7;
+    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
+    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
+    --lg-popover-background: #ffffff;
+    --lg-popover-color: #313338;
+}
+
+:root:root[data-style="discord"][data-theme="dark"]:not([data-palette]) {
+    --background: #313338;
+    --surface: #2b2d31;
+    --text: #f2f3f5;
+    --muted: #b5bac1;
+    --border: #3f4147;
+    --link: #00a8fc;
+    --accent: #5865f2;
+    --halo: #313338;
+    --mint: #23a55a;
+    --amber: #f0b232;
+    --rose: #eb459e;
+    --violet: #5865f2;
+    --ocean: #00a8fc;
+    --shadow: 0 8px 24px #0000003d, 0 1px 3px #00000033;
+    --glass-inset: inset 0 1px 0 #ffffff12, inset 0 -1px 0 #0000004d;
+    --lg-popover-background: #111214;
+    --lg-popover-color: #dbdee1;
+    --lg-popover-background: #111214;
+    --lg-popover-color: #dbdee1;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:root[data-style="discord"]:not([data-theme]):not([data-palette]) {
+        --background: #313338;
+        --surface: #2b2d31;
+        --text: #f2f3f5;
+        --muted: #b5bac1;
+        --border: #3f4147;
+        --link: #00a8fc;
+        --accent: #5865f2;
+        --halo: #313338;
+        --mint: #23a55a;
+        --amber: #f0b232;
+        --rose: #eb459e;
+        --violet: #5865f2;
+        --ocean: #00a8fc;
+        --shadow: 0 8px 24px #0000003d, 0 1px 3px #00000033;
+        --glass-inset: inset 0 1px 0 #ffffff12, inset 0 -1px 0 #0000004d;
+        --lg-popover-background: #111214;
+        --lg-popover-color: #dbdee1;
+        --lg-popover-background: #111214;
+        --lg-popover-color: #dbdee1;
+    }
+}
+
+:root:root[data-style="nord"]:not([data-palette]) {
+    --background: #eceff4;
+    --surface: #ffffff;
+    --text: #2e3440;
+    --muted: #4c566a;
+    --border: #d8dee9;
+    --link: #3b6e8f;
+    --accent: #5e81ac;
+    --mint: #4f7a3a;
+    --amber: #8a6410;
+    --rose: #8d5a85;
+    --violet: #5e81ac;
+    --ocean: #3b6e8f;
+    --halo: #eceff4;
+    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
+    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
+}
+
+:root:root[data-style="nord"][data-theme="dark"]:not([data-palette]) {
+    --background: #2e3440;
+    --surface: #3b4252;
+    --text: #eceff4;
+    --muted: #aeb7c7;
+    --border: #4c566a;
+    --link: #88c0d0;
+    --accent: #5e81ac;
+    --mint: #a3be8c;
+    --amber: #ebcb8b;
+    --rose: #b48ead;
+    --violet: #81a1c1;
+    --ocean: #88c0d0;
+    --halo: #2e3440;
+    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:root[data-style="nord"]:not([data-theme]):not([data-palette]) {
+        --background: #2e3440;
+        --surface: #3b4252;
+        --text: #eceff4;
+        --muted: #aeb7c7;
+        --border: #4c566a;
+        --link: #88c0d0;
+        --accent: #5e81ac;
+        --mint: #a3be8c;
+        --amber: #ebcb8b;
+        --rose: #b48ead;
+        --violet: #81a1c1;
+        --ocean: #88c0d0;
+        --halo: #2e3440;
+        --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+        --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+    }
+}
+
+:root:root[data-style="solarized"]:not([data-palette]) {
+    --background: #fdf6e3;
+    --surface: #fffbf0;
+    --text: #073642;
+    --muted: #586e75;
+    --border: #eee2c4;
+    --link: #1d6fa8;
+    --accent: #268bd2;
+    --mint: #5f7000;
+    --amber: #8a6600;
+    --rose: #c0307a;
+    --violet: #6c71c4;
+    --ocean: #1f7f79;
+    --halo: #fdf6e3;
+    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
+    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
+}
+
+:root:root[data-style="solarized"][data-theme="dark"]:not([data-palette]) {
+    --background: #002b36;
+    --surface: #073642;
+    --text: #eee8d5;
+    --muted: #a3b1b1;
+    --border: #0f4b59;
+    --link: #4aa3e0;
+    --accent: #268bd2;
+    --mint: #a5b800;
+    --amber: #d9a400;
+    --rose: #e05aa0;
+    --violet: #9599e0;
+    --ocean: #2aa198;
+    --halo: #002b36;
+    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:root[data-style="solarized"]:not([data-theme]):not([data-palette]) {
+        --background: #002b36;
+        --surface: #073642;
+        --text: #eee8d5;
+        --muted: #a3b1b1;
+        --border: #0f4b59;
+        --link: #4aa3e0;
+        --accent: #268bd2;
+        --mint: #a5b800;
+        --amber: #d9a400;
+        --rose: #e05aa0;
+        --violet: #9599e0;
+        --ocean: #2aa198;
+        --halo: #002b36;
+        --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+        --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+    }
+}
+
+:root:root[data-style="rose-pine"]:not([data-palette]) {
+    --background: #faf4ed;
+    --surface: #fffaf3;
+    --text: #575279;
+    --muted: #6e6a8a;
+    --border: #efe4d8;
+    --link: #286983;
+    --accent: #907aa9;
+    --mint: #56949f;
+    --amber: #a36d12;
+    --rose: #b4637a;
+    --violet: #907aa9;
+    --ocean: #286983;
+    --halo: #faf4ed;
+    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
+    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
+}
+
+:root:root[data-style="rose-pine"][data-theme="dark"]:not([data-palette]) {
+    --background: #191724;
+    --surface: #1f1d2e;
+    --text: #e0def4;
+    --muted: #a29fbf;
+    --border: #2e2a45;
+    --link: #9ccfd8;
+    --accent: #8a6fc7;
+    --mint: #9ccfd8;
+    --amber: #f6c177;
+    --rose: #ebbcba;
+    --violet: #c4a7e7;
+    --ocean: #31748f;
+    --halo: #191724;
+    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:root[data-style="rose-pine"]:not([data-theme]):not([data-palette]) {
+        --background: #191724;
+        --surface: #1f1d2e;
+        --text: #e0def4;
+        --muted: #a29fbf;
+        --border: #2e2a45;
+        --link: #9ccfd8;
+        --accent: #8a6fc7;
+        --mint: #9ccfd8;
+        --amber: #f6c177;
+        --rose: #ebbcba;
+        --violet: #c4a7e7;
+        --ocean: #31748f;
+        --halo: #191724;
+        --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+        --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+    }
+}
+
+:root:root[data-style="midnight"]:not([data-palette]) {
+    --background: #ffffff;
+    --surface: #fafafa;
+    --text: #111113;
+    --muted: #52525b;
+    --border: #e4e4e7;
+    --link: #1d4ed8;
+    --accent: #2563eb;
+    --mint: #047857;
+    --amber: #92400e;
+    --rose: #be185d;
+    --violet: #6d28d9;
+    --ocean: #0369a1;
+    --halo: #ffffff;
+    --shadow: 0 4px 14px #0000000f, 0 1px 2px #0000000d;
+    --glass-inset: inset 0 1px 0 #ffffff, inset 0 -1px 0 #0000000a;
+}
+
+:root:root[data-style="midnight"][data-theme="dark"]:not([data-palette]) {
+    --background: #000000;
+    --surface: #0e0e11;
+    --text: #f5f5f7;
+    --muted: #a1a1aa;
+    --border: #26262b;
+    --link: #7cc4ff;
+    --accent: #3b82f6;
+    --mint: #34d399;
+    --amber: #fbbf24;
+    --rose: #f472b6;
+    --violet: #a78bfa;
+    --ocean: #38bdf8;
+    --halo: #000000;
+    --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+    --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:root[data-style="midnight"]:not([data-theme]):not([data-palette]) {
+        --background: #000000;
+        --surface: #0e0e11;
+        --text: #f5f5f7;
+        --muted: #a1a1aa;
+        --border: #26262b;
+        --link: #7cc4ff;
+        --accent: #3b82f6;
+        --mint: #34d399;
+        --amber: #fbbf24;
+        --rose: #f472b6;
+        --violet: #a78bfa;
+        --ocean: #38bdf8;
+        --halo: #000000;
+        --shadow: 0 8px 24px #0000004d, 0 1px 3px #00000040;
+        --glass-inset: inset 0 1px 0 #ffffff14, inset 0 -1px 0 #0000004d;
+    }
+}
+
+/* Shared by the styles: an accent-tinted glow (Matte stays flat), an accent hero and menus that match the surface. */
+:root[data-style]:not([data-style="matte"]) {
+    background: radial-gradient(44rem 30rem at 8% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent), var(--background);
+}
+
+:root[data-style] { --lg-popover-background: var(--surface); --lg-popover-color: var(--text); }
+
+:root[data-style] .hero {
+    background: radial-gradient(ellipse at 105% -10%, color-mix(in srgb, var(--accent) 60%, #fff), transparent 60%),
+        radial-gradient(ellipse at 0% 130%, color-mix(in srgb, var(--accent) 70%, #000), transparent 65%), var(--accent);
+    box-shadow: 0 14px 32px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+:root[data-style="matte"] .hero { background: var(--accent); box-shadow: none; }
+
+:root[data-style] .hero button.primary { background: #fff; color: color-mix(in srgb, var(--accent) 80%, #000); border-color: #fff; }
+
+:root[data-style] button.primary { background: var(--accent); border-color: var(--accent); }
+
+:root[data-style] button.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 82%, #000); }
+
+:root[data-style][data-theme="dark"] .catalog-floating-navigation {
+    --lg-nav-rim: rgb(255 255 255 / .12); --lg-nav-highlight: rgb(255 255 255 / .14);
+    --lg-nav-on-dark-rim: var(--lg-nav-rim); --lg-nav-on-dark-highlight: var(--lg-nav-highlight);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-style]:not([data-theme]) .catalog-floating-navigation {
+        --lg-nav-rim: rgb(255 255 255 / .12); --lg-nav-highlight: rgb(255 255 255 / .14);
+        --lg-nav-on-dark-rim: var(--lg-nav-rim); --lg-nav-on-dark-highlight: var(--lg-nav-highlight);
+    }
+}
+
+/* Matte: flat, low-glare greys with no background glow or glass sheen, and red as the default accent.
+   It follows Device, Light and Dark like the default style; an accent picked in Settings still wins. */
+:root:root[data-style="matte"]:not([data-palette]) {
+    --background: #ebebe8; --surface: #f6f6f3; --text: #1d1d1f; --muted: #5d5d61;
+    --border: #d5d5d0; --accent: #c8282e; --link: #a51f24; --halo: var(--background);
+    --shadow: 0 1px 2px #0000000f;
+    --glass-bg: light-dark(rgb(246 246 243 / .94), rgb(30 30 30 / .94));
+    --glass-blur: 10px;
+    --glass-highlight: transparent;
+    --glass-rim: light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .08));
+    --glass-shadow: light-dark(rgb(0 0 0 / .08), rgb(0 0 0 / .4));
+    --glass-inset: none;
+    background: var(--background);
+}
+
+:root:root[data-style="matte"][data-theme="dark"]:not([data-palette]) {
+    --background: #141414; --surface: #1e1e1e; --text: #ececec; --muted: #a2a2a2;
+    --border: #2f2f2f; --accent: #e5484d; --link: #ff8589; --shadow: 0 1px 2px #00000066;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:root[data-style="matte"]:not([data-theme]):not([data-palette]) {
+        --background: #141414; --surface: #1e1e1e; --text: #ececec; --muted: #a2a2a2;
+        --border: #2f2f2f; --accent: #e5484d; --link: #ff8589; --shadow: 0 1px 2px #00000066;
+    }
 }
 
 /* ---------- The glass style ---------- */
@@ -1891,7 +1996,8 @@ html, body {
 .banner-frame--page > .library-banner { margin-bottom: 0; }
 .banner-frame--page .banner-adapted { right: 1.1rem; bottom: 1.1rem; }
 [data-banner-size="small"] .banner-frame:not(.banner-frame--page) .banner-adapted { right: .6rem; bottom: .6rem; }
-.banner-adapted {
+/* :root:root outranks the site's general "main button" rule, which would otherwise always show the badge. */
+:root:root .banner-frame > .banner-adapted {
     position: absolute; z-index: 3; right: .85rem; bottom: .85rem; display: none; align-items: center; gap: .25rem;
     padding: .12rem .45rem .12rem .35rem; border-radius: 99rem; font-size: .68rem; font-weight: 650; line-height: 1.4;
     color: #e8eaf2; background: rgb(14 16 24 / .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0; min-height: 0; width: auto; cursor: pointer; font-family: inherit;
@@ -1914,6 +2020,6 @@ html, body {
 .banner-adapted:hover { background: rgb(14 16 24 / .9); }
 .banner-adapted:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The setting a "Dimmed" badge leads to glows briefly so it's easy to spot. */
-@keyframes setting-highlight { 0%, 40% { background: var(--accent-soft, rgb(88 101 242 / .22)); box-shadow: 0 0 0 .5rem var(--accent-soft, rgb(88 101 242 / .22)); } 100% { background: transparent; box-shadow: 0 0 0 .5rem transparent; } }
+@keyframes setting-highlight { 0%, 40% { background: var(--c-accent-soft); box-shadow: 0 0 0 .5rem var(--c-accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 .5rem transparent; } }
 .setting-row--highlight { border-radius: .5rem; animation: setting-highlight 2.4s ease-out; }
 @media (prefers-reduced-motion: reduce) { .setting-row--highlight { animation-duration: .01s; outline: 2px solid var(--accent); outline-offset: .3rem; } }
