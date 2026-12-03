@@ -7,6 +7,27 @@ from datetime import date, timedelta
 FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-03",
+        "title": "Styles and banners that adapt to dark mode",
+        "slides": [
+            {
+                "title": "Pick a style",
+                "mockup": "styles",
+                "description": "Settings → Appearance now has Styles: Default, Matte, Discord, Nord, Solarized, Rosé Pine and Midnight. Each has a light and a dark version and follows your theme. Matte is flat and low-glare with a red accent, and an accent colour you pick still replaces a style’s own.",
+            },
+            {
+                "title": "Banners that don’t glare",
+                "mockup": "dimmed",
+                "description": "In dark mode, bright repository banners are toned down and marked Dimmed. Dark banners are left as they are. Tap the badge to jump to Adapt banners to theme in Settings → Cards, where you can turn it off.",
+            },
+        ],
+        "items": [
+            "What’s new is split into week tabs, with a large heading for each day.",
+            "The card preview in Settings → Cards stays pinned at the top on phones, and you can hide it.",
+            "Banner size in Settings → Cards is laid out like the other choices, so its label no longer gets squeezed.",
+        ],
+    },
+    {
+        "date": "2026-12-03",
         "title": "Bigger banners and new Discord embeds",
         "slides": [
             {
