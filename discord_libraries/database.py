@@ -16,6 +16,7 @@ import asqlite
 import msgspec
 
 from .models import Catalog, Library, ScanRun
+from .models.catalog import DEFAULT_POPULAR_MIN_STARS
 
 CATALOG = Path(
     os.environ.get(
@@ -246,6 +247,9 @@ class Database:
                 values.get("refresh_hours", values.get("auto_hours", "12")) or "12"
             ),
             discover_days=int(values.get("discover_days", "7")),
+            popular_min_stars=int(
+                values.get("popular_min_stars", str(DEFAULT_POPULAR_MIN_STARS))
+            ),
             paused=values.get("paused") == "1",
             schedule_anchor=values.get("schedule_anchor") or None,
             history=msgspec.json.decode(
@@ -272,6 +276,7 @@ class Database:
             ("updated", catalog.updated or ""),
             ("refresh_hours", str(catalog.refresh_hours)),
             ("discover_days", str(catalog.discover_days)),
+            ("popular_min_stars", str(catalog.popular_min_stars)),
             ("paused", "1" if catalog.paused else "0"),
             ("schedule_anchor", catalog.schedule_anchor or ""),
             ("history", msgspec.json.encode(catalog.history[:HISTORY_LIMIT]).decode()),

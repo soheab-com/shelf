@@ -43,8 +43,8 @@
         <p class="news-intro">What changed each time the catalog checked GitHub (every {{ catalog.refresh_hours or 12 }} hours).</p>
         {% for run in news.runs %}
         <section class="settings-group">
-            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action == 'discover' %}Searched GitHub{% else %}{{ run.updated }} updated{% endif %}</h2>
-            {% if run.action == 'discover' %}
+            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action in ('discover', 'discover-popular') %}Searched GitHub{% else %}{{ run.updated }} updated{% endif %}</h2>
+            {% if run.action in ('discover', 'discover-popular') %}
             <a class="news-card" href="{{ page }}/news?section=catalog"><span class="language-tile news-avatar"><span class="language-fallback" data-icon="plus"></span></span><span class="news-card__body"><span class="news-card__name">{% if run.added or run.bulk_added %}Found {{ (run.added | length) or run.bulk_added }} new librar{{ 'y' if ((run.added | length) or run.bulk_added) == 1 else 'ies' }}{% else %}No new libraries found{% endif %}</span><span class="news-card__meta">See them under New</span></span><span class="news-teaser__go" data-icon="chevron-right"></span></a>
             {% elif run.changes %}
             <ul class="news-cards">

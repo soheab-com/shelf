@@ -25,6 +25,7 @@ import msgspec
 
 from .catalog import PROJECT, QUERIES, detect, now
 from .database import database
+from .http import RateLimitBudgetExceeded
 from .models import REST, Catalog, Cursor, Library, Outcome, State
 
 if TYPE_CHECKING:
@@ -211,7 +212,10 @@ class Discovery:
                 found.extend(items)
                 if total > SEARCH_LIMIT and not cursor.slices:
                     # Too many to page through: split by creation date and start over inside the first range.
-                    cursor.slices = await self.slices(query)
+                    try:
+                        cursor.slices = await self.slices(query)
+                    except RateLimitBudgetExceeded:
+                        break
                     cursor.slice, cursor.page = 0, 1
                     await self.log.add(
                         f"Split “{query}” ({total:,} results) into {len(cursor.slices)} date ranges."
@@ -233,6 +237,25 @@ class Discovery:
                     )
         await self.log.add(
             f"Deep crawl: {len(found)} results from {DEEP_PAGES - budget} pages."
+        )
+        return found
+
+    async def popular(self) -> list[dict[str, Any]]:
+        minimum = self.catalog.popular_min_stars
+        results = await asyncio.gather(
+            *(
+                self.search(
+                    f"{query} stars:>={minimum}", sort="stars", order="desc"
+                )
+                for query in QUERIES
+            )
+        )
+        found = [
+            repo for result in results if result for repo in result.get("items") or []
+        ]
+        await self.log.add(
+            f"Popular discovery: {len(found)} results with at least {minimum} stars "
+            f"from the first page of each search."
         )
         return found
 
@@ -259,9 +282,12 @@ class Discovery:
                 unsure.append(repo)
         if unsure:
             readmes = await self.github.readmes([repo["full_name"] for repo in unsure])
-            await self.log.add(f"Read {len(unsure)} READMEs to decide the rest.")
+            await self.log.add(f"Checked {len(readmes)} repositories for README evidence.")
             for repo in unsure:
-                found = detect(repo, readmes.get(repo["full_name"], ""))
+                if repo["full_name"] not in readmes:
+                    self.outcome.failed += 1
+                    continue
+                found = detect(repo, readmes[repo["full_name"]])
                 if found.accepted:
                     passed.append(repo)
                 else:
@@ -276,15 +302,19 @@ class Discovery:
 
     # -- Running -------------------------------------------------------------------------------------
 
-    async def run(self) -> Outcome:
+    async def run(self, *, popular: bool = False) -> Outcome:
         started = now()
-        self.state = await load_state()
         await self.seen.load()
         await self.seen.forget(set(self.catalog.libraries) & set(self.seen.known))
-        recent, deep = await asyncio.gather(self.sweep(), self.crawl())
+        if popular:
+            found = await self.popular()
+        else:
+            self.state = await load_state()
+            recent, deep = await asyncio.gather(self.sweep(), self.crawl())
+            found = [*recent, *deep]
         candidates: dict[int, dict[str, Any]] = {}
         known = unchanged = 0
-        for repo in [*recent, *deep]:
+        for repo in found:
             if repo["id"] in candidates:
                 continue
             if repo["id"] in self.catalog.libraries:
@@ -340,12 +370,14 @@ class Discovery:
                 f"Left out {sum(self.outcome.reasons.values())}: {summary}."
             )
         await self.seen.save()
-        self.state.swept = started
-        await save_state(self.state)
-        # The deep crawl's position, for the About page.
-        self.catalog.discovery_page = max(
-            (cursor.page for cursor in self.state.cursors.values()), default=1
-        )
+        # An interrupted run may have read pages it couldn't fully inspect.
+        if not popular and not self.github.http.rate_wait_exceeded:
+            self.state.swept = started
+            await save_state(self.state)
+            # The deep crawl's position, for the About page.
+            self.catalog.discovery_page = max(
+                (cursor.page for cursor in self.state.cursors.values()), default=1
+            )
         return self.outcome
 
 

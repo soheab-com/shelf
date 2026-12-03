@@ -376,6 +376,7 @@ def news_feed(
         if not run.finished or run.action not in (
             "refresh-all",
             "discover",
+            "discover-popular",
             "auto",
             "refresh",
         ):
@@ -554,7 +555,7 @@ def about_context(catalog: Any) -> dict[str, Any]:
         (run for run in runs if run.action in ("auto", "refresh-all")), None
     )
     last_discover = next(
-        (run for run in runs if run.action in ("auto", "discover")), None
+        (run for run in runs if run.action in ("auto", "discover", "discover-popular")), None
     )
     libraries = list(catalog.libraries.values())
     return {

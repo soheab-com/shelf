@@ -41,6 +41,9 @@ class ScanRun(msgspec.Struct, omit_defaults=True):
     changes: list[Change] = msgspec.field(default_factory=list)
 
 
+DEFAULT_POPULAR_MIN_STARS = 100
+
+
 class Catalog(msgspec.Struct, omit_defaults=True):
     libraries: dict[int, Library] = msgspec.field(default_factory=dict)
     edits: dict[int, dict[str, str]] = msgspec.field(default_factory=dict)
@@ -50,6 +53,7 @@ class Catalog(msgspec.Struct, omit_defaults=True):
     excluded: list[int] = msgspec.field(default_factory=list)
     refresh_hours: int = 12
     discover_days: int = 7
+    popular_min_stars: int = DEFAULT_POPULAR_MIN_STARS
     paused: bool = False
     # Restarting the schedule counts its waits from this moment instead of the last run.
     schedule_anchor: str | None = None

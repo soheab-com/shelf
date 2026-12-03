@@ -22,7 +22,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import msgspec
 
 from .database import CATALOG, database
-from .http import HTTPClient, HTTPError
+from .http import HTTPClient, HTTPError, RateLimitBudgetExceeded
 from .manifests import manifest_rank, parse_package, parser_for, solution_projects
 from .models import (
     ActivityItem,
@@ -1185,7 +1185,8 @@ class GitHub:
             return_exceptions=True,
         )
         for name, text in zip(missing, texts):
-            found[name] = text if isinstance(text, str) else ""
+            if not isinstance(text, RateLimitBudgetExceeded):
+                found[name] = text if isinstance(text, str) else ""
         return found
 
     def graphql_metadata(
@@ -2067,7 +2068,13 @@ def is_dev_mode() -> bool:
 
 
 async def run_scan(
-    token: str, action: str, library_id: int, handle: TextIO, trigger: str = "manual"
+    token: str,
+    action: str,
+    library_id: int,
+    handle: TextIO,
+    trigger: str = "manual",
+    *,
+    popular_min_stars: int | None = None,
 ) -> None:
     if is_dev_mode():
         handle.close()
@@ -2076,8 +2083,12 @@ async def run_scan(
 
     from .discovery import Discovery
 
+    discovery_actions = ("discover", "discover-popular")
+    discovery_wait_seconds = 300
     with handle:
         catalog = await load()
+        if action == "discover-popular" and popular_min_stars is not None:
+            catalog.popular_min_stars = popular_min_stars
         run = ScanRun(action=action, trigger=trigger, started=now(), library=library_id)
         runlog = RunLog(run.started)
         clock = time.monotonic()
@@ -2095,6 +2106,7 @@ async def run_scan(
             "refresh-all": "Refresh of every library",
             "refresh": "Refresh",
             "discover": "Discovery",
+            "discover-popular": "Popular discovery",
         }
         await runlog.add(
             f"{names.get(action, action)} started ({'scheduled' if trigger == 'auto' else 'started by the owner'})."
@@ -2106,6 +2118,8 @@ async def run_scan(
                 token, db=database, timeout=15.0, on_wait=report_wait
             ) as http:
                 github = GitHub(http)
+                if action in discovery_actions:
+                    http.rate_wait_budget = discovery_wait_seconds
                 await github.prime_limits()
                 messages = []
                 if action in ("refresh-all", "refresh", "auto"):
@@ -2153,8 +2167,11 @@ async def run_scan(
                     messages.append(
                         f"Refreshed {run.refreshed} of {run.total} libraries."
                     )
-                if action in ("discover", "auto"):
-                    outcome = await Discovery(github, catalog, runlog).run()
+                if action in (*discovery_actions, "auto"):
+                    http.rate_wait_budget = discovery_wait_seconds
+                    outcome = await Discovery(github, catalog, runlog).run(
+                        popular=action == "discover-popular"
+                    )
                     run.added = outcome.added
                     run.failed += outcome.failed
                     added = len(run.added)
@@ -2163,6 +2180,10 @@ async def run_scan(
                     )
                     if outcome.failed:
                         text += f" GitHub could not check {outcome.failed} candidates; they're tried again next time."
+                    if http.rate_wait_exceeded:
+                        limit_message = "Skipped requests that exceeded the 5-minute GitHub rate-limit wait budget."
+                        await runlog.add(limit_message, "warn")
+                        text += f" {limit_message}"
                     messages.append(text)
                 catalog.message = " ".join(messages)
                 catalog.updated = now()

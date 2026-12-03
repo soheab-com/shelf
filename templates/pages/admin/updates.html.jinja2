@@ -17,7 +17,7 @@
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings">
-        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh': 'Refresh', 'discover': 'Discovery'} %}
+        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery'} %}
         {% if log_run %}
         <section class="settings-card run-log" id="run-log" aria-labelledby="run-log-title">
             <div class="run-log__head">
@@ -60,6 +60,10 @@
                 <button name="action" value="refresh-all"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh now</button>
                 <button name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover now</button>
             </form>
+            <form method="post" action="{{ page }}/manage" class="schedule-form">
+                <label>Minimum stars<input type="number" name="popular_min_stars" min="0" step="1" value="{{ catalog.popular_min_stars }}" required{% if busy %} disabled{% endif %}></label>
+                <button name="action" value="discover-popular"{% if busy %} disabled{% endif %}><span data-icon="star"></span>Discover popular</button>
+            </form>
             {% if busy and catalog.message and catalog.message.startswith('GitHub rate limit paused') %}<p class="utility-status">{{ catalog.message }}</p>{% endif %}
             {% if running_scan %}<p class="utility-status">A {{ run_names.get(running_scan.action, running_scan.action) | lower }} is running. <a href="{{ page }}/admin/updates?log={{ running_scan.started | urlencode }}#run-log">Follow its log</a></p>{% endif %}
             <h3 class="info-subtitle">Recent runs</h3>
@@ -69,7 +73,7 @@
                 <li>
                     <details>
                         <summary>
-                            <span class="run-title">{{ {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh': 'Refresh', 'discover': 'Discovery'}.get(run.action, run.action) }}{% if run.trigger == 'auto' %} <span class="badge">Scheduled</span>{% endif %}</span>
+                            <span class="run-title">{{ run_names.get(run.action, run.action) }}{% if run.trigger == 'auto' %} <span class="badge">Scheduled</span>{% endif %}</span>
                             <time datetime="{{ run.started }}" data-relative-time>{{ run.started[:16] | replace('T', ' ') }}</time>
                             <span class="run-stats">
                                 {% if run.total %}<span>{{ run.refreshed }}/{{ run.total }} refreshed</span>{% endif %}

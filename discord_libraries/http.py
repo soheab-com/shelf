@@ -31,6 +31,10 @@ DEFAULT_HEADERS = {
 OnWait = Callable[[str], Awaitable[None] | None]
 
 
+class RateLimitBudgetExceeded(Exception):
+    """This request would exceed discovery's rate-limit wait budget."""
+
+
 class HTTPClient:
     """Manages an aiohttp session, rate limiting, conditional SQLite HTTP caching, and GitHub API calls."""
 
@@ -61,6 +65,13 @@ class HTTPClient:
         self.rate_waits: dict[tuple[str, bool], float] = {}
         self.secondary_wait = 0.0
         self.reported_wait = 0.0
+        self.rate_wait_budget: float | None = None
+        self.rate_wait_until: float | None = None
+        self.rate_wait_exceeded = False
+
+    def stop_rate_wait(self) -> None:
+        self.rate_wait_exceeded = True
+        raise RateLimitBudgetExceeded("GitHub rate-limit wait budget exceeded.")
 
     @property
     def session(self) -> aiohttp.ClientSession:
@@ -103,7 +114,9 @@ class HTTPClient:
     def remember_limit(
         self, bucket: tuple[str, bool], remaining: int, reset: int, limit: int
     ) -> None:
-        reserve = min(100, max(1, limit // 10))
+        reserve = (
+            1 if self.rate_wait_budget is not None else min(100, max(1, limit // 10))
+        )
         if remaining < reserve:
             self.rate_waits[bucket] = max(self.rate_waits.get(bucket, 0), reset + 1)
 
@@ -123,7 +136,13 @@ class HTTPClient:
                             limit["reset"],
                             limit["limit"],
                         )
-        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as exc:
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            ValueError,
+            KeyError,
+            RateLimitBudgetExceeded,
+        ) as exc:
             log.info("Could not read GitHub rate limits: %s", exc)
 
     @asynccontextmanager
@@ -202,6 +221,8 @@ class HTTPClient:
                         )
                         if secondary and (not primary or retry_after):
                             if secondary_retries >= 6:
+                                if self.rate_wait_budget is not None:
+                                    self.stop_rate_wait()
                                 yield response
                                 return
                             delay = (
@@ -219,6 +240,12 @@ class HTTPClient:
                         if primary and not reset.isdecimal():
                             self.rate_waits[bucket] = time.time() + 60
                     continue
+            if self.rate_wait_budget is not None:
+                # Concurrent requests share one window, measured from the first wait.
+                if self.rate_wait_until is None:
+                    self.rate_wait_until = time.time() + self.rate_wait_budget
+                if deadline > self.rate_wait_until:
+                    self.stop_rate_wait()
             if deadline > self.reported_wait:
                 self.reported_wait = deadline
                 until = datetime.fromtimestamp(deadline, UTC).strftime(
@@ -336,7 +363,7 @@ class HTTPClient:
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
-        except (aiohttp.ClientError, TimeoutError, ValueError):
+        except (aiohttp.ClientError, TimeoutError, ValueError, RateLimitBudgetExceeded):
             return {}
         self.stats["points"] += int(
             ((data.get("data") or {}).get("rateLimit") or {}).get("cost") or 0

@@ -21,7 +21,7 @@ from ..catalog import (
     running_scan,
     save,
 )
-from ..discovery import describe_state
+from ..discovery import PAGE_SIZE, describe_state
 from ..models import Library
 from .common import (
     DISCOVER_INTERVALS,
@@ -149,6 +149,7 @@ class AdminController(Controller):
                 if check_query.strip()
                 else None,
                 "discovery_query_count": len(QUERIES),
+                "popular_page_size": PAGE_SIZE,
             },
         )
 
@@ -169,6 +170,16 @@ class ManageController(Controller):
         app = request.app
         form = await request.form()
         action = form.get("action")
+        popular_min_stars = None
+        if action == "discover-popular":
+            stars = str(form.get("popular_min_stars", "")).strip()
+            try:
+                if stars.isdecimal():
+                    popular_min_stars = int(stars)
+            except ValueError:
+                pass
+            if popular_min_stars is None:
+                raise ValidationException("Enter a nonnegative whole number of stars.")
         if action in ("schedule", "pause", "resume", "restart"):
             refresh, discover = (
                 str(form.get("refresh_hours", "")),
@@ -205,6 +216,7 @@ class ManageController(Controller):
 
         if action not in (
             "discover",
+            "discover-popular",
             "refresh-all",
             "refresh",
             "edit",
@@ -318,7 +330,7 @@ class ManageController(Controller):
             if library_id and library_id not in catalog.libraries:
                 raise NotFoundException("Library not found.")
 
-            if action in ("discover", "refresh-all", "refresh"):
+            if action in ("discover", "discover-popular", "refresh-all", "refresh"):
                 if is_dev_mode():
                     catalog.message = (
                         "Dev mode is enabled: GitHub refresh and discovery are disabled."
@@ -333,6 +345,7 @@ class ManageController(Controller):
                     action,
                     library_id,
                     handle,
+                    popular_min_stars=popular_min_stars,
                 )
                 response = page_redirect(app, library_id, background=task)
                 if back_to_check and action == "refresh":

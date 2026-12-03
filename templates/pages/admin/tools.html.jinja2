@@ -18,10 +18,14 @@
     <div class="settings-stack" data-detail-content="settings">
         <section class="settings-card">
             <h2>Run now</h2>
-            <p class="settings-note">The same runs the scheduler does, started straight away.</p>
+            <p class="settings-note">Discover popular checks up to {{ popular_page_size }} of the most-starred repositories per search.</p>
             <form method="post" action="{{ page }}/manage" class="actions schedule-actions">
                 <button name="action" value="refresh-all"{% if busy or not can_refresh %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh all</button>
                 <button class="primary" name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover more</button>
+            </form>
+            <form method="post" action="{{ page }}/manage" class="schedule-form">
+                <label>Minimum stars<input type="number" name="popular_min_stars" min="0" step="1" value="{{ catalog.popular_min_stars }}" required{% if busy %} disabled{% endif %}></label>
+                <button name="action" value="discover-popular"{% if busy %} disabled{% endif %}><span data-icon="star"></span>Discover popular</button>
             </form>
             {% if catalog.message %}<p class="utility-status">{{ catalog.message }}</p>{% endif %}
         </section>
