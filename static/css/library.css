@@ -187,7 +187,7 @@ a.commit-card:active { transform: scale(.99); }
 
 .overview-actions :is(.button, button) { gap: .45rem; border-radius: 99rem; padding-inline: 1rem; }
 
-.overview-actions .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.overview-actions .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
 
 .overview-actions [data-icon] { display: inline-grid; width: 1rem; }
 
