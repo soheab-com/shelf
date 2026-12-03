@@ -41,7 +41,7 @@
     <section class="info-group discord-invite-card" aria-labelledby="support-card-title">
         <div class="discord-invite-card__head">
             <span class="support-server__icon support-server__icon--sm{% if s.icon_url %} has-avatar{% endif %}">
-                {% if s.icon_url %}<img src="{{ s.icon_url }}" alt="" referrerpolicy="no-referrer" loading="lazy">{% else %}<span data-icon="discord"></span>{% endif %}
+                {% if s.icon_url %}<img src="{{ s.icon_url }}" alt="{{ s.name }} icon" referrerpolicy="no-referrer" loading="lazy" role="button" tabindex="0" data-media-view data-media-group="overview-support-icon" data-media-src="{{ s.icon_url }}" data-media-alt="{{ s.name }} icon" data-media-caption="{{ s.name }} · Server icon">{% else %}<span data-icon="discord"></span>{% endif %}
             </span>
             <div class="discord-invite-card__info">
                 <div class="discord-invite-card__title-row">

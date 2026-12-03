@@ -24,10 +24,10 @@
             <button type="button" data-dismiss-surprise aria-label="Dismiss surprise notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
         </aside>
         {% endif %}
-        {% if selected.banner %}<span class="banner-frame banner-frame--page" data-banner-id="{{ selected.id }}" data-banner-src="{{ selected.banner }}"><img class="library-banner artwork" src="{{ selected.banner }}" alt="" referrerpolicy="no-referrer"><button type="button" class="banner-adapted" title="Dimmed for dark mode. Open the setting." aria-label="Dimmed for dark mode. Open the Adapt banners to theme setting."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Dimmed</button></span>{% endif %}
+        {% if selected.banner %}<span class="banner-frame banner-frame--page" data-banner-id="{{ selected.id }}" data-banner-src="{{ selected.banner }}"><img class="library-banner artwork" src="{{ selected.banner }}" alt="{{ selected.name }} banner" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.banner }}" data-media-alt="{{ selected.name }} banner" data-media-caption="{{ selected.name }} · Banner"><button type="button" class="banner-adapted" title="Dimmed for dark mode. Open the setting." aria-label="Dimmed for dark mode. Open the Adapt banners to theme setting."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Dimmed</button></span>{% endif %}
         <header class="site-header library-title">
             <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
-                {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar }}" alt="" referrerpolicy="no-referrer">{% endif %}
+                {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar }}" alt="{{ selected.name }} avatar" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.avatar }}" data-media-alt="{{ selected.name }} avatar" data-media-caption="{{ selected.name }} · Avatar">{% endif %}
                 <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
             </span>
             <div class="library-title__text">

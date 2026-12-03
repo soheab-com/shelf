@@ -1742,10 +1742,14 @@ document.addEventListener('click', event => {
   }
   const mediaTrigger = target.closest<HTMLElement>('[data-media-view]');
   if (mediaTrigger) {
-    const scope = mediaTrigger.closest('.feature-media') ?? document;
-    const lightbox = scope.querySelector<HTMLDialogElement>('[data-media-lightbox]');
-    if (lightbox) {
-      const items = [...scope.querySelectorAll<HTMLElement>('[data-media-view]')];
+    event.preventDefault();
+    event.stopPropagation();
+    const lightbox = document.querySelector<HTMLDialogElement>('[data-media-lightbox]');
+    if (lightbox && !lightbox.open) {
+      const group = mediaTrigger.dataset.mediaGroup;
+      const items = group
+        ? [...document.querySelectorAll<HTMLElement>(`[data-media-view][data-media-group="${CSS.escape(group)}"]`)]
+        : [mediaTrigger];
       let index = Math.max(0, items.indexOf(mediaTrigger));
       let scale = 1;
       let panX = 0;
@@ -1962,6 +1966,14 @@ document.addEventListener('click', event => {
   if (target instanceof HTMLDialogElement && (target.classList.contains('feature-dialog') || target.classList.contains('media-lightbox'))) {
     target.close();
   }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const trigger = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[data-media-view]') : null;
+  if (!trigger || trigger.tagName === 'BUTTON' || trigger.tagName === 'A') return;
+  event.preventDefault();
+  trigger.click();
 });
 
 document.addEventListener('click', event => {

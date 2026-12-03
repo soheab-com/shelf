@@ -3,14 +3,15 @@
 <section class="info-group support-server" aria-labelledby="support-server-title">
     <div class="support-hero{% if s.banner_url or s.splash_url %} support-hero--with-art{% endif %}">
         {% if s.banner_url or s.splash_url %}
+        {% set server_art = s.banner_url or s.splash_url %}
         <div class="support-hero__art">
-            <img src="{{ s.banner_url or s.splash_url }}" alt="" referrerpolicy="no-referrer" loading="lazy">
+            <img src="{{ server_art }}" alt="{{ s.name }} banner" referrerpolicy="no-referrer" loading="lazy" role="button" tabindex="0" data-media-view data-media-group="support-server" data-media-src="{{ server_art }}" data-media-alt="{{ s.name }} banner" data-media-caption="{{ s.name }} · Banner">
         </div>
         {% endif %}
         <div class="support-hero__body">
             <div class="support-hero__identity">
                 <span class="support-server__icon{% if s.icon_url %} has-avatar{% endif %}">
-                    {% if s.icon_url %}<img src="{{ s.icon_url }}" alt="" referrerpolicy="no-referrer">{% else %}<span data-icon="discord"></span>{% endif %}
+                    {% if s.icon_url %}<img src="{{ s.icon_url }}" alt="{{ s.name }} icon" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="support-server" data-media-src="{{ s.icon_url }}" data-media-alt="{{ s.name }} icon" data-media-caption="{{ s.name }} · Server icon">{% else %}<span data-icon="discord"></span>{% endif %}
                 </span>
                 <div class="support-hero__text">
                     <div class="support-hero__title-row">
@@ -99,7 +100,7 @@
             <ul class="support-members-list">
                 {% for member in s.widget_members %}
                 <li class="support-member">
-                    {% if member.avatar_url %}<img src="{{ member.avatar_url }}" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                    {% if member.avatar_url %}<img src="{{ member.avatar_url }}" alt="{{ member.username }} avatar" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="support-members" data-media-src="{{ member.avatar_url }}" data-media-alt="{{ member.username }} avatar" data-media-caption="{{ member.username }}">{% endif %}
                     <span class="support-dot support-dot--{{ member.status }}"></span>
                     <span>{{ member.username }}</span>
                 </li>
