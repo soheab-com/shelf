@@ -831,14 +831,21 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root :is(main.catalog-home, .card-preview) .library-card::before, :root:root :is(main.catalog-home, .card-preview) .library-card::after { content: none; }
 
+[data-banner-size="small"] .card-banner { max-height: 4rem; padding: 0.35rem; }
+[data-banner-size="large"] .card-banner { max-height: 9.5rem; }
+
+/* Most banners are 1.5:1 to 3:1 artwork, so they take the card's width at their own ratio instead of a short strip. */
 .card-banner {
-    width: 100%;
-    height: clamp(3.25rem, 8vw, 4.5rem);
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+    max-height: 6rem;
     object-fit: contain;
     object-position: center;
-    padding: 0.35rem 0.5rem;
+    padding: 0.5rem;
     box-sizing: border-box;
-    background: color-mix(in srgb, var(--c-text) 4%, transparent);
+    background: color-mix(in srgb, var(--c-text) 6%, transparent);
     border-radius: var(--radius-inner);
 }
 
@@ -1259,7 +1266,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 [data-card-compact="on"] .library-card .card-head { gap: var(--space-2); }
 
-[data-card-compact="on"] .library-card > .card-banner { height: 2.75rem; padding: 0.25rem 0.4rem; }
+[data-card-compact="on"] .library-card > .card-banner { padding: 0.35rem; }
 
 :root:root[data-card-compact="on"] :is(main.catalog-home, .card-preview) .library-card .description {
     -webkit-line-clamp: 1;

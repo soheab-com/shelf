@@ -24,6 +24,7 @@
             <button type="button" data-dismiss-surprise aria-label="Dismiss surprise notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
         </aside>
         {% endif %}
+        {% if selected.banner %}<img class="library-banner artwork" src="{{ selected.banner }}" alt="" referrerpolicy="no-referrer">{% endif %}
         <header class="site-header library-title">
             <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
                 {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar }}" alt="" referrerpolicy="no-referrer">{% endif %}

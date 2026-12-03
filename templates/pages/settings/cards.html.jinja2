@@ -39,6 +39,14 @@
                     <label for="catalog-card-compact"><strong>Compact cards</strong><span>Use less space for each card.</span></label>
                     <input type="checkbox" class="switch" id="catalog-card-compact" role="switch" data-card-setting="compact" data-card-default="off">
                 </div>
+                <div class="setting-row setting-row--banner-size">
+                    <label for="catalog-banner-size"><strong>Banner size</strong><span>How tall repository banners can get, on cards and library pages.</span></label>
+                    <select id="catalog-banner-size">
+                        <option value="small">Small</option>
+                        <option value="medium">Medium</option>
+                        <option value="large">Large</option>
+                    </select>
+                </div>
                 {% for key, label in card_preferences %}
                 <div class="setting-row">
                     <label for="catalog-card-{{ key }}"><strong>{{ label }}</strong></label>

@@ -1244,6 +1244,16 @@ function initializePage(): void {
       else delete root.dataset.healthScoreStyle;
     }, { signal: listeners.signal });
   }
+  const bannerSize = document.querySelector<HTMLSelectElement>('#catalog-banner-size');
+  if (bannerSize) {
+    bannerSize.value = root.dataset.bannerSize ?? 'medium';
+    bannerSize.addEventListener('change', () => {
+      const value = bannerSize.value;
+      saveChoice('catalog-banner-size', value, 'medium');
+      if (value === 'medium') delete root.dataset.bannerSize;
+      else root.dataset.bannerSize = value;
+    }, { signal: listeners.signal });
+  }
   const showBanners = (): void => {
     if (root.dataset.cardBanner === 'off') return;
     for (const template of document.querySelectorAll<HTMLTemplateElement>('template[data-card-banner]')) {
