@@ -77,6 +77,8 @@ import arrowUpRight from 'lucide-static/icons/arrow-up-right.svg';
 import volume2 from 'lucide-static/icons/volume-2.svg';
 import badgeCheck from 'lucide-static/icons/badge-check.svg';
 import zap from 'lucide-static/icons/zap.svg';
+import zoomIn from 'lucide-static/icons/zoom-in.svg';
+import zoomOut from 'lucide-static/icons/zoom-out.svg';
 
 import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg';
 import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg';
@@ -93,7 +95,7 @@ const icons: Record<string, string> = {
   'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, 'arrow-down': arrowDown, history, ellipsis, 'chevron-left': chevronLeft, tag, house, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
   'heart-pulse': heartPulse, sparkles, 'calendar-clock': calendarClock, 'thumbs-up': thumbsUp, 'thumbs-down': thumbsDown, gauge, 'trending-up': trendingUp, users, activity, 'shield-check': shieldCheck,
   newspaper, info, 'circle-plus': circlePlus, layers, image: imageIcon, shuffle, 'chart-bar': chartBar, 'arrow-up-right': arrowUpRight,
-  discord: siDiscord.svg, 'volume-2': volume2, 'badge-check': badgeCheck, zap,
+  discord: siDiscord.svg, 'volume-2': volume2, 'badge-check': badgeCheck, zap, 'zoom-in': zoomIn, 'zoom-out': zoomOut,
   search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, check, minus, 'alert-triangle': triangleAlert, 'list-filter': filter,
 };
 const languages: Record<string, SimpleIcon> = {

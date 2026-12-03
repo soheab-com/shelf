@@ -10,7 +10,17 @@ from litestar.exceptions import HTTPException, NotFoundException, ValidationExce
 from litestar.response import Redirect, Template
 
 from .. import suggestions
-from ..catalog import acquire, display, load, now, run_log, run_scan, running_scan, save
+from ..catalog import (
+    acquire,
+    display,
+    is_dev_mode,
+    load,
+    now,
+    run_log,
+    run_scan,
+    running_scan,
+    save,
+)
 from ..discovery import describe_state
 from ..models import Library
 from .common import (
@@ -309,6 +319,14 @@ class ManageController(Controller):
                 raise NotFoundException("Library not found.")
 
             if action in ("discover", "refresh-all", "refresh"):
+                if is_dev_mode():
+                    catalog.message = (
+                        "Dev mode is enabled: GitHub refresh and discovery are disabled."
+                    )
+                    await save(catalog)
+                    if back_to_check and action == "refresh":
+                        return back_to_check()
+                    return page_redirect(app, library_id)
                 task = BackgroundTask(
                     run_scan,
                     os.environ.get("GITHUB_TOKEN", ""),

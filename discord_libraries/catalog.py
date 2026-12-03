@@ -10,6 +10,7 @@ except ModuleNotFoundError:
     fcntl = None  # type: ignore[assignment]
     import msvcrt
 import logging
+import os
 import re
 import time
 from collections import Counter
@@ -2057,9 +2058,22 @@ def record_health_changes(
         change.health = entries
 
 
+_DEV_MODE_VALUES = frozenset({"1", "true", "yes", "on"})
+
+
+def is_dev_mode() -> bool:
+    """Return True when CATALOG_DEV_MODE disables GitHub refresh and discovery."""
+    return os.environ.get("CATALOG_DEV_MODE", "").strip().lower() in _DEV_MODE_VALUES
+
+
 async def run_scan(
     token: str, action: str, library_id: int, handle: TextIO, trigger: str = "manual"
 ) -> None:
+    if is_dev_mode():
+        handle.close()
+        log.info("Skipping GitHub %s scan in dev mode (CATALOG_DEV_MODE).", action)
+        return
+
     from .discovery import Discovery
 
     with handle:
@@ -2225,6 +2239,9 @@ def publish_snapshot() -> None:
 
 async def scheduler(token: str) -> None:
     """Refresh every library and look for new ones on the owner's intervals."""
+    if is_dev_mode():
+        log.info("Dev mode enabled (CATALOG_DEV_MODE): background GitHub scheduler disabled.")
+        return
     while True:
         await asyncio.sleep(60)
         try:

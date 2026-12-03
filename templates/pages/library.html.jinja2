@@ -1,6 +1,6 @@
 {% extends "base.html.jinja2" %}
 
-{% block title %}{{ selected.name }} · Discord libraries &amp; extensions{% endblock %}
+{% block title %}{% if selected_feature %}{{ selected_feature.title }} · {% endif %}{{ selected.name }} · Discord libraries &amp; extensions{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/library.css') }}" data-page-style>
@@ -35,13 +35,17 @@
                 <p class="repo">{{ selected.repository }}</p>
             </div>
         </header>
-        <div data-detail-content="{{ selected.id }}-{{ detail_tab }}">
+        <div data-detail-content="{{ selected.id }}-{{ detail_tab }}{% if selected_feature %}-{{ selected_feature.key }}{% endif %}">
             {% if detail_tab == 'overview' %}
                 {% include "pages/library/overview.html.jinja2" %}
             {% elif detail_tab == 'health' %}
                 {% include "pages/library/health.html.jinja2" %}
             {% elif detail_tab == 'features' %}
-                {% include "pages/library/features.html.jinja2" %}
+                {% if selected_feature %}
+                    {% include "pages/library/feature_detail.html.jinja2" %}
+                {% else %}
+                    {% include "pages/library/features.html.jinja2" %}
+                {% endif %}
             {% elif detail_tab == 'community' %}
                 {% include "pages/library/community.html.jinja2" %}
             {% elif detail_tab == 'packages' %}

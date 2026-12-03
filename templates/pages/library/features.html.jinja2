@@ -42,7 +42,7 @@
         {% set adoption = item.adoption %}
         <article class="feature-card feature-card--{{ item.status.tone }}">
             <div class="feature-card__head">
-                <a class="feature-card__title" href="{{ item.tracker_url }}" rel="noopener">{{ item.title }}</a>
+                <a class="feature-card__title" href="{{ feature_url(selected.id, item.key) }}">{{ item.title }}</a>
                 <span class="feature-status feature-status--{{ item.status.tone }}">{{ item.status.label }}</span>
             </div>
 
@@ -69,10 +69,11 @@
                 {% if item.commit_url %}
                 <a class="button feature-action" href="{{ item.commit_url }}" rel="noopener"><span data-icon="git-commit"></span>Commit {{ item.commit_url.rstrip('/').split('/')[-1][:7] }}</a>
                 {% endif %}
-                <a class="button feature-action" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right"></span>Tracker</a>
-                {% if adoption and adoption.total_libraries %}
-                <button type="button" class="button feature-action" data-dialog-open="feature-dialog-{{ loop.index }}"><span data-icon="chart-bar"></span>Charts</button>
+                {% if item.docs_pr %}
+                <a class="button feature-action" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open"></span>{{ item.docs_pr.label }}</a>
                 {% endif %}
+                <a class="button feature-action" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right"></span>Tracker</a>
+                <a class="button feature-action" href="{{ feature_url(selected.id, item.key) }}"><span data-icon="info"></span>More info</a>
             </div>
 
             {% if adoption and adoption.total_libraries %}
@@ -95,99 +96,6 @@
         </article>
         {% endfor %}
     </div>
-
-    {% for item in feature_tracking %}
-    {% set adoption = item.adoption %}
-    {% if adoption and adoption.total_libraries %}
-    <dialog class="feature-dialog" id="feature-dialog-{{ loop.index }}" aria-labelledby="feature-dialog-title-{{ loop.index }}">
-        <div class="feature-dialog__inner">
-            <div class="feature-dialog__head">
-                <h3 id="feature-dialog-title-{{ loop.index }}">{{ item.title }}</h3>
-                <button type="button" class="icon-button feature-dialog__close" data-dialog-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
-            </div>
-
-            <div class="feature-dialog__body">
-                <div class="feature-charts">
-                    <div class="feature-chart">
-                        <div class="feature-chart__head">
-                            <h4>Ecosystem breakdown</h4>
-                            <span>{{ adoption.active_percent | round | int }}% started across {{ adoption.total_libraries }} libraries</span>
-                        </div>
-                        <div class="feature-bar" role="img" aria-label="{{ adoption.released_count }} of {{ adoption.total_libraries }} tracked libraries have released {{ item.title }}">
-                            {% for bucket in adoption.status_buckets %}
-                            {% if bucket.count %}
-                            <span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%" title="{{ bucket.status.label }}: {{ bucket.count }} ({{ bucket.percent }}%)"></span>
-                            {% endif %}
-                            {% endfor %}
-                        </div>
-                        <ul class="feature-legend">
-                            {% for bucket in adoption.status_buckets %}
-                            <li>
-                                <span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>
-                                <span>{{ bucket.status.label }}</span>
-                                <b>{{ bucket.count }}</b>
-                                <small>{{ bucket.percent | round | int }}%</small>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-
-                    {% if adoption.languages %}
-                    <div class="feature-chart">
-                        <div class="feature-chart__head">
-                            <h4>By language</h4>
-                            <span>{{ adoption.languages | length }} languages</span>
-                        </div>
-                        <ul class="feature-lang-chart">
-                            {% for lang in adoption.languages %}
-                            {% set is_current = item.library_language and (lang.language | lower) == (item.library_language | lower) %}
-                            <li class="feature-lang-row{% if is_current %} feature-lang-row--current{% endif %}">
-                                <span class="feature-lang-row__name">{{ lang.language }}{% if is_current %} <span class="badge">This library</span>{% endif %}</span>
-                                <span class="feature-bar feature-bar--thin" role="img" aria-label="{{ lang.language }}: {{ lang.released }} released of {{ lang.total }}">
-                                    {% if lang.released %}<span class="feature-bar__seg feature-bar__seg--good" style="--pct: {{ lang.released_percent }}%" title="Released: {{ lang.released }}"></span>{% endif %}
-                                    {% if lang.ready %}<span class="feature-bar__seg feature-bar__seg--accent" style="--pct: {{ lang.ready_percent }}%" title="Ready for release: {{ lang.ready }}"></span>{% endif %}
-                                    {% if lang.in_review %}<span class="feature-bar__seg feature-bar__seg--warn" style="--pct: {{ lang.in_review_percent }}%" title="In review: {{ lang.in_review }}"></span>{% endif %}
-                                    {% if lang.in_progress %}<span class="feature-bar__seg feature-bar__seg--progress" style="--pct: {{ lang.in_progress_percent }}%" title="In progress: {{ lang.in_progress }}"></span>{% endif %}
-                                    {% if lang.not_started %}<span class="feature-bar__seg feature-bar__seg--muted" style="--pct: {{ lang.not_started_percent }}%" title="Not started: {{ lang.not_started }}"></span>{% endif %}
-                                </span>
-                                <span class="feature-lang-row__count">{{ lang.released }}/{{ lang.total }}</span>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                    {% endif %}
-                </div>
-
-                {% if item.library_language and adoption.peers_by_language.get(item.library_language) %}
-                {% set peers = adoption.peers_by_language[item.library_language] %}
-                <div class="feature-peers">
-                    <h4>{{ item.library_language }} libraries ({{ peers | length }})</h4>
-                    <ul class="feature-peers__list">
-                        {% for peer in peers %}
-                        {% set is_self = peer.repository and peer.repository == (selected.repository | lower) %}
-                        {% set peer_row = by_repository.get(peer.repository) if peer.repository else none %}
-                        <li class="feature-peer{% if is_self %} feature-peer--self{% endif %}">
-                            {% if is_self %}
-                            <strong>{{ peer.name }}</strong>
-                            {% elif peer_row %}
-                            <a href="{{ library_url(peer_row.id, 'features') }}">{{ peer.name }}</a>
-                            {% elif peer.repository_url %}
-                            <a href="{{ peer.repository_url }}" rel="noopener">{{ peer.name }}</a>
-                            {% else %}
-                            <span>{{ peer.name }}</span>
-                            {% endif %}
-                            {% if peer.version %}<code>{{ release_text(peer.version) }}</code>{% endif %}
-                            <span class="feature-status feature-status--{{ peer.status.tone }}">{{ peer.status.label }}</span>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </dialog>
-    {% endif %}
-    {% endfor %}
 
     <p class="feature-tracking__credit">
         Feature tracking data provided by <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a>

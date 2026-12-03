@@ -1,0 +1,256 @@
+{% from "components/macros.html.jinja2" import release_text %}
+{% set item = selected_feature %}
+{% set adoption = item.adoption %}
+<section class="feature-detail" aria-labelledby="feature-detail-title">
+    <div class="feature-detail__back-row">
+        <a class="text-button feature-detail__back" href="{{ library_url(selected.id, 'features') }}"><span data-icon="arrow-left" aria-hidden="true"></span>Back to Discord features</a>
+    </div>
+
+    <div class="feature-detail__hero{% if item.media %} feature-detail__hero--with-media{% endif %}">
+        <div class="feature-detail__intro">
+            {% if item.discord_release_date or item.version or item.category %}
+            <div class="feature-detail__eyebrow">
+                {% if item.discord_release_date %}
+                <span class="feature-meta-item"><span data-icon="calendar"></span>Discord <time datetime="{{ item.discord_release_date }}">{{ item.discord_release_date }}</time></span>
+                {% endif %}
+                {% if item.version %}
+                <span class="feature-meta-item"><span data-icon="tag"></span><code>{{ release_text(item.version) }}</code></span>
+                {% endif %}
+                {% if item.category %}
+                <span class="badge">{{ item.category }}</span>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <h2 class="feature-detail__title" id="feature-detail-title">{{ item.title }}</h2>
+
+            {% if item.description %}
+            <p class="feature-detail__desc">{{ item.description }}</p>
+            {% endif %}
+
+            <div class="feature-card__actions">
+                {% if item.pull_request %}
+                <a class="button feature-action" href="{{ item.pull_request.url }}" rel="noopener"><span data-icon="git-pull-request"></span>{% if item.pull_request.number %}PR #{{ item.pull_request.number }}{% else %}Pull request{% endif %}</a>
+                {% endif %}
+                {% if item.commit_url %}
+                <a class="button feature-action" href="{{ item.commit_url }}" rel="noopener"><span data-icon="git-commit"></span>Commit {{ item.commit_url.rstrip('/').split('/')[-1][:7] }}</a>
+                {% endif %}
+                {% if item.docs_pr %}
+                <a class="button feature-action" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open"></span>{{ item.docs_pr.label }}</a>
+                {% endif %}
+                <a class="button feature-action" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right"></span>View on tracker</a>
+            </div>
+        </div>
+
+        {% if item.media %}
+        <div class="feature-media" aria-label="Feature media">
+            <div class="feature-media__grid{% if item.media | length == 1 %} feature-media__grid--single{% endif %}">
+                {% for media_item in item.media %}
+                <figure class="feature-media__item">
+                    {% if media_item.is_video %}
+                    <video class="feature-media__asset feature-media__asset--page" controls playsinline preload="metadata" src="{{ media_item.url }}">
+                        {% if media_item.resolved_content_type.startswith('video/') %}
+                        <source src="{{ media_item.url }}" type="{{ media_item.resolved_content_type }}">
+                        {% endif %}
+                    </video>
+                    {% else %}
+                    <button
+                        type="button"
+                        class="feature-media__trigger"
+                        data-media-view
+                        data-media-src="{{ media_item.url }}"
+                        data-media-alt="{{ media_item.description or item.title }}"
+                        data-media-caption="{{ media_item.description or '' }}"
+                        aria-label="View {{ media_item.description or item.title }} full size"
+                    >
+                        <img class="feature-media__asset feature-media__asset--page" src="{{ media_item.url }}" alt="{{ media_item.description or item.title }}" loading="lazy" decoding="async">
+                    </button>
+                    {% endif %}
+                    {% if media_item.description %}
+                    <figcaption class="feature-media__caption">{{ media_item.description }}</figcaption>
+                    {% endif %}
+                </figure>
+                {% endfor %}
+            </div>
+            <dialog class="media-lightbox" data-media-lightbox aria-label="Image viewer">
+                <div class="media-lightbox__frame">
+                    <div class="media-lightbox__bar">
+                        <span class="media-lightbox__caption" data-lightbox-caption></span>
+                        <div class="media-lightbox__controls">
+                            <span class="media-lightbox__count" data-lightbox-count hidden></span>
+                            <div class="media-lightbox__zoom" role="group" aria-label="Zoom controls">
+                                <button type="button" class="icon-button media-lightbox__btn" data-lightbox-zoom="out" title="Zoom out (-)" aria-label="Zoom out"><span data-icon="zoom-out" aria-hidden="true"></span></button>
+                                <button type="button" class="media-lightbox__scale" data-lightbox-zoom="reset" title="Reset zoom (0)" aria-label="Reset zoom">100%</button>
+                                <button type="button" class="icon-button media-lightbox__btn" data-lightbox-zoom="in" title="Zoom in (+)" aria-label="Zoom in"><span data-icon="zoom-in" aria-hidden="true"></span></button>
+                                <button type="button" class="icon-button media-lightbox__btn" data-lightbox-zoom="reset-btn" title="Reset view (0)" aria-label="Reset view" disabled><span data-icon="rotate-ccw" aria-hidden="true"></span></button>
+                            </div>
+                            <a class="icon-button media-lightbox__btn" data-lightbox-open href="#" target="_blank" rel="noopener noreferrer" title="Open original image" aria-label="Open original image"><span data-icon="arrow-up-right" aria-hidden="true"></span></a>
+                            <button type="button" class="icon-button media-lightbox__btn" data-dialog-close aria-label="Close image viewer"><span data-icon="x" aria-hidden="true"></span></button>
+                        </div>
+                    </div>
+                    <div class="media-lightbox__stage" data-lightbox-stage>
+                        <button type="button" class="icon-button media-lightbox__nav media-lightbox__nav--prev" data-lightbox-step="-1" aria-label="Previous image" hidden><span data-icon="chevron-left" aria-hidden="true"></span></button>
+                        <img class="media-lightbox__img" data-lightbox-img src="" alt="" draggable="false">
+                        <button type="button" class="icon-button media-lightbox__nav media-lightbox__nav--next" data-lightbox-step="1" aria-label="Next image" hidden><span data-icon="chevron-right" aria-hidden="true"></span></button>
+                    </div>
+                </div>
+            </dialog>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if adoption and adoption.total_libraries %}
+    {% set in_flight_count = adoption.active_count - adoption.released_count %}
+    <div class="feature-detail__charts">
+        <section class="feature-panel" aria-label="Overall adoption">
+            <div class="feature-panel__head">
+                <div>
+                    <h3>Overall adoption</h3>
+                    <p class="feature-chart__sub">{{ adoption.total_libraries }} tracked Discord libraries</p>
+                </div>
+                <div class="feature-kpis">
+                    <span class="feature-kpi">
+                        <strong>{{ adoption.released_percent | round | int }}%</strong>
+                        <small>released</small>
+                    </span>
+                </div>
+            </div>
+
+            <div class="feature-bar feature-bar--lg" role="img" aria-label="{{ adoption.released_count }} of {{ adoption.total_libraries }} tracked libraries have released {{ item.title }}">
+                {% for bucket in adoption.status_buckets %}
+                {% if bucket.count %}
+                <span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%" title="{{ bucket.status.label }}: {{ bucket.count }} ({{ bucket.percent }}%)"></span>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <ul class="feature-stat-list">
+                {% for bucket in adoption.status_buckets %}
+                <li class="feature-stat-row{% if not bucket.count %} feature-stat-row--zero{% endif %}">
+                    <span class="feature-stat-row__label">
+                        <span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>
+                        {{ bucket.status.label }}
+                    </span>
+                    <span class="feature-stat-row__value">
+                        <b>{{ bucket.count }}</b>
+                        <small>{{ bucket.percent | round | int }}%</small>
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        {% if adoption.languages %}
+        <section class="feature-panel" aria-label="Adoption by language">
+            <div class="feature-panel__head">
+                <div>
+                    <h3>By language</h3>
+                    <p class="feature-chart__sub">{{ adoption.languages | length }} languages tracked</p>
+                </div>
+                <span class="feature-chart__col-label">Released / total</span>
+            </div>
+            <ul class="feature-lang-chart">
+                {% for lang in adoption.languages %}
+                {% set is_current = item.library_language and (lang.language | lower) == (item.library_language | lower) %}
+                <li class="feature-lang-row{% if is_current %} feature-lang-row--current{% endif %}">
+                    <span class="feature-lang-row__name">
+                        <span class="feature-lang-row__lang">{{ lang.language }}</span>
+                        {% if is_current %}<span class="badge">This library</span>{% endif %}
+                    </span>
+                    <span class="feature-bar feature-bar--thin" role="img" aria-label="{{ lang.language }}: {{ lang.released }} released of {{ lang.total }}">
+                        {% if lang.released %}<span class="feature-bar__seg feature-bar__seg--good" style="--pct: {{ lang.released_percent }}%" title="Released: {{ lang.released }}"></span>{% endif %}
+                        {% if lang.ready %}<span class="feature-bar__seg feature-bar__seg--accent" style="--pct: {{ lang.ready_percent }}%" title="Ready for release: {{ lang.ready }}"></span>{% endif %}
+                        {% if lang.in_review %}<span class="feature-bar__seg feature-bar__seg--warn" style="--pct: {{ lang.in_review_percent }}%" title="In review: {{ lang.in_review }}"></span>{% endif %}
+                        {% if lang.in_progress %}<span class="feature-bar__seg feature-bar__seg--progress" style="--pct: {{ lang.in_progress_percent }}%" title="In progress: {{ lang.in_progress }}"></span>{% endif %}
+                        {% if lang.not_started %}<span class="feature-bar__seg feature-bar__seg--muted" style="--pct: {{ lang.not_started_percent }}%" title="Not started: {{ lang.not_started }}"></span>{% endif %}
+                    </span>
+                    <span class="feature-lang-row__count" title="{{ lang.released }} of {{ lang.total }} released">{{ lang.released }}/{{ lang.total }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+    </div>
+
+    {% if item.library_language and adoption.peers_by_language.get(item.library_language) %}
+    {% set peers = adoption.peers_by_language[item.library_language] %}
+    <section class="feature-panel feature-peers" aria-label="{{ item.library_language }} libraries">
+        <div class="feature-panel__head">
+            <div>
+                <h3>{{ item.library_language }} libraries</h3>
+                <p class="feature-chart__sub">Same-language libraries tracked for this feature</p>
+            </div>
+            <span class="feature-chart__col-label">{{ peers | length }} tracked</span>
+        </div>
+        <ul class="feature-peers__list">
+            {% for peer in peers %}
+            {% set is_self = peer.repository and peer.repository == (selected.repository | lower) %}
+            {% set peer_row = by_repository.get(peer.repository) if peer.repository else none %}
+            <li class="feature-peer{% if is_self %} feature-peer--self{% endif %}">
+                <span class="feature-peer__name">
+                    {% if is_self %}
+                    <strong>{{ peer.name }}</strong>
+                    {% elif peer_row %}
+                    <a href="{{ library_url(peer_row.id) }}">{{ peer.name }}</a>
+                    {% elif peer.repository_url %}
+                    <a href="{{ peer.repository_url }}" rel="noopener">{{ peer.name }}</a>
+                    {% else %}
+                    <span>{{ peer.name }}</span>
+                    {% endif %}
+                </span>
+                <span class="feature-peer__meta">
+                    {% if peer.version %}<code>{{ release_text(peer.version) }}</code>{% endif %}
+                    <span class="feature-status feature-status--{{ peer.status.tone }}">{{ peer.status.label }}</span>
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% set other_langs = adoption.languages | rejectattr('language', 'equalto', item.library_language) | list if item.library_language else adoption.languages %}
+    {% if other_langs %}
+    <details class="feature-panel feature-other-langs">
+        <summary class="feature-other-langs__summary">
+            <span>Other languages</span>
+            <span class="feature-other-langs__count">{{ other_langs | length }} languages</span>
+        </summary>
+        <div class="feature-other-langs__body">
+            {% for lang in other_langs %}
+            {% set lang_peers = adoption.peers_by_language.get(lang.language) %}
+            {% if lang_peers %}
+            <div class="feature-other-langs__group">
+                <h4>{{ lang.language }} <span>({{ lang.released }}/{{ lang.total }} released)</span></h4>
+                <ul class="feature-peers__list">
+                    {% for peer in lang_peers %}
+                    {% set peer_row = by_repository.get(peer.repository) if peer.repository else none %}
+                    <li class="feature-peer">
+                        <span class="feature-peer__name">
+                            {% if peer_row %}
+                            <a href="{{ library_url(peer_row.id) }}">{{ peer.name }}</a>
+                            {% elif peer.repository_url %}
+                            <a href="{{ peer.repository_url }}" rel="noopener">{{ peer.name }}</a>
+                            {% else %}
+                            <span>{{ peer.name }}</span>
+                            {% endif %}
+                        </span>
+                        <span class="feature-peer__meta">
+                            {% if peer.version %}<code>{{ release_text(peer.version) }}</code>{% endif %}
+                            <span class="feature-status feature-status--{{ peer.status.tone }}">{{ peer.status.label }}</span>
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
+    {% endif %}
+
+    <p class="feature-tracking__credit">
+        Feature tracking data provided by <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a>
+        (<a href="{{ tracking_source.repo_url }}" rel="noopener">{{ tracking_source.credit }}</a>).
+    </p>
+</section>

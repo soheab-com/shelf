@@ -40,7 +40,9 @@ from .tracking import (
     StatsStatusCount,
     Status,
     TrackerLibrary,
+    TrackerMedia,
     TrackerPullRequest,
+    TrackerReference,
     TrackerResponse,
 )
 
@@ -85,7 +87,9 @@ __all__ = [
     "Suggestion",
     "SupportServer",
     "TrackerLibrary",
+    "TrackerMedia",
     "TrackerPullRequest",
+    "TrackerReference",
     "TrackerResponse",
     "VERIFICATION_LABELS",
 ]

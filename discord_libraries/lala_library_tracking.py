@@ -7,7 +7,7 @@ import logging
 import re
 import time
 from collections import Counter, defaultdict
-from urllib.parse import quote
+from urllib.parse import quote, urljoin
 
 import msgspec
 
@@ -26,7 +26,9 @@ from .models import (
     StatsStatusCount,
     Status,
     TrackerLibrary,
+    TrackerMedia,
     TrackerPullRequest,
+    TrackerReference,
     TrackerResponse,
 )
 
@@ -54,52 +56,50 @@ def normalize_repository(url_or_name: str) -> str:
     return url_or_name.strip().strip("/").casefold()
 
 
-_WORD_RE = re.compile(r"[a-z0-9]+")
-_STOP_WORDS = frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "for",
-        "in",
-        "of",
-        "on",
-        "or",
-        "the",
-        "to",
-        "with",
-        "more",
-        "additional",
-    }
-)
-
-
-def _clean_description(title: str, raw: str | None) -> str | None:
-    text = (raw or "").strip()
-    if not text:
-        return None
-    title_words = {
-        w for w in _WORD_RE.findall(title.casefold()) if w not in _STOP_WORDS
-    }
-    desc_words = {w for w in _WORD_RE.findall(text.casefold()) if w not in _STOP_WORDS}
-    if not desc_words or desc_words <= title_words:
-        return None
-    # Skip descriptions that mostly restate the title with slight wording tweaks (e.g. singular/plural).
-    novel = {
-        w
-        for w in desc_words
-        if not any(w.rstrip("s") == tw.rstrip("s") for tw in title_words)
-    }
-    if len(novel) <= 1 and len(desc_words) <= len(title_words) + 1:
-        return None
-    return text
-
-
 def _clean_version(raw: str | None) -> str | None:
     version = (raw or "").strip() or None
     if version and version.casefold() == "unspecified":
         return None
     return version
+
+
+def _resolve_url(base_url: str, raw_url: str) -> str:
+    url = raw_url.strip()
+    if not url:
+        return ""
+    return urljoin(f"{base_url.rstrip('/')}/", url)
+
+
+def _normalize_references(
+    references: list[TrackerReference],
+) -> tuple[TrackerReference, ...]:
+    items: list[TrackerReference] = []
+    for ref in references:
+        url = (ref.url or "").strip()
+        if not url:
+            continue
+        items.append(TrackerReference(kind=(ref.kind or "").strip(), url=url))
+    return tuple(items)
+
+
+def _normalize_media(
+    base_url: str, media: list[TrackerMedia]
+) -> tuple[TrackerMedia, ...]:
+    items: list[TrackerMedia] = []
+    for item in media:
+        url = _resolve_url(base_url, item.url or "")
+        if not url:
+            continue
+        items.append(
+            TrackerMedia(
+                id=(item.id or "").strip(),
+                url=url,
+                content_type=(item.content_type or "").strip() or None,
+                type=(item.type or "").strip() or None,
+                description=(item.description or "").strip() or None,
+            )
+        )
+    return tuple(items)
 
 
 def _pct(count: int, total: int) -> float:
@@ -234,10 +234,12 @@ class LibraryTrackingCache:
                         continue
                     tracker_url = f"{self.base_url}/features/{quote(feat.key, safe='')}"
                     adoption = _build_adoption(tracker.libraries)
+                    references = _normalize_references(tracker.references)
+                    media = _normalize_media(self.base_url, tracker.media)
                     title = feat.title or tracker.title
-                    description = _clean_description(
-                        title, feat.description or tracker.description
-                    )
+                    description = (
+                        feat.description or tracker.description or ""
+                    ).strip() or None
                     for lib in tracker.libraries:
                         if not lib.repository_url:
                             continue
@@ -261,6 +263,8 @@ class LibraryTrackingCache:
                                 tracker_url=tracker_url,
                                 library_language=(lib.language or "").strip() or None,
                                 adoption=adoption,
+                                references=references,
+                                media=media,
                             )
                         )
                 self._by_repo = indexed
@@ -295,7 +299,9 @@ __all__ = [
     "StatsStatusCount",
     "Status",
     "TrackerLibrary",
+    "TrackerMedia",
     "TrackerPullRequest",
+    "TrackerReference",
     "TrackerResponse",
     "normalize_repository",
     "tracking",

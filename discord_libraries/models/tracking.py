@@ -96,6 +96,47 @@ class TrackerPullRequest(msgspec.Struct, frozen=True):
     number: int | None = None
 
 
+class TrackerReference(msgspec.Struct, rename="camel", frozen=True, omit_defaults=True):
+    kind: str
+    url: str
+
+    @property
+    def is_docs_pr(self) -> bool:
+        return self.kind == "DocumentationPullRequest"
+
+    @property
+    def number(self) -> int | None:
+        tail = self.url.rstrip("/").rsplit("/", 1)[-1]
+        return int(tail) if tail.isdecimal() else None
+
+    @property
+    def label(self) -> str:
+        base = "Discord-API-Docs PR"
+        if self.is_docs_pr:
+            return f"{base} #{self.number}" if self.number is not None else base
+        return "Reference"
+
+
+class TrackerMedia(msgspec.Struct, rename="camel", frozen=True, omit_defaults=True):
+    id: str
+    url: str
+    content_type: str | None = None
+    type: str | None = None
+    description: str | None = None
+
+    @property
+    def resolved_content_type(self) -> str:
+        return (self.content_type or self.type or "").strip().lower()
+
+    @property
+    def is_video(self) -> bool:
+        ctype = self.resolved_content_type
+        if ctype.startswith("video/") or ctype in {"mp4", "webm"}:
+            return True
+        path = self.url.split("?", 1)[0].split("#", 1)[0].lower()
+        return path.endswith((".mp4", ".webm"))
+
+
 class TrackerLibrary(msgspec.Struct, rename="camel", frozen=True, omit_defaults=True):
     name: str
     language: str
@@ -125,6 +166,8 @@ class TrackerResponse(msgspec.Struct, rename="camel", frozen=True, omit_defaults
     description: str | None = None
     category: str | None = None
     libraries: list[TrackerLibrary] = msgspec.field(default_factory=list)
+    references: list[TrackerReference] = msgspec.field(default_factory=list)
+    media: list[TrackerMedia] = msgspec.field(default_factory=list)
 
 
 class FeatureStatusBucket(msgspec.Struct, frozen=True):
@@ -183,3 +226,12 @@ class LibraryFeatureStatus(
     commit_url: str | None = None
     library_language: str | None = None
     adoption: FeatureAdoption | None = None
+    references: tuple[TrackerReference, ...] = ()
+    media: tuple[TrackerMedia, ...] = ()
+
+    @property
+    def docs_pr(self) -> TrackerReference | None:
+        for ref in self.references:
+            if ref.is_docs_pr:
+                return ref
+        return None

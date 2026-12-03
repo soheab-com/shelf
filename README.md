@@ -11,7 +11,7 @@ npm run build
 uv run --locked uvicorn discord_libraries.application:application --host 127.0.0.1 --port 8096
 ```
 
-Open `http://127.0.0.1:8096/discord/libraries`. Set `GITHUB_TOKEN` in the process environment for authenticated GitHub API requests. `CATALOG_PATH` changes the URL prefix, and `CATALOG_DATABASE` points to the writable database. Without a database path, local runs use the included snapshot.
+Open `http://127.0.0.1:8096/discord/libraries`. Set `GITHUB_TOKEN` in the process environment for authenticated GitHub API requests. `CATALOG_PATH` changes the URL prefix, `CATALOG_DATABASE` points to the writable database, and `CATALOG_DEV_MODE=1` disables all GitHub refresh and discovery runs (useful when running with `--reload`). Without a database path, local runs use the included snapshot.
 
 The service trusts its local reverse proxy to enforce authentication and same-origin form submissions. Keep it on loopback when used behind the private site gateway.
 

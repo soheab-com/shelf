@@ -1740,11 +1740,190 @@ document.addEventListener('click', event => {
     }
     return;
   }
+  const mediaTrigger = target.closest<HTMLElement>('[data-media-view]');
+  if (mediaTrigger) {
+    const scope = mediaTrigger.closest('.feature-media') ?? document;
+    const lightbox = scope.querySelector<HTMLDialogElement>('[data-media-lightbox]');
+    if (lightbox) {
+      const items = [...scope.querySelectorAll<HTMLElement>('[data-media-view]')];
+      let index = Math.max(0, items.indexOf(mediaTrigger));
+      let scale = 1;
+      let panX = 0;
+      let panY = 0;
+      let dragPointer: number | null = null;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let originX = 0;
+      let originY = 0;
+      const stage = lightbox.querySelector<HTMLElement>('[data-lightbox-stage]');
+      const img = lightbox.querySelector<HTMLImageElement>('[data-lightbox-img]');
+      const caption = lightbox.querySelector<HTMLElement>('[data-lightbox-caption]');
+      const count = lightbox.querySelector<HTMLElement>('[data-lightbox-count]');
+      const openLink = lightbox.querySelector<HTMLAnchorElement>('[data-lightbox-open]');
+      const prevBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-step="-1"]');
+      const nextBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-step="1"]');
+      const zoomOutBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-zoom="out"]');
+      const zoomInBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-zoom="in"]');
+      const scaleBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-zoom="reset"]');
+      const resetBtn = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-zoom="reset-btn"]');
+
+      const applyTransform = () => {
+        if (scale <= 1) {
+          panX = 0;
+          panY = 0;
+        } else if (stage && img) {
+          const maxX = Math.max(0, (img.offsetWidth * scale - stage.clientWidth) / 2 + 40);
+          const maxY = Math.max(0, (img.offsetHeight * scale - stage.clientHeight) / 2 + 40);
+          panX = Math.min(maxX, Math.max(-maxX, panX));
+          panY = Math.min(maxY, Math.max(-maxY, panY));
+        }
+        if (img) {
+          img.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+          img.dataset.zoomed = scale > 1 ? '1' : '';
+        }
+        if (scaleBtn) scaleBtn.textContent = `${Math.round(scale * 100)}%`;
+        if (zoomOutBtn) zoomOutBtn.disabled = scale <= 1;
+        if (zoomInBtn) zoomInBtn.disabled = scale >= 4;
+        if (resetBtn) resetBtn.disabled = scale === 1 && panX === 0 && panY === 0;
+      };
+
+      const setZoom = (nextScale: number) => {
+        scale = Math.min(4, Math.max(1, Math.round(nextScale * 4) / 4));
+        applyTransform();
+      };
+
+      const resetView = () => {
+        scale = 1;
+        panX = 0;
+        panY = 0;
+        applyTransform();
+      };
+
+      const show = (nextIndex: number) => {
+        index = (nextIndex + items.length) % items.length;
+        const current = items[index];
+        const src = current.dataset.mediaSrc || '';
+        const alt = current.dataset.mediaAlt || '';
+        const text = current.dataset.mediaCaption || alt;
+        if (img) {
+          img.src = src;
+          img.alt = alt;
+        }
+        if (caption) caption.textContent = text;
+        if (openLink) openLink.href = src;
+        const multi = items.length > 1;
+        if (count) {
+          count.textContent = `${index + 1} / ${items.length}`;
+          count.hidden = !multi;
+        }
+        if (prevBtn) prevBtn.hidden = !multi;
+        if (nextBtn) nextBtn.hidden = !multi;
+        resetView();
+      };
+
+      const onClick = (ev: MouseEvent) => {
+        const stepEl = ev.target instanceof Element ? ev.target.closest<HTMLElement>('[data-lightbox-step]') : null;
+        if (stepEl) {
+          show(index + Number(stepEl.dataset.lightboxStep || 0));
+          return;
+        }
+        const zoomEl = ev.target instanceof Element ? ev.target.closest<HTMLElement>('[data-lightbox-zoom]') : null;
+        if (!zoomEl) return;
+        const action = zoomEl.dataset.lightboxZoom;
+        if (action === 'in') setZoom(scale + 0.5);
+        else if (action === 'out') setZoom(scale - 0.5);
+        else resetView();
+      };
+
+      const onKey = (ev: KeyboardEvent) => {
+        if (ev.key === '+' || ev.key === '=') {
+          ev.preventDefault();
+          setZoom(scale + 0.5);
+        } else if (ev.key === '-' || ev.key === '_') {
+          ev.preventDefault();
+          setZoom(scale - 0.5);
+        } else if (ev.key === '0') {
+          ev.preventDefault();
+          resetView();
+        } else if (items.length > 1 && ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          show(index - 1);
+        } else if (items.length > 1 && ev.key === 'ArrowRight') {
+          ev.preventDefault();
+          show(index + 1);
+        }
+      };
+
+      const onWheel = (ev: WheelEvent) => {
+        ev.preventDefault();
+        setZoom(scale + (ev.deltaY < 0 ? 0.25 : -0.25));
+      };
+
+      const onDblClick = () => {
+        if (scale > 1) resetView();
+        else setZoom(2);
+      };
+
+      const onPointerDown = (ev: PointerEvent) => {
+        if (scale <= 1 || ev.button !== 0 || !img) return;
+        dragPointer = ev.pointerId;
+        dragStartX = ev.clientX;
+        dragStartY = ev.clientY;
+        originX = panX;
+        originY = panY;
+        img.dataset.dragging = '1';
+        img.setPointerCapture(ev.pointerId);
+      };
+
+      const onPointerMove = (ev: PointerEvent) => {
+        if (dragPointer !== ev.pointerId) return;
+        panX = originX + (ev.clientX - dragStartX);
+        panY = originY + (ev.clientY - dragStartY);
+        applyTransform();
+      };
+
+      const onPointerUp = (ev: PointerEvent) => {
+        if (dragPointer !== ev.pointerId) return;
+        dragPointer = null;
+        if (img) {
+          img.dataset.dragging = '';
+          if (img.hasPointerCapture(ev.pointerId)) img.releasePointerCapture(ev.pointerId);
+        }
+      };
+
+      lightbox.addEventListener('click', onClick);
+      lightbox.addEventListener('keydown', onKey);
+      stage?.addEventListener('wheel', onWheel, { passive: false });
+      img?.addEventListener('dblclick', onDblClick);
+      img?.addEventListener('pointerdown', onPointerDown);
+      img?.addEventListener('pointermove', onPointerMove);
+      img?.addEventListener('pointerup', onPointerUp);
+      img?.addEventListener('pointercancel', onPointerUp);
+      lightbox.addEventListener('close', () => {
+        lightbox.removeEventListener('click', onClick);
+        lightbox.removeEventListener('keydown', onKey);
+        stage?.removeEventListener('wheel', onWheel);
+        img?.removeEventListener('dblclick', onDblClick);
+        img?.removeEventListener('pointerdown', onPointerDown);
+        img?.removeEventListener('pointermove', onPointerMove);
+        img?.removeEventListener('pointerup', onPointerUp);
+        img?.removeEventListener('pointercancel', onPointerUp);
+      }, { once: true });
+      show(index);
+      lightbox.showModal();
+    }
+    return;
+  }
   const opener = target.closest<HTMLElement>('[data-dialog-open]');
   if (opener) {
     const id = opener.dataset.dialogOpen;
     const dialog = id ? document.getElementById(id) : null;
-    if (dialog instanceof HTMLDialogElement) dialog.showModal();
+    if (dialog instanceof HTMLDialogElement) {
+      dialog.addEventListener('close', () => {
+        for (const video of dialog.querySelectorAll('video')) video.pause();
+      }, { once: true });
+      dialog.showModal();
+    }
     return;
   }
   const closer = target.closest('[data-dialog-close]');
@@ -1753,7 +1932,7 @@ document.addEventListener('click', event => {
     if (dialog instanceof HTMLDialogElement) dialog.close();
     return;
   }
-  if (target instanceof HTMLDialogElement && target.classList.contains('feature-dialog')) {
+  if (target instanceof HTMLDialogElement && (target.classList.contains('feature-dialog') || target.classList.contains('media-lightbox'))) {
     target.close();
   }
 });

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
 from datetime import datetime, timedelta
@@ -13,7 +14,7 @@ from litestar.exceptions import NotFoundException
 from litestar.response import File
 from litestar.template.config import TemplateConfig
 
-from .catalog import scheduler
+from .catalog import is_dev_mode, scheduler
 from .controllers import CONTROLLERS
 from .database import database
 
@@ -84,10 +85,16 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
     )
 
 
+log = logging.getLogger(__name__)
 tasks: set[asyncio.Task[None]] = set()
 
 
 def start_scheduler() -> None:
+    if is_dev_mode():
+        log.info(
+            "Dev mode enabled (CATALOG_DEV_MODE): GitHub refresh and discovery are disabled."
+        )
+        return
     task = asyncio.get_running_loop().create_task(
         scheduler(os.environ.get("GITHUB_TOKEN", ""))
     )
@@ -119,4 +126,5 @@ application = Litestar(
         engine=JinjaTemplateEngine,
         engine_callback=configure_templates,
     ),
+    debug=True,
 )

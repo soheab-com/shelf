@@ -84,6 +84,50 @@ class LibraryController(Controller):
             surprise_pool=surprise_pool,
         )
 
+    @get("/{library_id:int}/features", name="library-features", cache=False)
+    async def features(
+        self,
+        request: Request,
+        library_id: int,
+    ) -> Template:
+        return await self._render(
+            request=request,
+            library_id=library_id,
+            tab="features",
+            activity_state="",
+            addon_page=1,
+            catalog_fork_page=1,
+            top_fork_page=1,
+            submitted=False,
+            suggestion_error="",
+            surprise=False,
+            surprise_count=0,
+            surprise_pool="result",
+        )
+
+    @get("/{library_id:int}/features/{feature_key:str}", name="library-feature", cache=False)
+    async def feature(
+        self,
+        request: Request,
+        library_id: int,
+        feature_key: str,
+    ) -> Template:
+        return await self._render(
+            request=request,
+            library_id=library_id,
+            tab="features",
+            feature_key=feature_key,
+            activity_state="",
+            addon_page=1,
+            catalog_fork_page=1,
+            top_fork_page=1,
+            submitted=False,
+            suggestion_error="",
+            surprise=False,
+            surprise_count=0,
+            surprise_pool="result",
+        )
+
     @get("/{library_id:int}/{tab:str}", name="library-section", cache=False)
     async def section(
         self,
@@ -121,6 +165,7 @@ class LibraryController(Controller):
         request: Request,
         library_id: int,
         tab: str,
+        feature_key: str | None = None,
         activity_state: str,
         addon_page: int,
         catalog_fork_page: int,
@@ -155,6 +200,14 @@ class LibraryController(Controller):
         )
         has_feature_tracking = bool(feature_tracking)
         has_support_server = support_server is not None
+
+        selected_feature = None
+        if feature_key is not None:
+            selected_feature = next(
+                (item for item in feature_tracking if item.key == feature_key), None
+            )
+            if selected_feature is None:
+                raise NotFoundException("Feature not found.")
 
         tab = (
             "addons"
@@ -366,6 +419,7 @@ class LibraryController(Controller):
                 if tab == "packages"
                 else [],
                 "feature_tracking": feature_tracking,
+                "selected_feature": selected_feature,
                 "support_server": support_server,
                 "activity_state": activity_state,
                 "activity_calendar": activity_calendar,

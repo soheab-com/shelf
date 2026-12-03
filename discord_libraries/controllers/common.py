@@ -176,6 +176,12 @@ def library_url(
     return f"{base}?{encoded}" if encoded else base
 
 
+def feature_url(app: Litestar, library_id: int, feature_key: str) -> str:
+    return app.route_reverse(
+        "library-feature", library_id=library_id, feature_key=feature_key
+    )
+
+
 def page_redirect(
     app: Litestar,
     library_id: int = 0,
@@ -306,6 +312,7 @@ def base_context(
     return {
         "page": app.route_reverse("catalog-home").rstrip("/"),
         "library_url": partial(library_url, app),
+        "feature_url": partial(feature_url, app),
         "route_url": partial(route_url, app),
         "nav_section": nav_section,
         "catalog": catalog,
