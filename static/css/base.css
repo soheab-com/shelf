@@ -1883,3 +1883,12 @@ html, body {
         color: var(--c-accent-text);
     }
 }
+
+/* Dark mode: tone banners down so white artwork doesn't glare against the dark page. Dark artwork barely changes. */
+:root[data-theme="dark"]:not([data-card-banner-theme="off"]) :is(.card-banner, .library-banner, .wn-repo-banner, .wn-comm-card__banner img) { filter: brightness(.8) contrast(1.04); transition: filter .25s ease; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]):not([data-card-banner-theme="off"]) :is(.card-banner, .library-banner, .wn-repo-banner, .wn-comm-card__banner img) { filter: brightness(.8) contrast(1.04); transition: filter .25s ease; }
+}
+@media (hover: hover) {
+    :is(.library-card:hover .card-banner, .library-banner:hover) { filter: none !important; }
+}

@@ -47,6 +47,10 @@
                         <option value="large">Large</option>
                     </select>
                 </div>
+                <div class="setting-row">
+                    <label for="catalog-card-banner-theme"><strong>Adapt banners to theme</strong><span>Tone down bright banners in dark mode so they don’t glare.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-card-banner-theme" role="switch" data-card-setting="banner-theme" checked>
+                </div>
                 {% for key, label in card_preferences %}
                 <div class="setting-row">
                     <label for="catalog-card-{{ key }}"><strong>{{ label }}</strong></label>
