@@ -661,6 +661,20 @@ def repository_banner(readme: str, repository: str, branch: str) -> str:
     return ""
 
 
+def social_preview(repo: dict[str, Any]) -> str:
+    """The repository's own social preview image. GitHub's generated card (used when none is set) is skipped."""
+    if not repo.get("usesCustomOpenGraphImage"):
+        return ""
+    url = safe_url(repo.get("openGraphImageUrl") or "")
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme == "https"
+        and parsed.hostname == "repository-images.githubusercontent.com"
+    ):
+        return url
+    return ""
+
+
 GRAPHQL_READMES = (
     "README.md",
     "README.rst",
@@ -677,7 +691,7 @@ GRAPHQL_DETAILS = (
     """
     databaseId name nameWithOwner description primaryLanguage { name } stargazerCount
     isArchived isFork isPrivate pushedAt createdAt homepageUrl hasIssuesEnabled forkCount
-    licenseInfo { spdxId }
+    licenseInfo { spdxId } openGraphImageUrl usesCustomOpenGraphImage
     owner {
       avatarUrl __typename login
       ... on User { name }
@@ -1806,7 +1820,8 @@ class GitHub:
             topics=repo.get("topics") or [],
             packages=packages,
             avatar=safe_url((repo.get("owner") or {}).get("avatar_url") or ""),
-            banner=repository_banner(readme, name, repo["default_branch"]),
+            banner=social_preview(graphql)
+            or repository_banner(readme, name, repo["default_branch"]),
             recent_issues=issues,
             recent_pulls=pulls,
             recent_commits=commits,
