@@ -435,6 +435,17 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 .card-preview:has([value="addon"]:checked) [data-card-example="addon"],
 .card-preview:has([value="fork"]:checked) [data-card-example="fork"] { display: block; }
 
+/* On phones the preview stays pinned under the top edge while the settings scroll beneath it. */
+@media (max-width: 899px) {
+    .card-preferences > .card-preview {
+        position: sticky; top: 0; z-index: 2;
+        margin-inline: calc(-1 * var(--space-3)); padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--space-3) var(--space-3);
+        background: color-mix(in srgb, var(--c-bg) 88%, transparent);
+        -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+        border-bottom: 1px solid var(--c-separator);
+    }
+}
+
 @media (min-width: 900px) {
     .card-preferences:has(.card-preview) { max-width: 62rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
     .card-preferences > :not(.card-preview) { grid-column: 1; }
