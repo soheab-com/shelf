@@ -258,7 +258,7 @@ _assessed: (
 ) = None
 
 
-async def assessed_catalog(request: Request | None = None) -> tuple[Any, list[dict[str, Any]]]:
+async def assessed_catalog(request: Request | None = None, *, card_reviews: bool = False) -> tuple[Any, list[dict[str, Any]]]:
     """The catalog and its display rows with health attached. Scoring every library takes most of a
     page render, so the result is reused until the database file changes, or for ten minutes at most
     (health counts days since the last push and release)."""
@@ -281,15 +281,22 @@ async def assessed_catalog(request: Request | None = None) -> tuple[Any, list[di
         _assessed = (key, catalog, rows)
     _, catalog, rows = _assessed
     if feedback.enabled() and request is not None:
+        review_health = request.cookies.get("catalog-health-reviews") != "off"
         views, reviews = await asyncio.to_thread(
             feedback.health_inputs,
             request.cookies.get("catalog-health-views") != "off",
-            request.cookies.get("catalog-health-reviews") != "off",
+            review_health or card_reviews,
         )
-        if views or reviews:
+        if card_reviews and reviews:
+            rows = [
+                {**row, "card_reviews": reviews[row["id"]]} if row["id"] in reviews else row
+                for row in rows
+            ]
+        health_reviews = reviews if review_health else {}
+        if views or health_reviews:
             stars = await star_history()
             rows = [dict(row) for row in rows]
-            await asyncio.to_thread(health_checks.assess_catalog, rows, stars, views=views, reviews=reviews)
+            await asyncio.to_thread(health_checks.assess_catalog, rows, stars, views=views, reviews=health_reviews)
     return catalog, rows
 
 

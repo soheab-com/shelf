@@ -1690,3 +1690,22 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     color: var(--c-secondary);
     opacity: 1;
 }
+
+.card-review {
+    position: relative; z-index: 1; align-self: start; justify-self: start;
+    display: inline-flex; max-width: 100%; padding: .2rem .55rem;
+    border: 1px solid var(--border); border-radius: 999px;
+    color: var(--text); text-decoration: none; font-size: .8rem; font-variant-numeric: tabular-nums;
+}
+.card-review:hover { border-color: var(--accent); color: var(--link); }
+.card-review__compact, .card-review__stars { display: inline-flex; align-items: center; gap: .3rem; }
+.card-review [data-icon] { width: .9rem; height: .9rem; flex: none; }
+.card-review__compact [data-icon], .card-review__track > span { color: var(--amber); }
+.card-review__track { position: relative; color: var(--muted); line-height: 1; letter-spacing: .07em; }
+.card-review__track > span { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; }
+.card-review__total { color: var(--muted); }
+.card-review__stars, .card-review__count,
+:root:is([data-card-review-style="stars"], [data-card-review-style="count"]) .card-review__compact,
+:root:is([data-card-review-style="off"], [data-catalog-reviews="off"]) .card-review { display: none; }
+:root[data-card-review-style="stars"] .card-review__stars,
+:root[data-card-review-style="count"] .card-review__count { display: inline-flex; }

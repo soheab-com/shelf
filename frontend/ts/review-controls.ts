@@ -2,8 +2,39 @@ type ReviewOrder = 'latest' | 'popular';
 interface VoteState { likes: number; dislikes: number; value: number }
 
 export function initializeReviewControls(signal: AbortSignal): void {
+  for (const review of document.querySelectorAll<HTMLElement>('[data-review-text]')) {
+    review.addEventListener('click', () => {
+      const { reviewEndpoint, reviewLibrary, reviewAuthor } = review.dataset;
+      if (!reviewEndpoint || !reviewLibrary || !reviewAuthor) return;
+      const body = new URLSearchParams({ action: 'read', kind: 'review', library: reviewLibrary, author: reviewAuthor });
+      void fetch(reviewEndpoint, { method: 'POST', body, keepalive: true }).catch(() => undefined);
+    }, { signal });
+  }
   const list = document.getElementById('review-list');
   if (!list) return;
+
+  const voteNotice = document.querySelector<HTMLElement>('[data-review-vote-notice]');
+  const voteTitle = voteNotice?.querySelector<HTMLElement>('[data-review-vote-title]');
+  const voteCopy = voteNotice?.querySelector<HTMLElement>('[data-review-vote-copy]');
+  if (voteNotice && voteTitle && voteCopy) {
+    let dismissal: number | undefined;
+    const hide = (): void => {
+      window.clearTimeout(dismissal);
+      voteNotice.hidden = true;
+    };
+    voteNotice.querySelector('[data-dismiss-review-vote]')?.addEventListener('click', hide, { signal });
+    signal.addEventListener('abort', hide, { once: true });
+    for (const button of list.querySelectorAll<HTMLButtonElement>('[data-review-vote-hint]')) {
+      button.addEventListener('click', () => {
+        hide();
+        const own = button.dataset.reviewVoteHint === 'own';
+        voteNotice.hidden = false;
+        voteTitle.textContent = own ? 'That’s your review' : 'Sign in to vote';
+        voteCopy.textContent = own ? 'You can vote on other people’s reviews.' : 'Use your Discord account to like or dislike a review.';
+        dismissal = window.setTimeout(hide, 4500);
+      }, { signal });
+    }
+  }
 
   const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-review-row]'));
   const latest = [...rows].sort((a, b) =>

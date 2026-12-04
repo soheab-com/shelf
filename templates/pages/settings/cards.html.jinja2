@@ -32,7 +32,7 @@
                 {% endfor %}
             </div>
             {% for kind, label in examples %}
-            <div class="card-preview__example" data-card-example="{{ kind }}">{{ card(card_examples[kind], by_repository, library_url, now_iso) }}</div>
+            <div class="card-preview__example" data-card-example="{{ kind }}">{% set example = dict(card_examples[kind], card_reviews=(8, 4.5)) if feedback_preview else card_examples[kind] %}{{ card(example, by_repository, library_url, now_iso) }}</div>
             {% endfor %}
             </div>
         </section>
@@ -84,6 +84,22 @@
                 </div>
             </div>
         </section>
+        {% if feedback_preview %}
+        <section class="settings-group" aria-labelledby="settings-card-reviews">
+            <h2 class="settings-group__title" id="settings-card-reviews">Reviews on cards</h2>
+            <div class="settings-card">
+                <div class="setting-row setting-row--review-style">
+                    <label for="catalog-card-review-style"><strong>Review display</strong><span>The preview uses an example rating.</span></label>
+                    <select id="catalog-card-review-style">
+                        <option value="compact">Rating and count</option>
+                        <option value="stars">Star rating</option>
+                        <option value="count">Review count only</option>
+                        <option value="off">Hide on cards</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+        {% endif %}
         <p class="settings-footnote">These choices are saved in this browser.</p>
     </div>
 {% endblock %}

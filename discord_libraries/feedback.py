@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
 import hmac
 import os
 import re
@@ -14,6 +16,7 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from html import escape
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -281,21 +284,65 @@ def bridge_request(request: Request) -> str:
     return origin
 
 
-def bridge_page(content: str, cookies: list[Cookie] | None = None) -> Response[str]:
+BRIDGE_CSS = """
+body.catalog-auth{display:grid;align-content:center;justify-items:center;padding:1.25rem}
+.catalog-auth main{width:min(100%,26rem);margin:0;padding:clamp(1.25rem,5vw,2rem);gap:1rem}
+.catalog-auth .brand{color:var(--c-secondary,var(--muted));font-size:.875rem;font-weight:650}
+.catalog-auth h1{margin:0;font-size:clamp(1.65rem,6vw,2.1rem);line-height:1.1;letter-spacing:-.03em}
+.catalog-auth p{color:var(--c-secondary,var(--muted));overflow-wrap:anywhere}
+.catalog-auth strong{color:var(--c-text,var(--text))}
+.catalog-auth form,.catalog-auth form button{width:100%}
+.catalog-auth .cancel{text-align:center}
+@media (max-width:600px){body.catalog-auth{align-content:start;padding-top:clamp(2rem,14svh,7rem)}}
+"""
+BRIDGE_THEME = (
+    Path(__file__).resolve().parents[1] / "templates" / "components" / "catalog-theme.js.jinja2"
+).read_text(encoding="utf-8")
+BRIDGE_STYLE_HASH = base64.b64encode(hashlib.sha256(BRIDGE_CSS.encode()).digest()).decode("ascii")
+BRIDGE_THEME_HASH = base64.b64encode(hashlib.sha256(BRIDGE_THEME.encode()).digest()).decode("ascii")
+
+
+def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_code: int = 200) -> Response[str]:
     return Response(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<meta name="color-scheme" content="light dark"><title>Connect your Discord identity</title>'
-        '<main><h1>Connect your Discord identity</h1>' + content + '</main></html>',
-        media_type="text/html", cookies=cookies,
-        # A no-referrer document sends Origin: null on Safari's form POST. Same-origin
-        # permits the confirmation form's Origin without sending a cross-site referrer.
-        headers={**HEADERS, "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY",
-                 "Content-Security-Policy": "default-src 'none'; form-action 'self' https:; frame-ancestors 'none'; base-uri 'none'"},
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>Sign in to Reviews</title><link rel="stylesheet" href="{PAGE}/assets/base-style">'
+        '<script>' + BRIDGE_THEME + '</script><style>' + BRIDGE_CSS + '</style></head>'
+        '<body class="catalog-auth"><main class="surface"><span class="brand">Discord Libraries</span>'  + content + '</main></body></html>',
+        status_code=status_code, media_type="text/html", cookies=cookies,
+        headers={
+            **HEADERS,
+            "Referrer-Policy": "same-origin",
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": (
+                f"default-src 'none'; style-src 'self' 'sha256-{BRIDGE_STYLE_HASH}'; "
+                f"script-src 'sha256-{BRIDGE_THEME_HASH}'; "
+                "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+            ),
+        },
+    )
+
+
+def expired_bridge() -> Response[str]:
+    return bridge_page(
+        '<h1>Sign-in link expired</h1><p>Open the repository’s Reviews tab and sign in again.</p>'
+        f'<a class="button primary" href="{escape(preview_origin() + PAGE, quote=True)}">Back to the catalog</a>',
+        status_code=400,
     )
 
 
 @get(ROOT + "/login")
 async def login(request: Request, library: FromQuery[int], kind: FromQuery[str]) -> Redirect:
+    return await start_login(request, library, kind)
+
+
+@post(ROOT + "/login", request_max_body_size=1024)
+async def login_form(request: Request, library: FromQuery[int], kind: FromQuery[str]) -> Redirect:
+    if request.headers.get("origin") != preview_origin():
+        raise PermissionDeniedException()
+    return await start_login(request, library, kind)
+
+
+async def start_login(request: Request, library: int, kind: str) -> Redirect:
     if not await checked_library(library, kind):
         return Redirect(destination(library, kind, "closed"), status_code=303, headers=HEADERS)
     if not preview_origin() or request.url.scheme != "https":
@@ -311,31 +358,50 @@ async def login(request: Request, library: FromQuery[int], kind: FromQuery[str])
 
 @get(BRIDGE)
 async def bridge(request: Request) -> Response[str]:
-    bridge_request(request)
+    origin = bridge_request(request)
     state = request.query_params.get("state", "")
     if not valid_state(state):
-        raise NotFoundException()
+        return expired_bridge()
     with database() as db:
         pending = db.execute(
-            "SELECT 1 FROM handoffs WHERE state = ? AND expires > ? AND author_id IS NULL", (state, int(time.time())),
+            "SELECT library, kind FROM handoffs WHERE state = ? AND expires > ? AND author_id IS NULL", (state, int(time.time())),
         ).fetchone()
     if not pending:
-        raise NotFoundException()
+        return expired_bridge()
     identity = await main_site_identity(request.cookies.get("session_id", ""))
     if identity is None and PRODUCTION:
         next_path = BRIDGE + "?" + urlencode({"state": state})
         return Redirect("/discord/oauth2/login?" + urlencode({"next": next_path}), status_code=303, headers=HEADERS)
     if identity is None:
-        return bridge_page('<p>Sign in on <a href="https://soheab.com/">soheab.com</a> first, then return to the preview and try again.</p>')
+        return bridge_page('<h1>Sign in to Reviews</h1><p>Sign in on <a href="https://soheab.com/">soheab.com</a> first, then return to the preview and try again.</p>')
     author_id, username, name, _ = identity
+    cancel_label = secrets.choice((
+        "No thanks",
+        "Uhh, never mind",
+        "Nope, take me back",
+        "Take me back",
+        "Maybe later",
+        "I’ll pass",
+        "Not right now",
+        "Actually, go back",
+        "I changed my mind",
+        "I’m just browsing",
+        "Oops, wrong button",
+        "Nope, I’m good",
+        "Back to the reviews",
+        "I’ll think about it",
+        "Let’s back up",
+        "Another time, maybe",
+    ))
     nonce = secrets.token_urlsafe(32)
     cookie = Cookie(BRIDGE_COOKIE, value=f"{state}.{nonce}", path=BRIDGE, secure=True, httponly=True, samesite="strict", max_age=STATE_AGE)
     return bridge_page(
-        f'<p>Continue as <strong>{escape(name or username)}</strong> (@{escape(username)}).</p>'
-        '<p>The catalog receives only your Discord ID, username, display name, and avatar.</p>'
+        f'<h1>Connect your Discord account</h1><p>Continue as <strong>{escape(name or username)}</strong> (@{escape(username)}).</p>'
+        '<p>Your Discord display name, username, ID, and avatar will appear with any review you post.</p>'
         f'<form method="post" action="{BRIDGE}"><input type="hidden" name="state" value="{state}">'
         f'<input type="hidden" name="nonce" value="{nonce}"><input type="hidden" name="account" value="{author_id}">'
-        '<button type="submit">Continue to reviews</button></form>', [cookie],
+        '<button type="submit" class="button primary">Continue to Reviews</button></form>'
+        f'<a class="cancel" href="{escape(origin + destination(pending["library"], pending["kind"]), quote=True)}">{cancel_label}</a>', [cookie],
     )
 
 
@@ -364,12 +430,12 @@ async def authorize_bridge(request: Request) -> Redirect:
 
 
 @get(ROOT + "/callback")
-async def callback(request: Request) -> Redirect:
+async def callback(request: Request) -> Response[Any]:
     if not enabled() or not preview_origin() or request.url.scheme != "https":
         raise NotFoundException()
     state, ticket = (request.query_params.get(key, "") for key in ("state", "ticket"))
     if not valid_state(state) or not valid_state(ticket) or not hmac.compare_digest(request.cookies.get(STATE_COOKIE, ""), state):
-        raise ValidationException("Preview sign-in expired. Start again from the preview.")
+        return expired_bridge()
     token, now = secrets.token_urlsafe(32), int(time.time())
     with database() as db:
         grant = db.execute("""
@@ -377,7 +443,7 @@ async def callback(request: Request) -> Redirect:
             RETURNING library, kind, author_id, username, global_name, avatar
         """, (state, hashlib.sha256(ticket.encode()).hexdigest(), now)).fetchone()
         if not grant:
-            raise ValidationException("Preview sign-in expired. Start again from the preview.")
+            return expired_bridge()
         db.execute("DELETE FROM sessions WHERE expires <= ? OR token = ?", (now, request.cookies.get(SESSION_COOKIE, "")))
         db.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)",
                    (token, secrets.token_urlsafe(32), now + SESSION_AGE, *tuple(grant)[2:]))
@@ -386,6 +452,25 @@ async def callback(request: Request) -> Redirect:
         Cookie(SESSION_COOKIE, value=token, path=PAGE, secure=True, httponly=True, max_age=SESSION_AGE),
     ]
     return Redirect(destination(grant["library"], grant["kind"]), status_code=303, headers=HEADERS, cookies=cookies)
+
+
+def review_audit(
+    db: sqlite3.Connection, library: int, author: str, action: str, actor: sqlite3.Row | None,
+) -> dict[str, str]:
+    if not PRODUCTION:
+        return HEADERS
+    review = db.execute("""
+        SELECT author_id, username, global_name, body, rating FROM posts
+        WHERE library = ? AND kind = 'review' AND author_id = ? AND author_id NOT GLOB 'sample-*'
+    """, (library, author)).fetchone()
+    if not review:
+        return HEADERS
+    event = {**dict(review), "library": library, "action": action}
+    if actor:
+        event["actor_id"] = actor["author_id"]
+        event["actor_username"] = actor["username"]
+    payload = base64.urlsafe_b64encode(json.dumps(event, ensure_ascii=False).encode()).decode("ascii")
+    return {**HEADERS, "X-Catalog-Review-Audit": payload}
 
 
 @post(ROOT + "/post", request_max_body_size=24_576)
@@ -404,11 +489,16 @@ async def submit(request: Request) -> Response[Any]:
 
     with database() as db:
         user = session_user(db, request)
+        action = form.get("action")
+        if action == "read":
+            target = str(form.get("author", ""))
+            headers = review_audit(db, library, target, "click", user)
+            return Response(None, status_code=204, headers=headers)
+        response_headers = HEADERS
         csrf = str(form.get("csrf", ""))
         if not user or not re.fullmatch(r"[A-Za-z0-9_-]{43}", csrf) or not hmac.compare_digest(user["csrf"], csrf):
             raise PermissionDeniedException()
 
-        action = form.get("action")
         if action not in ("create", "edit", "delete", "vote", "samples", "clear-samples"):
             raise ValidationException("Unknown feedback action.")
         if PRODUCTION and action in ("samples", "clear-samples"):
@@ -439,6 +529,8 @@ async def submit(request: Request) -> Response[Any]:
                 """, (*key, value))
             else:
                 db.execute("DELETE FROM review_votes WHERE library = ? AND author_id = ? AND voter_id = ?", key)
+            audit_action = {1: "like", -1: "dislike", 0: "remove-vote"}[value]
+            response_headers = review_audit(db, library, target, audit_action, user)
             if json_vote:
                 totals = db.execute("""
                     SELECT COUNT(CASE WHEN value = 1 THEN 1 END) AS likes,
@@ -446,10 +538,10 @@ async def submit(request: Request) -> Response[Any]:
                     FROM review_votes WHERE library = ? AND author_id = ?
                 """, (library, target)).fetchone()
                 return Response({"likes": totals["likes"], "dislikes": totals["dislikes"], "value": value},
-                                status_code=200, headers=HEADERS, media_type="application/json")
+                                status_code=200, headers=response_headers, media_type="application/json")
             order = "?review_sort=popular" if form.get("review_sort") == "popular" else ""
             anchor = "#review-" + urlencode({"id": target}).removeprefix("id=")
-            return Redirect(destination(library, kind) + order + anchor, status_code=303, headers=HEADERS)
+            return Redirect(destination(library, kind) + order + anchor, status_code=303, headers=response_headers)
         elif action == "samples":
             for index, (name, rating, body, likes) in enumerate(SAMPLE_REVIEWS):
                 author = f"sample-{index}"
@@ -475,6 +567,7 @@ async def submit(request: Request) -> Response[Any]:
             author = user["author_id"]
             day = datetime.now(UTC).date().isoformat()
             used = reviews_used(db, library, author, day)
+            response_headers = review_audit(db, library, author, "delete", user)
             cursor = db.execute("DELETE FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
                                 (library, kind, author))
             if cursor.rowcount:
@@ -526,4 +619,8 @@ async def submit(request: Request) -> Response[Any]:
                                    (library, kind, author, user["username"], user["global_name"], user["avatar"],
                                     body, rating, stamp.isoformat()))
                         result = "posted"
-    return Redirect(destination(library, kind, result), status_code=303, headers=HEADERS)
+        if result in ("posted", "edited"):
+            response_headers = review_audit(
+                db, library, user["author_id"], "create" if result == "posted" else "edit", user,
+            )
+    return Redirect(destination(library, kind, result), status_code=303, headers=response_headers)

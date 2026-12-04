@@ -13,7 +13,7 @@
     <ul class="review-summary__list" data-review-list="{{ key }}"{% if key != 'featured' %} hidden{% endif %}>
         {% for item in feedback[key] %}
         <li>
-            <a href="{{ library_url(selected.id, 'reviews') }}#review-{{ item.author_id }}">
+            <a href="{{ library_url(selected.id, 'reviews') }}#review-{{ item.author_id }}"{% if not feedback_samples %} data-review-text data-review-author="{{ item.author_id }}" data-review-library="{{ selected.id }}" data-review-endpoint="{{ feedback.action }}"{% endif %}>
                 <span><strong>{{ item.global_name or item.username }}</strong>{% if item.sample %} · Sample{% endif %}</span>
                 <span class="review-summary__rating">{{ item.rating }} / 5{% if item.likes %} · {{ item.likes }} {{ 'like' if item.likes == 1 else 'likes' }}{% endif %}</span>
                 <p>{{ item.body }}</p>

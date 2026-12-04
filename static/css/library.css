@@ -2799,20 +2799,6 @@ html:has(.activity-calendar__grid) { scrollbar-gutter: stable; }
 }
 .feedback-announcement__content h2 { margin: 0; font-size: clamp(1.35rem, 5vw, 1.75rem); line-height: 1.16; }
 .feedback-announcement__content p { margin: 0; color: var(--muted); }
-.feedback-announcement__icon {
-    display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 1rem;
-    color: var(--amber); background: color-mix(in srgb, var(--amber) 16%, var(--surface));
-}
-.feedback-announcement__icon svg { width: 1.5rem; height: 1.5rem; }
-#feedback-announcement-privacy {
-    font-size: .85rem; padding-block-start: .75rem; border-top: 1px solid var(--border);
-}
-.feedback-announcement__close {
-    position: absolute; inset-block-start: .65rem; inset-inline-end: .65rem;
-    width: 2.2rem; height: 2.2rem; min-height: 0; padding: 0; border-radius: 50%;
-}
-.feedback-announcement__close svg { width: 1rem; height: 1rem; }
-.feedback-announcement__continue { width: 100%; margin-top: .2rem; }
 
 .feedback-preview__validation { margin: 0; color: var(--rose); font-size: .85rem; }
 .feedback-preview__validation:empty { display: none; }
@@ -2861,3 +2847,15 @@ html:has(.activity-calendar__grid) { scrollbar-gutter: stable; }
     color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700;
 }
 .feedback-preview__posts :target, #review-list { scroll-margin-block-start: 5rem; }
+
+.review-edit { margin-top: .75rem; border: 1px solid var(--border); border-radius: .85rem; }
+.review-edit > summary {
+    display: flex; align-items: center; gap: .45rem; padding: .6rem .75rem;
+    cursor: pointer; list-style: none; font-weight: 650;
+}
+.review-edit > summary::-webkit-details-marker { display: none; }
+.review-edit > summary [data-icon] { display: inline-flex; width: 1rem; height: 1rem; }
+.review-edit__chevron { margin-inline-start: auto; color: var(--muted); }
+.review-edit[open] .review-edit__chevron { transform: rotate(180deg); }
+.review-edit__panel { padding: .8rem; border-top: 1px solid var(--border); }
+.review-edit__panel > p { margin: 0 0 .75rem; color: var(--muted); font-size: .85rem; }

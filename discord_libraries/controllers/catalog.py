@@ -312,7 +312,7 @@ class CatalogController(Controller):
             return Response([], headers=HEADERS)
 
         busy = scan_busy(owner)
-        catalog, all_rows = await assessed_catalog(request)
+        catalog, all_rows = await assessed_catalog(request, card_reviews=not autocomplete)
         rows = list(all_rows)
         excluded_ids = set(catalog.excluded)
         active_rows = [row for row in rows if row["id"] not in excluded_ids]

@@ -70,6 +70,16 @@
                 {% elif row.fork %}{% set origin = by_repository.get((row.fork_parent or '') | lower) %}<p data-card-part="relationship" class="card-relation card-relation--fork"{% if row.fork_parent %} title="Fork of {{ row.fork_parent }}"{% endif %}><span data-icon="git-fork"></span>{% if row.fork_parent %}Fork of {{ origin.name if origin else row.fork_parent.split('/')[-1] }}{% else %}Fork{% endif %}</p>{% endif %}
         </div>
         {% if row.description %}<p class="description" data-card-part="description">{{ row.description }}</p>{% endif %}
+        {% if row.card_reviews %}
+        {% set review_count, average = row.card_reviews %}
+        {% set rating = "%.1f" | format(average) %}
+        <a class="card-review" href="{{ library_url(row.id, 'reviews') }}"
+           aria-label="{{ rating }} out of 5 from {{ review_count }} {{ 'review' if review_count == 1 else 'reviews' }}">
+            <span class="card-review__compact" aria-hidden="true"><span data-icon="star"></span> {{ rating }} <span class="card-review__total">({{ review_count }})</span></span>
+            <span class="card-review__stars" aria-hidden="true"><span class="card-review__track">★★★★★<span style="width: {{ average * 20 }}%">★★★★★</span></span><span class="card-review__total">({{ review_count }})</span></span>
+            <span class="card-review__count" aria-hidden="true">{{ review_count }} {{ 'review' if review_count == 1 else 'reviews' }}</span>
+        </a>
+        {% endif %}
         <div class="card-meta">
             <span class="meta-item" title="GitHub stars" data-card-part="stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
             {% if row.fork_count is not none %}<span class="meta-item" title="Forks" data-card-part="forks"><span data-icon="git-fork"></span>{{ "{:,}".format(row.fork_count) }}<span class="sr-only"> forks</span></span>{% endif %}

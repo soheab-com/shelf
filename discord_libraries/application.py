@@ -120,7 +120,7 @@ async def on_shutdown() -> None:
 application = Litestar(
     on_startup=[on_startup],
     on_shutdown=[on_shutdown],
-    route_handlers=[catalog_router, *([feedback.login, feedback.bridge, feedback.authorize_bridge,
+    route_handlers=[catalog_router, *([feedback.login, feedback.login_form, feedback.bridge, feedback.authorize_bridge,
         feedback.callback, feedback.submit, feedback.record_view] if feedback.enabled() else [])],
     openapi_config=None,
     compression_config=CompressionConfig(backend="gzip", gzip_compress_level=3),

@@ -1009,18 +1009,6 @@ function initializePage(): void {
       }, { signal: listeners.signal });
     }
   }
-  const feedbackAnnouncement = document.querySelector<HTMLDialogElement>('[data-feedback-announcement]');
-  if (feedbackAnnouncement && document.documentElement.dataset.catalogReviews !== 'off' && typeof feedbackAnnouncement.showModal === 'function') {
-    const key = 'catalog-feedback-modal-dismissed';
-    let dismissed = false;
-    try { dismissed = sessionStorage.getItem(key) === '1'; } catch { /* Session storage is optional. */ }
-    if (!dismissed) {
-      feedbackAnnouncement.addEventListener('close', () => {
-        try { sessionStorage.setItem(key, '1'); } catch { /* Dismissal still applies to this page. */ }
-      }, { once: true, signal: listeners.signal });
-      feedbackAnnouncement.showModal();
-    }
-  }
   const surpriseNotice = document.querySelector<HTMLElement>('[data-surprise-notice], [data-feedback-notice]');
   if (surpriseNotice) {
     const url = new URL(location.href);
@@ -1499,6 +1487,16 @@ function initializePage(): void {
         saveChoice('catalog-news-teaser', 'off', 'on');
         root.dataset.newsTeaser = 'off';
       }
+    }, { signal: listeners.signal });
+  }
+  const reviewStyle = document.querySelector<HTMLSelectElement>('#catalog-card-review-style');
+  if (reviewStyle) {
+    reviewStyle.value = root.dataset.cardReviewStyle ?? 'compact';
+    reviewStyle.addEventListener('change', () => {
+      const value = reviewStyle.value;
+      saveChoice('catalog-card-review-style', value, 'compact');
+      if (value === 'compact') delete root.dataset.cardReviewStyle;
+      else root.dataset.cardReviewStyle = value;
     }, { signal: listeners.signal });
   }
   const scoreStyle = document.querySelector<HTMLSelectElement>('#catalog-health-score-style');
