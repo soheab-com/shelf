@@ -176,7 +176,7 @@ class CatalogController(Controller):
         )
 
     @get("/summary.json", name="catalog-summary", cache=False)
-    async def summary(self) -> dict[str, Any]:
+    async def summary(self, request: Request) -> dict[str, Any]:
         """A small public summary for the site's home page spotlight."""
         catalog = await load()
         excluded = set(catalog.excluded)
@@ -188,6 +188,7 @@ class CatalogController(Controller):
         def card(lib: Library) -> dict[str, Any]:
             return {
                 "id": lib.id,
+                "href": library_url(request.app, lib.id),
                 "name": lib.name,
                 "language": lib.language,
                 "stars": lib.stars,

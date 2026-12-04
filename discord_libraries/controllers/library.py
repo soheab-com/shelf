@@ -3,21 +3,26 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import re
+import time
 from calendar import Calendar
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from .. import feedback
 
 from litestar import Controller, Request, get
 from litestar.exceptions import NotFoundException
 from litestar.params import FromQuery
-from litestar.response import Template
+from litestar.response import Redirect, Template
 
 from .. import health as health_checks
+from ..catalog import REPOSITORY_NAME, GitHub
+from ..database import database
+from ..http import HTTPClient, HTTPError
 from ..lala_library_tracking import tracking
 from ..package_view import package_views
 from ..support_server import support_servers
@@ -33,8 +38,10 @@ from .common import (
     TAB_ORDER,
     assessed_catalog,
     base_context,
+    feature_url,
     is_owner,
     library_url,
+    repository_slug,
     scan_busy,
     star_weeks_view,
 )
@@ -52,14 +59,77 @@ def _paginate(
     return items[offset : offset + limit], current, pages
 
 
+async def _readdressed(
+    request: Request, library_id: int, tab: str = "", feature_key: str = ""
+) -> Redirect | None:
+    """Send /library/<id> aliases (and miscased or old names) to the library's owner/repo address."""
+    if not repository_slug(library_id):
+        return None
+    target = (
+        feature_url(request.app, library_id, feature_key)
+        if feature_key
+        else library_url(request.app, library_id, tab)
+    )
+    query = urlencode([(k, v) for k, v in request.query_params.multi_items() if k != "tab"])
+    if query:
+        target += "?" + query
+    return Redirect(target, status_code=301, headers=HEADERS)
+
+
+# owner/repo names GitHub had nothing for, so crawlers can't make every bad address cost an API call.
+_UNKNOWN: dict[str, float] = {}
+_UNKNOWN_TTL = 3600
+
+
+async def _renamed_id(name: str) -> int | None:
+    """The GitHub id behind an owner/repo name the catalog doesn't know, which follows renames and
+    transfers to the repository's current name."""
+    key = name.casefold()
+    if _UNKNOWN.get(key, 0) > time.monotonic():
+        return None
+    try:
+        async with (
+            HTTPClient(os.environ.get("GITHUB_TOKEN", ""), db=database, timeout=10.0) as http,
+            asyncio.timeout(15),
+        ):
+            repo = await GitHub(http).get("/repos/" + name, optional=True)
+    except (HTTPError, TimeoutError):
+        return None
+    if repo:
+        return int(repo["id"])
+    if len(_UNKNOWN) > 1000:
+        _UNKNOWN.clear()
+    _UNKNOWN[key] = time.monotonic() + _UNKNOWN_TTL
+    return None
+
+
+async def _library_for(request: Request, owner: str, repo: str) -> tuple[int, bool]:
+    """The library id for an owner/repo address, and whether the address is already the canonical one."""
+    name = f"{owner}/{repo}"
+    if not REPOSITORY_NAME.fullmatch(name):
+        raise NotFoundException("Library not found.")
+    catalog, rows = await assessed_catalog(request)
+    match = next((row for row in rows if row["repository"].casefold() == name.casefold()), None)
+    library_id = match["id"] if match else await _renamed_id(name)
+    if library_id is None or library_id not in catalog.libraries:
+        raise NotFoundException("Library not found.")
+    return library_id, repository_slug(library_id) == (owner, repo)
+
+
 class LibraryController(Controller):
+    """Library pages live at /library/<owner>/<repo>[/<tab>[/<feature>]]. /library/<id> is an alias
+    that redirects there, as do wrong letter case and names from before a rename or transfer.
+
+    Both forms have the same number of segments (/library/<id>/<tab> and /library/<owner>/<repo>),
+    so every route takes plain segments and _page decides what they mean."""
+
     path = "/library"
 
-    @get("/{library_id:int}", name="library-overview", cache=False)
-    async def overview(
+    @get("/{library:str}", name="library-alias", cache=False)
+    async def alias(
         self,
         request: Request,
-        library_id: int,
+        library: str,
         tab: FromQuery[str] = "overview",
         activity_state: FromQuery[str] = "",
         addon_page: FromQuery[int] = 1,
@@ -70,11 +140,9 @@ class LibraryController(Controller):
         surprise: FromQuery[bool] = False,
         surprise_count: FromQuery[int] = 0,
         surprise_pool: FromQuery[str] = "result",
-    ) -> Template:
-        return await self._render(
-            request=request,
-            library_id=library_id,
-            tab=tab,
+    ) -> Template | Redirect:
+        return await self._page(
+            request, [library], tab,
             activity_state=activity_state,
             addon_page=addon_page,
             catalog_fork_page=catalog_fork_page,
@@ -86,55 +154,42 @@ class LibraryController(Controller):
             surprise_pool=surprise_pool,
         )
 
-    @get("/{library_id:int}/features", name="library-features", cache=False)
-    async def features(
+    @get("/{owner:str}/{repo:str}", name="library-overview", cache=False)
+    async def overview(
         self,
         request: Request,
-        library_id: int,
-    ) -> Template:
-        return await self._render(
-            request=request,
-            library_id=library_id,
-            tab="features",
-            activity_state="",
-            addon_page=1,
-            catalog_fork_page=1,
-            top_fork_page=1,
-            submitted=False,
-            suggestion_error="",
-            surprise=False,
-            surprise_count=0,
-            surprise_pool="result",
+        owner: str,
+        repo: str,
+        tab: FromQuery[str] = "overview",
+        activity_state: FromQuery[str] = "",
+        addon_page: FromQuery[int] = 1,
+        catalog_fork_page: FromQuery[int] = 1,
+        top_fork_page: FromQuery[int] = 1,
+        submitted: FromQuery[bool] = False,
+        suggestion_error: FromQuery[str] = "",
+        surprise: FromQuery[bool] = False,
+        surprise_count: FromQuery[int] = 0,
+        surprise_pool: FromQuery[str] = "result",
+    ) -> Template | Redirect:
+        return await self._page(
+            request, [owner, repo], tab,
+            activity_state=activity_state,
+            addon_page=addon_page,
+            catalog_fork_page=catalog_fork_page,
+            top_fork_page=top_fork_page,
+            submitted=submitted,
+            suggestion_error=suggestion_error,
+            surprise=surprise,
+            surprise_count=surprise_count,
+            surprise_pool=surprise_pool,
         )
 
-    @get("/{library_id:int}/features/{feature_key:str}", name="library-feature", cache=False)
-    async def feature(
-        self,
-        request: Request,
-        library_id: int,
-        feature_key: str,
-    ) -> Template:
-        return await self._render(
-            request=request,
-            library_id=library_id,
-            tab="features",
-            feature_key=feature_key,
-            activity_state="",
-            addon_page=1,
-            catalog_fork_page=1,
-            top_fork_page=1,
-            submitted=False,
-            suggestion_error="",
-            surprise=False,
-            surprise_count=0,
-            surprise_pool="result",
-        )
-
-    @get("/{library_id:int}/{tab:str}", name="library-section", cache=False)
+    @get("/{owner:str}/{repo:str}/{tab:str}", name="library-section", cache=False)
     async def section(
         self,
         request: Request,
-        library_id: int,
+        owner: str,
+        repo: str,
         tab: str,
         activity_state: FromQuery[str] = "",
         addon_page: FromQuery[int] = 1,
@@ -145,11 +200,9 @@ class LibraryController(Controller):
         surprise: FromQuery[bool] = False,
         surprise_count: FromQuery[int] = 0,
         surprise_pool: FromQuery[str] = "result",
-    ) -> Template:
-        return await self._render(
-            request=request,
-            library_id=library_id,
-            tab=tab,
+    ) -> Template | Redirect:
+        return await self._page(
+            request, [owner, repo, tab], "overview",
             activity_state=activity_state,
             addon_page=addon_page,
             catalog_fork_page=catalog_fork_page,
@@ -159,6 +212,58 @@ class LibraryController(Controller):
             surprise=surprise,
             surprise_count=surprise_count,
             surprise_pool=surprise_pool,
+        )
+
+    @get(
+        "/{owner:str}/{repo:str}/{tab:str}/{feature_key:str}",
+        name="library-feature",
+        cache=False,
+    )
+    async def feature(
+        self, request: Request, owner: str, repo: str, tab: str, feature_key: str
+    ) -> Template | Redirect:
+        return await self._page(
+            request, [owner, repo, tab, feature_key], "overview",
+            activity_state="",
+            addon_page=1,
+            catalog_fork_page=1,
+            top_fork_page=1,
+            submitted=False,
+            suggestion_error="",
+            surprise=False,
+            surprise_count=0,
+            surprise_pool="result",
+        )
+
+    async def _page(
+        self, request: Request, segments: list[str], query_tab: str, **options: Any
+    ) -> Template | Redirect:
+        """Render the page the path segments name, or redirect to its owner/repo address."""
+        catalog, _ = await assessed_catalog(request)
+        first = segments[0]
+        if first.isdigit() and int(first) in catalog.libraries:
+            library_id, rest, canonical = int(first), segments[1:], False
+        elif len(segments) >= 2:
+            library_id, canonical = await _library_for(request, segments[0], segments[1])
+            rest = segments[2:]
+        else:
+            raise NotFoundException("Library not found.")
+        tab = rest[0] if rest else query_tab
+        feature_key = ""
+        if len(rest) == 2 and tab == "features":
+            feature_key = rest[1]
+        elif len(rest) > 1:
+            raise NotFoundException("Library not found.")
+        if not canonical and (
+            redirect := await _readdressed(request, library_id, tab, feature_key)
+        ):
+            return redirect
+        return await self._render(
+            request=request,
+            library_id=library_id,
+            tab=tab,
+            feature_key=feature_key or None,
+            **options,
         )
 
     async def _render(

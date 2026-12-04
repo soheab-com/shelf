@@ -1702,7 +1702,8 @@ function rememberActivityTab(page: Document): void {
 
     for (const link of page.querySelectorAll<HTMLAnchorElement>('[data-catalog-destination="issues-and-pulls"]')) {
       const url = new URL(link.getAttribute('href') ?? '', location.href);
-      const match = url.pathname.match(/^(.*\/library\/\d+)(?:\/[^/]+)?$/);
+      // /library/<owner>/<repo>[/<tab>], or the /library/<id>[/<tab>] alias.
+      const match = url.pathname.match(/^(.*\/library\/(?:\d+|[^/]+\/[^/]+))(?:\/[^/]+)?$/);
       if (match) {
         url.pathname = `${match[1]}/${remembered}`;
       } else {

@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from random import choice
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from litestar import Litestar, Request
 from litestar.background_tasks import BackgroundTask
@@ -44,6 +44,8 @@ from ..catalog import (
     safe_url,
     star_history,
 )
+from ..addresses import remember as remember_addresses
+from ..addresses import repository_slug
 from ..database import database
 from ..http import HTTPClient, HTTPError
 from ..lala_library_tracking import BASE_URL as TRACKING_BASE_URL
@@ -170,18 +172,23 @@ def route_url(
 def library_url(
     app: Litestar, library_id: int, tab: str = "", **params: str | int
 ) -> str:
-    if tab and tab != "overview":
-        base = app.route_reverse("library-section", library_id=library_id, tab=tab)
+    tab = "" if tab == "overview" else tab
+    slug = repository_slug(library_id)
+    if not slug:
+        base = app.route_reverse("library-alias", library=str(library_id))
+        base = f"{base}/{tab}" if tab else base
+    elif tab:
+        base = app.route_reverse(
+            "library-section", owner=slug[0], repo=slug[1], tab=tab
+        )
     else:
-        base = app.route_reverse("library-overview", library_id=library_id)
+        base = app.route_reverse("library-overview", owner=slug[0], repo=slug[1])
     encoded = urlencode({k: v for k, v in params.items() if v})
     return f"{base}?{encoded}" if encoded else base
 
 
 def feature_url(app: Litestar, library_id: int, feature_key: str) -> str:
-    return app.route_reverse(
-        "library-feature", library_id=library_id, feature_key=feature_key
-    )
+    return f"{library_url(app, library_id, 'features')}/{quote(feature_key, safe='')}"
 
 
 def page_redirect(
@@ -279,6 +286,7 @@ async def assessed_catalog(request: Request | None = None, *, card_reviews: bool
 
         rows = await asyncio.to_thread(build)
         _assessed = (key, catalog, rows)
+        remember_addresses({row["id"]: row["repository"] for row in rows})
     _, catalog, rows = _assessed
     if feedback.enabled() and request is not None:
         review_health = request.cookies.get("catalog-health-reviews") != "off"
@@ -834,6 +842,7 @@ __all__ = [
     "page_redirect",
     "recent_releases",
     "repo_name",
+    "repository_slug",
     "require_owner",
     "route_url",
     "scan_busy",

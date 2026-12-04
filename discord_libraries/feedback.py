@@ -27,6 +27,7 @@ from litestar.exceptions import HTTPException, NotFoundException, PermissionDeni
 from litestar.params import FromQuery
 from litestar.response import Redirect, Response
 
+from .addresses import library_path
 from .catalog import load
 from .database import CATALOG
 
@@ -175,7 +176,7 @@ def destination(library: int, kind: str, result: str = "") -> str:
     query: dict[str, str] = {}
     if result:
         query["feedback_result"] = result
-    path = f"{PAGE}/library/{library}/{KINDS[kind]}"
+    path = library_path(PAGE, library, KINDS[kind])
     return f"{path}?{urlencode(query)}" if query else path
 
 
