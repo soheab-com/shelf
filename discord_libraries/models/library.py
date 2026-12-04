@@ -96,6 +96,12 @@ class HealthSnapshot(msgspec.Struct):
     signals: dict[str, float]
 
 
+class PeopleCommitWindow(msgspec.Struct):
+    branch: str
+    since: str
+    until: str
+
+
 class Library(msgspec.Struct):
     id: int
     repository: str
@@ -145,6 +151,7 @@ class Library(msgspec.Struct):
     manifest_version: int = 0
     # Everyone the repository names, with what they do and where that was found (see people.py).
     people: list[Person] = msgspec.field(default_factory=list)
+    people_commit_window: PeopleCommitWindow | None = None
     # "Organization" or "User", and how many public members an organisation shows.
     owner_type: str | None = None
     owner_name: str | None = None

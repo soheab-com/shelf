@@ -33,6 +33,7 @@ from .models import (
     Fork,
     HealthSnapshot,
     Library,
+    PeopleCommitWindow,
     Pulse,
     ScanRun,
     StarWeek,
@@ -816,7 +817,8 @@ GRAPHQL_PULSE = f"""
     pulseQuarter: defaultBranchRef {{ target {{ ... on Commit {{ history(since: $quarter, first: 100) {{
       totalCount nodes {{ author {{ email name user {{ login }} }} }}
     }} }} }} }}
-    pulseYear: defaultBranchRef {{ target {{ ... on Commit {{ history(since: $year, first: 100) {{
+    pulseYear: defaultBranchRef {{ name target {{ ... on Commit {{ oid history(since: $year, until: $until, first: 100) {{
+      pageInfo {{ hasNextPage endCursor }}
       totalCount nodes {{
         oid committedDate messageHeadline parents(first: 1) {{ totalCount }}
         author {{ email name user {{ login name }} }}
@@ -836,6 +838,18 @@ GRAPHQL_PULSE = f"""
     mergedPulls: pullRequests(states: [MERGED]) {{ totalCount }}
     closedPulls: pullRequests(states: [CLOSED]) {{ totalCount }}
 """
+
+
+def committers(nodes: Iterable[Any]) -> list[tuple[str, str, int]]:
+    active: Counter[str] = Counter()
+    names: dict[str, str] = {}
+    for node in nodes:
+        author = (node or {}).get("author") or {}
+        user = author.get("user") or {}
+        if (login := user.get("login")) and not BOT_AUTHOR.search(login):
+            active[login] += 1
+            names.setdefault(login, user.get("name") or author.get("name") or "")
+    return [(login, names[login], count) for login, count in active.most_common()]
 
 
 def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
@@ -876,18 +890,6 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
             maintenance_commits.append((node["oid"], node["committedDate"]))
     people, bots = authors(year_nodes)
     recent, _ = authors(quarter.get("nodes") or [])
-    # Who those commits came from, with a GitHub account: [login, display name, commits].
-    active: Counter[str] = Counter()
-    names: dict[str, str] = {}
-    for node in year.get("nodes") or []:
-        author = (node or {}).get("author") or {}
-        user = author.get("user") or {}
-        if (login := user.get("login")) and not BOT_AUTHOR.search(login):
-            active[login] += 1
-            names.setdefault(login, user.get("name") or author.get("name") or "")
-    top_committers = [
-        (login, names[login], count) for login, count in active.most_common(8)
-    ]
     sampled = len(people) + bots
     counts = sorted(Counter(people).values(), reverse=True)
     core, covered = 0, 0
@@ -932,7 +934,7 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
         closed_pulls=closed["totalCount"],
         committers_quarter=len(set(recent)),
         core_team=core,
-        top_committers=top_committers,
+        top_committers=committers(year_nodes)[:8],
         maintenance_commits=maintenance_commits,
     )
 
@@ -1069,7 +1071,7 @@ class GitHub:
             return {}
         owner, name = repository.split("/", 1)
         query = """
-          query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!, $quarter: GitTimestamp!, $year: GitTimestamp!) {
+          query($owner: String!, $name: String!, $count: Int!, $issues: Boolean!, $quarter: GitTimestamp!, $year: GitTimestamp!, $until: GitTimestamp!) {
             rateLimit { cost }
             repository(owner: $owner, name: $name) {
               __DETAILS__
@@ -1103,6 +1105,8 @@ class GitHub:
         """,
         )
         today = datetime.now(UTC).replace(microsecond=0)
+        since = (today - timedelta(days=365)).isoformat()
+        until = today.isoformat()
         data = await self.http.graphql(
             query,
             {
@@ -1111,7 +1115,8 @@ class GitHub:
                 "count": ACTIVITY_LIMIT,
                 "issues": issues_enabled,
                 "quarter": (today - timedelta(days=90)).isoformat(),
-                "year": (today - timedelta(days=365)).isoformat(),
+                "year": since,
+                "until": until,
             },
             allow_redirects=False,
         )
@@ -1119,7 +1124,72 @@ class GitHub:
             return {}
         if details and data.get("errors"):
             return {}
-        return (data.get("data") or {}).get("repository") or {}
+        repo = (data.get("data") or {}).get("repository") or {}
+        if repo and not data.get("errors"):
+            repo["_year_window"] = (since, until)
+        return repo
+
+    async def people_commit_history(
+        self, repository: str, graphql: dict[str, Any]
+    ) -> tuple[PeopleCommitWindow, list[tuple[str, str, int]]] | None:
+        branch = graphql.get("pulseYear") or {}
+        target = branch.get("target") or {}
+        page = target.get("history")
+        window = graphql.get("_year_window")
+        if not (page and window and branch.get("name") and target.get("oid")):
+            return None
+
+        since, until = window
+        owner, name = repository.split("/", 1)
+        query = """
+          query($owner: String!, $name: String!, $head: GitObjectID!, $since: GitTimestamp!, $until: GitTimestamp!, $after: String!) {
+            rateLimit { cost }
+            repository(owner: $owner, name: $name) {
+              object(oid: $head) { ... on Commit {
+                history(since: $since, until: $until, first: 100, after: $after) {
+                  nodes { oid author { name user { login name } } }
+                  pageInfo { hasNextPage endCursor }
+                }
+              } }
+            }
+          }
+        """
+        nodes = {}
+        cursors = set()
+        while page:
+            page_info = page.get("pageInfo")
+            page_nodes = page.get("nodes")
+            if not page_info or page_nodes is None or any(
+                not node or not node.get("oid") for node in page_nodes
+            ):
+                return None
+            nodes.update((node["oid"], node) for node in page_nodes)
+            if not page_info["hasNextPage"]:
+                return PeopleCommitWindow(branch["name"], since, until), committers(
+                    nodes.values()
+                )
+            cursor = page_info.get("endCursor")
+            if not cursor or cursor in cursors:
+                return None
+            cursors.add(cursor)
+            # Keep the original branch tip and time bounds for every page.
+            response = await self.http.graphql(
+                query,
+                {
+                    "owner": owner,
+                    "name": name,
+                    "head": target["oid"],
+                    "since": since,
+                    "until": until,
+                    "after": cursor,
+                },
+                allow_redirects=False,
+            )
+            if response.get("errors"):
+                return None
+            repo = (response.get("data") or {}).get("repository") or {}
+            page = (repo.get("object") or {}).get("history")
+        return None
 
     README_NAMES = (
         "README.md",
@@ -1689,16 +1759,23 @@ class GitHub:
                 tags,
             )
         pulse = graphql_pulse(graphql) if graphql else None
+        people_commit_window = None
         if graphql and graphql.get("owner"):
+            history = await self.people_commit_history(name, graphql)
+            if history is not None:
+                people_commit_window, contributors = history
+            else:
+                contributors = pulse.top_committers if pulse else []
             people, maintainers, owner = collect_people(
                 graphql,
                 readme_maintainers,
                 packages,
-                pulse.top_committers if pulse else [],
+                contributors,
             )
         else:
             # GitHub's query failed: keep who was known before rather than losing them.
             people = previous.people if previous else []
+            people_commit_window = previous.people_commit_window if previous else None
             maintainers = previous.maintainers if previous else readme_maintainers
             owner = (
                 {
@@ -1835,6 +1912,7 @@ class GitHub:
             pulse=pulse,
             star_weeks=star_weeks,
             people=people,
+            people_commit_window=people_commit_window,
             discord_invite=primary_invite_code(
                 readme, homepage=homepage, description=description
             ),

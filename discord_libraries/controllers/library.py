@@ -6,7 +6,7 @@ import asyncio
 import re
 from calendar import Calendar
 from collections import Counter
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
@@ -380,6 +380,19 @@ class LibraryController(Controller):
             if activity_state == "all" or item["state"] == activity_state
         ][:ACTIVITY_LIMIT]
 
+        full_window = selected.get("people_commit_window")
+        pulse_checked = (selected.get("pulse") or {}).get("checked")
+        people_checked = pulse_checked or selected.get("checked")
+        people_commit_window = None
+        if tab == "overview" and full_window:
+            people_commit_window = (
+                datetime.fromisoformat(full_window["since"]),
+                datetime.fromisoformat(full_window["until"]),
+            )
+        elif tab == "overview" and people_checked:
+            end = datetime.fromisoformat(people_checked).astimezone(UTC)
+            people_commit_window = (end - timedelta(days=365), end)
+
         headers = {
             **HEADERS,
             "X-Catalog-Library": quote(selected["name"][:120], safe=""),
@@ -421,6 +434,11 @@ class LibraryController(Controller):
                 "feature_tracking": feature_tracking,
                 "selected_feature": selected_feature,
                 "support_server": support_server,
+                "people_commit_window": people_commit_window,
+                "people_commit_window_estimated": not full_window and not pulse_checked,
+                "people_commits_complete": bool(full_window),
+                "people_commit_branch": (full_window or {}).get("branch")
+                or selected.get("default_branch"),
                 "activity_state": activity_state,
                 "activity_calendar": activity_calendar,
                 "star_weeks": star_weeks,

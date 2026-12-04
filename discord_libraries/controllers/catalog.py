@@ -54,6 +54,7 @@ def _legacy_redirect(
     suggestion_error: str,
     surprise: bool,
     share_library: str,
+    format: str,
 ) -> Redirect | None:
     """Redirect legacy single-page query URLs (?library=, ?settings=, ?admin=) to dedicated routes."""
     if library:
@@ -114,7 +115,9 @@ def _legacy_redirect(
             "embeds",
             "images",
         ):
-            query = {"share_library": share_library} if share_library else None
+            query = {"share_library": share_library} if share_library else {}
+            if normalized in ("embeds", "images") and format:
+                query["format"] = format
             return Redirect(
                 route_url(app, f"settings-{normalized}", query=query),
                 status_code=302,
@@ -270,6 +273,7 @@ class CatalogController(Controller):
         submitted: FromQuery[bool] = False,
         suggestion_error: FromQuery[str] = "",
         share_library: FromQuery[str] = "",
+        format: FromQuery[str] = "",
     ) -> Template | Redirect | Response[list[dict[str, Any]]]:
         if redirected := _legacy_redirect(
             request.app,
@@ -286,6 +290,7 @@ class CatalogController(Controller):
             suggestion_error=suggestion_error,
             surprise=surprise,
             share_library=share_library,
+            format=format,
         ):
             return redirected
 
