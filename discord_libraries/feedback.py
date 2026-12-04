@@ -302,7 +302,11 @@ BRIDGE_STYLE_HASH = base64.b64encode(hashlib.sha256(BRIDGE_CSS.encode()).digest(
 BRIDGE_THEME_HASH = base64.b64encode(hashlib.sha256(BRIDGE_THEME.encode()).digest()).decode("ascii")
 
 
-def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_code: int = 200) -> Response[str]:
+def review_library_header(library: int | None) -> dict[str, str]:
+    return {"X-Catalog-Review-Library": str(library)} if library is not None else {}
+
+
+def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_code: int = 200, library: int | None = None) -> Response[str]:
     return Response(
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>Sign in to Reviews</title><link rel="stylesheet" href="{PAGE}/assets/base-style">'
@@ -311,6 +315,7 @@ def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_cod
         status_code=status_code, media_type="text/html", cookies=cookies,
         headers={
             **HEADERS,
+            **review_library_header(library),
             "Referrer-Policy": "same-origin",
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": (
@@ -371,7 +376,8 @@ async def bridge(request: Request) -> Response[str]:
     identity = await main_site_identity(request.cookies.get("session_id", ""))
     if identity is None and PRODUCTION:
         next_path = BRIDGE + "?" + urlencode({"state": state})
-        return Redirect("/discord/oauth2/login?" + urlencode({"next": next_path}), status_code=303, headers=HEADERS)
+        return Redirect("/discord/oauth2/login?" + urlencode({"next": next_path}), status_code=303,
+                        headers={**HEADERS, **review_library_header(pending["library"])})
     if identity is None:
         return bridge_page('<h1>Sign in to Reviews</h1><p>Sign in on <a href="https://soheab.com/">soheab.com</a> first, then return to the preview and try again.</p>')
     author_id, username, name, _ = identity
@@ -401,7 +407,7 @@ async def bridge(request: Request) -> Response[str]:
         f'<form method="post" action="{BRIDGE}"><input type="hidden" name="state" value="{state}">'
         f'<input type="hidden" name="nonce" value="{nonce}"><input type="hidden" name="account" value="{author_id}">'
         '<button type="submit" class="button primary">Continue to Reviews</button></form>'
-        f'<a class="cancel" href="{escape(origin + destination(pending["library"], pending["kind"]), quote=True)}">{cancel_label}</a>', [cookie],
+        f'<a class="cancel" href="{escape(origin + destination(pending["library"], pending["kind"]), quote=True)}">{cancel_label}</a>', [cookie], library=pending["library"],
     )
 
 
@@ -421,12 +427,13 @@ async def authorize_bridge(request: Request) -> Redirect:
     with database() as db:
         accepted = db.execute("""
             UPDATE handoffs SET author_id = ?, username = ?, global_name = ?, avatar = ?, ticket_hash = ?
-            WHERE state = ? AND expires > ? AND author_id IS NULL
-        """, (*identity, hashlib.sha256(ticket.encode()).hexdigest(), state, int(time.time())))
-        if not accepted.rowcount:
+            WHERE state = ? AND expires > ? AND author_id IS NULL RETURNING library
+        """, (*identity, hashlib.sha256(ticket.encode()).hexdigest(), state, int(time.time()))).fetchone()
+        if not accepted:
             raise NotFoundException()
     cookie = Cookie(BRIDGE_COOKIE, value="", path=BRIDGE, secure=True, httponly=True, samesite="strict", max_age=0)
-    return Redirect(origin + ROOT + "/callback?" + urlencode({"state": state, "ticket": ticket}), status_code=303, headers=HEADERS, cookies=[cookie])
+    return Redirect(origin + ROOT + "/callback?" + urlencode({"state": state, "ticket": ticket}), status_code=303,
+                    headers={**HEADERS, **review_library_header(accepted["library"])}, cookies=[cookie])
 
 
 @get(ROOT + "/callback")
@@ -451,7 +458,8 @@ async def callback(request: Request) -> Response[Any]:
         Cookie(STATE_COOKIE, value="", path=ROOT, secure=True, httponly=True, max_age=0),
         Cookie(SESSION_COOKIE, value=token, path=PAGE, secure=True, httponly=True, max_age=SESSION_AGE),
     ]
-    return Redirect(destination(grant["library"], grant["kind"]), status_code=303, headers=HEADERS, cookies=cookies)
+    return Redirect(destination(grant["library"], grant["kind"]), status_code=303,
+                    headers={**HEADERS, **review_library_header(grant["library"])}, cookies=cookies)
 
 
 def review_audit(
