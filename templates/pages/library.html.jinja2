@@ -35,9 +35,11 @@
                 <p class="repo">{{ selected.repository }}</p>
             </div>
         </header>
-        <div data-detail-content="{{ selected.id }}-{{ detail_tab }}{% if selected_feature %}-{{ selected_feature.key }}{% endif %}">
+        <div{% if feedback_preview and detail_tab == 'overview' and not is_excluded %} data-health-view-url="{{ page }}/feedback/view/{{ selected.id }}"{% endif %} data-detail-content="{{ selected.id }}-{{ detail_tab }}{% if selected_feature %}-{{ selected_feature.key }}{% endif %}">
             {% if detail_tab == 'overview' %}
                 {% include "pages/library/overview.html.jinja2" %}
+            {% elif detail_tab == 'reviews' and feedback_preview %}
+                {% include "components/feedback-preview.html.jinja2" %}
             {% elif detail_tab == 'health' %}
                 {% include "pages/library/health.html.jinja2" %}
             {% elif detail_tab == 'features' %}

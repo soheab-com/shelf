@@ -271,7 +271,7 @@ html[data-tour-showing] { overflow: hidden; }
 
 .wn-tour__sheet { grid-template-columns: minmax(0, 1fr); }
 
-.wn-slide { overflow-y: auto; overscroll-behavior-y: contain; }
+.wn-slide { grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior-y: contain; }
 
 .wn-slide .wn-mock { min-height: 0; }
 
@@ -541,3 +541,60 @@ html[data-tour-showing] { overflow: hidden; }
 .wn-dimmed__frame .wn-repo-banner { filter: brightness(.68) contrast(1.06); }
 .wn-dimmed__badge { position: absolute; right: .5rem; bottom: .5rem; display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .45rem .1rem .35rem; border-radius: 99rem; font-size: .62rem; font-weight: 650; color: #e8eaf2; background: rgb(14 16 24 / .72); }
 .wn-dimmed__badge svg { width: .7rem; height: .7rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.wn-feature-preview {
+    display: grid;
+    gap: .65rem;
+    padding: .8rem;
+    border: 1px solid var(--c-separator);
+    border-radius: 1rem;
+    background: var(--c-surface);
+}
+.wn-feature-preview__header, .wn-feature-person {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+}
+.wn-feature-preview__header { justify-content: space-between; flex-wrap: wrap; }
+.wn-feature-preview__header strong, .wn-people-branch, .wn-review-score { display: inline-flex; gap: .35rem; align-items: center; }
+.wn-feature-preview__header strong > [data-icon] { color: var(--c-accent-text); }
+.wn-feature-preview__body { padding: .7rem; border: 1px solid var(--c-separator); border-radius: .75rem; }
+.wn-feature-preview__body p { margin: .55rem 0; color: var(--c-text); font-size: .85rem; }
+.wn-feature-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    color: var(--c-accent-text);
+    background: color-mix(in srgb, var(--c-accent) 15%, var(--c-surface));
+    font-weight: 700;
+}
+.wn-review-score, .wn-person-commits { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wn-review-score > [data-icon] { color: var(--c-accent-text); }
+.wn-review-votes .wn-chip { padding: .2rem .45rem; }
+.wn-people-preview { display: grid; gap: .55rem; }
+.wn-people-branch, .wn-person-commits { color: var(--c-secondary); }
+.wn-people-preview .wn-feature-person { padding-block-start: .45rem; border-top: 1px solid var(--c-separator); }
+
+.wn-people-preview__label { color: var(--c-secondary); font-size: .75rem; }
+.wn-people-preview img.wn-feature-avatar { object-fit: cover; }
+
+.wn-mock--people-history { align-content: start; grid-auto-rows: max-content; }
+.wn-mock--people-history .wn-feature-preview,
+.wn-mock--people-history .wn-feature-preview__body { min-width: 0; }
+.wn-people-repository, .wn-people-branch { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.wn-people-branch { display: block; }
+.wn-people-branch [data-icon] { vertical-align: middle; margin-inline-end: .25rem; }
+.wn-tour .wn-mock--people-history { padding: .55rem; }
+.wn-tour .wn-mock--people-history .wn-feature-preview { padding: .55rem; gap: .45rem; }
+.wn-tour .wn-people-preview { padding: .5rem; gap: .35rem; }
+.wn-tour .wn-people-preview .wn-feature-person { padding-block-start: .3rem; }
+
+@media (max-width: 600px), (max-height: 800px) {
+    .wn-tour .wn-people-preview [data-contributor-rank="3"] { display: none; }
+}
+@media (max-height: 650px) {
+    .wn-tour .wn-people-preview [data-contributor-rank="2"] { display: none; }
+}

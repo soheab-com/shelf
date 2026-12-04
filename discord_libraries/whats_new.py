@@ -6,6 +6,26 @@ from datetime import date, timedelta
 
 FEATURES: list[dict[str, object]] = [
     {
+        "date": "2026-12-04",
+        "title": "Repository reviews and a fuller picture of contributors",
+        "slides": [
+            {
+                "title": "Read and write repository reviews",
+                "mockup": "library-reviews",
+                "description": "Open Reviews on a library, add-on, or fork to read what the community has shared. Sort by Latest or Most liked, or vote on a review. To write your own, choose Add my review on the overview and sign in with Discord. Ratings support half stars.",
+            },
+            {
+                "title": "See who helped build the repository",
+                "mockup": "people-history",
+                "description": "People now counts commits from the past year on the default branch. Scanning the full year gives a more complete picture of contributors, including people who haven’t committed recently.",
+            },
+        ],
+        "items": [
+            "You can have one active review per repository and publish up to two new reviews there per UTC day. You can edit each review once and delete it whenever you want.",
+            "Hide reviews in Settings → Appearance. In Settings → Health, you can separately choose whether review ratings and recent visits to the catalog page count toward the Health score.",
+        ],
+    },
+    {
         "date": "2026-12-03",
         "title": "Styles and banners that adapt to dark mode",
         "slides": [

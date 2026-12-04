@@ -23,6 +23,7 @@ from litestar.exceptions import (
 from litestar.handlers import BaseRouteHandler
 from litestar.response import Redirect
 
+from .. import feedback
 from .. import health as health_checks
 from ..catalog import (
     ACTIVITY_LIMIT,
@@ -87,6 +88,7 @@ VIEWS = {
     "owner": "GitHub owner",
 }
 DETAIL_TABS = {
+    **({"reviews": ("Reviews", "star")} if feedback.enabled() else {}),
     "overview": ("Overview", "book-open"),
     "health": ("Health", "heart-pulse"),
     "features": ("Discord features", "sparkles"),
@@ -256,7 +258,7 @@ _assessed: (
 ) = None
 
 
-async def assessed_catalog() -> tuple[Any, list[dict[str, Any]]]:
+async def assessed_catalog(request: Request | None = None) -> tuple[Any, list[dict[str, Any]]]:
     """The catalog and its display rows with health attached. Scoring every library takes most of a
     page render, so the result is reused until the database file changes, or for ten minutes at most
     (health counts days since the last push and release)."""
@@ -277,7 +279,18 @@ async def assessed_catalog() -> tuple[Any, list[dict[str, Any]]]:
 
         rows = await asyncio.to_thread(build)
         _assessed = (key, catalog, rows)
-    return _assessed[1], _assessed[2]
+    _, catalog, rows = _assessed
+    if feedback.enabled() and request is not None:
+        views, reviews = await asyncio.to_thread(
+            feedback.health_inputs,
+            request.cookies.get("catalog-health-views") != "off",
+            request.cookies.get("catalog-health-reviews") != "off",
+        )
+        if views or reviews:
+            stars = await star_history()
+            rows = [dict(row) for row in rows]
+            await asyncio.to_thread(health_checks.assess_catalog, rows, stars, views=views, reviews=reviews)
+    return catalog, rows
 
 
 def tour_library_for(active_rows: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -290,6 +303,11 @@ def tour_library_for(active_rows: list[dict[str, Any]]) -> dict[str, Any] | None
         candidates or active_rows, key=lambda row: row["stars"], reverse=True
     )[:20]
     return choice(pool) if pool else None
+
+
+def tour_people_library_for(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    candidates = [row for row in rows if any(person.get("commits") for person in row.get("people") or [])]
+    return choice(candidates) if candidates else None
 
 
 def base_context(
@@ -323,6 +341,8 @@ def base_context(
         "selected": selected,
         "detail_tab": detail_tab,
         "detail_tabs": DETAIL_TABS,
+        "feedback_preview": feedback.enabled(),
+        "feedback_samples": feedback.enabled() and not feedback.PRODUCTION,
         "has_feature_tracking": has_feature_tracking,
         "has_support_server": has_support_server,
         "submitted": submitted,

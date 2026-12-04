@@ -20,7 +20,50 @@
 {% endmacro %}
 {% macro tour_mockup(kind, repo) %}
 <div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
-    {% if kind == 'customize' and repo %}
+    {% if kind == 'library-reviews' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header">
+            <strong><span data-icon="star"></span> Reviews</strong>
+            <span class="wn-chip">Add my review</span>
+        </div>
+        <div class="wn-chips"><span class="wn-chip wn-chip--on">Latest</span><span class="wn-chip">Most liked</span></div>
+        <div class="wn-feature-preview__body">
+            <div class="wn-feature-person">
+                <span class="wn-feature-avatar">R</span>
+                <span class="wn-lines"><b>River</b><i>Example review</i></span>
+                <span class="wn-review-score"><span data-icon="star"></span> 4.5 / 5</span>
+            </div>
+            <p>The examples helped me get my first slash command running.</p>
+            <div class="wn-chips wn-review-votes"><span class="wn-chip"><span data-icon="thumbs-up"></span> 8</span><span class="wn-chip"><span data-icon="thumbs-down"></span> 1</span></div>
+        </div>
+    </div>
+    {% elif kind == 'people-history' and tour_people_library %}
+    {% set people_repo = tour_people_library %}
+    {% set contributors = people_repo.people | selectattr('commits') | list %}
+    {% set maintainers = people_repo.maintainers | map('lower') | list %}
+    {% set groups = namespace(leads=[], contributors=[]) %}
+    {% for person in contributors | sort(attribute='commits', reverse=true) %}
+        {% if person.login and person.login | lower in maintainers %}{% set _ = groups.leads.append(person) %}
+        {% else %}{% set _ = groups.contributors.append(person) %}{% endif %}
+    {% endfor %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header"><strong><span data-icon="users"></span> People</strong><span class="wn-chip wn-people-repository">{{ people_repo.repository }}</span></div>
+        <div class="wn-feature-preview__body wn-people-preview">
+            <span class="wn-people-branch"><span data-icon="git-branch"></span> Default branch{% if people_repo.default_branch %} · <code>{{ people_repo.default_branch }}</code>{% endif %}</span>
+            {% for label, rows in [('Maintainers', groups.leads[:1]), ('Most active in the past year', groups.contributors[:3])] if rows %}
+            <strong class="wn-people-preview__label">{{ label }}</strong>
+            {% for person in rows %}
+            <div class="wn-feature-person"{% if label != 'Maintainers' %} data-contributor-rank="{{ loop.index }}"{% endif %}>
+                {% if person.login %}<img class="wn-feature-avatar" src="https://github.com/{{ person.login | urlencode }}.png?size=72" width="29" height="29" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                {% else %}<span class="wn-feature-avatar">{{ person.name[:1] | upper }}</span>{% endif %}
+                <span class="wn-lines"><b>{{ person.name or person.login }}</b>{% if person.name and person.login and person.name | lower != person.login | lower %}<i>@{{ person.login }}</i>{% endif %}</span>
+                <span class="wn-person-commits">{{ '{:,}'.format(person.commits) }} {{ 'commit' if person.commits == 1 else 'commits' }}</span>
+            </div>
+            {% endfor %}
+            {% endfor %}
+        </div>
+    </div>
+    {% elif kind == 'customize' and repo %}
     <div class="wn-chips"><span class="wn-chip wn-chip--on">Library</span><span class="wn-chip">Add-on</span><span class="wn-chip">Fork</span></div>
     {{ tour_repo(repo) }}
     <div class="wn-control-list">{{ tour_switch('Description', true) }}{{ tour_switch('Last activity', false) }}</div>
@@ -201,7 +244,11 @@
                 {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
                 <h3>{{ entry.title }}</h3>
                 <p>{{ entry.description | safe }}</p>
-                {% if entry.mockup == 'activity-calendar' and tour_library %}
+                {% if entry.mockup == 'library-reviews' and tour_library and feedback_preview %}
+                <a class="wn-slide__link" href="{{ library_url(tour_library.id, 'reviews') }}" data-tour-done>Open Reviews <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'people-history' and tour_people_library %}
+                <a class="wn-slide__link" href="{{ library_url(tour_people_library.id) }}#people" data-tour-done>Open People for {{ tour_people_library.name }} <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'activity-calendar' and tour_library %}
                 <a class="wn-slide__link" href="{{ library_url(tour_library.id, 'stars') }}" data-tour-done>Open Activity Calendar <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'library-refresh' and tour_library %}
                 <a class="wn-slide__link" href="{{ library_url(tour_library.id) }}" data-tour-done>Open library overview <span data-icon="chevron-right" aria-hidden="true"></span></a>

@@ -13,6 +13,7 @@ from .common import (
     is_owner,
     scan_busy,
     tour_library_for,
+    tour_people_library_for,
 )
 
 CARD_PREFERENCES = (
@@ -138,6 +139,7 @@ class SettingsController(Controller):
                     busy=busy,
                     settings="features",
                 ),
+                "tour_people_library": tour_people_library_for(active_rows),
                 "tour_library": tour_library_for(active_rows),
             },
         )

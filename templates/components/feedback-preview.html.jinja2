@@ -1,0 +1,168 @@
+{% set kind = 'review' %}
+{% macro stars(score) %}
+<span class="feedback-preview__stars-track" aria-hidden="true">
+    {% for index in range(5) %}
+    <span class="feedback-preview__star" data-preview-star data-fill="{{ 'full' if score >= index + 1 else 'half' if score >= index + 0.5 else 'empty' }}">
+        <span data-icon="star"></span><span class="feedback-preview__star-fill" data-icon="star"></span>
+    </span>
+    {% endfor %}
+</span>
+{% endmacro %}
+{% macro identity(author) %}
+{% if author.sample %}
+<div class="feedback-person"><span class="review-sample-avatar" aria-hidden="true">{{ author.global_name[0] }}</span><div><strong>{{ author.global_name }}</strong><span>Sample reviewer</span></div></div>
+{% else %}
+<div class="feedback-person">
+    <img src="{{ author.avatar }}" width="40" height="40" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <div>
+        <strong>{{ author.global_name or author.username }}</strong>
+        <span>@{{ author.username }} · <span class="feedback-person__id">ID {{ author.author_id }}</span></span>
+    </div>
+</div>
+{% endif %}
+{% endmacro %}
+<section class="surface detail feedback-preview" id="feedback-reviews" data-catalog-reviews aria-labelledby="feedback-preview-title">
+    <header class="feedback-preview__heading">
+        <h2 id="feedback-preview-title">Reviews</h2>
+        {% if feedback_samples %}<span>Preview</span>{% endif %}
+    </header>
+    {% if feedback.average is not none %}
+    <div class="feedback-preview__summary">
+        <strong>{{ '%.1f' | format(feedback.average) }} <span data-icon="star" aria-hidden="true"></span></strong>
+        <span>{{ feedback.posts | length }} {{ 'review' if feedback.posts | length == 1 else 'reviews' }}</span>
+    </div>
+    {% endif %}
+    {% if feedback.result in ('posted', 'deleted') %}
+    <aside class="surprise-notice feedback-result-notice" data-feedback-notice aria-label="{{ 'Post published' if feedback.result == 'posted' else 'Post removed' }}">
+        <span class="surprise-notice__icon" aria-hidden="true">✓</span>
+        <div class="surprise-notice__copy" role="status">
+            <strong>{{ kind | capitalize }} {{ 'published' if feedback.result == 'posted' else 'removed' }}</strong>
+            <span>{{ 'Visible to others in this catalog.' if feedback.result == 'posted' else 'It’s no longer visible in the catalog.' }}</span>
+        </div>
+        <button type="button" data-dismiss-notice aria-label="Dismiss notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
+    </aside>
+    {% elif feedback.message %}<p class="status" role="alert">{{ feedback.message }}</p>{% endif %}
+
+    {% set editing = feedback.own_post and not feedback.own_post.edited %}
+    {% if feedback.own_post.edited %}
+    <p class="info-empty">You’ve already used your one edit. You can still delete your review.</p>
+    {% elif not editing and (selected.archived or is_excluded) %}
+    <p class="info-empty">Posting is only available for active repositories.</p>
+    {% elif not feedback.user %}
+    <div class="feedback-preview__signin" id="add-my-review">
+        {% if feedback.login_url %}
+        <a class="button primary" href="{{ feedback.login_url }}" target="_self">Sign in with Discord</a>
+        <p>Use your existing main-site login. The catalog only receives your Discord identity.</p>
+        {% else %}
+        <p>Main-site sign-in is unavailable for the catalog.</p>
+        {% endif %}
+    </div>
+    {% elif feedback.at_limit and not editing %}
+    <p class="info-empty">You’ve reached the limit of two new reviews per day for this repository. Try again after midnight UTC.</p>
+    {% else %}
+    {% if editing %}<details><summary>Edit my review</summary><p>You can edit this review once.</p>{% endif %}
+    {% set initial_rating = feedback.own_post.rating if editing else 3 %}
+    <form id="add-my-review" class="feedback-preview__composer" method="post" action="{{ feedback.action }}" data-feedback-action="{{ 'edit' if editing else 'create' }}">
+        <input type="hidden" name="csrf" value="{{ feedback.user.csrf }}">
+        <input type="hidden" name="library" value="{{ selected.id }}">
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <input type="hidden" name="action" value="{{ 'edit' if editing else 'create' }}">
+        <input type="hidden" name="confirm" value="">
+        <div class="feedback-preview__rating" data-feedback-rating>
+            <label for="preview-rating">Rating</label>
+            <div class="feedback-preview__rating-display">
+                <span class="feedback-preview__stars">
+                    {{ stars(initial_rating) }}
+                    <input id="preview-rating" name="rating" type="range" min="0.5" max="5" step="0.5" value="{{ initial_rating | round(1) | string | replace('.0', '') }}" aria-valuetext="{{ initial_rating }} out of 5 stars">
+                </span>
+                <span data-feedback-rating-value aria-hidden="true">{{ initial_rating }} / 5</span>
+            </div>
+        </div>
+        <label>Your review<textarea name="body" rows="4" maxlength="2000" aria-describedby="feedback-post-validation" required>{{ feedback.own_post.body if editing else '' }}</textarea></label>
+        <p class="feedback-preview__validation" id="feedback-post-validation" data-feedback-validation aria-live="polite"></p>
+        <div class="actions"><button class="primary" type="submit" disabled>{{ 'Save edit' if editing else 'Post review' }}</button></div>
+    </form>
+    {% if editing %}</details>{% endif %}
+    {% endif %}
+
+    {% if feedback_samples and feedback.user and (not selected.archived or feedback.has_samples) %}
+    <form class="review-tools"{% if feedback.has_samples %} data-feedback-action="clear-samples"{% endif %} method="post" action="{{ feedback.action }}">
+        <input type="hidden" name="csrf" value="{{ feedback.user.csrf }}">
+        <input type="hidden" name="library" value="{{ selected.id }}">
+        <input type="hidden" name="kind" value="review">
+        {% if feedback.has_samples %}<input type="hidden" name="action" value="clear-samples"><input type="hidden" name="confirm" value=""><button type="submit" class="text-button" disabled>Remove sample reviews</button>
+        {% else %}<button class="text-button" name="action" value="samples"><span data-icon="sparkles" aria-hidden="true"></span> Generate sample reviews</button>{% endif %}
+    </form>
+    {% endif %}
+    {% if feedback.posts %}
+    <nav class="review-filters" aria-label="Sort reviews" data-review-sort>
+        {% for key, label in [('latest', 'Latest'), ('popular', 'Most liked')] %}
+        <a data-review-order="{{ key }}" href="{{ library_url(selected.id, 'reviews') }}{% if key == 'popular' %}?review_sort=popular{% endif %}#review-list"{% if key == feedback.order %} aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+    <p class="status" data-review-vote-error role="alert" hidden></p>
+    <ul class="feedback-preview__posts" id="review-list">
+        {% for item in feedback.posts %}
+        <li class="feedback-preview__post" id="review-{{ item.author_id }}" data-review-row data-review-posted="{{ item.posted }}" data-review-likes="{{ item.likes }}" data-review-dislikes="{{ item.dislikes }}">
+            <div class="feedback-preview__post-header">
+                {{ identity(item) }}
+                <div class="feedback-preview__post-meta">
+                    <span class="feedback-preview__post-stars">{{ stars(item.rating) }}</span><strong>{{ item.rating | round(1) }} / 5</strong>
+                    <time datetime="{{ item.posted }}" data-relative-time>{{ item.posted[:10] }}</time>{% if item.edited %} <span>Edited</span>{% endif %}
+                </div>
+            </div>
+            <p class="feedback-preview__post-body">{{ item.body }}</p>
+            <div class="review-actions">
+            {% if feedback.user and feedback.user.author_id != item.author_id %}
+            <form method="post" action="{{ feedback.action }}" class="review-votes" data-review-vote="{{ item.my_vote }}">
+                <input type="hidden" name="csrf" value="{{ feedback.user.csrf }}">
+                <input type="hidden" name="library" value="{{ selected.id }}">
+                <input type="hidden" name="kind" value="review">
+                <input type="hidden" name="action" value="vote">
+                <input type="hidden" name="author" value="{{ item.author_id }}">
+                <input type="hidden" name="review_sort" value="{{ feedback.order }}">
+                {% for value, label, icon, count in [(1, 'Like', 'thumbs-up', item.likes), (-1, 'Dislike', 'thumbs-down', item.dislikes)] %}
+                <button type="submit" name="vote" value="{{ value }}" aria-label="{{ label }} review ({{ count }})" aria-pressed="{{ 'true' if item.my_vote == value else 'false' }}"><span data-icon="{{ icon }}" aria-hidden="true"></span><span data-vote-count>{{ count }}</span></button>
+                {% endfor %}
+            </form>
+            {% else %}
+            <div class="review-votes" aria-label="{{ item.likes }} likes, {{ item.dislikes }} dislikes">
+                <span><span data-icon="thumbs-up" aria-hidden="true"></span>{{ item.likes }}</span>
+                <span><span data-icon="thumbs-down" aria-hidden="true"></span>{{ item.dislikes }}</span>
+            </div>
+            {% endif %}
+            {% if feedback.user and feedback.user.author_id == item.author_id %}
+            <form method="post" action="{{ feedback.action }}" class="feedback-preview__post-actions" data-feedback-action="delete">
+                <input type="hidden" name="csrf" value="{{ feedback.user.csrf }}">
+                <input type="hidden" name="library" value="{{ selected.id }}">
+                <input type="hidden" name="kind" value="{{ kind }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="confirm" value="">
+                <button class="text-button" type="submit" disabled>Delete my {{ kind }}</button>
+            </form>
+            {% endif %}
+            </div>
+        </li>
+        {% else %}
+        <li class="info-empty">No reviews yet.</li>
+        {% endfor %}
+    </ul>
+</section>
+<section class="surface detail info-empty" data-catalog-reviews-off>
+    Reviews are hidden on this browser. <a href="{{ page }}/settings/look#settings-reviews">Change review settings</a>
+</section>
+
+{% if feedback.user %}
+<dialog class="feedback-announcement feedback-confirmation" data-feedback-confirmation aria-labelledby="feedback-confirmation-title" aria-describedby="feedback-confirmation-copy">
+    <form method="dialog" class="feedback-announcement__content">
+        <h2 id="feedback-confirmation-title" data-confirmation-title>Confirm</h2>
+        <p id="feedback-confirmation-copy" data-confirmation-copy></p>
+        <div class="feedback-confirmation__identity" data-confirmation-identity hidden>{{ identity(feedback.user) }}</div>
+        <div class="actions feedback-confirmation__actions">
+            <button type="submit" value="cancel" autofocus>Cancel</button>
+            <button class="primary" type="submit" value="yes" data-confirmation-accept>Confirm</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}

@@ -1,0 +1,32 @@
+<section class="info-group review-summary" data-catalog-reviews aria-labelledby="review-summary-title">
+    <header class="review-summary__heading">
+        <h2 class="info-title" id="review-summary-title"><span data-icon="star" aria-hidden="true"></span>Reviews</h2>
+        {% if feedback.posts %}<span><strong>{{ '%.1f' | format(feedback.average) }} / 5</strong> · {{ feedback.posts | length }} {{ 'review' if feedback.posts | length == 1 else 'reviews' }}</span>{% endif %}
+    </header>
+    {% if feedback.posts %}
+    <div class="review-filters" role="group" aria-label="Filter review preview" data-review-filters hidden>
+        <button type="button" data-review-filter="featured" aria-pressed="true">Highlights</button>
+        <button type="button" data-review-filter="latest" aria-pressed="false">Latest</button>
+        <button type="button" data-review-filter="popular" aria-pressed="false">Most liked</button>
+    </div>
+    {% for key in ['featured', 'latest', 'popular'] %}
+    <ul class="review-summary__list" data-review-list="{{ key }}"{% if key != 'featured' %} hidden{% endif %}>
+        {% for item in feedback[key] %}
+        <li>
+            <a href="{{ library_url(selected.id, 'reviews') }}#review-{{ item.author_id }}">
+                <span><strong>{{ item.global_name or item.username }}</strong>{% if item.sample %} · Sample{% endif %}</span>
+                <span class="review-summary__rating">{{ item.rating }} / 5{% if item.likes %} · {{ item.likes }} {{ 'like' if item.likes == 1 else 'likes' }}{% endif %}</span>
+                <p>{{ item.body }}</p>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endfor %}
+    {% else %}
+    <p class="info-empty">No reviews yet.</p>
+    {% endif %}
+    {% if not feedback.own_post and not feedback.at_limit and not selected.archived and not is_excluded %}
+    <a class="button primary" href="{{ library_url(selected.id, 'reviews') }}#add-my-review">Add my review</a>
+    {% endif %}
+    <a class="health-more" data-all-reviews href="{{ library_url(selected.id, 'reviews') }}">{{ 'See all reviews' if feedback.posts else 'Open reviews' }}<span data-icon="chevron-right" aria-hidden="true"></span></a>
+</section>

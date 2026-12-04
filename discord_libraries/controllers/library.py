@@ -10,6 +10,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
+from .. import feedback
+
 from litestar import Controller, Request, get
 from litestar.exceptions import NotFoundException
 from litestar.params import FromQuery
@@ -178,7 +180,7 @@ class LibraryController(Controller):
     ) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
-        catalog, rows = await assessed_catalog()
+        catalog, rows = await assessed_catalog(request)
         rows = list(rows)
         selected = next((row for row in rows if row["id"] == library_id), None)
         if selected is None or (library_id in catalog.excluded and not owner):
@@ -418,6 +420,8 @@ class LibraryController(Controller):
                     submitted=submitted,
                     suggestion_error=suggestion_error,
                 ),
+                "feedback": await asyncio.to_thread(feedback.view, request, library_id, "review")
+                if feedback.enabled() and tab in ("overview", "reviews") else None,
                 "surprise_pick": surprise and tab == "overview",
                 "surprise_count": surprise_count,
                 "surprise_pool": surprise_pool,

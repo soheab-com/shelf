@@ -75,6 +75,17 @@
                 </div>
             </div>
         </section>
+        {% if feedback_preview %}
+        <section class="settings-group" aria-labelledby="settings-reviews">
+            <h2 class="settings-group__title" id="settings-reviews">Reviews</h2>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-show-reviews"><strong>Show library reviews</strong><span>Show review previews and allow posting and voting on this browser.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-show-reviews" role="switch" data-review-setting checked>
+                </div>
+            </div>
+        </section>
+        {% endif %}
         <p class="settings-footnote">These choices are saved in this browser.</p>
         <p class="settings-owner">{% if owner %}Signed in as the catalog owner.{% else %}Maintain this catalog? <a href="/discord/oauth2/login?next={{ (page ~ '/settings/look') | urlencode }}">Owner sign-in</a>{% endif %}</p>
     </div>

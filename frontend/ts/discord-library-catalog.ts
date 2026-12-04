@@ -1,3 +1,5 @@
+import { containsProfanity } from './feedback-profanity.js';
+import { initializeReviewControls } from './review-controls.js';
 import { mountLiquidGlassNavbar, watchScrollDirection, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
 import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css' with { type: 'text' };
 import { languageColor, renderIcons } from "./catalog-icons.js";
@@ -855,12 +857,176 @@ function initializePage(): void {
   disposePage?.();
   const listeners = new AbortController();
   disposePage = () => listeners.abort();
-  const surpriseNotice = document.querySelector<HTMLElement>('[data-surprise-notice]');
+  const healthSignalOff = (name: string): boolean =>
+    document.cookie.split(';').some(cookie => cookie.trim() === `catalog-health-${name}=off`);
+  for (const toggle of document.querySelectorAll<HTMLInputElement>('[data-health-signal]')) {
+    const name = toggle.dataset.healthSignal ?? '';
+    toggle.checked = !healthSignalOff(name);
+    toggle.addEventListener('change', () => {
+      document.cookie = `catalog-health-${name}=off; Max-Age=${toggle.checked ? 0 : 31536000}; Path=/; SameSite=Lax; Secure`;
+    }, { signal: listeners.signal });
+  }
+
+  const viewUrl = document.querySelector<HTMLElement>('[data-health-view-url]')?.dataset.healthViewUrl;
+  if (viewUrl && !healthSignalOff('views')) {
+    const key = `catalog-health-view:${viewUrl}`;
+    const day = new Date().toISOString().slice(0, 10);
+    try {
+      if (sessionStorage.getItem(key) !== day) {
+        sessionStorage.setItem(key, day);
+        void fetch(viewUrl, { method: 'POST', keepalive: true }).then(response => {
+          if (!response.ok) sessionStorage.removeItem(key);
+        }).catch(() => sessionStorage.removeItem(key));
+      }
+    } catch { /* View counting requires access to session storage. */ }
+  }
+
+  const rating = document.querySelector<HTMLElement>('[data-feedback-rating]');
+  const slider = rating?.querySelector<HTMLInputElement>('input[type="range"]');
+  const ratingValue = rating?.querySelector<HTMLElement>('[data-feedback-rating-value]');
+  if (rating && slider && ratingValue) {
+    const stars = rating.querySelectorAll<HTMLElement>('[data-preview-star]');
+    const updateRating = (): void => {
+      const value = slider.valueAsNumber;
+      stars.forEach((star, index) => {
+        star.dataset.fill = value >= index + 1 ? 'full' : value >= index + .5 ? 'half' : 'empty';
+      });
+      ratingValue.textContent = `${value} / 5`;
+      slider.setAttribute('aria-valuetext', `${value} out of 5 stars`);
+    };
+    updateRating();
+    slider.addEventListener('input', updateRating, { signal: listeners.signal });
+    const setRatingFromPointer = (event: PointerEvent): void => {
+      const area = slider.getBoundingClientRect();
+      const fraction = (event.clientX - area.left) / area.width;
+      const halfSteps = Math.min(10, Math.max(1, Math.ceil(fraction * 10)));
+      slider.valueAsNumber = halfSteps / 2;
+      updateRating();
+    };
+    slider.addEventListener('pointerdown', (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      slider.focus({ preventScroll: true });
+      slider.setPointerCapture(event.pointerId);
+      setRatingFromPointer(event);
+    }, { signal: listeners.signal });
+    slider.addEventListener('pointermove', (event) => {
+      if (slider.hasPointerCapture(event.pointerId)) setRatingFromPointer(event);
+    }, { signal: listeners.signal });
+  }
+  const confirmation = document.querySelector<HTMLDialogElement>('[data-feedback-confirmation]');
+  const confirmationTitle = confirmation?.querySelector<HTMLElement>('[data-confirmation-title]');
+  const confirmationCopy = confirmation?.querySelector<HTMLElement>('[data-confirmation-copy]');
+  const confirmationIdentity = confirmation?.querySelector<HTMLElement>('[data-confirmation-identity]');
+  const confirmationAccept = confirmation?.querySelector<HTMLButtonElement>('[data-confirmation-accept]');
+  if (confirmation && confirmationTitle && confirmationCopy && confirmationIdentity && confirmationAccept) {
+    let pending: HTMLFormElement | undefined;
+    confirmation.addEventListener('close', () => {
+      const form = pending;
+      pending = undefined;
+      const consent = form?.querySelector<HTMLInputElement>('input[name="confirm"]');
+      if (form && consent && confirmation.returnValue === 'yes') {
+        consent.value = 'yes';
+        form.requestSubmit();
+        consent.value = '';
+      }
+    }, { signal: listeners.signal });
+
+    for (const form of document.querySelectorAll<HTMLFormElement>('[data-feedback-action]')) {
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const consent = form.querySelector<HTMLInputElement>('input[name="confirm"]');
+      if (!button || !consent) continue;
+      const body = form.querySelector<HTMLTextAreaElement>('textarea');
+      const edit = form.dataset.feedbackAction === 'edit';
+      const editRating = form.querySelector<HTMLInputElement>('input[name="rating"]');
+      const originalRating = editRating?.value;
+      const originalText = body?.defaultValue;
+      const validation = form.querySelector<HTMLElement>('[data-feedback-validation]');
+      const updateButton = (): void => {
+        const text = body?.value.trim() ?? '';
+        const blocked = Boolean(body && text && containsProfanity(text));
+        button.disabled = Boolean(body && (!text || text.length > 2000 || blocked ||
+          (edit && text === originalText && editRating?.value === originalRating)));
+        if (validation) validation.textContent = blocked ? 'Please remove profanity before posting.' : '';
+      };
+      updateButton();
+      body?.addEventListener('input', updateButton, { signal: listeners.signal });
+      editRating?.addEventListener('input', updateButton, { signal: listeners.signal });
+      form.addEventListener('submit', (event) => {
+        if (button.disabled) {
+          event.preventDefault();
+          return;
+        }
+        if (consent.value === 'yes') {
+          button.disabled = true;
+          form.setAttribute('aria-busy', 'true');
+          return;
+        }
+        event.preventDefault();
+        const samples = form.dataset.feedbackAction === 'clear-samples';
+        const remove = samples || form.dataset.feedbackAction === 'delete';
+        confirmationTitle.textContent = samples ? 'Remove sample reviews?' : remove ? 'Delete your review?' : edit ? 'Save your edit?' : 'Publish your review?';
+        confirmationCopy.textContent = samples ? 'This removes the generated reviews and their votes from this library.'
+          : remove ? 'Your review will be removed from the catalog.'
+          : edit ? 'You can edit this review once. You can still delete it after saving.'
+          : 'Your avatar, display name, username and Discord ID will be visible to people who can view the catalog.';
+        confirmationIdentity.hidden = remove || edit;
+        confirmationAccept.textContent = samples ? 'Remove samples' : remove ? 'Delete review' : edit ? 'Save edit' : 'Publish review';
+        confirmationAccept.classList.toggle('feedback-confirmation__danger', remove);
+        pending = form;
+        confirmation.returnValue = 'cancel';
+        confirmation.showModal();
+      }, { signal: listeners.signal });
+    }
+  }
+  initializeReviewControls(listeners.signal);
+  const reviewSetting = document.querySelector<HTMLInputElement>('[data-review-setting]');
+  if (reviewSetting) {
+    const root = document.documentElement;
+    reviewSetting.checked = root.dataset.catalogReviews !== 'off';
+    reviewSetting.addEventListener('change', () => {
+      const value = reviewSetting.checked ? 'on' : 'off';
+      saveChoice('catalog-reviews', value, 'on');
+      root.dataset.catalogReviews = value;
+    }, { signal: listeners.signal });
+  }
+  const reviewFilters = document.querySelector<HTMLElement>('[data-review-filters]');
+  if (reviewFilters) {
+    const buttons = reviewFilters.querySelectorAll<HTMLButtonElement>('[data-review-filter]');
+    const lists = document.querySelectorAll<HTMLElement>('[data-review-list]');
+    const all = document.querySelector<HTMLAnchorElement>('[data-all-reviews]');
+    reviewFilters.hidden = false;
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        for (const choice of buttons) choice.setAttribute('aria-pressed', String(choice === button));
+        for (const list of lists) list.hidden = list.dataset.reviewList !== button.dataset.reviewFilter;
+        if (all) {
+          const url = new URL(all.href);
+          if (button.dataset.reviewFilter === 'popular') url.searchParams.set('review_sort', 'popular');
+          else url.searchParams.delete('review_sort');
+          all.href = url.href;
+        }
+      }, { signal: listeners.signal });
+    }
+  }
+  const feedbackAnnouncement = document.querySelector<HTMLDialogElement>('[data-feedback-announcement]');
+  if (feedbackAnnouncement && document.documentElement.dataset.catalogReviews !== 'off' && typeof feedbackAnnouncement.showModal === 'function') {
+    const key = 'catalog-feedback-modal-dismissed';
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(key) === '1'; } catch { /* Session storage is optional. */ }
+    if (!dismissed) {
+      feedbackAnnouncement.addEventListener('close', () => {
+        try { sessionStorage.setItem(key, '1'); } catch { /* Dismissal still applies to this page. */ }
+      }, { once: true, signal: listeners.signal });
+      feedbackAnnouncement.showModal();
+    }
+  }
+  const surpriseNotice = document.querySelector<HTMLElement>('[data-surprise-notice], [data-feedback-notice]');
   if (surpriseNotice) {
     const url = new URL(location.href);
-    url.searchParams.delete('surprise');
+    url.searchParams.delete(surpriseNotice.hasAttribute('data-feedback-notice') ? 'feedback_result' : 'surprise');
     history.replaceState(history.state, '', url);
-    const dismiss = surpriseNotice.querySelector<HTMLButtonElement>('[data-dismiss-surprise]');
+    const dismiss = surpriseNotice.querySelector<HTMLButtonElement>('[data-dismiss-surprise], [data-dismiss-notice]');
     let closing = false;
     const closeNotice = (): void => {
       if (closing) return;
@@ -1525,7 +1691,6 @@ function switchLibraryTab(currentDetail: HTMLElement, nextDetail: HTMLElement): 
     nextDetail.addEventListener('animationend', () => nextDetail.classList.remove('catalog-tab-in'), { once: true });
   }
   currentDetail.replaceWith(nextDetail);
-  initializePage();
 }
 
 function rememberActivityTab(page: Document): void {
@@ -1568,6 +1733,7 @@ function replacePage(next: Document): boolean {
     switchLibraryTab(currentDetail, nextDetail);
     document.title = next.title;
     updateNavbars(next);
+    initializePage();
     updateTopButton(true);
     return true;
   }
@@ -1581,7 +1747,7 @@ function replacePage(next: Document): boolean {
     renderRelativeTimes(nextDetail);
     mountNavbars(nextDetail);
     // Settings tabs carry form controls whose listeners live in initializePage.
-    if (nextDetail.dataset.detailContent?.startsWith('settings')) initializePage();
+    if (nextDetail.dataset.detailContent?.startsWith('settings') || nextDetail.querySelector('#review-list')) initializePage();
   } else {
     disposePage?.();
     disposePage = undefined;

@@ -110,7 +110,7 @@
     {% set named = [] %}{% for p in everyone %}{% if (p.login or p.name) and p.login not in selected.maintainers and not p.commits and ('author' in p.roles or 'codeowner' in p.roles or 'sponsorable' in p.roles or 'maintainer' in p.roles) %}{% set _ = named.append(p) %}{% endif %}{% endfor %}
     {% set members = everyone | selectattr('roles', 'contains', 'member') | list %}
     {% if everyone or selected.maintainers %}
-    <section class="info-group people-card">
+    <section class="info-group people-card" id="people">
         <h2 class="info-title"><span data-icon="users"></span>People</h2>
         {% if committers or leads | selectattr('commits') | list %}
         <p class="people-card__scope">{% if people_commits_complete %}Commit counts cover the full history{% else %}Commit counts use up to 100 sampled commits{% endif %}
@@ -167,3 +167,5 @@
         </dl>
     </section>
 </div>
+
+{% if feedback_preview %}{% include "components/review-summary.html.jinja2" %}{% endif %}

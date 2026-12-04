@@ -10,6 +10,19 @@
 {% block main_attrs %} class="catalog-home"{% endblock %}
 
 {% block header %}
+    {% if feedback_preview %}
+    <link rel="stylesheet" href="{{ static_url('/css/library.css') }}" data-page-style>
+    <dialog class="feedback-announcement" data-feedback-announcement data-catalog-reviews aria-labelledby="feedback-announcement-title" aria-describedby="feedback-announcement-copy feedback-announcement-privacy">
+        <form method="dialog" class="feedback-announcement__content">
+            <button class="feedback-announcement__close" type="submit" aria-label="Close announcement"><span data-icon="x" aria-hidden="true"></span></button>
+            <span class="feedback-announcement__icon" data-icon="star" aria-hidden="true"></span>
+            <h2 id="feedback-announcement-title">Review your favorite library</h2>
+            <p id="feedback-announcement-copy">Share what you’ve learned so others can find the right library for their project.</p>
+            <p id="feedback-announcement-privacy">Reviews stay in this catalog. Nothing is posted to GitHub or Discord.</p>
+            <button class="primary feedback-announcement__continue" type="submit" autofocus>Got it</button>
+        </form>
+    </dialog>
+    {% endif %}
     <header class="site-header catalog-title">
         <h1 class="site-header__title">Discord libraries &amp; add-ons</h1>
         {% if catalog.updated %}<p class="site-header__fresh">Updated <time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:10] }}</time> from GitHub</p>{% endif %}

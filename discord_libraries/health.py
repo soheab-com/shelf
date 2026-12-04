@@ -45,6 +45,8 @@ WEIGHTS = {
     "basics": 0.05,
 }
 SIGNALS = {
+    "views": ("Catalog views", "activity"),
+    "reviews": ("Community reviews", "star"),
     "recency": ("Last maintenance activity", "git-commit"),
     "development": ("Development pace", "activity"),
     "people": ("Contributors", "users"),
@@ -259,6 +261,8 @@ def assess(
     upstream: dict[str, Any] | None = None,
     host: dict[str, Any] | None = None,
     rank: tuple[int, int] | None = None,
+    views: int = 0,
+    reviews: tuple[int, float] | None = None,
 ) -> dict[str, Any]:
     """Score one catalog row (a `display()` dict). `upstream` is the fork's parent row, `host` the
     add-on's library row (both already assessed when given) and `rank` its (position, out of) among
@@ -490,7 +494,19 @@ def assess(
     if is_new:  # Too young for stars, releases or issue history to mean much; judge it on upkeep.
         for key in ("adoption", "releases", "responsiveness", "interest"):
             scores[key] = max(scores[key], 0.5)
-    score = sum(WEIGHTS[key] * scores[key] for key in WEIGHTS) * 100
+    extra_weights: dict[str, float] = {}
+    if views >= 5:
+        extra_weights["views"] = 0.02
+        scores["views"] = log_score(views, 100)
+        details["views"] = f"{plural(views, 'catalog view')} in the past 30 days"
+    if reviews:
+        count, average = reviews
+        extra_weights["reviews"] = min(count, 5) * 0.01
+        scores["reviews"] = average / 5
+        details["reviews"] = f"{average:.1f} / 5 from {plural(count, 'review')}"
+    base_share = 1 - sum(extra_weights.values())
+    weights = {key: weight * base_share for key, weight in WEIGHTS.items()} | extra_weights
+    score = sum(weights[key] * scores[key] for key in weights) * 100
     caps = {"archived": 15, "abandoned": 30, "dormant": 50}
     score = round(min(score, caps.get(status, 100)))
 
@@ -774,10 +790,10 @@ def assess(
                 "icon": SIGNALS[key][1],
                 "score": round(scores[key] * 100),
                 "score_value": round(scores[key] * 100, 2),
-                "weight": round(WEIGHTS[key] * 100),
+                "weight": round(weights[key] * 100),
                 "detail": details[key],
             }
-            for key in WEIGHTS
+            for key in weights
         ],
         "alternatives": [],
     }
@@ -825,10 +841,15 @@ def assess_catalog(
     rows: list[dict[str, Any]],
     stars: dict[int, list[tuple[str, int]]],
     now: datetime | None = None,
+    *,
+    views: dict[int, int] | None = None,
+    reviews: dict[int, tuple[int, float]] | None = None,
 ) -> None:
     """Attach `row["health"]` to every row in place. Originals go first so forks and add-ons can
     compare themselves with their upstream or library."""
     now = now or datetime.now(UTC)
+    views = views or {}
+    reviews = reviews or {}
     by_repository = {row["repository"].casefold(): row for row in rows}
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
@@ -865,6 +886,8 @@ def assess_catalog(
             now=now,
             stars=stars.get(row["id"]),
             rank=ranks.get(row["id"]),
+            views=views.get(row["id"], 0),
+            reviews=reviews.get(row["id"]),
             upstream=upstream if upstream and "health" in upstream else None,
             host=host if host and "health" in host else None,
         )

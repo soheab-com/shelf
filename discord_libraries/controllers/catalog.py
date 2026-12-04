@@ -35,6 +35,7 @@ from .common import (
     route_url,
     scan_busy,
     tour_library_for,
+    tour_people_library_for,
 )
 
 
@@ -311,7 +312,7 @@ class CatalogController(Controller):
             return Response([], headers=HEADERS)
 
         busy = scan_busy(owner)
-        catalog, all_rows = await assessed_catalog()
+        catalog, all_rows = await assessed_catalog(request)
         rows = list(all_rows)
         excluded_ids = set(catalog.excluded)
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
@@ -715,6 +716,7 @@ class CatalogController(Controller):
                 "addon_count": len(rows) - wrapper_count,
                 "fork_count": sum(row["fork"] for row in rows),
                 "health_filters": health_checks.HEALTH_FILTERS,
+                "tour_people_library": tour_people_library_for(active_rows),
                 "tour_library": tour_library,
                 "excluded": excluded,
                 "addons": dict(
