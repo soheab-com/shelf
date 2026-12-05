@@ -180,15 +180,18 @@ class ManageController(Controller):
             if popular_min_stars is None:
                 raise ValidationException("Enter a nonnegative whole number of stars.")
         if action in ("schedule", "pause", "resume", "restart"):
-            refresh, discover = (
+            refresh, discover, features = (
                 str(form.get("refresh_hours", "")),
                 str(form.get("discover_days", "")),
+                str(form.get("feature_refresh_hours", "")),
             )
             if action == "schedule" and not (
                 refresh.isdecimal()
                 and int(refresh) in REFRESH_INTERVALS
                 and discover.isdecimal()
                 and int(discover) in DISCOVER_INTERVALS
+                and features.isdecimal()
+                and int(features) in REFRESH_INTERVALS
             ):
                 raise ValidationException("Choose update intervals.")
             handle = acquire()
@@ -204,6 +207,7 @@ class ManageController(Controller):
                         int(refresh),
                         int(discover),
                     )
+                    catalog.feature_refresh_hours = int(features)
                 elif action == "restart":
                     catalog.paused, catalog.schedule_anchor = False, now()
                 else:
@@ -217,6 +221,7 @@ class ManageController(Controller):
             "discover",
             "discover-popular",
             "refresh-all",
+            "refresh-features",
             "refresh",
             "edit",
             "reset",
@@ -329,8 +334,10 @@ class ManageController(Controller):
             if library_id and library_id not in catalog.libraries:
                 raise NotFoundException("Library not found.")
 
-            if action in ("discover", "discover-popular", "refresh-all", "refresh"):
-                if is_dev_mode():
+            if action in (
+                "discover", "discover-popular", "refresh-all", "refresh-features", "refresh"
+            ):
+                if is_dev_mode() and action != "refresh-features":
                     catalog.message = (
                         "Dev mode is enabled: GitHub refresh and discovery are disabled."
                     )
@@ -346,7 +353,14 @@ class ManageController(Controller):
                     handle,
                     popular_min_stars=popular_min_stars,
                 )
-                response = page_redirect(app, library_id, background=task)
+                response = (
+                    Redirect(
+                        app.route_reverse("admin-updates"), status_code=303,
+                        headers=HEADERS, background=task,
+                    )
+                    if action == "refresh-features"
+                    else page_redirect(app, library_id, background=task)
+                )
                 if back_to_check and action == "refresh":
                     response = back_to_check()
                     response.background = task

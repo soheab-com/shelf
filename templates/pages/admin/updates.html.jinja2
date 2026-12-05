@@ -17,7 +17,7 @@
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings">
-        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery'} %}
+        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh-features': 'Discord feature refresh', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery'} %}
         {% if log_run %}
         <section class="settings-card run-log" id="run-log" aria-labelledby="run-log-title">
             <div class="run-log__head">
@@ -33,23 +33,27 @@
         </section>
         {% endif %}
         <section class="settings-card data-updates">
-            <p class="settings-note">Only you can see this. Refreshes update every library from GitHub; discovery searches for new ones. Changes are backed up to GitHub after each scheduled run.</p>
+            <p class="settings-note">Only you can see this. Refreshes update every library from GitHub; discovery searches for new ones. Scheduled GitHub runs back up catalog changes.</p>
             {% macro when(value) %}{% if catalog.paused %}Paused{% elif busy %}After the current run{% elif value %}<time datetime="{{ value }}" data-relative-time>{{ value[:16] | replace('T', ' ') }}</time>{% else %}Within a minute{% endif %}{% endmacro %}
             <dl class="info-list">
                 <div class="info-row"><dt>Scheduler</dt><dd><span class="badge {{ 'badge-warn' if catalog.paused else 'badge-mint' }}">{{ 'Paused' if catalog.paused else ('Running a scan' if busy else 'Active') }}</span></dd></div>
                 <div class="info-row"><dt>Last data update</dt><dd>{% if catalog.updated %}<time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:16] | replace('T', ' ') }}</time>{% else %}Never{% endif %}</dd></div>
                 <div class="info-row"><dt>Next refresh</dt><dd>{{ when(next_runs['refresh-all']) }}</dd></div>
+                <div class="info-row"><dt>Next Discord feature refresh</dt><dd>{{ when(next_runs['refresh-features']) }}</dd></div>
                 <div class="info-row"><dt>Next discovery</dt><dd>{{ when(next_runs['discover']) }}</dd></div>
                 <div class="info-row"><dt>Libraries</dt><dd>{{ catalog.libraries | length }}{% if catalog.excluded %} · {{ catalog.excluded | length }} excluded{% endif %}</dd></div>
             </dl>
             <form method="post" action="{{ page }}/manage" class="schedule-controls">
                 {% if catalog.paused %}<button class="primary" name="action" value="resume"><span data-icon="play"></span>Resume</button>
                 {% else %}<button name="action" value="pause"><span data-icon="pause"></span>Pause</button>{% endif %}
-                <button name="action" value="restart" title="Start both waits again from now"><span data-icon="rotate-ccw"></span>Restart timers</button>
+                <button name="action" value="restart" title="Start all waits again from now"><span data-icon="rotate-ccw"></span>Restart timers</button>
             </form>
             <form method="post" action="{{ page }}/manage" class="schedule-form">
                 <label>Refresh libraries<select name="refresh_hours" autocomplete="off">
                     {% for hours in refresh_intervals %}<option value="{{ hours }}"{% if hours == catalog.refresh_hours %} selected{% endif %}>Every {{ hours }} hours</option>{% endfor %}
+                </select></label>
+                <label>Refresh Discord features<select name="feature_refresh_hours" autocomplete="off">
+                    {% for hours in refresh_intervals %}<option value="{{ hours }}"{% if hours == catalog.feature_refresh_hours %} selected{% endif %}>Every {{ hours }} hours</option>{% endfor %}
                 </select></label>
                 <label>Discover new libraries<select name="discover_days" autocomplete="off">
                     {% for days in discover_intervals %}<option value="{{ days }}"{% if days == catalog.discover_days %} selected{% endif %}>{{ 'Every day' if days == 1 else 'Every ' ~ days ~ ' days' }}</option>{% endfor %}
@@ -58,6 +62,7 @@
             </form>
             <form method="post" action="{{ page }}/manage" class="actions schedule-actions">
                 <button name="action" value="refresh-all"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh now</button>
+                <button name="action" value="refresh-features"{% if busy %} disabled{% endif %}><span data-icon="sparkles"></span>Refresh Discord features now</button>
                 <button name="action" value="discover"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Discover now</button>
             </form>
             <form method="post" action="{{ page }}/manage" class="schedule-form">

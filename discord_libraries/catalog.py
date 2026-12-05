@@ -2154,12 +2154,13 @@ async def run_scan(
     *,
     popular_min_stars: int | None = None,
 ) -> None:
-    if is_dev_mode():
+    if is_dev_mode() and action != "refresh-features":
         handle.close()
         log.info("Skipping GitHub %s scan in dev mode (CATALOG_DEV_MODE).", action)
         return
 
     from .discovery import Discovery
+    from .lala_library_tracking import tracking
 
     discovery_actions = ("discover", "discover-popular")
     discovery_wait_seconds = 300
@@ -2182,6 +2183,7 @@ async def run_scan(
         names = {
             "auto": "Automatic update",
             "refresh-all": "Refresh of every library",
+            "refresh-features": "Discord feature refresh",
             "refresh": "Refresh",
             "discover": "Discovery",
             "discover-popular": "Popular discovery",
@@ -2191,81 +2193,96 @@ async def run_scan(
         )
         github = None
         health_before: dict[int, HealthSnapshot | None] = {}
+        messages = []
+        if action == "refresh-features" or (
+            not library_id and action in ("refresh-all", "auto")
+        ):
+            catalog.last_feature_refresh = now()
+            refreshed = await tracking.refresh()
+            message = (
+                "Refreshed Discord features."
+                if refreshed
+                else "Could not refresh Discord features. Existing data was kept."
+            )
+            if action == "refresh-features" and not refreshed:
+                run.failed += 1
+            messages.append(message)
+            await runlog.add(message, "detail" if refreshed else "warn")
         try:
-            async with HTTPClient(
-                token, db=database, timeout=15.0, on_wait=report_wait
-            ) as http:
-                github = GitHub(http)
-                if action in discovery_actions:
-                    http.rate_wait_budget = discovery_wait_seconds
-                await github.prime_limits()
-                messages = []
-                if action in ("refresh-all", "refresh", "auto"):
-                    targets = (
-                        [catalog.libraries[library_id]]
-                        if library_id
-                        else list(catalog.libraries.values())
-                    )
-                    run.total = len(targets)
-                    await runlog.add(
-                        f"Refreshing {run.total} {'library' if run.total == 1 else 'libraries'}."
-                    )
-                    results = await asyncio.gather(
-                        *(github.refresh(lib) for lib in targets),
-                        return_exceptions=True,
-                    )
-                    for before, result in zip(targets, results):
-                        if isinstance(result, Library):
-                            compare(before, result, run)
-                            health_before[result.id] = before.health_snapshot
-                            catalog.libraries[result.id] = result
-                            run.refreshed += 1
-                        elif result is None:
-                            run.gone.append(before.repository)
-                            await runlog.add(
-                                f"{before.repository} is gone from GitHub (deleted, made private or renamed away).",
-                                "warn",
-                            )
-                        else:
-                            run.failed += 1
-                            log.warning("GitHub library refresh failed: %s", result)
-                            await runlog.add(
-                                f"Could not refresh {before.repository}: {type(result).__name__} {result}".strip(),
-                                "warn",
-                            )
-                    for change in run.changes[:200]:
-                        await runlog.add(
-                            f"{change.repository}: {'; '.join(change.items)}", "detail"
+            if action != "refresh-features":
+                async with HTTPClient(
+                    token, db=database, timeout=15.0, on_wait=report_wait
+                ) as http:
+                    github = GitHub(http)
+                    if action in discovery_actions:
+                        http.rate_wait_budget = discovery_wait_seconds
+                    await github.prime_limits()
+                    if action in ("refresh-all", "refresh", "auto"):
+                        targets = (
+                            [catalog.libraries[library_id]]
+                            if library_id
+                            else list(catalog.libraries.values())
                         )
-                    await runlog.add(
-                        f"Refreshed {run.refreshed} of {run.total}: {run.updated} changed, {run.new_commits} with new commits, "
-                        f"{len(run.new_releases)} new releases, {run.star_change:+,} stars in total."
-                        + (f" {run.failed} failed." if run.failed else "")
-                    )
-                    messages.append(
-                        f"Refreshed {run.refreshed} of {run.total} libraries."
-                    )
-                if action in (*discovery_actions, "auto"):
-                    http.rate_wait_budget = discovery_wait_seconds
-                    outcome = await Discovery(github, catalog, runlog).run(
-                        popular=action == "discover-popular"
-                    )
-                    run.added = outcome.added
-                    run.failed += outcome.failed
-                    added = len(run.added)
-                    text = (
-                        f"Found {added} new {'library' if added == 1 else 'libraries'}."
-                    )
-                    if outcome.failed:
-                        text += f" GitHub could not check {outcome.failed} candidates; they're tried again next time."
-                    if http.rate_wait_exceeded:
-                        limit_message = "Skipped requests that exceeded the 5-minute GitHub rate-limit wait budget."
-                        await runlog.add(limit_message, "warn")
-                        text += f" {limit_message}"
-                    messages.append(text)
-                catalog.message = " ".join(messages)
-                catalog.updated = now()
-                await github.prune_cache(catalog)
+                        run.total = len(targets)
+                        await runlog.add(
+                            f"Refreshing {run.total} {'library' if run.total == 1 else 'libraries'}."
+                        )
+                        results = await asyncio.gather(
+                            *(github.refresh(lib) for lib in targets),
+                            return_exceptions=True,
+                        )
+                        for before, result in zip(targets, results):
+                            if isinstance(result, Library):
+                                compare(before, result, run)
+                                health_before[result.id] = before.health_snapshot
+                                catalog.libraries[result.id] = result
+                                run.refreshed += 1
+                            elif result is None:
+                                run.gone.append(before.repository)
+                                await runlog.add(
+                                    f"{before.repository} is gone from GitHub (deleted, made private or renamed away).",
+                                    "warn",
+                                )
+                            else:
+                                run.failed += 1
+                                log.warning("GitHub library refresh failed: %s", result)
+                                await runlog.add(
+                                    f"Could not refresh {before.repository}: {type(result).__name__} {result}".strip(),
+                                    "warn",
+                                )
+                        for change in run.changes[:200]:
+                            await runlog.add(
+                                f"{change.repository}: {'; '.join(change.items)}", "detail"
+                            )
+                        await runlog.add(
+                            f"Refreshed {run.refreshed} of {run.total}: {run.updated} changed, {run.new_commits} with new commits, "
+                            f"{len(run.new_releases)} new releases, {run.star_change:+,} stars in total."
+                            + (f" {run.failed} failed." if run.failed else "")
+                        )
+                        messages.append(
+                            f"Refreshed {run.refreshed} of {run.total} libraries."
+                        )
+                    if action in (*discovery_actions, "auto"):
+                        http.rate_wait_budget = discovery_wait_seconds
+                        outcome = await Discovery(github, catalog, runlog).run(
+                            popular=action == "discover-popular"
+                        )
+                        run.added = outcome.added
+                        run.failed += outcome.failed
+                        added = len(run.added)
+                        text = (
+                            f"Found {added} new {'library' if added == 1 else 'libraries'}."
+                        )
+                        if outcome.failed:
+                            text += f" GitHub could not check {outcome.failed} candidates; they're tried again next time."
+                        if http.rate_wait_exceeded:
+                            limit_message = "Skipped requests that exceeded the 5-minute GitHub rate-limit wait budget."
+                            await runlog.add(limit_message, "warn")
+                            text += f" {limit_message}"
+                        messages.append(text)
+                    catalog.updated = now()
+                    await github.prune_cache(catalog)
+            catalog.message = " ".join(messages)
         except (HTTPError, TimeoutError, ValueError, KeyError) as exc:
             log.warning("GitHub catalog scan failed: %s", exc)
             await runlog.add(
@@ -2316,11 +2333,23 @@ def next_runs(catalog: Catalog) -> dict[str, str]:
         last = last_run(catalog, actions)
         return (datetime.fromisoformat(last) + wait).isoformat() if last else ""
 
+    feature_anchor = max(
+        catalog.last_feature_refresh or "", catalog.schedule_anchor or ""
+    )
+    next_features = (
+        (
+            datetime.fromisoformat(feature_anchor)
+            + timedelta(hours=catalog.feature_refresh_hours)
+        ).isoformat()
+        if feature_anchor
+        else ""
+    )
     return {
         "refresh-all": due(
             ("refresh-all", "auto"), timedelta(hours=catalog.refresh_hours)
         ),
         "discover": due(("discover", "auto"), timedelta(days=catalog.discover_days)),
+        "refresh-features": next_features,
     }
 
 
@@ -2345,17 +2374,20 @@ async def scheduler(token: str) -> None:
         await asyncio.sleep(60)
         try:
             catalog = await load()
-            if catalog.paused or not catalog.libraries:
+            if catalog.paused:
                 continue
             current = now()
             for action, when in next_runs(catalog).items():
+                if action != "refresh-features" and not catalog.libraries:
+                    continue
                 if when and when > current:
                     continue
                 handle = acquire()
                 if handle is None:
                     break
                 await run_scan(token, action, 0, handle, trigger="auto")
-                await asyncio.to_thread(publish_snapshot)
+                if action != "refresh-features":
+                    await asyncio.to_thread(publish_snapshot)
                 break
         except Exception:
             log.exception("Scheduled catalog run failed")

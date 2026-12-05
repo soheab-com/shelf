@@ -58,6 +58,8 @@ class Catalog(msgspec.Struct, omit_defaults=True):
     # Restarting the schedule counts its waits from this moment instead of the last run.
     schedule_anchor: str | None = None
     history: list[ScanRun] = msgspec.field(default_factory=list)
+    feature_refresh_hours: int = 12
+    last_feature_refresh: str | None = None
 
     def add_manually(self, library: Library) -> None:
         if library.id not in self.libraries:

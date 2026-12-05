@@ -247,6 +247,8 @@ class Database:
                 values.get("refresh_hours", values.get("auto_hours", "12")) or "12"
             ),
             discover_days=int(values.get("discover_days", "7")),
+            feature_refresh_hours=int(values.get("feature_refresh_hours", "12")),
+            last_feature_refresh=values.get("last_feature_refresh") or None,
             popular_min_stars=int(
                 values.get("popular_min_stars", str(DEFAULT_POPULAR_MIN_STARS))
             ),
@@ -276,6 +278,8 @@ class Database:
             ("updated", catalog.updated or ""),
             ("refresh_hours", str(catalog.refresh_hours)),
             ("discover_days", str(catalog.discover_days)),
+            ("feature_refresh_hours", str(catalog.feature_refresh_hours)),
+            ("last_feature_refresh", catalog.last_feature_refresh or ""),
             ("popular_min_stars", str(catalog.popular_min_stars)),
             ("paused", "1" if catalog.paused else "0"),
             ("schedule_anchor", catalog.schedule_anchor or ""),

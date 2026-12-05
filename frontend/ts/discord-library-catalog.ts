@@ -2159,7 +2159,7 @@ document.addEventListener('submit', event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
   const action = event.submitter instanceof HTMLButtonElement ? event.submitter.value : '';
-  const scan = form.method === 'post' && ['discover', 'refresh-all', 'refresh'].includes(action);
+  const scan = form.method === 'post' && ['discover', 'refresh-all', 'refresh-features', 'refresh'].includes(action);
   if (form.id !== 'catalog-query' && !scan) return;
   event.preventDefault();
   if (scan && (pendingVisit || document.body.hasAttribute('data-catalog-busy'))) return;

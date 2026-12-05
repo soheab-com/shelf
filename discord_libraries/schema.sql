@@ -40,6 +40,11 @@ CREATE TABLE IF NOT EXISTS scan_logs (
     PRIMARY KEY (started, line)
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS library_feature_tracking (
+    repository TEXT PRIMARY KEY,
+    features BLOB NOT NULL
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS github_http_cache (
     key BLOB PRIMARY KEY,
     repository TEXT NOT NULL,
