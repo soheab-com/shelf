@@ -287,25 +287,59 @@ async def assessed_catalog(request: Request | None = None, *, card_reviews: bool
         rows = await asyncio.to_thread(build)
         _assessed = (key, catalog, rows)
         remember_addresses({row["id"]: row["repository"] for row in rows})
-    _, catalog, rows = _assessed
+    base_key, catalog, rows = _assessed
     if feedback.enabled() and request is not None:
+        include_views = request.cookies.get("catalog-health-views") != "off"
         review_health = request.cookies.get("catalog-health-reviews") != "off"
-        views, reviews = await asyncio.to_thread(
-            feedback.health_inputs,
-            request.cookies.get("catalog-health-views") != "off",
-            review_health or card_reviews,
+        views = await _recent_views() if include_views else {}
+        _, reviews = await asyncio.to_thread(
+            feedback.health_inputs, False, review_health or card_reviews
         )
-        if card_reviews and reviews:
-            rows = [
-                {**row, "card_reviews": reviews[row["id"]]} if row["id"] in reviews else row
-                for row in rows
-            ]
         health_reviews = reviews if review_health else {}
-        if views or health_reviews:
-            stars = await star_history()
-            rows = [dict(row) for row in rows]
-            await asyncio.to_thread(health_checks.assess_catalog, rows, stars, views=views, reviews=health_reviews)
+        # Rescoring every library with views and reviews takes most of a second, so each mix of
+        # inputs is scored once and reused until the catalog, the view snapshot or a review changes.
+        key = (
+            base_key,
+            _views[0] if include_views and _views else None,
+            card_reviews,
+            tuple(sorted(health_reviews.items())),
+            tuple(sorted(reviews.items())) if card_reviews else (),
+        )
+        cached = _adjusted.get(key)
+        if cached is None:
+            adjusted = rows
+            if card_reviews and reviews:
+                adjusted = [
+                    {**row, "card_reviews": reviews[row["id"]]} if row["id"] in reviews else row
+                    for row in adjusted
+                ]
+            if views or health_reviews:
+                stars = await star_history()
+                adjusted = [dict(row) for row in adjusted]
+                await asyncio.to_thread(
+                    health_checks.assess_catalog, adjusted, stars, views=views, reviews=health_reviews
+                )
+            if len(_adjusted) >= 16 or any(k[0] != base_key for k in _adjusted):
+                _adjusted.clear()
+            _adjusted[key] = cached = adjusted
+        rows = cached
     return catalog, rows
+
+
+# Scored row lists per input mix, see assessed_catalog.
+_adjusted: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+# Page views change with nearly every visit, so health reads a snapshot that is at most ten
+# minutes old instead of rescoring the whole catalog on each request.
+_views: tuple[int, dict[int, int]] | None = None
+
+
+async def _recent_views() -> dict[int, int]:
+    global _views
+    bucket = int(time.monotonic() // 600)
+    if _views is None or _views[0] != bucket:
+        views, _ = await asyncio.to_thread(feedback.health_inputs, True, False)
+        _views = (bucket, views)
+    return _views[1]
 
 
 def tour_library_for(active_rows: list[dict[str, Any]]) -> dict[str, Any] | None:

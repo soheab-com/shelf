@@ -410,6 +410,9 @@ class LibraryController(Controller):
                     if items or change.health:
                         change_days.setdefault(day, []).append((items + change.health, change.release))
 
+            for day, items in (await tracking.change_days_for(repository)).items():
+                change_days.setdefault(day, []).append((items, None))
+
             commit_days: dict[str, list[dict[str, Any]]] = {}
             commits = selected.get("recent_commits")
             if commits is None:

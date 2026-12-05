@@ -2198,9 +2198,10 @@ async def run_scan(
             not library_id and action in ("refresh-all", "auto")
         ):
             catalog.last_feature_refresh = now()
-            refreshed = await tracking.refresh()
+            feature_changes = await tracking.refresh()
+            refreshed = feature_changes is not None
             message = (
-                "Refreshed Discord features."
+                f"Refreshed Discord features. Changes recorded: {feature_changes}."
                 if refreshed
                 else "Could not refresh Discord features. Existing data was kept."
             )

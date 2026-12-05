@@ -45,6 +45,16 @@ CREATE TABLE IF NOT EXISTS library_feature_tracking (
     features BLOB NOT NULL
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS library_feature_changes (
+    id INTEGER PRIMARY KEY,
+    repository TEXT NOT NULL,
+    detected_at TEXT NOT NULL,
+    description TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS library_feature_changes_by_repository
+    ON library_feature_changes (repository, detected_at DESC);
+
 CREATE TABLE IF NOT EXISTS github_http_cache (
     key BLOB PRIMARY KEY,
     repository TEXT NOT NULL,

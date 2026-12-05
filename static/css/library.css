@@ -2671,6 +2671,7 @@ html:has(.activity-calendar__grid) { scrollbar-gutter: stable; }
         position: fixed;
         inset: auto 0 0;
         width: 100%;
+        max-width: none;
         margin: 0;
         border-radius: var(--radius-card) var(--radius-card) 0 0;
     }
