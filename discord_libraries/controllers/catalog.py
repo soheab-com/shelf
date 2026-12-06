@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime
 from heapq import nlargest
+from math import log10
 from random import choice
 from typing import Any
 from urllib.parse import urlencode, urlsplit
@@ -22,7 +23,7 @@ from ..search import normalize
 from .common import (
     HEADERS,
     PAGE_SIZES,
-    PREVIEW_LIMIT,
+    PREVIEW_SIZES,
     SORT_DIRECTIONS,
     SORT_LABELS,
     SORTS,
@@ -37,6 +38,17 @@ from .common import (
     tour_library_for,
     tour_people_library_for,
 )
+
+PUSH_WINDOWS = {
+    0: "Any time",
+    7: "Last 7 days",
+    14: "Last 14 days",
+    30: "Last 30 days",
+    60: "Last 60 days",
+    90: "Last 90 days",
+    180: "Last 180 days",
+    365: "Last year",
+}
 
 
 def _legacy_redirect(
@@ -249,16 +261,19 @@ class CatalogController(Controller):
         license: FromQuery[str] = "",
         feature: FromQuery[str] = "",
         resources: FromQuery[str] = "",
-        activity: FromQuery[int] = 0,
+        activity: FromQuery[int] = -1,
+        custom_activity: FromQuery[str] = "",
         min_stars: FromQuery[str] = "",
         parent: FromQuery[str] = "",
         dependency: FromQuery[str] = "",
         health: FromQuery[str] = "",
+        min_health: FromQuery[str] = "",
         view: FromQuery[str] = "catalog",
         group: FromQuery[str] = "",
         group_view: FromQuery[str] = "",
         p: FromQuery[int] = 1,
         size: FromQuery[int] = 12,
+        preview: FromQuery[int] = PREVIEW_SIZES[0],
         surprise: FromQuery[bool] = False,
         tabsearch: FromQuery[str] = "",
         within: FromQuery[str] = "",
@@ -319,10 +334,23 @@ class CatalogController(Controller):
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
         by_repository = {row["repository"].casefold(): row for row in active_rows}
 
-        def fork_library(row: dict[str, Any]) -> str:
-            root = row["fork_source"] or row["fork_parent"]
-            known = by_repository.get(root.casefold()) if root else None
-            return known["parents"][0] if known and known["parents"] else root
+        def fork_upstream(row: dict[str, Any]) -> str:
+            return row["fork_source"] or row["fork_parent"] or ""
+
+        def repository_kind(row: dict[str, Any]) -> str:
+            if row["fork"]:
+                return "fork"
+            return "addon" if row["parents"] else "wrapper"
+
+        def matches_repository_type(row: dict[str, Any]) -> bool:
+            if fork == "fork":
+                return row["fork"] and (
+                    kind not in ("wrapper", "addon")
+                    or bool(row["parents"]) == (kind == "addon")
+                )
+            if kind in ("wrapper", "addon"):
+                return repository_kind(row) == kind
+            return fork != "original" or not row["fork"]
 
         rows = [row for row in rows if (row["id"] in excluded_ids) == excluded]
         stars_threshold = (
@@ -333,40 +361,69 @@ class CatalogController(Controller):
         view = view if view in VIEWS else "catalog"
         if view == "catalog" or (group_view and group_view != view):
             group = ""
+        browsing = not (terms or excluded)
+        status = status if status in ("active", "archived", "any") else ""
+        health = (
+            health if health in health_checks.HEALTH_FILTERS or health == "any" else ""
+        )
+        if custom_activity.isascii() and custom_activity.isdecimal():
+            try:
+                custom_days = int(custom_activity)
+            except ValueError:
+                pass
+            else:
+                if custom_days > 0:
+                    activity = custom_days
+        activity = max(-1, activity)
+        use_activity_defaults = browsing and status != "archived" and health != "dead"
+        default_status = "active" if use_activity_defaults else ""
+        default_health = "alive" if use_activity_defaults else ""
+        default_activity = 90 if use_activity_defaults else 0
+        activity_days = default_activity if activity == -1 else activity
+        min_health = (
+            str(int(min_health))
+            if min_health.isascii() and min_health.isdecimal()
+            and len(min_health) <= 3 and int(min_health) <= 100
+            else ""
+        )
+        health_threshold = int(min_health or 0)
         filters = dict(
             q=q,
             language=language,
             kind=kind,
             fork=fork,
-            status=status,
+            status="" if status == "any" else status or default_status,
             license=license,
             feature=feature,
             resources=resources,
-            activity=activity,
+            activity=activity_days,
             min_stars=stars_threshold,
             parent=parent,
             dependency=dependency,
             upstream=upstream,
-            health=health if health in health_checks.HEALTH_FILTERS else "",
+            health="" if health == "any" else health or default_health,
+            min_health=min_health,
         )
+        now = datetime.now(UTC)
         cutoff = (
-            (datetime.now(UTC) - timedelta(days=activity)).date().isoformat()
-            if activity in (30, 90, 365)
+            date.fromordinal(max(1, now.date().toordinal() - activity_days)).isoformat()
+            if filters["activity"]
             else ""
         )
         sort_choice = sort if sort in SORTS else ""
-        sort = sort_choice or ("relevance" if terms else "stars")
+        sort = sort_choice or (
+            "relevance" if terms else "recommended" if browsing else "stars"
+        )
         direction = direction if direction in SORT_DIRECTIONS else ""
         descending = direction == "desc" if direction else sort != "name"
         size = size if size in PAGE_SIZES else PAGE_SIZES[0]
+        preview = preview if preview in PREVIEW_SIZES else PREVIEW_SIZES[0]
 
         def group_name(row: dict[str, Any]) -> str:
             if view == "fork":
                 if not row["fork"]:
                     return "Original repositories"
-                return (
-                    row["fork_source"] or row["fork_parent"] or "Upstream unavailable"
-                )
+                return fork_upstream(row) or "Upstream unavailable"
             if view == "push":
                 return row["pushed"][:7] or "Unknown"
             if view == "owner":
@@ -386,16 +443,10 @@ class CatalogController(Controller):
         def matches_filters(row: dict[str, Any]) -> bool:
             return (
                 (not language or row["language"] == language)
+                and matches_repository_type(row)
                 and (
-                    kind not in ("wrapper", "addon")
-                    or bool(row["parents"]) == (kind == "addon")
-                )
-                and (
-                    fork not in ("original", "fork") or row["fork"] == (fork == "fork")
-                )
-                and (
-                    status not in ("active", "archived")
-                    or row["archived"] == (status == "archived")
+                    filters["status"] not in ("active", "archived")
+                    or row["archived"] == (filters["status"] == "archived")
                 )
                 and (not license or row["license"] == license)
                 and (not feature or feature in row["features"])
@@ -405,6 +456,7 @@ class CatalogController(Controller):
                 )
                 and (not cutoff or row["pushed"][:10] >= cutoff)
                 and row["stars"] >= filters["min_stars"]
+                and row["health"]["score"] >= health_threshold
                 and (
                     not filters["health"]
                     or health_checks.matches(row["health"], filters["health"])
@@ -414,7 +466,7 @@ class CatalogController(Controller):
                     or parent.casefold() in (item.casefold() for item in row["parents"])
                 )
                 and (
-                    not upstream or fork_library(row).casefold() == upstream.casefold()
+                    not upstream or fork_upstream(row).casefold() == upstream.casefold()
                 )
                 and (
                     not dependency
@@ -492,6 +544,18 @@ class CatalogController(Controller):
                 key=lambda row: (scores.get(row["id"], 0), row["stars"]),
                 reverse=descending,
             )
+        elif sort == "recommended":
+
+            def recommendation(row: dict[str, Any]) -> tuple[bool, float, str, int]:
+                push_age = health_checks.days_since(row["pushed"], now)
+                recency = 90 / (90 + push_age) if push_age is not None else 0
+                # Health already accounts for adoption. Cap the extra lifetime-star bonus.
+                popularity = min(log10(1 + row["stars"]) / 3, 1)
+                score = 0.5 * row["health"]["score"] + 30 * recency + 20 * popularity
+                maintained = row["health"]["status"] in ("active", "maintained")
+                return maintained, score, row["pushed"], row["stars"]
+
+            visible.sort(key=recommendation, reverse=descending)
         elif sort == "health":
             visible.sort(
                 key=lambda row: (row["health"]["score"], row["stars"]),
@@ -544,12 +608,16 @@ class CatalogController(Controller):
 
         home_path = request.app.route_reverse("catalog-home").rstrip("/")
 
-        def url(**updates: str | int) -> str:
+        def url_params(**updates: str | int) -> dict[str, str | int]:
             query = {
                 **filters,
+                "status": status,
+                "health": health,
+                "activity": activity,
                 "sort": sort_choice,
                 "direction": direction,
                 "size": size if size != PAGE_SIZES[0] else 0,
+                "preview": preview if preview != PREVIEW_SIZES[0] else 0,
             }
             query.update(
                 excluded="true" if excluded else "",
@@ -558,17 +626,20 @@ class CatalogController(Controller):
                 group=group,
             )
             query.update(updates)
-            encoded = urlencode({k: val for k, val in query.items() if val})
+            # Zero explicitly disables the overview's push window.
+            return {
+                key: value
+                for key, value in query.items()
+                if (value not in ("", -1) if key == "activity" else value)
+            }
+
+        def url(**updates: str | int) -> str:
+            encoded = urlencode(url_params(**updates))
             return f"{home_path}?{encoded}" if encoded else home_path
 
-        surprise_candidates = (
-            [row for row in visible if not row["fork"]]
-            if kind in ("wrapper", "addon") and fork != "fork"
-            else visible
-        )
         if surprise:
-            if surprise_candidates:
-                picked = choice(surprise_candidates)["id"]
+            if visible:
+                picked = choice(visible)["id"]
                 surprise_pool = (
                     "fork"
                     if fork == "fork"
@@ -582,7 +653,7 @@ class CatalogController(Controller):
                     request.app,
                     picked,
                     surprise="true",
-                    surprise_count=len(surprise_candidates),
+                    surprise_count=len(visible),
                     surprise_pool=surprise_pool,
                 )
             else:
@@ -595,22 +666,17 @@ class CatalogController(Controller):
         wrappers = []
         mixed_sections: dict[str, list[dict[str, Any]]] = {}
         flat_search = bool(terms) and view == "catalog" and not kind and fork != "fork"
+        section_names = {"wrapper": "Libraries", "addon": "Add-ons", "fork": "Forks"}
         if view == "catalog" and not kind and fork != "fork" and not flat_search:
-            mixed_sections = {"Libraries": [], "Add-ons": [], "Forks": []}
+            mixed_sections = {heading: [] for heading in section_names.values()}
         for row in visible if mixed_sections else visible[start : start + size]:
             if view != "catalog":
                 grouped.setdefault(group_name(row), []).append(row)
             elif fork == "fork":
-                fork_groups.setdefault(fork_library(row) or "", []).append(row)
+                fork_groups.setdefault(fork_upstream(row), []).append(row)
             elif mixed_sections:
-                section_name = (
-                    "Forks"
-                    if row["fork"]
-                    else "Add-ons"
-                    if row["parents"]
-                    else "Libraries"
-                )
-                if len(mixed_sections[section_name]) < PREVIEW_LIMIT:
+                section_name = section_names[repository_kind(row)]
+                if len(mixed_sections[section_name]) < preview:
                     mixed_sections[section_name].append(row)
             elif row["parents"] and not flat_search:
                 for repository in row["parents"]:
@@ -622,7 +688,7 @@ class CatalogController(Controller):
         def pagination_url(_field: str, number: int) -> str:
             return url(p=number)
 
-        wrapper_count = sum(not row["parents"] for row in rows)
+        kind_counts = Counter(map(repository_kind, rows))
         strip_kind = (
             "addon"
             if kind == "addon"
@@ -634,10 +700,14 @@ class CatalogController(Controller):
         )
         strip_counts: Counter[str] = Counter()
         for row in active_rows if strip_kind else []:
-            if strip_kind == "addon":
+            if strip_kind == "addon" and matches_repository_type(row):
                 strip_counts.update(dict.fromkeys(row["parents"], 1))
-            elif strip_kind == "fork" and row["fork"] and fork_library(row):
-                strip_counts[fork_library(row)] += 1
+            elif (
+                strip_kind == "fork"
+                and row["fork"]
+                and (upstream_name := fork_upstream(row))
+            ):
+                strip_counts[upstream_name] += 1
             elif strip_kind == "language" and row["language"]:
                 strip_counts[row["language"]] += 1
         strip_options = strip_counts.most_common()
@@ -647,11 +717,7 @@ class CatalogController(Controller):
                 row["language"]
                 for row in rows
                 if row["language"]
-                and (
-                    kind not in ("addon", "wrapper")
-                    or bool(row["parents"]) == (kind == "addon")
-                )
-                and (not forks_tab or row["fork"])
+                and matches_repository_type(row)
             }
             | ({language} if language else set())
         )
@@ -677,10 +743,17 @@ class CatalogController(Controller):
                     busy=busy,
                 ),
                 "url": url,
+                "health_score_params": url_params(min_health="", p=0),
+                "custom_activity_params": url_params(activity="", p=0),
+                "push_windows": PUSH_WINDOWS,
                 "rows": wrappers,
                 "matches": len(visible),
                 "mixed_sections": mixed_sections,
-                "surprise_count": len(surprise_candidates),
+                "preview": preview,
+                "preview_sizes": sorted(PREVIEW_SIZES),
+                "default_preview_size": PREVIEW_SIZES[0],
+                "preview_params": url_params(preview=0, p=0),
+                "surprise_count": len(visible),
                 "total": len(rows),
                 "result_start": start + 1 if visible else 0,
                 "result_end": min(start + size, len(visible)),
@@ -692,6 +765,16 @@ class CatalogController(Controller):
                 "licenses": licenses,
                 "features": features,
                 "filters": filters,
+                "filter_choices": {
+                    "status": status,
+                    "health": health,
+                    "activity": activity,
+                },
+                "filter_defaults": {
+                    "status": default_status,
+                    "health": default_health,
+                    "activity": default_activity,
+                },
                 "sort": sort,
                 "sort_choice": sort_choice,
                 "flat_search": flat_search,
@@ -713,9 +796,9 @@ class CatalogController(Controller):
                 else home_path,
                 "zip_licenses": [(value, value) for value in licenses],
                 "zip_features": [(value, value) for value in features],
-                "wrapper_count": wrapper_count,
-                "addon_count": len(rows) - wrapper_count,
-                "fork_count": sum(row["fork"] for row in rows),
+                "wrapper_count": kind_counts["wrapper"],
+                "addon_count": kind_counts["addon"],
+                "fork_count": kind_counts["fork"],
                 "health_filters": health_checks.HEALTH_FILTERS,
                 "tour_people_library": tour_people_library_for(active_rows),
                 "tour_library": tour_library,
@@ -725,7 +808,7 @@ class CatalogController(Controller):
                         addons.items(),
                         key=lambda item: (-max(r["stars"] for r in item[1]), item[0]),
                     )
-                ),
+                ) if sort != "recommended" else addons,
                 "strip_kind": strip_kind,
                 "strip_options": strip_options,
                 "recent_releases": recent_releases(rows),
@@ -738,7 +821,7 @@ class CatalogController(Controller):
                             item[0].casefold(),
                         ),
                     )
-                ),
+                ) if sort != "recommended" else fork_groups,
                 "pagination_url": pagination_url,
                 "by_repository": by_repository,
             },

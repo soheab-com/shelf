@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from litestar import Litestar, Request, Router, get
+from litestar import Litestar, Request, Response, Router, get
 from litestar.config.compression import CompressionConfig
 from litestar.contrib.jinja import JinjaTemplateEngine
 from litestar.exceptions import NotFoundException
@@ -90,6 +90,15 @@ log = logging.getLogger(__name__)
 tasks: set[asyncio.Task[None]] = set()
 
 
+def internal_server_error(_request: Request, exc: Exception) -> Response[dict[str, str | int]]:
+    log.error("Unhandled catalog request error", exc_info=exc)
+    return Response(
+        {"status_code": 500, "detail": "Something went wrong. Please try again later."},
+        status_code=500,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 def start_scheduler() -> None:
     if is_dev_mode():
         log.info(
@@ -129,5 +138,6 @@ application = Litestar(
         engine=JinjaTemplateEngine,
         engine_callback=configure_templates,
     ),
-    debug=True,
+    debug=False,
+    exception_handlers={500: internal_server_error},
 )

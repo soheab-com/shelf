@@ -693,7 +693,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root main.catalog-home .glass--chip {
     flex: none; height: var(--chip-height); display: inline-flex; align-items: center; gap: var(--space-1);
-    padding: 0 var(--space-3); border-radius: var(--radius-capsule); white-space: nowrap;
+    max-width: 100%; padding: 0 var(--space-2); border-radius: var(--radius-capsule); white-space: nowrap;
     font: 500 var(--size-meta)/1 var(--catalog-font, var(--font-system)); color: var(--c-text);
 }
 
@@ -702,7 +702,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 .chip__key { color: var(--c-text); font-weight: 400; opacity: .85; }
 
 :root:root main.catalog-home .chip__remove {
-    display: inline-grid; place-items: center; width: var(--space-6); height: var(--space-6); margin-inline: var(--space-1) calc(-1 * var(--space-2));
+    display: inline-grid; flex: none; place-items: center; width: var(--space-6); height: var(--space-6);
     border-radius: var(--radius-capsule); color: var(--c-text);
 }
 
@@ -710,7 +710,60 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root main.catalog-home .chip__remove:hover { background: var(--c-muted-tint); }
 
-:root:root main.catalog-home :is(.glass--button, .glass--chip, .chip__remove, .glass--primary):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+:root:root main.catalog-home .chip__edit {
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    min-width: 0; min-height: 0; height: 100%; padding: 0; margin: 0; border: 0;
+    background: none; color: inherit; font: inherit; cursor: pointer;
+}
+
+.chip-options {
+    position: fixed; width: max-content; max-width: calc(100vw - 1rem);
+    max-height: min(26rem, calc(100dvh - 2rem)); overflow-y: auto;
+    padding: var(--space-1); border: 1px solid var(--c-separator); border-radius: 14px;
+    background: var(--glass-solid, var(--c-surface)); color: var(--c-text);
+    box-shadow: 0 12px 32px var(--glass-shadow, #0003);
+}
+
+.chip-options:popover-open { display: grid; }
+
+@supports (position-area: block-end span-inline-end) {
+    .chip-options {
+        inset: auto; margin: var(--space-1) 0;
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    }
+}
+
+.chip-options > :is(a, span) {
+    padding: var(--space-2) var(--space-3); border-radius: 8px; line-height: 1.4;
+    white-space: normal; color: inherit; text-decoration: none;
+}
+
+.chip-options > a:hover { background: var(--c-muted-tint); }
+.chip-options > [aria-current] { background: var(--c-accent-soft); color: var(--c-accent-text); }
+
+.chip-option-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); padding: var(--space-2); }
+.chip-option-form label { display: grid; gap: var(--space-1); }
+.chip-option-form input[type="number"] {
+    width: 7rem; min-height: 2rem; padding: 0 var(--space-2);
+    border: 1px solid var(--c-separator); border-radius: 8px; background: var(--c-surface); color: var(--c-text);
+}
+
+.chip__value { overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 600px) {
+    :root:root main.catalog-home .chip__edit:is([popovertarget="chip-filter-health"], [popovertarget="chip-filter-status"]) .chip__key { display: none; }
+    :root:root main.catalog-home .catalog-controls__chips > .glass--chip { font-size: .75rem; }
+}
+
+.preview-size label { display: flex; align-items: center; gap: var(--space-2); }
+.preview-size select {
+    min-height: 2rem; padding-inline: var(--space-2); border: 1px solid var(--c-separator);
+    border-radius: 8px; background: var(--c-surface); color: var(--c-text); font: inherit;
+}
+.preview-count { margin-inline-start: var(--space-1); color: var(--c-secondary); font-size: var(--size-meta); font-weight: 400; }
+
+:root:root main.catalog-home :is(.glass--button, .glass--chip, .chip__remove, .chip__edit, .chip-options a, .glass--primary):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
 /* Compact on scroll: one row, search becomes a round button until tapped */
 :root:root main.catalog-home .catalog-controls[data-compact] { flex-wrap: nowrap; }

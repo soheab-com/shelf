@@ -1,7 +1,7 @@
-{% macro choices(key, label, options, default_label='All') %}
+{% macro choices(key, label, options, default_label='All', selected=none) %}
     <label>{{ label }}<select name="{{ key }}">
         {% if default_label %}<option value="">{{ default_label }}</option>{% endif %}
-        {% for value, title in options %}<option value="{{ value }}"{% if (sort_choice if key == 'sort' else filters.get(key)) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
+        {% for value, title in options %}<option value="{{ value }}"{% if (filters.get(key) if selected is none else selected) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
     </select></label>
 {% endmacro %}
 <div class="filter-backdrop" aria-hidden="true"></div>
@@ -12,6 +12,7 @@
         <button type="button" id="close-catalog-filters" aria-label="Close filters"><span data-icon="x" aria-hidden="true"></span></button>
     </header>
     <form id="catalog-query" class="filter-form" action="{{ page }}" method="get">
+        {% if preview != default_preview_size %}<input type="hidden" name="preview" value="{{ preview }}">{% endif %}
         {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
         {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
         {% if forks_tab %}<input type="hidden" name="fork" value="fork">{% endif %}
@@ -29,7 +30,7 @@
             <fieldset class="filter-section">
                 <legend>Sort</legend>
                 <div class="filter-grid filter-sort-grid">
-                    {{ choices('sort', 'Sort by', sorts.items(), 'Automatic') }}
+                    {{ choices('sort', 'Sort by', sorts.items(), 'Automatic', sort_choice) }}
                     <fieldset class="filter-direction">
                         <legend>Direction</legend>
                         <div class="filter-direction__options">
@@ -38,6 +39,21 @@
                             {% endfor %}
                         </div>
                     </fieldset>
+                </div>
+            </fieldset>
+            <fieldset class="filter-section">
+                <legend>Repository health &amp; activity</legend>
+                <div class="filter-grid">
+                    {% set health_options = [('any', 'Any health')] + (health_filters.items() | list) %}
+                    <span class="health-filter">{{ choices('health', 'Health & maintenance', health_options, 'Default (' ~ health_filters[filter_defaults.health] ~ ')' if filter_defaults.health else 'Default (any health)', filter_choices.health) }}</span>
+                    <label>Minimum health score<input name="min_health" type="number" min="0" max="100" step="1" value="{{ filters.min_health }}" placeholder="Any"></label>
+                    {{ choices('status', 'Archive status', [('any','Any status'),('active','Not archived'),('archived','Archived')], 'Default (not archived)' if filter_defaults.status else 'Default (any status)', filter_choices.status) }}
+                    <label>Last push<select name="activity">
+                        <option value="-1">Default ({{ push_windows[filter_defaults.activity] | lower }})</option>
+                        {% for days, label in push_windows.items() %}<option value="{{ days }}"{% if days == filter_choices.activity %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                        {% if filter_choices.activity > 0 and filter_choices.activity not in push_windows %}<option value="{{ filter_choices.activity }}" selected>Last {{ filter_choices.activity }} days</option>{% endif %}
+                    </select></label>
+                    <label>Custom push window (days)<input name="custom_activity" type="number" min="1" step="1" placeholder="Overrides Last push"></label>
                 </div>
             </fieldset>
             <fieldset class="filter-section">
@@ -54,7 +70,8 @@
                         {% if filters[key] and current not in (strip_options | map(attribute=0) | map('lower') | list) %}<option value="{{ filters[key] }}" selected>{{ filters[key] }}</option>{% endif %}
                     </select></label>
                     {% endif %}
-                    {% if not forks_tab %}{{ choices('fork', 'Repository type', [('original','Originals only'),('fork','Forks only')], 'Originals and forks') }}{% endif %}
+                    {% if not forks_tab and filters.kind in ('wrapper', 'addon') %}{{ choices('fork', 'Repository type', [('fork','Forks only')], 'Originals only') }}
+                    {% elif not forks_tab %}{{ choices('fork', 'Repository type', [('original','Originals only'),('fork','Forks only')], 'Originals and forks') }}{% endif %}
                     {% if strip_kind == 'language' %}
                     <label>Language group<select name="group">
                         <option value="">All language groups</option>
@@ -70,15 +87,12 @@
                     <label>Group by<select name="view">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
                 </div>
             </fieldset>
-            <details class="advanced-filters"{% if filters.health or filters.status or filters.license or filters.feature or filters.resources or filters.activity or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>
+            <details class="advanced-filters"{% if filters.license or filters.feature or filters.resources or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>
             <summary>More filters</summary>
             <div class="filter-grid">
-<span class="health-filter">{{ choices('health', 'Health', health_filters.items(), 'Any health') }}</span>
-                {{ choices('status', 'Status', [('active','Not archived'),('archived','Archived')], 'Any status') }}
                 {{ choices('license', 'License', zip_licenses, 'Any license') }}
                 {{ choices('feature', 'Feature', zip_features, 'Any feature') }}
                 {{ choices('resources', 'Has resource', [('documentation','Documentation'),('changelog','Changelog'),('release','Release')], 'Any resource') }}
-                <label>Last push<select name="activity">{% for days, label in [(0,'Any time'),(30,'Last 30 days'),(90,'Last 90 days'),(365,'Last year')] %}<option value="{{ days }}"{% if days == filters.activity %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
                 <label>Dependency<input name="dependency" value="{{ filters.dependency }}" placeholder="Package name"></label>
                 <label>Minimum stars<input name="min_stars" type="number" min="0" value="{{ filters.min_stars or '' }}" placeholder="Any"></label>
                 {% if not mixed_sections %}<label>Per page<select name="size">{% for option in page_sizes %}<option{% if option == size %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>{% endif %}

@@ -105,6 +105,11 @@
         </div>
     </div>
     <div class="wn-card wn-calendar__detail"><b>1 December</b><span><span data-icon="git-pull-request"></span> Pull requests (2)</span><span><span data-icon="git-fork"></span> New forks (2)</span></div>
+    {% elif kind == 'catalog-recommendations' %}
+    {{ tour_row('list-filter', 'Sort', 'Recommended') }}
+    <div class="wn-chips"><span class="wn-chip">Active or maintained</span><span class="wn-chip">Not archived</span><span class="wn-chip">Last 90 days</span></div>
+    {% elif kind == 'catalog-preview-size' %}
+    <div class="wn-chips"><span>Cards per section</span><span class="wn-chip wn-chip--on">10 <span data-icon="chevron-down"></span></span></div>
     {% elif kind == 'catalog-search' %}
     <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>discord</i><span class="wn-glass__button">Search</span></div>
     <div class="wn-card wn-search-results">
@@ -267,6 +272,10 @@
                 <a class="wn-slide__link" href="{{ page }}/settings/cards#banner-theme-setting" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'embeds' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/embeds" data-tour-done>Open Embeds settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'catalog-recommendations' %}
+                <a class="wn-slide__link" href="{{ page }}?kind=wrapper#results" data-tour-done>Open the Libraries tab <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'catalog-preview-size' %}
+                <a class="wn-slide__link" href="{{ page }}#results" data-tour-done>Browse the catalog <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'navbar' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/navbar" data-tour-done>Open Navbar settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% endif %}

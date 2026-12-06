@@ -7,6 +7,22 @@ from datetime import date, timedelta
 FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-06",
+        "title": "Find actively maintained Discord libraries",
+        "slides": [
+            {
+                "title": "Recent activity comes first",
+                "mockup": "catalog-recommendations",
+                "description": "Catalog tabs default to active or maintained repositories pushed within the last 90 days. Recommended sorting uses health, push recency, and GitHub stars. Tap a Health, Status, or Pushed in pill to change it, or open Filters for more options. Try Healthy (score 60+) when choosing a library for a new project, Last 30 days for recent activity, or a custom number of days.",
+            },
+            {
+                "title": "Choose how many cards you see",
+                "mockup": "catalog-preview-size",
+                "description": "The overview starts with up to 10 cards each for libraries, add-ons, and forks. Use Cards per section beside the results count to choose a limit from 3 to 30. Each section shows how many cards it contains.",
+            },
+        ],
+    },
+    {
+        "date": "2026-12-06",
         "title": "Burgundy and a fresh look for every style",
         "slides": [
             {

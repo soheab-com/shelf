@@ -55,10 +55,11 @@ from ..search import SearchEntry
 from ..whats_new import feature_updates, weeks as feature_weeks
 
 PAGE_SIZES = (12, 24, 48)
-PREVIEW_LIMIT = 5
+PREVIEW_SIZES = (10, 3, 5, 15, 20, 30)
 NEWS_LIMIT = 80
 
 SORTS = {
+    "recommended": "Recommended",
     "relevance": "Relevance",
     "stars": "Stars",
     "health": "Health",
@@ -71,6 +72,7 @@ SORTS = {
 }
 SORT_DIRECTIONS = {"asc": "Ascending", "desc": "Descending"}
 SORT_LABELS = {
+    "recommended": ("Least recommended", "Recommended"),
     "relevance": ("Least relevant", "Most relevant"),
     "stars": ("Fewest stars", "Most stars"),
     "health": ("Least healthy", "Healthiest"),
@@ -862,7 +864,7 @@ __all__ = [
     "HEALTH_TOPICS",
     "LIST_FIELDS",
     "PAGE_SIZES",
-    "PREVIEW_LIMIT",
+    "PREVIEW_SIZES",
     "QUERIES",
     "REFRESH_INTERVALS",
     "REPOSITORY_NAME",

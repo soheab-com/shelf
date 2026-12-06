@@ -2162,12 +2162,19 @@ document.addEventListener('click', event => {
   if (url.href !== location.href) void visit(url, 'push');
 });
 
+document.addEventListener('change', event => {
+  const select = event.target;
+  if (select instanceof HTMLSelectElement && select.hasAttribute('data-submit-on-change')) {
+    select.form?.requestSubmit();
+  }
+});
+
 document.addEventListener('submit', event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
   const action = event.submitter instanceof HTMLButtonElement ? event.submitter.value : '';
   const scan = form.method === 'post' && ['discover', 'refresh-all', 'refresh-features', 'refresh'].includes(action);
-  if (form.id !== 'catalog-query' && !scan) return;
+  if (form.id !== 'catalog-query' && !form.hasAttribute('data-catalog-quick-filter') && !scan) return;
   event.preventDefault();
   if (scan && (pendingVisit || document.body.hasAttribute('data-catalog-busy'))) return;
   const fields = new URLSearchParams();
