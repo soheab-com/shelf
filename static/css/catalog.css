@@ -756,9 +756,10 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     :root:root main.catalog-home .catalog-controls__chips > .glass--chip { font-size: .75rem; }
 }
 
-.preview-size label { display: flex; align-items: center; gap: var(--space-2); }
+.preview-size label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .preview-size select {
-    min-height: 2rem; padding-inline: var(--space-2); border: 1px solid var(--c-separator);
+    appearance: auto; width: auto; min-width: 3.25rem; min-height: 2rem;
+    padding: 0 var(--space-2); border: 1px solid var(--c-separator);
     border-radius: 8px; background: var(--c-surface); color: var(--c-text); font: inherit;
 }
 .preview-count { margin-inline-start: var(--space-1); color: var(--c-secondary); font-size: var(--size-meta); font-weight: 400; }
@@ -836,6 +837,8 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 /* Results line, group headings, text buttons */
 :root:root main.catalog-home .results { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0 var(--space-1); }
+
+:root:root main.catalog-home .results:has(> .preview-size) { align-items: center; flex-wrap: wrap; }
 
 :root:root main.catalog-home .results p { font-size: var(--size-meta); color: var(--c-secondary); }
 

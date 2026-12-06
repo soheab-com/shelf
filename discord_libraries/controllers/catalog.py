@@ -361,6 +361,9 @@ class CatalogController(Controller):
         view = view if view in VIEWS else "catalog"
         if view == "catalog" or (group_view and group_view != view):
             group = ""
+        combined_catalog = view == "catalog" and not kind and fork != "fork"
+        flat_search = combined_catalog and bool(terms)
+        overview_preview = combined_catalog and not terms
         browsing = not (terms or excluded)
         status = status if status in ("active", "archived", "any") else ""
         health = (
@@ -444,6 +447,7 @@ class CatalogController(Controller):
             return (
                 (not language or row["language"] == language)
                 and matches_repository_type(row)
+                and (not overview_preview or not (row["fork"] and row["parents"]))
                 and (
                     filters["status"] not in ("active", "archived")
                     or row["archived"] == (filters["status"] == "archived")
@@ -665,9 +669,8 @@ class CatalogController(Controller):
         grouped: dict[str, list[dict[str, Any]]] = {}
         wrappers = []
         mixed_sections: dict[str, list[dict[str, Any]]] = {}
-        flat_search = bool(terms) and view == "catalog" and not kind and fork != "fork"
         section_names = {"wrapper": "Libraries", "addon": "Add-ons", "fork": "Forks"}
-        if view == "catalog" and not kind and fork != "fork" and not flat_search:
+        if overview_preview:
             mixed_sections = {heading: [] for heading in section_names.values()}
         for row in visible if mixed_sections else visible[start : start + size]:
             if view != "catalog":
