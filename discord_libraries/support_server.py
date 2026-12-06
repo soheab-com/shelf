@@ -41,7 +41,7 @@ _GUILD_BADGE_RE = re.compile(
 )
 
 # Shared ecosystem hubs: valid fallbacks, but dedicated project servers rank ahead of them.
-_SHARED_HUB_CODES = frozenset({"discord-api", "discord-developers", "dapi"})
+_SHARED_HUB_CODES = frozenset({"discord-api", "discord-developers", "dapi", "ddevs"})
 _SHARED_HUB_GUILD_IDS = frozenset({"81384788765712384", "613425648685547541"})
 _IGNORED_CODES = frozenset(
     {
@@ -216,15 +216,23 @@ class SupportServerCache:
             if gid not in guild_ids:
                 guild_ids.append(gid)
 
+        readme_codes: list[str] = []
+        # A stored hub invite can hide a project badge that was never saved in the catalog.
+        if all(code.casefold() in _SHARED_HUB_CODES for code in codes) and all(
+            gid in _SHARED_HUB_GUILD_IDS for gid in guild_ids
+        ):
+            async with HTTPClient() as http:
+                readme = await self._fetch_readme(http, repository, default_branch)
+            readme_codes, readme_guild_ids = extract_discord_links(readme)
+            known_codes = {code.casefold() for code in codes}
+            codes.extend(
+                code for code in readme_codes if code.casefold() not in known_codes
+            )
+            guild_ids.extend(gid for gid in readme_guild_ids if gid not in guild_ids)
+
         async with HTTPClient(
             base_url=DISCORD_API_BASE, headers=_discord_headers(), timeout=5.0
         ) as http:
-            if not codes and not guild_ids:
-                readme = await self._fetch_readme(http, repository, default_branch)
-                if readme:
-                    codes, guild_ids = extract_discord_links(readme)
-                    source = "Repository README"
-
             invite: DiscordInviteResponse | None = None
             widget: DiscordWidgetResponse | None = None
 
@@ -239,6 +247,8 @@ class SupportServerCache:
             for code in dedicated_codes[:3]:
                 invite = await self._fetch_invite(http, code)
                 if invite and invite.guild:
+                    if code in readme_codes:
+                        source = "Repository README"
                     break
 
             # 2. Try dedicated project guild badges (e.g. shields.io/discord/<id>) before shared hubs.
@@ -250,6 +260,8 @@ class SupportServerCache:
                             w_codes, _ = extract_discord_links(widget.instant_invite)
                             if w_codes:
                                 invite = await self._fetch_invite(http, w_codes[0])
+                                if invite:
+                                    source = "Discord badge widget"
                         break
 
             # 3. Fall back to shared community hubs (e.g. Discord API / Discord Developers).
