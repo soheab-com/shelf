@@ -1,0 +1,12 @@
+{% set catalog_styles = [('default', 'Default'), ('matte', 'Matte'), ('discord', 'Discord'), ('nord', 'Nord'), ('solarized', 'Solarized'), ('rose-pine', 'Rosé Pine'), ('midnight', 'Midnight'), ('burgundy', 'Burgundy')] %}
+
+{% macro style_preview(style) %}
+<span class="style-previews" aria-hidden="true">
+    {% for mode in ('light', 'dark') %}
+    <span class="style-preview" data-preview-style="{{ style }}" data-preview-mode="{{ mode }}">
+        <span class="style-preview__bar"></span>
+        <span class="style-preview__card"><span></span><i></i></span>
+    </span>
+    {% endfor %}
+</span>
+{% endmacro %}

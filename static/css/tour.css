@@ -598,3 +598,6 @@ html[data-tour-showing] { overflow: hidden; }
 @media (max-height: 650px) {
     .wn-tour .wn-people-preview [data-contributor-rank="2"] { display: none; }
 }
+
+.wn-style-refresh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.wn-style-refresh > div { display: grid; gap: .25rem; text-align: center; font-size: .75rem; }

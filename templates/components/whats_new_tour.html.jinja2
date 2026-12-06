@@ -1,3 +1,4 @@
+{% from "components/style_preview.html.jinja2" import style_preview %}
 {% from "components/macros.html.jinja2" import health_gauge %}
 {% macro tour_row(icon, label, detail) %}
 <div class="wn-card wn-panel-row"><span class="wn-tile"><span data-icon="{{ icon }}"></span></span><span class="wn-lines"><b>{{ label }}</b><i>{{ detail }}</i></span></div>
@@ -196,6 +197,12 @@
         </div>
         <div class="wn-ft-card__actions"><span class="wn-ft-btn">Health details</span><span class="wn-ft-btn">Catalog entry</span></div>
     </div>
+    {% elif kind == 'style-refresh' %}
+    <div class="wn-style-refresh">
+        {% for style, name in [('burgundy', 'Burgundy'), ('nord', 'Nord'), ('solarized', 'Solarized'), ('rose-pine', 'Rosé Pine')] %}
+        <div>{{ style_preview(style) }}<strong>{{ name }}</strong></div>
+        {% endfor %}
+    </div>
     {% elif kind == 'styles' %}
     <div class="wn-styles">
         {% for name, light, dark in [('Default', ('#ffffff', '#5865f2'), ('#212328', '#8891f8')), ('Matte', ('#f6f6f3', '#c8282e'), ('#1e1e1e', '#e5484d')), ('Discord', ('#ffffff', '#5865f2'), ('#2b2d31', '#5865f2')), ('Nord', ('#ffffff', '#5e81ac'), ('#3b4252', '#5e81ac')), ('Solarized', ('#fffbf0', '#268bd2'), ('#073642', '#268bd2')), ('Rosé Pine', ('#fffaf3', '#907aa9'), ('#1f1d2e', '#8a6fc7'))] %}
@@ -254,7 +261,7 @@
                 <a class="wn-slide__link" href="{{ library_url(tour_library.id) }}" data-tour-done>Open library overview <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup in ('customize', 'compact', 'score', 'artwork', 'banners') %}
                 <a class="wn-slide__link" href="{{ page }}/settings/cards" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
-                {% elif entry.mockup == 'styles' %}
+                {% elif entry.mockup in ('styles', 'style-refresh') %}
                 <a class="wn-slide__link" href="{{ page }}/settings/look" data-tour-done>Open Appearance settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'dimmed' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/cards#banner-theme-setting" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>

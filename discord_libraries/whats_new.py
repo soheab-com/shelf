@@ -6,6 +6,17 @@ from datetime import date, timedelta
 
 FEATURES: list[dict[str, object]] = [
     {
+        "date": "2026-12-06",
+        "title": "Burgundy and a fresh look for every style",
+        "slides": [
+            {
+                "title": "Try the refreshed styles",
+                "mockup": "style-refresh",
+                "description": "Open Settings → Appearance to try Burgundy, inspired by the iPhone 18 Pro finish. All eight styles have more distinct colours, card shapes and controls, especially in Light mode. The picker previews both modes, and Background gradient adds an optional wash of colour.",
+            },
+        ],
+    },
+    {
         "date": "2026-12-04",
         "title": "Repository reviews and a fuller picture of contributors",
         "title_without_reviews": "A fuller picture of contributors",

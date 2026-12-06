@@ -1,4 +1,5 @@
 {% extends "base.html.jinja2" %}
+{% from "components/style_preview.html.jinja2" import catalog_styles, style_preview %}
 
 {% block title %}Appearance · Discord libraries &amp; extensions{% endblock %}
 
@@ -30,15 +31,19 @@
             <h2 class="settings-group__title" id="settings-style">Style</h2>
             <div class="settings-card">
                 <div class="style-picker" role="radiogroup" aria-labelledby="settings-style">
-                    <label class="style-option"><input type="radio" name="catalog-style" value="default"><span class="style-option__swatch" style="--l-bg: #f4f5f7; --l-surface: #ffffff; --l-accent: #5865f2; --d-bg: #17181c; --d-surface: #212328; --d-accent: #8891f8" aria-hidden="true"><i></i><i></i></span><span>Default</span></label>
-                    <label class="style-option"><input type="radio" name="catalog-style" value="matte"><span class="style-option__swatch" style="--l-bg: #ebebe8; --l-surface: #f6f6f3; --l-accent: #c8282e; --d-bg: #141414; --d-surface: #1e1e1e; --d-accent: #e5484d" aria-hidden="true"><i></i><i></i></span><span>Matte</span></label>
-                    <label class="style-option"><input type="radio" name="catalog-style" value="discord"><span class="style-option__swatch" style="--l-bg: #f2f3f5; --l-surface: #ffffff; --l-accent: #5865f2; --d-bg: #313338; --d-surface: #2b2d31; --d-accent: #5865f2" aria-hidden="true"><i></i><i></i></span><span>Discord</span></label>
-                    <label class="style-option"><input type="radio" name="catalog-style" value="nord"><span class="style-option__swatch" style="--l-bg: #eceff4; --l-surface: #ffffff; --l-accent: #5e81ac; --d-bg: #2e3440; --d-surface: #3b4252; --d-accent: #5e81ac" aria-hidden="true"><i></i><i></i></span><span>Nord</span></label>
-                    <label class="style-option"><input type="radio" name="catalog-style" value="solarized"><span class="style-option__swatch" style="--l-bg: #fdf6e3; --l-surface: #fffbf0; --l-accent: #268bd2; --d-bg: #002b36; --d-surface: #073642; --d-accent: #268bd2" aria-hidden="true"><i></i><i></i></span><span>Solarized</span></label>
-                    <label class="style-option"><input type="radio" name="catalog-style" value="rose-pine"><span class="style-option__swatch" style="--l-bg: #faf4ed; --l-surface: #fffaf3; --l-accent: #907aa9; --d-bg: #191724; --d-surface: #1f1d2e; --d-accent: #8a6fc7" aria-hidden="true"><i></i><i></i></span><span>Rosé Pine</span></label>
-                    <label class="style-option"><input type="radio" name="catalog-style" value="midnight"><span class="style-option__swatch" style="--l-bg: #ffffff; --l-surface: #fafafa; --l-accent: #2563eb; --d-bg: #000000; --d-surface: #0e0e11; --d-accent: #3b82f6" aria-hidden="true"><i></i><i></i></span><span>Midnight</span></label>
+                    {% for style, name in catalog_styles %}
+                    <label class="style-option">
+                        <input type="radio" name="catalog-style" value="{{ style }}">
+                        {{ style_preview(style) }}
+                        <span>{{ name }}</span>
+                    </label>
+                    {% endfor %}
                 </div>
-                <p class="settings-group__hint">Every style has a light and a dark version and follows the theme above. Matte is flat and low-glare with a red accent. An accent colour you pick below replaces the style’s own.</p>
+                <p class="settings-group__hint">Styles follow your theme above. Choose an accent colour below to override the style’s accent.</p>
+                <div class="setting-row style-gradient">
+                    <label for="catalog-style-gradient"><strong>Background gradient</strong><span>Add a colour gradient to the page background.</span></label>
+                    <input type="checkbox" class="switch" name="catalog-style-gradient" id="catalog-style-gradient">
+                </div>
             </div>
         </section>
         <section class="settings-group" aria-labelledby="settings-accent">

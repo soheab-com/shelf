@@ -115,7 +115,7 @@ function themeNavbar(navbar: LiquidGlassNavbar): void {
 }
 
 /** Styles Settings offers besides the default look; each has a light and a dark set in base.css. */
-const STYLES = ['matte','discord','nord','solarized','rose-pine','midnight'];
+const STYLES = ['matte','discord','nord','solarized','rose-pine','midnight','burgundy'];
 
 /** The accent swatches Settings offers ('' is the default). Anything else saved earlier is ignored. */
 const ACCENTS = ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'];
@@ -171,6 +171,8 @@ function syncThemeControl(): void {
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
   const style = document.documentElement.dataset.style ?? 'default';
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-style"]')) radio.checked = radio.value === style;
+  const gradient = document.querySelector<HTMLInputElement>('input[name="catalog-style-gradient"]');
+  if (gradient) gradient.checked = document.documentElement.hasAttribute('data-style-gradient');
   const navbarSticky = document.querySelector<HTMLInputElement>('input[name="catalog-navbar-sticky"]');
   if (navbarSticky) navbarSticky.checked = document.documentElement.dataset.navbarSticky !== 'off';
   const position = currentNavbarPosition();
@@ -338,6 +340,11 @@ document.addEventListener('change', event => {
     saveChoice('discord-libraries-accent', target.value, '');
     applyAccent();
     syncThemeControl();
+    return;
+  }
+  if (target instanceof HTMLInputElement && target.name === 'catalog-style-gradient') {
+    saveChoice('catalog-style-gradient', target.checked ? 'on' : 'off', 'off');
+    document.documentElement.toggleAttribute('data-style-gradient', target.checked);
     return;
   }
   if (target instanceof HTMLInputElement && target.name === 'catalog-navbar-sticky') {

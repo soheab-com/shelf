@@ -691,10 +691,11 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 .style-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .style-option:has(input:checked) { border-color: var(--c-accent); background: var(--c-accent-soft); }
 .style-option:has(input:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
-.style-option__swatch { display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 2.4rem; overflow: hidden; border-radius: .5rem; border: 1px solid var(--c-separator); }
-.style-option__swatch i { display: grid; place-items: center; }
-.style-option__swatch i:first-child { background: linear-gradient(var(--l-surface) 0 45%, var(--l-bg) 45%); }
-.style-option__swatch i:last-child { background: linear-gradient(var(--d-surface) 0 45%, var(--d-bg) 45%); }
-.style-option__swatch i::after { content: ""; width: .8rem; height: .8rem; border-radius: 50%; }
-.style-option__swatch i:first-child::after { background: var(--l-accent); }
-.style-option__swatch i:last-child::after { background: var(--d-accent); }
+:root:root main .settings-page .style-gradient {
+    flex-wrap: nowrap;
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--c-separator);
+}
+.style-gradient > label { min-width: 0; }
+.style-gradient > .switch { flex: none; }
