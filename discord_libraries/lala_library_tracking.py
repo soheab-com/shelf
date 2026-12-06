@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import re
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import quote, urljoin
 
@@ -33,14 +33,14 @@ from .models import (
     TrackerResponse,
 )
 
-log = logging.getLogger(__name__)
-
 BASE_URL: str = "https://lib-tracking.discord.aitsys.dev"
 SOURCE_REPO_URL: str = (
     "https://github.com/Aiko-IT-Systems/AITSYS.Discord.LibraryDevelopmentTracking"
 )
+TRACKERS_PATH = "/api/v1/public/trackers"
 SOURCE_NAME: str = "Discord Library Development Tracking"
 SOURCE_CREDIT: str = "Aiko IT Systems (AITSYS)"
+SOURCE_AVATAR_URL = "https://avatars.githubusercontent.com/u/25434271?v=4&s=128"
 
 _GITHUB_URL_RE = re.compile(
     r"(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$",
@@ -201,123 +201,147 @@ def _feature_changes(
     return changes
 
 
+@dataclass(frozen=True)
+class FeatureRefreshResult:
+    repositories: int
+    entries: int
+    activity_entries: int
+    initial_import: bool
+
+
 class LibraryTrackingCache:
     """Fetches and caches per-library Discord feature statuses from lib-tracking.discord.aitsys.dev."""
 
     def __init__(self, base_url: str = BASE_URL) -> None:
         self.base_url = base_url.rstrip("/")
 
-    async def refresh(self) -> int | None:
-        """Return the number of recorded changes, or None if the refresh failed."""
-        try:
-            async with HTTPClient(base_url=self.base_url, timeout=8.0) as http:
-                summary_bytes, _ = await http.fetch_json(
-                    "/api/v1/trackers", timeout=6.0
-                )
-                if not summary_bytes:
-                    log.warning("Could not fetch the library feature tracker list.")
-                    return None
-                summary = msgspec.json.decode(summary_bytes, type=FeaturesResponse)
-                details = await asyncio.gather(
-                    *(
-                        http.fetch_json(
-                            f"/api/v1/trackers/{quote(feat.key, safe='')}",
-                            timeout=6.0,
-                        )
-                        for feat in summary.features
+    async def refresh(self) -> FeatureRefreshResult:
+        """Refresh the cache and report what was imported and recorded in activity."""
+        async with HTTPClient(base_url=self.base_url, timeout=8.0) as http:
+            summary_bytes, _ = await http.fetch_json(
+                TRACKERS_PATH, timeout=6.0, raise_on_error=True
+            )
+            if not summary_bytes:
+                raise ValueError(f"Empty response from {TRACKERS_PATH}")
+            summary = msgspec.json.decode(summary_bytes, type=FeaturesResponse)
+            details = await asyncio.gather(
+                *(
+                    http.fetch_json(
+                        f"{TRACKERS_PATH}/{quote(feat.key, safe='')}",
+                        timeout=6.0,
+                        raise_on_error=True,
+                    )
+                    for feat in summary.features
+                ),
+                return_exceptions=True,
+            )
+        indexed: dict[str, list[LibraryFeatureStatus]] = {}
+        for feat, detail in zip(summary.features, details):
+            if isinstance(detail, BaseException):
+                raise RuntimeError(f"Could not fetch feature tracker {feat.key}") from detail
+            raw, _ = detail
+            if not raw:
+                raise ValueError(f"Empty response for feature tracker {feat.key}")
+            tracker = msgspec.json.decode(raw, type=TrackerResponse)
+            tracker_url = f"{self.base_url}/features/{quote(feat.key, safe='')}"
+            adoption = _build_adoption(tracker.libraries)
+            references = _normalize_references(tracker.references)
+            media = _normalize_media(self.base_url, tracker.media)
+            title = feat.title or tracker.title
+            description = (
+                feat.description or tracker.description or ""
+            ).strip() or None
+            for lib in tracker.libraries:
+                if not lib.repository_url:
+                    continue
+                repo_key = normalize_repository(lib.repository_url)
+                if not repo_key:
+                    continue
+                indexed.setdefault(repo_key, []).append(
+                    LibraryFeatureStatus(
+                        key=feat.key,
+                        title=title,
+                        description=description,
+                    description_markdown=tracker.description_markdown,
+                        category=(
+                            feat.category or tracker.category or ""
+                        ).strip()
+                        or None,
+                        discord_release_date=feat.discord_release_date,
+                        status=lib.status,
+                        version=_clean_version(lib.version),
+                        pull_request=lib.resolved_pull_request,
+                        commit_url=(lib.commit_url or "").strip() or None,
+                        tracker_url=tracker_url,
+                        library_language=(lib.language or "").strip() or None,
+                        adoption=adoption,
+                        references=references,
+                        media=media,
                     )
                 )
-            indexed: dict[str, list[LibraryFeatureStatus]] = {}
-            for feat, (raw, _) in zip(summary.features, details):
-                if not raw:
-                    log.warning("Could not fetch library feature tracker %s.", feat.key)
-                    return None
-                tracker = msgspec.json.decode(raw, type=TrackerResponse)
-                tracker_url = f"{self.base_url}/features/{quote(feat.key, safe='')}"
-                adoption = _build_adoption(tracker.libraries)
-                references = _normalize_references(tracker.references)
-                media = _normalize_media(self.base_url, tracker.media)
-                title = feat.title or tracker.title
-                description = (
-                    feat.description or tracker.description or ""
-                ).strip() or None
-                for lib in tracker.libraries:
-                    if not lib.repository_url:
-                        continue
-                    repo_key = normalize_repository(lib.repository_url)
-                    if not repo_key:
-                        continue
-                    indexed.setdefault(repo_key, []).append(
-                        LibraryFeatureStatus(
-                            key=feat.key,
-                            title=title,
-                            description=description,
-                            category=(
-                                feat.category or tracker.category or ""
-                            ).strip()
-                            or None,
-                            discord_release_date=feat.discord_release_date,
-                            status=lib.status,
-                            version=_clean_version(lib.version),
-                            pull_request=lib.resolved_pull_request,
-                            commit_url=(lib.commit_url or "").strip() or None,
-                            tracker_url=tracker_url,
-                            library_language=(lib.language or "").strip() or None,
-                            adoption=adoption,
-                            references=references,
-                            media=media,
+        rows = [
+            (repo, msgspec.json.encode(features)) for repo, features in indexed.items()
+        ]
+        async with database.catalog_transaction(immediate=True) as conn:
+            cached = await conn.fetchall(
+                "SELECT repository, features FROM library_feature_tracking"
+            )
+            initialized = await conn.fetchone(
+                "SELECT 1 FROM scan_state WHERE key = 'feature_tracking_initialized'"
+            )
+            previous = dict(cached)
+            detected_at = datetime.now(UTC).isoformat()
+            events = []
+            initial_import = not previous and initialized is None
+            if not initial_import:
+                for repo in sorted(previous.keys() | indexed.keys()):
+                    old = (
+                        msgspec.json.decode(
+                            previous[repo], type=list[LibraryFeatureStatus]
                         )
+                        if repo in previous
+                        else []
                     )
-            rows = [
-                (repo, msgspec.json.encode(features)) for repo, features in indexed.items()
-            ]
-            async with database.catalog_transaction(immediate=True) as conn:
-                cached = await conn.fetchall(
-                    "SELECT repository, features FROM library_feature_tracking"
-                )
-                initialized = await conn.fetchone(
-                    "SELECT 1 FROM scan_state WHERE key = 'feature_tracking_initialized'"
-                )
-                previous = dict(cached)
-                detected_at = datetime.now(UTC).isoformat()
-                events = []
-                if previous or initialized:
-                    for repo in sorted(previous.keys() | indexed.keys()):
-                        old = (
-                            msgspec.json.decode(
-                                previous[repo], type=list[LibraryFeatureStatus]
-                            )
-                            if repo in previous
-                            else []
-                        )
-                        events.extend(
-                            (repo, detected_at, f"Discord feature: {description}")
-                            for description in _feature_changes(old, indexed.get(repo, []))
-                        )
-                await conn.executemany(
-                    "INSERT INTO library_feature_changes (repository, detected_at, description) VALUES (?, ?, ?)",
-                    events,
-                )
-                await conn.execute(
-                    "INSERT OR IGNORE INTO scan_state VALUES ('feature_tracking_initialized', '1')"
-                )
-                await conn.execute("DELETE FROM library_feature_tracking")
-                await conn.executemany(
-                    "INSERT INTO library_feature_tracking (repository, features) VALUES (?, ?)",
-                    rows,
-                )
-            return len(events)
-        except Exception as exc:
-            log.warning("Could not refresh library feature tracking data: %s", exc)
-            return None
+                    events.extend(
+                        (repo, detected_at, f"Discord feature: {description}")
+                        for description in _feature_changes(old, indexed.get(repo, []))
+                    )
+            await conn.executemany(
+                "INSERT INTO library_feature_changes (repository, detected_at, description) VALUES (?, ?, ?)",
+                events,
+            )
+            await conn.execute(
+                "INSERT OR IGNORE INTO scan_state VALUES ('feature_tracking_initialized', '1')"
+            )
+            await conn.execute("DELETE FROM library_feature_tracking")
+            await conn.executemany(
+                "INSERT INTO library_feature_tracking (repository, features) VALUES (?, ?)",
+                rows,
+            )
+        return FeatureRefreshResult(
+            repositories=len(indexed),
+            entries=sum(len(features) for features in indexed.values()),
+            activity_entries=len(events),
+            initial_import=initial_import,
+        )
 
-    async def features_for(self, repository: str) -> list[LibraryFeatureStatus]:
+    async def features_for(
+        self, repository: str
+    ) -> tuple[list[LibraryFeatureStatus], bool]:
+        """Return cached features and whether the tracker has completed an import."""
         async with database.catalog_connection() as conn:
             row = await conn.fetchone(
-                "SELECT features FROM library_feature_tracking WHERE repository = ?",
+                """
+                SELECT
+                    (SELECT features FROM library_feature_tracking WHERE repository = ?),
+                    EXISTS (SELECT 1 FROM scan_state WHERE key = 'feature_tracking_initialized')
+                """,
                 (normalize_repository(repository),),
             )
-        return msgspec.json.decode(row[0], type=list[LibraryFeatureStatus]) if row else []
+        assert row is not None
+        raw, initialized = row
+        features = msgspec.json.decode(raw, type=list[LibraryFeatureStatus]) if raw else []
+        return features, bool(initialized)
 
     async def change_days_for(self, repository: str) -> dict[str, list[str]]:
         async with database.catalog_connection() as conn:

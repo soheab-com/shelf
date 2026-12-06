@@ -401,6 +401,7 @@ class HTTPClient:
         *,
         timeout: float = 10.0,
         headers: dict[str, str] | None = None,
+        raise_on_error: bool = False,
     ) -> tuple[bytes | None, dict[str, str]]:
         """Fetch raw JSON bytes and response headers from any URL (e.g. third-party tracking APIs)."""
         req_headers = {"Accept": "application/json", **(headers or {})}
@@ -415,7 +416,19 @@ class HTTPClient:
             ):
                 resp_headers = {k.lower(): v for k, v in response.headers.items()}
                 if response.status != 200:
+                    if raise_on_error:
+                        reason = f"HTTP {response.status} {response.reason}"
+                        if resp_headers.get("cf-mitigated") == "challenge":
+                            reason += " (Cloudflare challenge)"
+                        raise aiohttp.ClientResponseError(
+                            response.request_info,
+                            response.history,
+                            status=response.status,
+                            message=reason,
+                        )
                     return None, resp_headers
                 return await response.read(), resp_headers
         except (aiohttp.ClientError, TimeoutError, ValueError):
+            if raise_on_error:
+                raise
             return None, {}

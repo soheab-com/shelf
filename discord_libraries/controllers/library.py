@@ -8,6 +8,7 @@ import re
 import time
 from calendar import Calendar
 from collections import Counter
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -18,6 +19,15 @@ from litestar import Controller, Request, get
 from litestar.exceptions import NotFoundException
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
+from markdown_it import MarkdownIt
+from markdown_it.renderer import RendererHTML
+from markdown_it.token import Token
+from markdown_it.utils import EnvType, OptionsDict
+from markupsafe import Markup
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
 
 from .. import health as health_checks
 from ..catalog import REPOSITORY_NAME, GitHub
@@ -45,6 +55,38 @@ from .common import (
     scan_busy,
     star_weeks_view,
 )
+
+FEATURE_CODE_FORMATTER = HtmlFormatter(nowrap=True, classprefix="syntax-")
+
+
+def highlight_feature_code(code: str, language: str, _attributes: str) -> str:
+    try:
+        lexer = get_lexer_by_name(language or "python")
+    except ClassNotFound:
+        return ""  # MarkdownIt escapes the original text for unknown languages.
+    return highlight(code, lexer, FEATURE_CODE_FORMATTER)
+
+
+def render_collapsed_feature_code(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
+    render_code = renderer.fence if tokens[index].type == "fence" else renderer.code_block
+    code = render_code(tokens, index, options, env)
+    return (
+        '<details class="feature-code"><summary>Code sample</summary>\n'
+        f'{code}</details>\n'
+    )
+
+
+FEATURE_MARKDOWN = MarkdownIt(
+    "commonmark", {"html": False, "highlight": highlight_feature_code}
+).enable("table")
+FEATURE_MARKDOWN.add_render_rule("fence", render_collapsed_feature_code)
+FEATURE_MARKDOWN.add_render_rule("code_block", render_collapsed_feature_code)
 
 FORK_COUNT_CHANGE = re.compile(r"([+-][0-9][0-9,]*) forks?")
 
@@ -299,7 +341,7 @@ class LibraryController(Controller):
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
         by_repository = {row["repository"].casefold(): row for row in active_rows}
 
-        feature_tracking, support_server = await asyncio.gather(
+        (feature_tracking, tracking_initialized), support_server = await asyncio.gather(
             tracking.features_for(selected["repository"]),
             support_servers.server_for(
                 selected["repository"],
@@ -309,7 +351,7 @@ class LibraryController(Controller):
                 default_branch=selected.get("default_branch"),
             ),
         )
-        has_feature_tracking = bool(feature_tracking)
+        has_feature_tracking = bool(feature_tracking) or not tracking_initialized
         has_support_server = support_server is not None
 
         selected_feature = None
@@ -548,7 +590,11 @@ class LibraryController(Controller):
                 if tab == "packages"
                 else [],
                 "feature_tracking": feature_tracking,
+                "tracking_initialized": tracking_initialized,
                 "selected_feature": selected_feature,
+                "render_feature_markdown": lambda text: (
+                    Markup(FEATURE_MARKDOWN.render(text)) if text and text.strip() else None
+                ),
                 "support_server": support_server,
                 "people_commit_window": people_commit_window,
                 "people_commit_window_estimated": not full_window and not pulse_checked,

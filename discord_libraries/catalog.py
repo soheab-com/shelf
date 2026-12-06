@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import time
+import traceback
 from collections import Counter
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
@@ -2198,17 +2199,27 @@ async def run_scan(
             not library_id and action in ("refresh-all", "auto")
         ):
             catalog.last_feature_refresh = now()
-            feature_changes = await tracking.refresh()
-            refreshed = feature_changes is not None
-            message = (
-                f"Refreshed Discord features. Changes recorded: {feature_changes}."
-                if refreshed
-                else "Could not refresh Discord features. Existing data was kept."
-            )
-            if action == "refresh-features" and not refreshed:
-                run.failed += 1
+            try:
+                feature_refresh = await tracking.refresh()
+            except Exception:
+                message = "Could not refresh Discord features. Existing data was kept."
+                if action == "refresh-features":
+                    run.failed += 1
+                await runlog.add(message, "warn")
+                for line in traceback.format_exc().splitlines():
+                    if line.strip():
+                        await runlog.add(line, "detail")
+            else:
+                message = (
+                    f"Cached {feature_refresh.entries} Discord feature records "
+                    f"across {feature_refresh.repositories} repositories."
+                )
+                if feature_refresh.initial_import:
+                    message += " First import established the baseline for activity."
+                else:
+                    message += f" Feature activity entries recorded: {feature_refresh.activity_entries}."
+                await runlog.add(message, "detail")
             messages.append(message)
-            await runlog.add(message, "detail" if refreshed else "warn")
         try:
             if action != "refresh-features":
                 async with HTTPClient(

@@ -7,7 +7,9 @@ dependencies = [
     "asqlite>=2.0.0",
     "jinja2>=3.1,<4",
     "litestar>=2.18,<3",
+    "markdown-it-py>=4.3,<5",
     "msgspec>=0.19,<1",
+    "pygments>=2.21,<3",
     "uvicorn>=0.34,<1",
 ]
 

@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import release_text %}
+{% from "components/macros.html.jinja2" import feature_progress_ring, release_text %}
 {% if feature_tracking %}
 {% set total_feats = feature_tracking | length %}
 {% set released_count = feature_tracking | selectattr('status.value', 'equalto', 'Released') | list | length %}
@@ -7,16 +7,17 @@
 {% set progress_count = feature_tracking | selectattr('status.value', 'equalto', 'InProgress') | list | length %}
 {% set not_started_count = feature_tracking | selectattr('status.value', 'equalto', 'NotStarted') | list | length %}
 {% set released_pct = (released_count / total_feats * 100) | round | int %}
-<section class="info-group feature-tracking" aria-labelledby="feature-tracking-title">
-    <div class="activity-heading">
-        <h2 class="info-title" id="feature-tracking-title"><span data-icon="sparkles"></span>Discord feature support</h2>
-        <a class="text-button" href="{{ tracking_source.url }}/features" rel="noopener">View all features</a>
-    </div>
+<section class="feature-tracking" aria-labelledby="feature-tracking-title">
+    <h2 class="feature-tracking__heading" id="feature-tracking-title"><span data-icon="sparkles" aria-hidden="true"></span>Discord feature support</h2>
 
+    <div class="feature-dashboard">
     <div class="feature-summary">
         <div class="feature-summary__stats">
-            <strong class="feature-summary__ratio">{{ released_pct }}%</strong>
-            <span class="feature-summary__label">{{ released_count }} of {{ total_feats }} tracked features released</span>
+            {{ feature_progress_ring(released_pct, released_pct, 'feature-summary__ring') }}
+            <div class="feature-summary__copy">
+                <h3>{{ selected.name }} support</h3>
+                <span class="feature-summary__label">{{ released_count }} of {{ total_feats }} tracked features released</span>
+            </div>
         </div>
         <div class="feature-summary__bar-wrap">
             <div class="feature-bar feature-bar--overview" role="img" aria-label="{{ selected.name }} supports {{ released_count }} of {{ total_feats }} tracked Discord features">
@@ -37,75 +38,122 @@
         </div>
     </div>
 
-    <div class="feature-grid">
-        {% for item in feature_tracking %}
-        {% set adoption = item.adoption %}
-        <article class="feature-card feature-card--{{ item.status.tone }}">
-            <div class="feature-card__head">
-                <a class="feature-card__title" href="{{ feature_url(selected.id, item.key) }}">{{ item.title }}</a>
-                <span class="feature-status feature-status--{{ item.status.tone }}">{{ item.status.label }}</span>
-            </div>
-
-            {% if item.description %}
-            <p class="feature-card__desc">{{ item.description }}</p>
-            {% endif %}
-
-            <div class="feature-card__meta">
-                {% if item.discord_release_date %}
-                <span class="feature-meta-item"><span data-icon="calendar"></span>Discord <time datetime="{{ item.discord_release_date }}">{{ item.discord_release_date }}</time></span>
-                {% endif %}
-                {% if item.version %}
-                <span class="feature-meta-item"><span data-icon="tag"></span><code>{{ release_text(item.version) }}</code></span>
-                {% endif %}
-                {% if item.category %}
-                <span class="badge">{{ item.category }}</span>
-                {% endif %}
-            </div>
-
-            <div class="feature-card__actions">
-                {% if item.pull_request %}
-                <a class="button feature-action" href="{{ item.pull_request.url }}" rel="noopener"><span data-icon="git-pull-request"></span>{% if item.pull_request.number %}PR #{{ item.pull_request.number }}{% else %}Pull request{% endif %}</a>
-                {% endif %}
-                {% if item.commit_url %}
-                <a class="button feature-action" href="{{ item.commit_url }}" rel="noopener"><span data-icon="git-commit"></span>Commit {{ item.commit_url.rstrip('/').split('/')[-1][:7] }}</a>
-                {% endif %}
-                {% if item.docs_pr %}
-                <a class="button feature-action" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open"></span>{{ item.docs_pr.label }}</a>
-                {% endif %}
-                <a class="button feature-action" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right"></span>Tracker</a>
-                <a class="button feature-action" href="{{ feature_url(selected.id, item.key) }}"><span data-icon="info"></span>More info</a>
-            </div>
-
-            {% if adoption and adoption.total_libraries %}
-            <div class="feature-card__footer">
-                <div class="feature-card__adoption">
-                    <div class="feature-card__adoption-head">
-                        <span>{{ adoption.released_count }}/{{ adoption.total_libraries }} libraries released</span>
-                        <strong>{{ adoption.released_percent | round | int }}%</strong>
-                    </div>
-                    <div class="feature-bar feature-bar--thin" role="img" aria-label="{{ adoption.released_count }} of {{ adoption.total_libraries }} tracked libraries released {{ item.title }}">
-                        {% for bucket in adoption.status_buckets %}
-                        {% if bucket.count %}
-                        <span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%" title="{{ bucket.status.label }}: {{ bucket.count }} ({{ bucket.percent }}%)"></span>
-                        {% endif %}
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-        </article>
-        {% endfor %}
+    {% set chart_items = feature_tracking | selectattr('adoption') | selectattr('adoption.total_libraries') | sort(attribute='adoption.released_percent', reverse=true) %}
+    {% if chart_items %}
+    <section class="feature-adoption-chart" aria-labelledby="feature-adoption-chart-title">
+        <h3 id="feature-adoption-chart-title">Adoption across libraries</h3>
+        <p>Share of tracked libraries that released each feature</p>
+        <ul class="feature-adoption-chart__rows">
+            {% for item in chart_items %}
+            {% set adoption = item.adoption %}
+            <li>
+                <a class="feature-adoption-chart__row" href="{{ feature_url(selected.id, item.key) }}" data-feature-sheet-open="{{ item.key }}" aria-haspopup="dialog">
+                    <span class="feature-adoption-chart__name">{{ item.title }}</span>
+                    <span class="feature-adoption-chart__track" aria-hidden="true">
+                        <span style="--pct: {{ adoption.released_percent }}%"></span>
+                    </span>
+                    <strong>{{ adoption.released_percent | round | int }}%</strong>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
     </div>
 
-    <p class="feature-tracking__credit">
-        Feature tracking data provided by <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a>
-        (<a href="{{ tracking_source.repo_url }}" rel="noopener">{{ tracking_source.credit }}</a>).
-    </p>
+    <section class="feature-list" aria-labelledby="feature-list-title">
+        <h3 id="feature-list-title">Tracked features</h3>
+        <div class="feature-grid">
+            {% for item in feature_tracking %}
+            <article class="feature-card feature-card--{{ item.status.tone }}">
+                <div class="feature-card__head">
+                    <div class="feature-card__heading">
+                        <span class="feature-status feature-status--{{ item.status.tone }}">{{ item.status.label }}</span>
+                        <h4><a class="feature-card__title" href="{{ feature_url(selected.id, item.key) }}" data-feature-sheet-open="{{ item.key }}"{% if selected_feature and selected_feature.key == item.key %} data-feature-sheet-initial{% endif %} aria-haspopup="dialog">{{ item.title }}</a></h4>
+                    </div>
+                    <span class="feature-card__chevron" data-icon="chevron-right" aria-hidden="true"></span>
+                </div>
+                {% if item.discord_release_date or item.version %}
+                <div class="feature-card__facts">
+                    {% if item.discord_release_date %}
+                    {% set release_date = item.discord_release_date | as_datetime %}
+                    <p class="feature-card__fact">
+                        <span class="feature-card__fact-label"><span data-icon="calendar" aria-hidden="true"></span>Discord release date</span>
+                        <time datetime="{{ item.discord_release_date }}">{{ release_date.strftime('%b') }} {{ release_date.day }}, {{ release_date.year }}</time>
+                    </p>
+                    {% endif %}
+                    {% if item.version %}
+                    <p class="feature-card__fact">
+                        <span class="feature-card__fact-label"><span data-icon="tag" aria-hidden="true"></span>Library version</span>
+                        <code>{{ release_text(item.version) }}</code>
+                    </p>
+                    {% endif %}
+                </div>
+                {% endif %}
+                <nav class="feature-detail__links" aria-label="{{ item.title }} links">
+                    {% if item.pull_request %}
+                    <a class="feature-detail__link" href="{{ item.pull_request.url }}" rel="noopener"><span data-icon="git-pull-request" aria-hidden="true"></span>{% if item.pull_request.number %}PR #{{ item.pull_request.number }}{% else %}Pull request{% endif %}</a>
+                    {% endif %}
+                    {% if item.commit_url %}
+                    <a class="feature-detail__link" href="{{ item.commit_url }}" rel="noopener"><span data-icon="git-commit" aria-hidden="true"></span>Commit {{ item.commit_url.rstrip('/').split('/')[-1][:7] }}</a>
+                    {% endif %}
+                    {% if item.docs_pr %}
+                    <a class="feature-detail__link" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open" aria-hidden="true"></span>{{ item.docs_pr.label }}</a>
+                    {% endif %}
+                    <a class="feature-detail__link" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Tracker</a>
+                </nav>
+            </article>
+            <template id="feature-sheet-content-{{ item.key }}">
+                {% include "pages/library/feature_detail.html.jinja2" %}
+            </template>
+            {% endfor %}
+        </div>
+    </section>
+
+    <dialog class="feature-dialog feature-sheet" data-feature-sheet data-feature-sheet-list-url="{{ library_url(selected.id, 'features') }}" aria-labelledby="feature-sheet-title">
+        <div class="feature-sheet__frame">
+            <div class="feature-sheet__grabber" data-feature-sheet-grabber role="slider" tabindex="0" aria-label="Feature sheet height" aria-orientation="vertical" aria-valuemin="29" aria-valuemax="95" aria-valuenow="56" aria-valuetext="56% of the screen"></div>
+            <div class="feature-sheet__stage">
+                <div class="feature-sheet__page" data-feature-sheet-page>
+                    <header class="feature-sheet__header">
+                        <span class="feature-sheet__icon" aria-hidden="true"><span data-icon="sparkles"></span></span>
+                        <h2 id="feature-sheet-title" aria-live="polite"></h2>
+                        <button type="button" class="feature-dialog__close" data-dialog-close aria-label="Close feature details" autofocus><span data-icon="x" aria-hidden="true"></span></button>
+                    </header>
+                    <div class="feature-sheet__body" data-feature-sheet-body></div>
+                </div>
+                <div class="feature-sheet__page feature-sheet__peek" data-feature-sheet-peek aria-hidden="true" inert hidden></div>
+            </div>
+            {% if total_feats > 1 %}
+            <footer class="feature-sheet__swipe-hint">
+                <span data-icon="chevron-left" aria-hidden="true"></span>
+                Swipe sideways to browse features
+                <span data-icon="chevron-right" aria-hidden="true"></span>
+            </footer>
+            {% endif %}
+        </div>
+    </dialog>
+
 </section>
+<aside class="feature-source" aria-labelledby="feature-source-title">
+    <img class="feature-source__avatar" src="{{ tracking_source.avatar_url }}" alt="" width="56" height="56" loading="lazy" decoding="async">
+    <div class="feature-source__identity">
+        <h2 id="feature-source-title">{{ tracking_source.name }}</h2>
+        <p>Feature data by {{ tracking_source.credit }}</p>
+    </div>
+    <div class="feature-source__links">
+        <a class="feature-detail__link" href="{{ tracking_source.url }}/features" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Browse tracker</a>
+        <a class="feature-detail__link" href="{{ tracking_source.repo_url }}" rel="noopener"><span data-icon="github" aria-hidden="true"></span>GitHub repository</a>
+    </div>
+</aside>
 {% else %}
 <section class="empty-state" aria-labelledby="features-empty-title">
     <span class="empty-state__icon" data-icon="sparkles" aria-hidden="true"></span>
     <h2 id="features-empty-title">No feature tracking data available</h2>
+    {% if tracking_initialized %}
     <p>This library isn't currently listed in <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a> by {{ tracking_source.credit }}.</p>
+    {% else %}
+    <p>Feature tracking data will appear after the first successful refresh if this library is listed by the tracker.</p>
+    {% endif %}
 </section>
 {% endif %}

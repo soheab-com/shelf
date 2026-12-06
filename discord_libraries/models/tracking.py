@@ -164,6 +164,7 @@ class TrackerResponse(msgspec.Struct, rename="camel", frozen=True, omit_defaults
     key: str
     title: str
     description: str | None = None
+    description_markdown: str | None = msgspec.field(name="description_markdown", default=None)
     category: str | None = None
     libraries: list[TrackerLibrary] = msgspec.field(default_factory=list)
     references: list[TrackerReference] = msgspec.field(default_factory=list)
@@ -219,6 +220,7 @@ class LibraryFeatureStatus(
     status: Status
     tracker_url: str
     description: str | None = None
+    description_markdown: str | None = None
     category: str | None = None
     discord_release_date: str | None = None
     version: str | None = None

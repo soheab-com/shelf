@@ -49,7 +49,7 @@ from ..addresses import repository_slug
 from ..database import database
 from ..http import HTTPClient, HTTPError
 from ..lala_library_tracking import BASE_URL as TRACKING_BASE_URL
-from ..lala_library_tracking import SOURCE_CREDIT, SOURCE_NAME, SOURCE_REPO_URL
+from ..lala_library_tracking import SOURCE_AVATAR_URL, SOURCE_CREDIT, SOURCE_NAME, SOURCE_REPO_URL
 from ..models import Library
 from ..search import SearchEntry
 from ..whats_new import feature_updates, weeks as feature_weeks
@@ -148,6 +148,7 @@ TRACKING_SOURCE = {
     "repo_url": SOURCE_REPO_URL,
     "name": SOURCE_NAME,
     "credit": SOURCE_CREDIT,
+    "avatar_url": SOURCE_AVATAR_URL,
 }
 
 GITHUB_REPOSITORY = re.compile(

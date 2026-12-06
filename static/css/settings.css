@@ -536,7 +536,7 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 
 .run-log__line time { color: var(--c-secondary); }
 
-.run-log__line span { overflow-wrap: anywhere; }
+.run-log__line span { overflow-wrap: anywhere; white-space: pre-wrap; }
 
 .run-log__line--warn span { color: light-dark(#a15c00, #f0b24a); }
 

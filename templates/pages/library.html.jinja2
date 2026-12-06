@@ -43,11 +43,7 @@
             {% elif detail_tab == 'health' %}
                 {% include "pages/library/health.html.jinja2" %}
             {% elif detail_tab == 'features' %}
-                {% if selected_feature %}
-                    {% include "pages/library/feature_detail.html.jinja2" %}
-                {% else %}
-                    {% include "pages/library/features.html.jinja2" %}
-                {% endif %}
+                {% include "pages/library/features.html.jinja2" %}
             {% elif detail_tab == 'community' %}
                 {% include "pages/library/community.html.jinja2" %}
             {% elif detail_tab == 'packages' %}
