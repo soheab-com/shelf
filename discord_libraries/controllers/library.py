@@ -249,6 +249,10 @@ class LibraryController(Controller):
         else:
             raise NotFoundException("Library not found.")
         tab = rest[0] if rest else query_tab
+        if tab == "reviews" and not await feedback.reviews_enabled(request):
+            return Redirect(
+                library_url(request.app, library_id), status_code=302, headers=HEADERS
+            )
         feature_key = ""
         if len(rest) == 2 and tab == "features":
             feature_key = rest[1]
@@ -515,7 +519,7 @@ class LibraryController(Controller):
             template_name="pages/library.html.jinja2",
             headers=headers,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="library",
                     catalog=catalog,
@@ -529,7 +533,7 @@ class LibraryController(Controller):
                     suggestion_error=suggestion_error,
                 ),
                 "feedback": await asyncio.to_thread(feedback.view, request, library_id, "review")
-                if feedback.enabled() and tab in ("overview", "reviews") else None,
+                if tab in ("overview", "reviews") and await feedback.reviews_enabled(request) else None,
                 "surprise_pick": surprise and tab == "overview",
                 "surprise_count": surprise_count,
                 "surprise_pool": surprise_pool,

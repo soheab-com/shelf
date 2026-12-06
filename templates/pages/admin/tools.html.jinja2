@@ -16,6 +16,19 @@
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings">
+        {% if catalog_views_enabled %}
+        <section class="settings-card" id="community-reviews">
+            <h2>Community reviews</h2>
+            <form method="post" action="{{ page }}/manage">
+                <input type="hidden" name="action" value="set-reviews">
+                <div class="setting-row">
+                    <label for="admin-reviews-enabled"><strong>Enable library reviews</strong><span>Show reviews and ratings across the catalog and let people post and vote.</span></label>
+                    <input type="checkbox" class="switch" id="admin-reviews-enabled" name="reviews_enabled" role="switch"{% if feedback_preview %} checked{% endif %}>
+                </div>
+                <div class="actions"><button class="primary" type="submit">Save</button></div>
+            </form>
+        </section>
+        {% endif %}
         <section class="settings-card">
             <h2>Run now</h2>
             <p class="settings-note">Discover popular checks recent matches and resumes its crawl from where it left off at the selected minimum star count.</p>

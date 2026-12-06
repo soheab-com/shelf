@@ -36,7 +36,7 @@ class NewsController(Controller):
             template_name="pages/news.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="news",
                     catalog=catalog,

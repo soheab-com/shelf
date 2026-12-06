@@ -52,7 +52,7 @@ from ..lala_library_tracking import BASE_URL as TRACKING_BASE_URL
 from ..lala_library_tracking import SOURCE_CREDIT, SOURCE_NAME, SOURCE_REPO_URL
 from ..models import Library
 from ..search import SearchEntry
-from ..whats_new import FEATURES, LATEST, LATEST_SLIDES, weeks as feature_weeks
+from ..whats_new import feature_updates, weeks as feature_weeks
 
 PAGE_SIZES = (12, 24, 48)
 PREVIEW_LIMIT = 5
@@ -90,7 +90,7 @@ VIEWS = {
     "owner": "GitHub owner",
 }
 DETAIL_TABS = {
-    **({"reviews": ("Reviews", "star")} if feedback.enabled() else {}),
+    "reviews": ("Reviews", "star"),
     "overview": ("Overview", "book-open"),
     "health": ("Health", "heart-pulse"),
     "features": ("Discord features", "sparkles"),
@@ -290,7 +290,9 @@ async def assessed_catalog(request: Request | None = None, *, card_reviews: bool
     base_key, catalog, rows = _assessed
     if feedback.enabled() and request is not None:
         include_views = request.cookies.get("catalog-health-views") != "off"
-        review_health = request.cookies.get("catalog-health-reviews") != "off"
+        reviews_enabled = await feedback.reviews_enabled(request)
+        card_reviews = card_reviews and reviews_enabled
+        review_health = reviews_enabled and request.cookies.get("catalog-health-reviews") != "off"
         views = await _recent_views() if include_views else {}
         _, reviews = await asyncio.to_thread(
             feedback.health_inputs, False, review_health or card_reviews
@@ -359,7 +361,7 @@ def tour_people_library_for(rows: list[dict[str, Any]]) -> dict[str, Any] | None
     return choice(candidates) if candidates else None
 
 
-def base_context(
+async def base_context(
     request: Request,
     *,
     nav_section: str,
@@ -376,6 +378,9 @@ def base_context(
     suggestion_error: str = "",
 ) -> dict[str, Any]:
     app = request.app
+    reviews_enabled = await feedback.reviews_enabled(request)
+    updates = feature_updates(reviews_enabled)
+    latest = updates[0]
     return {
         "page": app.route_reverse("catalog-home").rstrip("/"),
         "library_url": partial(library_url, app),
@@ -389,19 +394,23 @@ def base_context(
         "admin": admin,
         "selected": selected,
         "detail_tab": detail_tab,
-        "detail_tabs": DETAIL_TABS,
-        "feedback_preview": feedback.enabled(),
-        "feedback_samples": feedback.enabled() and not feedback.PRODUCTION,
+        "detail_tabs": {
+            key: value for key, value in DETAIL_TABS.items()
+            if key != "reviews" or reviews_enabled
+        },
+        "feedback_preview": reviews_enabled,
+        "catalog_views_enabled": feedback.enabled(),
+        "feedback_samples": reviews_enabled and not feedback.PRODUCTION,
         "has_feature_tracking": has_feature_tracking,
         "has_support_server": has_support_server,
         "submitted": submitted,
         "suggestion_error": suggestion_error[:200],
         "now_iso": now(),
         "preview_tools": os.environ.get("CATALOG_PREVIEW_TOOLS") == "1",
-        "feature_updates": FEATURES,
-        "feature_weeks": feature_weeks(datetime.now(UTC).date()),
-        "features_latest": LATEST,
-        "latest_slides": LATEST_SLIDES,
+        "feature_updates": updates,
+        "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),
+        "features_latest": f"{latest['date']}:{latest['title']}",
+        "latest_slides": latest["slides"],
         "tracking_source": TRACKING_SOURCE,
     }
 

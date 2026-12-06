@@ -669,7 +669,7 @@ class CatalogController(Controller):
             template_name="pages/catalog.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="catalog",
                     catalog=catalog,

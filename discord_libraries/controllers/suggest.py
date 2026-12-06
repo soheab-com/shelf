@@ -38,7 +38,7 @@ class SuggestController(Controller):
         return Template(
             template_name="pages/suggest.html.jinja2",
             headers=HEADERS,
-            context=base_context(
+            context=await base_context(
                 request,
                 nav_section="suggest",
                 catalog=catalog,

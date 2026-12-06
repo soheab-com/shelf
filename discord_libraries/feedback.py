@@ -22,14 +22,16 @@ from urllib.parse import urlencode, urlsplit
 
 import aiohttp
 from litestar import Request, get, post
+from litestar.connection import ASGIConnection
 from litestar.datastructures import Cookie
 from litestar.exceptions import HTTPException, NotFoundException, PermissionDeniedException, ValidationException
+from litestar.handlers import BaseRouteHandler
 from litestar.params import FromQuery
 from litestar.response import Redirect, Response
 
 from .addresses import library_path
 from .catalog import load
-from .database import CATALOG
+from .database import CATALOG, database as catalog_database
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
 ROOT = PAGE + "/feedback"
@@ -76,6 +78,19 @@ BLOCKED_WORDS = frozenset({
 
 def enabled() -> bool:
     return PRODUCTION or os.environ.get("CATALOG_FEEDBACK_PREVIEW") == "1"
+
+
+async def reviews_enabled(connection: ASGIConnection) -> bool:
+    if "reviews_enabled" not in connection.state:
+        connection.state.reviews_enabled = (
+            enabled() and await catalog_database.reviews_enabled()
+        )
+    return connection.state.reviews_enabled
+
+
+async def require_reviews(connection: ASGIConnection, _: BaseRouteHandler) -> None:
+    if not await reviews_enabled(connection):
+        raise NotFoundException()
 
 
 def preview_origin() -> str:
@@ -336,12 +351,12 @@ def expired_bridge() -> Response[str]:
     )
 
 
-@get(ROOT + "/login")
+@get(ROOT + "/login", guards=[require_reviews])
 async def login(request: Request, library: FromQuery[int], kind: FromQuery[str]) -> Redirect:
     return await start_login(request, library, kind)
 
 
-@post(ROOT + "/login", request_max_body_size=1024)
+@post(ROOT + "/login", request_max_body_size=1024, guards=[require_reviews])
 async def login_form(request: Request, library: FromQuery[int], kind: FromQuery[str]) -> Redirect:
     if request.headers.get("origin") != preview_origin():
         raise PermissionDeniedException()
@@ -362,7 +377,7 @@ async def start_login(request: Request, library: int, kind: str) -> Redirect:
     return Redirect(MAIN_ORIGIN + BRIDGE + "?" + urlencode({"state": state}), status_code=303, headers=HEADERS, cookies=[cookie])
 
 
-@get(BRIDGE)
+@get(BRIDGE, guards=[require_reviews])
 async def bridge(request: Request) -> Response[str]:
     origin = bridge_request(request)
     state = request.query_params.get("state", "")
@@ -412,7 +427,7 @@ async def bridge(request: Request) -> Response[str]:
     )
 
 
-@post(BRIDGE, request_max_body_size=4096)
+@post(BRIDGE, request_max_body_size=4096, guards=[require_reviews])
 async def authorize_bridge(request: Request) -> Redirect:
     origin = bridge_request(request)
     if request.headers.get("origin") != MAIN_ORIGIN:
@@ -437,7 +452,7 @@ async def authorize_bridge(request: Request) -> Redirect:
                     headers={**HEADERS, **review_library_header(accepted["library"])}, cookies=[cookie])
 
 
-@get(ROOT + "/callback")
+@get(ROOT + "/callback", guards=[require_reviews])
 async def callback(request: Request) -> Response[Any]:
     if not enabled() or not preview_origin() or request.url.scheme != "https":
         raise NotFoundException()
@@ -482,7 +497,7 @@ def review_audit(
     return {**HEADERS, "X-Catalog-Review-Audit": payload}
 
 
-@post(ROOT + "/post", request_max_body_size=24_576)
+@post(ROOT + "/post", request_max_body_size=24_576, guards=[require_reviews])
 async def submit(request: Request) -> Response[Any]:
     origin = preview_origin()
     if not enabled() or not origin:

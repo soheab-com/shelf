@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS scan_state (
     value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS site_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS star_counts (
     repository_id INTEGER NOT NULL,
     day TEXT NOT NULL,

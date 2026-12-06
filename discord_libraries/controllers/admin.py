@@ -21,6 +21,7 @@ from ..catalog import (
     running_scan,
     save,
 )
+from ..database import database
 from ..discovery import describe_state
 from ..models import Library
 from .common import (
@@ -62,7 +63,7 @@ class AdminController(Controller):
             template_name="pages/admin/review.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="admin",
                     catalog=catalog,
@@ -102,7 +103,7 @@ class AdminController(Controller):
             template_name="pages/admin/updates.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="admin",
                     catalog=catalog,
@@ -134,7 +135,7 @@ class AdminController(Controller):
             template_name="pages/admin/tools.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="admin",
                     catalog=catalog,
@@ -169,6 +170,14 @@ class ManageController(Controller):
         app = request.app
         form = await request.form()
         action = form.get("action")
+        if action == "set-reviews":
+            await database.set_reviews_enabled(form.get("reviews_enabled") == "on")
+            return Redirect(
+                route_url(app, "admin-tools", fragment="community-reviews"),
+                status_code=303,
+                headers=HEADERS,
+            )
+
         popular_min_stars = None
         if action == "discover-popular":
             stars = str(form.get("popular_min_stars", "")).strip()

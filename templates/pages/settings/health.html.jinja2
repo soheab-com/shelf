@@ -45,7 +45,7 @@
                 </div>
             </div>
         </section>
-        {% if feedback_preview %}
+        {% if catalog_views_enabled %}
         <section class="settings-group" aria-labelledby="settings-health-signals">
             <h2 class="settings-group__title" id="settings-health-signals">Community signals</h2>
             <div class="settings-card">
@@ -53,10 +53,12 @@
                     <label for="catalog-health-views"><strong>Include catalog views</strong><span>Use recent visits as a small signal of interest. Turning this off also stops this browser from contributing visits.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-views" role="switch" data-health-signal="views" checked>
                 </div>
+                {% if feedback_preview %}
                 <div class="setting-row">
                     <label for="catalog-health-reviews"><strong>Include community reviews</strong><span>Use ratings from real reviews when calculating Health.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-reviews" role="switch" data-health-signal="reviews" checked>
                 </div>
+                {% endif %}
             </div>
         </section>
         {% endif %}

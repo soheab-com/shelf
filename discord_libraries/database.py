@@ -205,6 +205,20 @@ class Database:
         ):
             yield conn
 
+    async def reviews_enabled(self) -> bool:
+        async with self.catalog_connection() as conn:
+            row = await conn.fetchone(
+                "SELECT value FROM site_settings WHERE key = 'reviews_enabled'"
+            )
+        return row is not None and row[0] == "1"
+
+    async def set_reviews_enabled(self, enabled: bool) -> None:
+        async with self.catalog_transaction(immediate=True) as conn:
+            await conn.execute(
+                "INSERT OR REPLACE INTO site_settings VALUES ('reviews_enabled', ?)",
+                ("1" if enabled else "0",),
+            )
+
     def catalog_cache_key(self) -> tuple[int, int, int, int, int]:
         """Fast fingerprint of the catalog database (including its WAL file and in-process writes)."""
         try:

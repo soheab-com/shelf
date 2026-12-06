@@ -8,6 +8,7 @@ FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-04",
         "title": "Repository reviews and a fuller picture of contributors",
+        "title_without_reviews": "A fuller picture of contributors",
         "slides": [
             {
                 "title": "Read and write repository reviews",
@@ -239,17 +240,28 @@ FEATURES: list[dict[str, object]] = [
 ]
 
 
-LATEST_SLIDES = FEATURES[0]["slides"]
+def feature_updates(reviews_enabled: bool) -> list[dict[str, object]]:
+    if reviews_enabled:
+        return FEATURES
+    return [
+        {
+            "date": entry["date"],
+            "title": entry["title_without_reviews"],
+            "slides": [
+                slide for slide in entry["slides"] if slide["mockup"] != "library-reviews"
+            ],
+        }
+        if "title_without_reviews" in entry
+        else entry
+        for entry in FEATURES
+    ]
 
-# Changes whenever a new entry is added, so the home screen shows the tour again.
-LATEST = f"{FEATURES[0]['date']}:{FEATURES[0]['title']}"
 
-
-def weeks(today: date) -> list[dict[str, object]]:
+def weeks(today: date, updates: list[dict[str, object]]) -> list[dict[str, object]]:
     """FEATURES grouped by week (Monday first) and then by day, newest first, for What's new tabs."""
     this_monday = today - timedelta(days=today.weekday())
     grouped: dict[date, dict[str, list[dict[str, object]]]] = {}
-    for entry in FEATURES:
+    for entry in updates:
         day = date.fromisoformat(str(entry["date"]))
         monday = day - timedelta(days=day.weekday())
         grouped.setdefault(monday, {}).setdefault(day.isoformat(), []).append(entry)

@@ -54,7 +54,7 @@ class SettingsController(Controller):
         return Template(
             template_name="pages/settings/look.html.jinja2",
             headers=HEADERS,
-            context=base_context(
+            context=await base_context(
                 request,
                 nav_section="settings",
                 catalog=catalog,
@@ -88,7 +88,7 @@ class SettingsController(Controller):
             template_name="pages/settings/cards.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="settings",
                     catalog=catalog,
@@ -110,7 +110,7 @@ class SettingsController(Controller):
         return Template(
             template_name="pages/settings/health.html.jinja2",
             headers=HEADERS,
-            context=base_context(
+            context=await base_context(
                 request,
                 nav_section="settings",
                 catalog=catalog,
@@ -131,7 +131,7 @@ class SettingsController(Controller):
             template_name="pages/settings/features.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="settings",
                     catalog=catalog,
@@ -152,7 +152,7 @@ class SettingsController(Controller):
         return Template(
             template_name="pages/settings/navbar.html.jinja2",
             headers=HEADERS,
-            context=base_context(
+            context=await base_context(
                 request,
                 nav_section="settings",
                 catalog=catalog,
@@ -177,7 +177,7 @@ class SettingsController(Controller):
         return Template(
             template_name="pages/settings/sharing.html.jinja2",
             headers=HEADERS,
-            context=base_context(
+            context=await base_context(
                 request,
                 nav_section="settings",
                 catalog=catalog,

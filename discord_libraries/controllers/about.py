@@ -31,7 +31,7 @@ class AboutController(Controller):
             template_name="pages/about.html.jinja2",
             headers=HEADERS,
             context={
-                **base_context(
+                **await base_context(
                     request,
                     nav_section="about",
                     catalog=catalog,
