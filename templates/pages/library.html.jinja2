@@ -60,10 +60,15 @@
                 {% include "pages/library/manage.html.jinja2" %}
             {% endif %}
 
+            {% if detail_tab == "overview" and feedback_preview and not is_excluded and not selected.archived %}
+                {% set review_kind = "repository" %}
+                {% include "components/review-popup.html.jinja2" %}
+            {% endif %}
             {% if detail_tab not in ('edit', 'manage') %}
             <footer class="library-footer">
                 <span>Something wrong or missing?</span>
                 <a class="text-button" href="{{ library_url(selected.id, 'edit') }}">Suggest an edit</a>
+                {% if feedback_preview and not selected.archived and not is_excluded %}<a class="text-button" href="{{ library_url(selected.id, 'reviews') }}#feedback-reviews">Review this repository</a>{% endif %}
                 {% if owner %}<a class="text-button" href="{{ library_url(selected.id, 'manage') }}">Edit</a>
                 <form method="post" action="{{ page }}/manage" class="library-footer__form"><input type="hidden" name="library" value="{{ selected.id }}"><button class="text-button" name="action" value="refresh"{% if busy %} disabled{% endif %}>Refresh from GitHub</button></form>{% endif %}
             </footer>

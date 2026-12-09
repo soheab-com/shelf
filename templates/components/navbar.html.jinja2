@@ -9,6 +9,7 @@
             <a data-navbar-overflow="never" href="{{ page }}/admin/review" data-catalog-destination="review"{% if admin == 'review' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="inbox"></span><span data-navbar-label>Review</span></a>
             <a data-navbar-overflow="never" href="{{ page }}/admin/updates" data-catalog-destination="updates"{% if admin == 'updates' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="refresh-cw"></span><span data-navbar-label>Updates</span></a>
             <a data-navbar-overflow="never" href="{{ page }}/admin/tools" data-catalog-destination="tools"{% if admin == 'tools' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="wrench"></span><span data-navbar-label>Tools</span></a>
+            <a href="{{ page }}/admin/site-reviews" data-catalog-destination="site-reviews"{% if admin == "site-reviews" %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Site reviews</span></a>
         </div>
         {% endif %}
 
@@ -68,17 +69,18 @@
             <a href="{{ page }}/news{% if key != 'releases' %}?section={{ key }}{% endif %}" aria-label="{{ 'New and removed' if key == 'catalog' else label }}" data-catalog-destination="news-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if news_section == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
             {% endfor %}
         </div>
-        {% elif nav_section in ('suggest', 'about') %}
+        {% elif nav_section in ('suggest', 'about', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
             <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         {% endif %}
 
-        {% if on_catalog or nav_section in ('news', 'suggest', 'about') %}
+        {% if on_catalog or nav_section in ('news', 'suggest', 'about', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links">
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>News</span></a>{% endif %}
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
             <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>
+            <a href="{{ page }}/review" data-navbar-overflow="auto" data-catalog-destination="site-review"{% if nav_section == "review" %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Review the site</span></a>
             <a href="{{ page }}/settings/look" data-navbar-overflow="never" data-catalog-destination="settings"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
         </div>
         {% endif %}

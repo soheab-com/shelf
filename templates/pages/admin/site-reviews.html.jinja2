@@ -1,0 +1,23 @@
+{% extends "base.html.jinja2" %}
+{% block title %}Site reviews · Discord libraries &amp; extensions{% endblock %}
+{% block content %}
+<div class="site-review-inbox">
+    <h1>Site reviews</h1>
+    {% for review in reviews %}
+    <article class="surface detail">
+        <h2>{{ review.rating }} out of 5 stars</h2>
+        <time datetime="{{ review.created_at }}">{{ review.created_at[:10] }} · {{ review.created_at[11:16] }} UTC</time>
+        {% if review.recommendation is not none %}<p>Likelihood to recommend: {{ review.recommendation }} out of 10</p>{% endif %}
+        {% if review.message %}<p class="site-review-message">{{ review.message | e }}</p>{% endif %}
+    </article>
+    {% else %}
+    <p>No reviews on this page.</p>
+    {% endfor %}
+    {% if offset or more %}
+    <nav class="actions" aria-label="Site review pages">
+        {% if offset %}<a href="?offset={{ [0, offset - 25] | max }}">Newer reviews</a>{% endif %}
+        {% if more %}<a href="?offset={{ offset + 25 }}">Older reviews</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

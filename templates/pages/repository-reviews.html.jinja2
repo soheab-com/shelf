@@ -1,0 +1,26 @@
+{% extends "base.html.jinja2" %}
+{% block title %}Repository reviews · Discord libraries &amp; extensions{% endblock %}
+{% block content %}
+<div class="site-review-page site-review" data-design="card">
+    <div class="site-review-page-nav"><a href="{{ page }}">← Browse libraries</a></div>
+    <section class="site-review-panel">
+        <header class="site-review-intro">
+            <span class="site-review-mark" aria-hidden="true">★</span>
+            <h1>Repository reviews</h1>
+            {% if feedback_preview %}
+            <p>Used a Discord library, add-on or fork? Share what was easy to get started with, what worked in your project and where you ran into trouble.</p>
+            {% else %}
+            <p>Community reviews are currently turned off. When they’re available, you’ll find a Reviews tab on each repository’s page.</p>
+            {% endif %}
+        </header>
+        <div class="site-review-body">
+            {% if feedback_preview %}
+            <p>Find an active repository, open <strong>Reviews</strong> and sign in with Discord to post. Other visitors can see repository reviews.</p>
+            <a class="site-review-preview-link" href="{{ page }}">Find a repository</a>
+            {% endif %}
+            <a class="site-review-preview-link" href="{{ page }}/review">Leave feedback about the site</a>
+            {% if preview_tools %}<a class="site-review-preview-link" href="{{ page }}?review-preview=repository">Show the repository prompt</a>{% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

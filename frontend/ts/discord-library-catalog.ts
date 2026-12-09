@@ -1,5 +1,6 @@
 import { containsProfanity } from './feedback-profanity.js';
 import { initializeReviewControls } from './review-controls.js';
+import { initializeReviewInvitation } from './review-invitation.js';
 import { mountLiquidGlassNavbar, watchScrollDirection, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
 import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css' with { type: 'text' };
 import { languageColor, renderIcons } from "./catalog-icons.js";
@@ -1265,6 +1266,7 @@ function initializePage(): void {
     }
   }
   initializeReviewControls(listeners.signal);
+  initializeReviewInvitation(listeners.signal);
   const reviewSetting = document.querySelector<HTMLInputElement>('[data-review-setting]');
   if (reviewSetting) {
     const root = document.documentElement;
@@ -2032,7 +2034,7 @@ function replacePage(next: Document): boolean {
     renderRelativeTimes(nextDetail);
     mountNavbars(nextDetail);
     // Settings tabs carry form controls whose listeners live in initializePage.
-    if (nextDetail.dataset.detailContent?.startsWith('settings') || nextDetail.querySelector('#review-list')) initializePage();
+    if (nextDetail.dataset.detailContent?.startsWith('settings') || nextDetail.querySelector('#review-list, [data-review-prompt]')) initializePage();
   } else {
     disposePage?.();
     disposePage = undefined;

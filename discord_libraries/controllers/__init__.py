@@ -8,6 +8,7 @@ from .catalog import CatalogController
 from .common import library_url, route_url
 from .library import LibraryController
 from .news import NewsController
+from .reviews import ReviewsController
 from .settings import SettingsController
 from .suggest import SuggestController
 
@@ -15,6 +16,7 @@ CONTROLLERS = [
     CatalogController,
     LibraryController,
     NewsController,
+    ReviewsController,
     SuggestController,
     AboutController,
     SettingsController,

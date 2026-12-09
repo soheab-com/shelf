@@ -22,6 +22,7 @@
     <script>{% include "components/catalog-theme.js.jinja2" %}</script>
     <script>try{const s=localStorage,r=document.documentElement;if(s.getItem('catalog-reviews')==='off')r.dataset.catalogReviews='off';const rv=s.getItem('catalog-card-review-style');if(rv==='stars'||rv==='count'||rv==='off')r.dataset.cardReviewStyle=rv;const nt=s.getItem('catalog-news-teaser');if(nt==='off'||nt==='collapsed')r.dataset.newsTeaser=nt;if(s.getItem('catalog-artwork')==='off'){for(const k of ['avatar','banner'])if(s.getItem('catalog-card-'+k)===null)s.setItem('catalog-card-'+k,'off');s.removeItem('catalog-artwork')}for(const k of ['icon','card','tab','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off');if(s.getItem('catalog-health-score')==='on')r.setAttribute('data-health-score','on');if(s.getItem('catalog-health-score-style')==='minimal')r.dataset.healthScoreStyle='minimal';if(s.getItem('catalog-card-compact')==='on')r.dataset.cardCompact='on';if(s.getItem('catalog-card-preview')==='collapsed')r.dataset.cardPreview='collapsed';if(s.getItem('catalog-card-banner-theme')==='off')r.dataset.cardBannerTheme='off';const bs=s.getItem('catalog-banner-size');if(bs==='small'||bs==='large')r.dataset.bannerSize=bs;for(const k of {{ card_preferences | map(attribute=0) | list | tojson }})if(s.getItem('catalog-card-'+k)==='off')r.setAttribute('data-card-'+k,'off')}catch{}</script>
     <link rel="stylesheet" href="{{ static_url('/css/base.css') }}">
+    <link rel="stylesheet" href="{{ static_url('/css/site-review.css') }}">
     {% block styles %}{% endblock %}
     {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
     <script type="module" src="{{ catalog_script }}"></script>
@@ -40,6 +41,7 @@
     {% endif %}
     {% endblock %}
     {% block content %}{% endblock %}
+    {% include "components/review-invitation.html.jinja2" %}
 </main>
 {% include "components/navbar.html.jinja2" %}
 <dialog class="media-lightbox" data-media-lightbox aria-label="Image viewer">

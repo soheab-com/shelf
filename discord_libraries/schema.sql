@@ -89,3 +89,11 @@ CREATE TABLE IF NOT EXISTS suggestions (
     created TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
 );
+
+CREATE TABLE IF NOT EXISTS site_reviews (
+    id INTEGER PRIMARY KEY,
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    recommendation INTEGER CHECK (recommendation BETWEEN 0 AND 10),
+    message TEXT NOT NULL CHECK (length(message) <= 2000),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);

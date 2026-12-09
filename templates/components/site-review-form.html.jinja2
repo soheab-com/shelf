@@ -1,0 +1,39 @@
+{% macro form(id, page, source="page") %}
+<form class="site-review-form" method="post" action="{{ page }}/review">
+    <input type="hidden" name="source" value="{{ source }}">
+    <fieldset class="site-review-rating" aria-describedby="{{ id }}-scale">
+        <legend>Your rating (required)</legend>
+        <div class="site-review-stars">
+            {% for score in range(1, 6) %}
+            <label>
+                <input type="radio" name="rating" value="{{ score }}" required aria-label="{{ score }} out of 5 stars">
+                <span aria-hidden="true">★</span>
+            </label>
+            {% endfor %}
+        </div>
+        <div class="site-review-scale" id="{{ id }}-scale"><span>Poor</span><span>Excellent</span></div>
+    </fieldset>
+    <label class="site-review-field" for="{{ id }}-message">
+        <span>What worked well or could be better? <small>Optional</small></span>
+        <textarea id="{{ id }}-message" name="message" rows="3" maxlength="2000"></textarea>
+    </label>
+    <label class="site-review-field" for="{{ id }}-recommendation">
+        <span>How likely are you to recommend this site? <small>Optional</small></span>
+        <select id="{{ id }}-recommendation" name="recommendation">
+            <option value="">Choose a score</option>
+            <option value="0">0 · Very unlikely</option>
+            {% for score in range(1, 10) %}<option value="{{ score }}">{{ score }}</option>{% endfor %}
+            <option value="10">10 · Very likely</option>
+        </select>
+    </label>
+    <button class="site-review-primary" type="submit">Send review</button>
+</form>
+{% endmacro %}
+
+{% macro embed_tip(page) %}
+<aside class="site-review-tip">
+    <strong>Did you know?</strong>
+    <p>Share a library in Discord with an embed that shows useful details at a glance.</p>
+    <a href="{{ page }}/settings/embeds" data-review-embeds>Explore embed options</a>
+</aside>
+{% endmacro %}

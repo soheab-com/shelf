@@ -1,0 +1,5 @@
+{% if nav_section == 'catalog' and not selected %}
+    {% set review_kind = 'repository' if preview_tools and request.query_params.get('review-preview') == 'repository' else 'site' %}
+    {% set review_design = 'split' if preview_tools and request.query_params.get('review-preview') == 'split' else 'card' %}
+    {% include "components/review-popup.html.jinja2" %}
+{% endif %}

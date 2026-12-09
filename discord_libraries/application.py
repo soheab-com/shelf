@@ -23,6 +23,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 TAG_PREFIX = re.compile(r"(?<![\w@/.-])@?[\w.-]+(?:/[\w.-]+)?@(?=v?\d)")
 ASSET_ROUTES = {
     "/css/base.css": "base-style",
+    "/css/site-review.css": "site-review-style",
     "/css/catalog.css": "catalog-style",
     "/css/library.css": "library-style",
     "/css/settings.css": "settings-style",
