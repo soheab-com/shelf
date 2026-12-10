@@ -31,5 +31,5 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 
 1. Confirm real visits land in `visits_daily` (live DB) after some traffic, and that a refresh request through soheab.com works while signed in.
 2. Done: About page rewrite with tabs (live).
-3. Deferred minors from review: cache `browse.tables()` per request; reject `/..` in `back_url`; hoist the function-local imports in the `catalog.py` scan loop.
+3. Done: review cleanups and the public pin test.
 4. Then the rebrand (new name, logo, banner, slogan) as its own design round with the owner.
