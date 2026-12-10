@@ -7,19 +7,13 @@ from datetime import date, timedelta
 FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-10",
-        "title": "Save repositories with Favorites",
+        "title": "What’s new on Shelf",
         "slides": [
             {
                 "title": "Keep your favorite repositories handy",
                 "mockup": "favorites",
                 "description": "Sign in with Discord, then tap the star on any library, add-on or fork to save it. The star updates in place and a short confirmation appears. Open Favorites from the home page to see your private list on any device. Tap the star again to remove a repository.",
             },
-        ],
-    },
-    {
-        "date": "2026-12-10",
-        "title": "Shelf has a new home",
-        "slides": [
             {
                 "title": "Meet Shelf",
                 "mockup": "shelf-brand",
