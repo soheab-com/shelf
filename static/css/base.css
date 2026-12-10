@@ -307,7 +307,7 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
     background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
-[data-icon="github"] svg { fill: currentColor; stroke: none; }
+:is([data-icon="github"], [data-icon="discord"]) svg { fill: currentColor; stroke: none; }
 
 .badge {
     display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .6rem; border-radius: 99rem;

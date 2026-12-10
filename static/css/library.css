@@ -2133,10 +2133,6 @@ body:has(.feature-dialog[open]) {
 }
 
 /* Discord Support Server card (Overview) & Community tab */
-[data-icon="discord"] svg {
-    fill: currentColor;
-    stroke: none;
-}
 :root:root main .support-join-btn {
     background: #5865f2;
     border-color: #5865f2;
