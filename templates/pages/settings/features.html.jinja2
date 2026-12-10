@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/whats_new_tour.html.jinja2" import tour_mockup with context %}
+{% from "components/whats_new_tour.html.jinja2" import featured_link, tour_mockup with context %}
 
 {% block title %}What's new · Shelf{% endblock %}
 
@@ -43,9 +43,7 @@
                                 {{ tour_mockup(slide.mockup, tour_library) }}
                                 <h4>{{ slide.title }}</h4>
                                 <p>{{ slide.description | safe }}</p>
-                                {% if slide.mockup == 'catalog-recommendations' %}
-                                <a class="wn-slide__link" href="{{ route_url('catalog-home') }}?kind=wrapper#results">Open the Libraries tab <span data-icon="chevron-right" aria-hidden="true"></span></a>
-                                {% endif %}
+                                {{ featured_link(slide.mockup, tour_library) }}
                             </article>
                             {% endfor %}
                         </div>

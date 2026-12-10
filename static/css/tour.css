@@ -74,6 +74,9 @@ html[data-tour-showing] { overflow: hidden; }
     font-size: 12px; line-height: 1.3; pointer-events: none; user-select: none;
 }
 
+.wn-mock--shelf-brand { min-height: 0; padding: 0; }
+.wn-shelf-banner { display: block; width: 100%; height: auto; border-radius: inherit; }
+
 .wn-mock [data-icon] { display: inline-grid; width: 13px; flex: none; }
 
 .wn-mock svg { width: 100%; height: auto; }

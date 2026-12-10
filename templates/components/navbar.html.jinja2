@@ -79,6 +79,12 @@
         </div>
         {% endif %}
 
+        {% if on_catalog %}
+        <div data-navbar-section data-navbar-key="catalog-more" data-navbar-max-visible="0" aria-label="More site links">
+            <a href="{{ page }}/settings/features" data-catalog-destination="features"><span data-navbar-icon data-icon="sparkles"></span><span data-navbar-label>What's new</span></a>
+        </div>
+        {% endif %}
+
         {% if on_catalog or nav_section in ('news', 'suggest', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links">
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}

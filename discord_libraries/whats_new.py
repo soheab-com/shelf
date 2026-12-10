@@ -6,6 +6,47 @@ from datetime import date, timedelta
 
 FEATURES: list[dict[str, object]] = [
     {
+        "date": "2026-12-10",
+        "title": "Shelf has a new home",
+        "slides": [
+            {
+                "title": "Meet Shelf",
+                "mockup": "shelf-brand",
+                "description": "The Discord libraries catalog now lives at shelf.soheab.com, with a new name, icon and sharing banner. Old catalog links redirect to their new addresses.",
+            },
+            {
+                "title": "A clearer navbar and About page",
+                "mockup": "about-tabs",
+                "description": "The Liquid Glass navbar has been refreshed. About now has seven sections on how Shelf finds, reads and updates repositories, and all seven tabs are visible on phones.",
+            },
+            {
+                "title": "Request a repository refresh",
+                "mockup": "refresh-request",
+                "description": "Shelf checks repositories on different schedules based on visits, health, reviews and GitHub stars. Add-ons and forks refresh less often. To ask for an update, choose Request refresh in Freshness on a library page and sign in with Discord.",
+            },
+        ],
+        "items": [
+            "News is now called Releases. Its Activity and New tabs show what changed and which repositories were added or removed.",
+            "Search suggestions stay open until you tap or scroll outside them.",
+            "The admin panel has dedicated tabs for refresh settings, incoming requests, run history and stats.",
+        ],
+    },
+    {
+        "date": "2026-12-09",
+        "title": "Review Shelf",
+        "items": [
+            "Choose Review the site from the catalog to leave a rating and tell us what would make Shelf better for you.",
+        ],
+    },
+    {
+        "date": "2026-12-06",
+        "title": "More detail on Discord feature support",
+        "items": [
+            "Open a feature in a library’s Discord features tab to see its support status, related pull requests and commits, and any available documentation or screenshots.",
+            "Changes to Discord feature support also appear in the library’s activity calendar.",
+        ],
+    },
+    {
         "date": "2026-12-06",
         "title": "Find actively maintained Discord libraries",
         "slides": [
