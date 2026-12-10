@@ -12,7 +12,7 @@ FEATURES: list[dict[str, object]] = [
             {
                 "title": "Keep your favorite repositories handy",
                 "mockup": "favorites",
-                "description": "Sign in with Discord, then tap the star on any library, add-on or fork to save it. The star updates in place and a short confirmation appears. Open Favorites from the home page to see your private list on any device. Tap the star again to remove a repository.",
+                "description": "Sign in with Discord, then tap the star on any library, add-on or fork to save it. The star updates in place and a short confirmation appears. Open Favorites from the home page to see your private list on any device. Tap the star again to remove a repository. Don’t need favorites? Turn them off in Settings → Discord.",
             },
             {
                 "title": "Meet Shelf",
@@ -31,6 +31,7 @@ FEATURES: list[dict[str, object]] = [
             },
         ],
         "items": [
+            "Favorites can be turned off in <a href=\"/settings/account#favorites-setting\">Settings → Discord</a>. That hides the stars and the Favorites tab, and keeps your saved list.",
             "News is now called Releases. Its Activity and New tabs show what changed and which repositories were added or removed.",
             "Search suggestions stay open until you tap or scroll outside them.",
             "The admin panel has dedicated tabs for refresh settings, incoming requests, run history and stats.",

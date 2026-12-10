@@ -20,7 +20,7 @@
     <section class="settings-card">
         <h2>Your activity</h2>
         <dl class="info-list">
-            <div class="info-row"><dt>Favorites</dt><dd><a href="{{ route_url('catalog-favorites') }}">{{ activity.favorites | length }} saved</a></dd></div>
+            <div class="info-row" data-favorites-hide><dt>Favorites</dt><dd><a href="{{ route_url('catalog-favorites') }}">{{ activity.favorites | length }} saved</a></dd></div>
             <div class="info-row"><dt>Repository reviews</dt><dd>{{ activity.repository_reviews | length }}</dd></div>
             <div class="info-row"><dt>Site reviews</dt><dd>{{ activity.site_reviews | length }}</dd></div>
             <div class="info-row"><dt>Suggestions</dt><dd>{{ activity.suggestions | length }} sent</dd></div>
@@ -54,6 +54,12 @@
         <a class="button primary" href="{{ sign_in_url(route_url('settings-account')) }}">Sign in with Discord</a>
     </section>
     {% endif %}
+    <section class="settings-card" id="favorites-setting">
+        <div class="setting-row">
+            <label for="catalog-card-favorites"><strong>Show favorites</strong><span>Turn off to hide the star buttons and the Favorites tab everywhere on Shelf. Your saved list stays on your account.</span></label>
+            <input type="checkbox" class="switch" id="catalog-card-favorites" role="switch" data-card-setting="favorites" checked>
+        </div>
+    </section>
     <section class="settings-card">
         <h2>Privacy</h2>
         <p>Visit counts are aggregated. You can turn off counting for this browser in Health settings.</p>

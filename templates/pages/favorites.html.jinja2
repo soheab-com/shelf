@@ -11,6 +11,10 @@
 {% endblock %}
 {% block content %}
     <div data-detail-content="favorites">
+        <section class="surface" data-favorites-off-note>
+            <p>Favorites are turned off on this device.</p>
+            <a class="button" href="{{ route_url('settings-account') }}#favorites-setting">Turn them back on</a>
+        </section>
     {% if not favorites_signed_in %}
         <section class="surface">
             <p>Sign in to save repositories and see your favorites from any device.</p>

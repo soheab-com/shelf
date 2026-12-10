@@ -316,6 +316,8 @@
                 <a class="wn-slide__link" href="{{ page }}/settings/embeds" data-tour-done>Open Embeds settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'catalog-preview-size' %}
                 <a class="wn-slide__link" href="{{ route_url('catalog-home') }}#results" data-tour-done>Browse Shelf <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'favorites' %}
+                <a class="wn-slide__link" href="{{ route_url('settings-account') }}#favorites-setting" data-tour-done>Turn favorites on or off <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'navbar' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/navbar" data-tour-done>Open Navbar settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% else %}
