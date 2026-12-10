@@ -1516,7 +1516,7 @@ function initializePage(): void {
     };
     // The filter sheet pins the page at the top while it's open; that isn't the reader scrolling back up.
     const apply = (): void => {
-      if (input && document.activeElement === input) return;
+      if (input && (document.activeElement === input || input.getAttribute('aria-expanded') === 'true')) return;
       if (document.documentElement.hasAttribute('data-catalog-filters-open')) return;
       const compact = wantCompact && stuck();
       if (compact) reserve();
@@ -1695,19 +1695,28 @@ function initializePage(): void {
     };
 
     const options = { signal: listeners.signal };
+    const searchField = searchInput.closest('.catalog-search');
+    const dismissOutside = (event: Event): void => {
+      if (event.target instanceof Node && !searchField?.contains(event.target)) dismiss();
+    };
+
     listeners.signal.addEventListener('abort', cancelLookup, { once: true });
     searchInput.addEventListener('input', event => {
       if (!(event instanceof InputEvent && event.isComposing)) update(90);
       else dismiss();
     }, options);
-    searchInput.addEventListener('focus', () => update(), options);
-    searchInput.addEventListener('blur', dismiss, options);
+    searchInput.addEventListener('focus', () => {
+      if (suggestions.hidden && timer === undefined && !pending) update();
+    }, options);
+    document.addEventListener('click', dismissOutside, { ...options, capture: true });
+    // Viewport and page scroll events can also come from the on-screen keyboard or scrollIntoView.
+    document.addEventListener('touchmove', dismissOutside, { ...options, passive: true });
+    document.addEventListener('wheel', event => {
+      if (!event.ctrlKey && (event.deltaX || event.deltaY)) dismissOutside(event);
+    }, { ...options, passive: true });
     suggestions.addEventListener('mousedown', event => event.preventDefault(), options);
     searchInput.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && (!suggestions.hidden || timer !== undefined || pending)) {
-        event.preventDefault();
-        dismiss();
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         if (suggestions.hidden && timer === undefined && !pending) update();
         if (suggestions.hidden || !links.length) return;
         event.preventDefault();
@@ -1718,7 +1727,9 @@ function initializePage(): void {
         hide();
       }
     }, options);
-    suggestions.addEventListener('click', dismiss, options);
+    suggestions.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('a')) dismiss();
+    }, options);
   }
 
   // Appearance switches are applied by the head script before first paint.
