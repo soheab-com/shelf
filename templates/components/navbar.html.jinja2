@@ -3,7 +3,7 @@
 {% set on_settings = nav_section in ('settings', 'admin') %}
 {% set owner_row = owner and on_settings %}
 <div class="catalog-floating-navigation">
-    <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if owner_row %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Shelf' }}">
+    <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if owner_row or on_catalog %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Shelf' }}">
         {% if owner_row %}
         <div data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
             <a data-navbar-overflow="never" href="{{ page }}/admin" data-catalog-destination="admin"{% if admin %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="shield"></span><span data-navbar-label>Admin</span></a>
@@ -83,18 +83,19 @@
         </div>
         {% endif %}
 
-        {% if nav_section in ('catalog', 'favorites') %}
-        <div data-navbar-section data-navbar-key="favorites" aria-label="Favorites"{% if on_catalog %} data-navbar-max-visible="0"{% endif %}>
-            {% if nav_section == 'favorites' %}
+        {% if nav_section == 'favorites' %}
+        <div data-navbar-section data-navbar-key="favorites" aria-label="Favorites">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
-            {% endif %}
-            <a href="{{ route_url('catalog-favorites') }}" data-catalog-destination="favorites" data-navbar-overflow="{{ 'auto' if on_catalog else 'never' }}"{% if nav_section == 'favorites' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
+            <a href="{{ route_url('catalog-favorites') }}" data-catalog-destination="favorites" data-navbar-overflow="never" aria-current="page"><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
         </div>
         {% endif %}
 
         {% if on_catalog or nav_section in ('news', 'suggest', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links"{% if on_catalog %} data-navbar-max-visible="0"{% endif %}>
-            {% if on_catalog %}<a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages</span></a>{% endif %}
+            {% if on_catalog %}
+            <a href="{{ route_url('catalog-favorites') }}" data-catalog-destination="favorites" data-navbar-overflow="never"><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
+            <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="never"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages</span></a>
+            {% endif %}
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
             <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>

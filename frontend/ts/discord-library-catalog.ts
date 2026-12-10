@@ -438,6 +438,7 @@ function applyNavbarOrder(root: ParentNode): void {
     if (ordered.some((item, index) => item !== items[index])) section.append(...ordered);
     for (const item of ordered) {
       if (section.dataset.navbarKey !== 'catalog-presets'
+        && !(section.dataset.navbarKey === 'catalog-links' && item.dataset.navbarOverflow === 'never')
         && navbarPlacement(section.dataset.navbarKey ?? '', item.dataset.catalogDestination ?? '') === 'hidden') item.remove();
     }
     if (!['preferences', 'library-bar'].includes(section.dataset.navbarKey ?? '')) continue;
