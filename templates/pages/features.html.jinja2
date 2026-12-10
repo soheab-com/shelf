@@ -14,7 +14,7 @@
 {% if features %}
 <section class="gf" aria-labelledby="features-title">
     <p class="gf-intro" id="features-title">New Discord features and how many libraries support each one. Open a feature to see which libraries have it.</p>
-    <ul class="feature-legend gf-legend" aria-label="What the colours mean">{% for tone, label in [('good', 'Released'), ('accent', 'Ready for release'), ('warn', 'In review'), ('progress', 'In progress'), ('muted', 'Not started')] %}<li><span class="feature-dot feature-dot--{{ tone }}"></span>{{ label }}</li>{% endfor %}</ul>
+    <ul class="feature-legend gf-legend gf-legend--sticky" aria-label="What the colours mean">{% for tone, label in [('good', 'Released'), ('accent', 'Ready for release'), ('warn', 'In review'), ('progress', 'In progress'), ('muted', 'Not started')] %}<li><span class="feature-dot feature-dot--{{ tone }}"></span>{{ label }}</li>{% endfor %}</ul>
 
     {% if categories | length > 1 %}
     <nav class="gf-fcard__links" aria-label="Categories">
@@ -54,7 +54,7 @@
         {% endfor %}
     </ul>
 </section>
-<p class="gf-credit">Data from <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a> by {{ tracking_source.credit }} · <a href="{{ tracking_source.repo_url }}" rel="noopener">GitHub</a></p>
+{% include "pages/features-source.html.jinja2" %}
 
 {% else %}
 <section class="empty-state">

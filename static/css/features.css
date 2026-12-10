@@ -65,4 +65,5 @@ a.gf-row:active { background: var(--c-muted-tint); }
 .gf-fcard__ring { --ring-size: 3.3rem; }
 .gf-fcard__ring strong { font-size: .72rem; }
 /* The colour key stays in view while scrolling. */
-.gf-legend { position: sticky; top: max(.5rem, env(safe-area-inset-top)); z-index: 5; justify-self: start; margin: 0; padding: .45rem .8rem; border: 1px solid var(--c-separator); border-radius: var(--radius-capsule); background: color-mix(in srgb, var(--c-surface) 96%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
+.gf-legend--sticky { position: sticky; top: max(.5rem, env(safe-area-inset-top)); z-index: 5; justify-self: start; margin: 0; padding: .45rem .8rem; border: 1px solid var(--c-separator); border-radius: var(--radius-capsule); background: color-mix(in srgb, var(--c-surface) 96%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
+.gf-summary__legend { position: static; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }

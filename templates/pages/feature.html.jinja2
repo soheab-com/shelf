@@ -30,9 +30,10 @@
         <div class="feature-bar gf-summary__bar" role="img" aria-label="Status of {{ adoption.total_libraries }} libraries">
             {% for bucket in adoption.status_buckets if bucket.count %}<span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%"></span>{% endfor %}
         </div>
+        <ul class="feature-legend gf-legend gf-summary__legend" aria-label="Libraries by status">{% for bucket in adoption.status_buckets if bucket.count %}<li><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>{{ bucket.status.label }} <b>{{ bucket.count }}</b></li>{% endfor %}</ul>
 
     </section>
-    <ul class="feature-legend gf-legend" aria-label="Libraries by status">{% for bucket in adoption.status_buckets if bucket.count %}<li><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>{{ bucket.status.label }} <b>{{ bucket.count }}</b></li>{% endfor %}</ul>
+
     {% endif %}
 
     {% if description_html or item.description or item.media %}
@@ -69,6 +70,6 @@
     {% endfor %}
     {% endif %}
 
-    <p class="gf-credit">Data from <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a> by {{ tracking_source.credit }}.</p>
+    {% include "pages/features-source.html.jinja2" %}
 </div>
 {% endblock %}
