@@ -437,7 +437,8 @@ function applyNavbarOrder(root: ParentNode): void {
     const ordered = orderedItems([...items], section.dataset.navbarKey ?? '', item => item.dataset.catalogDestination ?? '');
     if (ordered.some((item, index) => item !== items[index])) section.append(...ordered);
     for (const item of ordered) {
-      if (navbarPlacement(section.dataset.navbarKey ?? '', item.dataset.catalogDestination ?? '') === 'hidden') item.remove();
+      if (section.dataset.navbarKey !== 'catalog-presets'
+        && navbarPlacement(section.dataset.navbarKey ?? '', item.dataset.catalogDestination ?? '') === 'hidden') item.remove();
     }
     if (!['preferences', 'library-bar'].includes(section.dataset.navbarKey ?? '')) continue;
     const more = section.cloneNode(false) as HTMLElement;

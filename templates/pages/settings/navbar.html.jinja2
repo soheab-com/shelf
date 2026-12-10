@@ -16,8 +16,8 @@
 
 {% block content %}
     {% set bars = [
-        ('catalog-presets', 'Shelf tabs', [('all', 'All'), ('libraries', 'Libraries'), ('addons-tab', 'Add-ons'), ('forks-tab', 'Forks'), ('languages', 'Languages')]),
-        ('catalog-links', 'Site links', [('library-news', 'Releases'), ('suggest', 'Suggest'), ('about', 'About'), ('settings', 'Settings')]),
+        ('catalog-presets', 'Shelf tabs', [('all', 'Overview'), ('libraries', 'Libraries'), ('addons-tab', 'Add-ons'), ('forks-tab', 'Forks'), ('settings', 'Settings')]),
+        ('catalog-links', 'Site links', [('languages', 'Languages'), ('library-news', 'Releases'), ('suggest', 'Suggest'), ('about', 'About')]),
         ('news-tabs', 'Library news tabs', [('news-releases', 'Releases'), ('news-activity', 'Activity'), ('news-catalog', 'New')]),
         ('library-bar', 'Library tabs', [('overview', 'Overview'), ('health', 'Health'), ('features', 'Features'), ('community', 'Discord'), ('issues-and-pulls', 'Activity'), ('packages', 'Packages'), ('addons', 'Add-ons'), ('forks', 'Forks')]),
         ('activity-tabs', 'Repository activity tabs', [('activity-issues', 'Issues'), ('activity-pulls', 'Pull requests'), ('activity-commits', 'Commits'), ('activity-stars', 'Stars'), ('activity-changes', 'Changes')]),
@@ -39,7 +39,7 @@
                 {% for destination, label in links %}
                     <li data-navbar-order-item="{{ destination }}">
                         <span data-navbar-drag-label>{{ label }}</span>
-                        {% if destination not in ('navbar', 'settings', 'look') %}
+                        {% if key != 'catalog-presets' and destination not in ('navbar', 'settings', 'look') %}
                         <select data-navbar-placement aria-label="Placement for {{ label }}">
                             <option value="auto">Auto</option>
                             {% if key in ('library-bar', 'preferences') %}
