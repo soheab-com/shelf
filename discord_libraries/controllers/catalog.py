@@ -18,6 +18,7 @@ from litestar.response import Redirect, Template
 
 from .. import health as health_checks
 from ..catalog import first_catalog_days, load, safe_url
+from ..lala_library_tracking import tracking
 from ..models import Library
 from ..search import normalize
 from .favorites import favorite_ids
@@ -220,7 +221,27 @@ class CatalogController(Controller):
             for name, count in sorted(languages.items(), key=lambda item: -item[1])
             if count >= 4
         ][:8]
+        features, _ = await tracking.all_features()
+        latest = max(
+            (lib for lib in wrappers if lib.release and lib.released),
+            key=lambda lib: lib.released,
+            default=None,
+        )
         return {
+            "features": [
+                {
+                    "key": item.key,
+                    "title": item.title,
+                    "released": item.adoption.released_count,
+                    "total": item.adoption.total_libraries,
+                    "active": item.adoption.active_count - item.adoption.released_count,
+                }
+                for item in features
+                if item.adoption and item.adoption.total_libraries
+            ],
+            "latest_release": {"name": latest.name, "release": latest.release, "released": latest.released}
+            if latest
+            else None,
             "wrappers": len(wrappers),
             "addons": sum(1 for lib in active if lib.parents),
             "forks": sum(1 for lib in active if lib.fork),
