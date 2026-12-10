@@ -16,7 +16,6 @@
             <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Libraries" data-catalog-destination="libraries" data-navbar-overflow="never"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries <span class="tab-count">{{ "{:,}".format(wrapper_count) }}</span></span></a>
             <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Add-ons" data-catalog-destination="addons-tab" data-navbar-overflow="never"{% if filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons <span class="tab-count">{{ "{:,}".format(addon_count) }}</span></span></a>
             <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" aria-label="Forks" data-catalog-destination="forks-tab" data-navbar-overflow="never"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks <span class="tab-count">{{ "{:,}".format(fork_count) }}</span></span></a>
-            <a href="{{ page }}/settings/look" data-navbar-overflow="never" data-catalog-destination="settings"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
         </div>
         {% elif on_settings %}
         <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
@@ -100,7 +99,7 @@
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
             <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>
             <a href="{{ page }}/review" data-navbar-overflow="auto" data-catalog-destination="site-review"{% if nav_section == "review" %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Review the site</span></a>
-            {% if not on_catalog %}<a href="{{ page }}/settings/look" data-navbar-overflow="never" data-catalog-destination="settings"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>{% endif %}
+            <a href="{{ page }}/settings/look" data-navbar-overflow="never" data-catalog-destination="settings"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
         </div>
         {% endif %}
     </nav>
