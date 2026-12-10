@@ -43,9 +43,11 @@ def show(value: Any) -> str:
     return text[:200] + ("…" if len(text) > 200 else "")
 
 
-async def rows(name: str, *, offset: int = 0, q: str = "") -> Page:
-    """One page of a table. `name` must come from `tables()`; the caller checks it."""
-    if name not in await tables():
+async def rows(
+    name: str, *, offset: int = 0, q: str = "", known: list[str] | None = None
+) -> Page:
+    """One page of a table. `name` must be one of `tables()` (pass `known` if already read)."""
+    if name not in (known if known is not None else await tables()):
         raise KeyError(name)
     async with database.catalog_transaction() as conn:
         info = await conn.fetchall(f'PRAGMA table_info("{name}")')

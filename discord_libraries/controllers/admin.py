@@ -208,12 +208,13 @@ class AdminController(Controller):
     ) -> Template:
         from .. import browse
 
-        if name not in await browse.tables():
+        names = await browse.tables()
+        if name not in names:
             raise NotFoundException("No such table.")
-        data = await browse.rows(name, offset=offset, q=q)
+        data = await browse.rows(name, offset=offset, q=q, known=names)
         return await self.page(
             request, "stats", "browse", name=name, data=data, offset=offset, q=q,
-            table_names=await browse.tables(),
+            table_names=names,
         )
 
     @get("/visitors", name="admin-visitors")
@@ -401,7 +402,13 @@ Form = Body(media_type=RequestEncodingType.URL_ENCODED)
 def back_url(app: Any, back: str, default: str) -> str:
     """Where to go after a form: the page it came from when that's one of ours."""
     page = app.route_reverse("catalog-home").rstrip("/")
-    if back.startswith(page + "/") and "//" not in back and "\\" not in back and len(back) < 500:
+    if (
+        back.startswith(page + "/")
+        and "//" not in back
+        and "\\" not in back
+        and "/.." not in back
+        and len(back) < 500
+    ):
         return back
     return route_url(app, default)
 

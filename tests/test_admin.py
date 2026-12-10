@@ -123,3 +123,25 @@ async def test_only_html_pages_counted():
         assert not visits.state.views
         await client.get("/discord/libraries/", headers={"x-catalog-visit": header().decode()})
     assert sum(visits.state.views.values()) == 1
+
+
+def test_public_full_hides_pin_details():
+    from pathlib import Path
+
+    from jinja2 import Environment, FileSystemLoader
+
+    from discord_libraries.admin_data import RepoBox, SignalPoints
+
+    env = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
+    box = RepoBox(
+        score=80, kind="Library", top=5, signals=[SignalPoints("Stars", 9.5, 90)],
+        interval="6 h", interval_hours=6, pinned_hours=6, last="1 h ago", last_calls=4,
+        next="in 5 h", stored="Full · 30 KB", requests=3, approved=2, public="full", pin_label="6 h",
+    )
+    html = env.get_template("components/refresh-box.html.jinja2").render(
+        refresh_box=box, owner=False, selected={"id": 1, "checked": "", "archived": False},
+        page="/discord/libraries", refresh_result="", busy=False, library_url=lambda *a: "",
+    )
+    assert "set by the owner" in html
+    assert "6 h" not in html and "pinned" not in html.lower()
+    assert "only you see this" not in html and "3 approved" not in html

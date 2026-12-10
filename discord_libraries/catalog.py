@@ -2186,6 +2186,7 @@ async def run_scan(
 
     from .discovery import Discovery
     from .lala_library_tracking import tracking
+    from . import refresher  # refresher imports health, which imports this module
 
     discovery_actions = ("discover", "discover-popular")
     discovery_wait_seconds = 300
@@ -2326,8 +2327,6 @@ async def run_scan(
                                 health_before[result.id] = before.health_snapshot
                                 catalog.libraries[result.id] = result
                                 run.refreshed += 1
-                                from . import refresher
-
                                 await refresher.mark_refreshed(
                                     result.id, datetime.now(UTC), 0
                                 )
