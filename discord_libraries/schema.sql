@@ -98,7 +98,29 @@ CREATE TABLE IF NOT EXISTS site_reviews (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
--- One site review per visitor (the catalog-visitor cookie).
+-- Review popup activity: shown, opened, skipped and so on.
+CREATE TABLE IF NOT EXISTS site_review_events (
+    id INTEGER PRIMARY KEY,
+    event TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    library TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS site_review_events_created ON site_review_events (created_at);
+
+-- Who sent each site review, as the request logs describe a visitor.
+CREATE TABLE IF NOT EXISTS site_review_details (
+    review_id INTEGER PRIMARY KEY REFERENCES site_reviews (id),
+    source TEXT NOT NULL DEFAULT '',
+    visitor TEXT NOT NULL DEFAULT '',
+    discord_id TEXT NOT NULL DEFAULT '',
+    discord_username TEXT NOT NULL DEFAULT '',
+    discord_name TEXT NOT NULL DEFAULT '',
+    discord_avatar TEXT NOT NULL DEFAULT '',
+    context TEXT NOT NULL DEFAULT '{}'
+);
+
+-- One site review per visitor key and per Discord account (discord:<id>).
 CREATE TABLE IF NOT EXISTS site_review_visitors (
     visitor TEXT PRIMARY KEY,
     review_id INTEGER NOT NULL REFERENCES site_reviews (id)

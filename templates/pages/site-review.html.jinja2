@@ -20,7 +20,7 @@
             {% elif not review_sent %}<p>Your feedback helps improve how people find and compare Discord libraries.</p>{% endif %}
         </header>
         <div class="site-review-body">
-            {% if not review_sent and not already_reviewed %}{{ review.form("catalog-review-page", page) }}{% endif %}
+            {% if not review_sent and not already_reviewed %}{% if reviewer %}<p class="site-review-as"><img src="{{ reviewer[3] }}" alt="" width="24" height="24"> Reviewing as <strong>{{ reviewer[2] or reviewer[1] }}</strong></p>{% endif %}{{ review.form("catalog-review-page", page) }}{% endif %}
             {{ review.embed_tip(page) }}
         </div>
     </section>
