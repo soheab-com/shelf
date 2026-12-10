@@ -2207,6 +2207,21 @@ body:has(.feature-dialog[open]) {
 .support-dot--online { background: #23a55a; }
 .support-dot--idle { background: #f0b232; }
 .support-dot--dnd { background: #f23f43; }
+.discord-invite-card__title-row .badge,
+.support-hero__title-row .badge,
+.support-tags .badge {
+    gap: .25rem;
+    padding: .15rem .45rem;
+    font-size: .75rem;
+    line-height: 1.25;
+}
+.discord-invite-card__title-row .badge [data-icon],
+.support-hero__title-row .badge [data-icon],
+.support-tags .badge [data-icon] {
+    display: inline-grid;
+    width: .75rem;
+    flex: none;
+}
 .support-badge--partner {
     color: #5865f2;
     background: color-mix(in srgb, #5865f2 14%, transparent);
@@ -2394,9 +2409,8 @@ body:has(.feature-dialog[open]) {
     flex-wrap: wrap;
     gap: .45rem;
 }
-.support-tags .badge [data-icon] {
-    width: 13px;
-    display: inline-grid;
+.support-tags {
+    gap: .3rem;
 }
 .support-member {
     display: inline-flex;
