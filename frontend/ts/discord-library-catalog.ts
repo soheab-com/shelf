@@ -1988,6 +1988,43 @@ const isCatalogRoute = (pathname: string): boolean => {
   return !clean.startsWith(`${catalogBase}/assets/`) && clean !== `${catalogBase}/summary.json`;
 };
 
+const listingParameters = new Set([
+  'q', 'language', 'sort', 'direction', 'kind', 'fork', 'status', 'license', 'feature',
+  'resources', 'activity', 'custom_activity', 'min_stars', 'parent', 'dependency',
+  'upstream', 'health', 'min_health', 'view', 'group', 'group_view', 'p', 'size',
+  'preview', 'tabsearch', 'within',
+]);
+const listingSnapshots = new Map<string, { html: string; expires: number; cookies: string }>();
+const listingPath = (url: URL): boolean =>
+  (url.pathname.replace(/\/+$/, '') || '/') === (catalogBase || '/');
+
+function listingSnapshotKey(url: URL): string | undefined {
+  if (url.origin !== location.origin || !listingPath(url)) return;
+  for (const key of url.searchParams.keys()) {
+    if (!listingParameters.has(key)) return;
+  }
+  return (catalogBase || '/') + url.search;
+}
+
+function rememberListing(url: URL, page: Document, html: string): void {
+  const key = listingSnapshotKey(url);
+  if (!key || !page.querySelector('main.catalog-home') || page.body.hasAttribute('data-catalog-busy')) return;
+  // Keep the default listing and a couple of recent searches in this tab only.
+  listingSnapshots.delete(key);
+  if (listingSnapshots.size >= 3) {
+    const oldestSearch = [...listingSnapshots.keys()].find(item => item !== (catalogBase || '/'));
+    if (oldestSearch) listingSnapshots.delete(oldestSearch);
+  }
+  listingSnapshots.set(key, { html, expires: performance.now() + 60_000, cookies: document.cookie });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) listingSnapshots.clear();
+});
+document.addEventListener('submit', event => {
+  if (event.target instanceof HTMLFormElement && event.target.method === 'post') listingSnapshots.clear();
+}, { capture: true });
+
 function readPage(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
@@ -2159,26 +2196,35 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
   const main = document.querySelector('main');
   main?.setAttribute('aria-busy', 'true');
   try {
-    const response = await fetch(url, {
-      method: body ? 'POST' : 'GET', body, signal: controller.signal, cache: 'no-store',
-    });
-    if (!response.ok) throw new Error('Shelf request failed.');
-    const next = readPage(await response.text());
+    const returning = mode === 'pop' || !listingPath(new URL(location.href));
+    const key = !body && returning ? listingSnapshotKey(url) : undefined;
+    const snapshot = key ? listingSnapshots.get(key) : undefined;
+    const cached = snapshot && snapshot.expires > performance.now() && snapshot.cookies === document.cookie;
+    let target = url;
+    let html: string;
+    if (cached) {
+      html = snapshot.html;
+    } else {
+      const response = await fetch(url, {
+        method: body ? 'POST' : 'GET', body, signal: controller.signal, cache: 'no-store',
+      });
+      if (!response.ok) throw new Error('Shelf request failed.');
+      target = new URL(response.url);
+      html = await response.text();
+    }
     if (controller.signal.aborted) return;
+    const next = readPage(html);
     if (!next.querySelector('main') || !next.querySelector('.catalog-floating-navigation')) {
       throw new Error('Shelf response was incomplete.');
     }
+    if (!cached && !body) rememberListing(target, next, html);
     const cleanupStyles = await loadPageStyles(next);
     if (controller.signal.aborted) return;
-    const listPage = (href: string): boolean => {
-      const parsed = new URL(href);
-      return (parsed.pathname.replace(/\/+$/, '') || '/') === (catalogBase || '/');
-    };
     // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
-    const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
+    const keepPosition = keepsPosition() && listingPath(new URL(location.href)) && listingPath(url) ? scrollY : null;
     if (mode === 'push') {
       scrollHistory.set(location.href, scrollY);
-      const target = new URL(response.url);
+      target = new URL(target);
       target.hash = url.hash;
       if (target.href !== location.href) history.pushState({ catalogVisit: true }, '', target);
     }
@@ -2207,7 +2253,7 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     const sameLibrary = here !== undefined && here === next.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
     // A direction left over from a navigation that's still finishing must not leak into this one.
     delete document.documentElement.dataset.navDirection;
-    if (sameLibrary) swap();
+    if (sameLibrary || cached) swap();
     else {
       const currentNavbar = floatingNav?.querySelector<HTMLElement>('.site-navbar');
       const from = currentNavbar && tabPosition(navbarSources.get(currentNavbar) ?? currentNavbar);
@@ -2568,6 +2614,7 @@ document.addEventListener('submit', async event => {
       return;
     }
     if (!response.ok || typeof result.saved !== 'boolean') throw new Error('Favorite update failed');
+    listingSnapshots.clear();
 
     const saved = result.saved;
     const label = saved ? 'Remove from favorites' : 'Add to favorites';
@@ -2618,6 +2665,8 @@ document.addEventListener('submit', event => {
 });
 
 window.addEventListener('popstate', () => void visit(new URL(location.href), 'pop'));
+const initialPage = new URL(location.href);
+if (listingSnapshotKey(initialPage)) rememberListing(initialPage, document, document.documentElement.outerHTML);
 rememberActivityTab(document);
 initializePage();
 scheduleScanCheck();
