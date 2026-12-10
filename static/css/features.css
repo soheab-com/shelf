@@ -57,3 +57,7 @@ a.gf-row:active { background: var(--c-muted-tint); }
 .gf-group[open] .gf-group__chevron { transform: rotate(90deg); }
 .gf-group:not([open]) { gap: 0; }
 .gf-list { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
+.gf-legend { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin: 0 .25rem; padding: 0; list-style: none; color: var(--c-secondary); font-size: .8rem; }
+.gf-legend li { display: inline-flex; align-items: center; gap: .35rem; }
+.gf-legend b { color: var(--c-text); font-weight: 650; }
+.gf-summary__legend { grid-column: 1 / -1; margin: 0; }
