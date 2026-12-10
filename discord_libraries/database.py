@@ -17,6 +17,7 @@ import asqlite
 import msgspec
 
 from .models import Catalog, Library, ScanRun
+from . import packing
 from .models.catalog import DEFAULT_INTERVALS, DEFAULT_POPULAR_MIN_STARS, DEFAULT_WEIGHTS
 
 CATALOG = Path(
@@ -451,7 +452,7 @@ class Database:
                 "SELECT etag, modified, body, link FROM github_http_cache WHERE key = ?",
                 (key,),
             )
-        return (row[0], row[1], row[2], row[3]) if row else None
+        return (row[0], row[1], packing.decompress(row[2]), row[3]) if row else None
 
     async def touch_http_cache(
         self, key: bytes, etag: str | None, modified: str | None, link: str
@@ -477,7 +478,7 @@ class Database:
         async with self.catalog_transaction(immediate=True) as conn:
             await conn.execute(
                 "INSERT OR REPLACE INTO github_http_cache VALUES (?, ?, ?, ?, ?, ?, julianday('now'))",
-                (key, repository, etag, modified, body, link),
+                (key, repository, etag, modified, packing.compress(body), link),
             )
 
     async def delete_http_cache(self, key: bytes) -> None:
@@ -496,6 +497,9 @@ class Database:
                 await conn.executemany(
                     "DELETE FROM github_http_cache WHERE repository = ?", stale
                 )
+            await conn.execute(
+                "DELETE FROM github_http_cache WHERE accessed < julianday('now') - 30"
+            )
             await conn.execute(
                 """
                 DELETE FROM github_http_cache WHERE key IN (
