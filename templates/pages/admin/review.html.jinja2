@@ -9,8 +9,8 @@
 {% block header %}
     <header class="site-header settings-header">
         <div>
-            <h1 class="site-header__title">Suggestions</h1>
-            <p class="site-header__subtitle">{{ suggestions | length }} waiting{% if busy %} · approving is paused while GitHub is being scanned{% endif %}</p>
+            <h1 class="site-header__title">Admin</h1>
+            <p class="site-header__subtitle">{{ refresh_waiting | length }} refresh request{{ '' if refresh_waiting | length == 1 else 's' }} and {{ suggestions | length }} suggestion{{ '' if suggestions | length == 1 else 's' }} waiting{% if busy %} · approving suggestions is paused while GitHub is being scanned{% endif %}</p>
         </div>
     </header>
 {% endblock %}
@@ -18,6 +18,41 @@
 {% import "components/sender.html.jinja2" as sender %}
 {% block content %}
     <div class="settings-stack" data-detail-content="settings">
+        {% include "components/admin-tabs.html.jinja2" %}
+        {% macro refresh_item(item, decided=false) %}
+        <div class="request">
+            {% if item.avatar %}<img class="avatar" src="{{ item.avatar }}" alt="" width="36" height="36" loading="lazy">{% else %}<span class="avatar">{{ (item.name or item.username or '?')[:2] | upper }}</span>{% endif %}
+            <div><p><a href="{{ library_url(item.library) }}"><b>{{ item.repository }}</b></a> · requested by {{ item.name or item.username }}</p>
+            <small><time datetime="{{ item.created }}" data-relative-time>{{ item.created[:16] | replace('T', ' ') }}</time> · <span class="why">{{ item.reason }}</span></small></div>
+            {% if decided %}<span class="badge {{ 'badge-warn' if item.status == 'denied' else 'badge-mint' }}">{{ {'auto': 'Approved automatically', 'approved': 'Approved', 'denied': 'Denied'}[item.status] }}</span>
+            {% else %}<span class="row-actions"><form method="post" action="{{ page }}/manage/requests/{{ item.id }}/approve"><button class="primary">Approve</button></form><form method="post" action="{{ page }}/manage/requests/{{ item.id }}/deny"><button>Deny</button></form></span>{% endif %}
+        </div>
+        {% endmacro %}
+        <section class="settings-group">
+            <h2 class="settings-group__title">Refresh requests waiting · {{ refresh_waiting | length }}</h2>
+            <div class="settings-card">{% for item in refresh_waiting %}{{ refresh_item(item) }}{% else %}<p class="settings-note">Nothing waiting.</p>{% endfor %}</div>
+        </section>
+        <section class="settings-group">
+            <h2 class="settings-group__title">Auto-approval</h2>
+            <form class="settings-card" method="post" action="{{ page }}/manage/request-rules">
+                <div class="setting-row"><label for="auto-approve"><strong>Approve automatically when every rule holds</strong><span>Otherwise requests wait here.</span></label><input type="checkbox" class="switch" id="auto-approve" name="auto_approve" role="switch"{% if catalog.auto_approve %} checked{% endif %}></div>
+                <dl class="info-list">
+                    <div class="info-row"><dt>Not archived</dt><dd>Always</dd></div>
+                    <div class="info-row"><dt>Last refresh older than</dt><dd><input name="request_floor_hours" value="{{ catalog.request_floor_hours | int }} h" size="6"></dd></div>
+                    <div class="info-row"><dt>Per person per day</dt><dd><input name="requests_per_person" value="{{ catalog.requests_per_person }}" size="4" inputmode="numeric"></dd></div>
+                    <div class="info-row"><dt>Site-wide per day</dt><dd><input name="requests_per_day" value="{{ catalog.requests_per_day }}" size="5" inputmode="numeric"> · {{ refresh_counts[1] }} used today</dd></div>
+                    <div class="info-row"><dt>GitHub limit above the reserve</dt><dd>Always</dd></div>
+                </dl>
+                <div class="schedule-controls"><button class="primary">Save rules</button></div>
+            </form>
+        </section>
+        {% if refresh_decided %}
+        <section class="settings-group">
+            <h2 class="settings-group__title">Earlier refresh requests</h2>
+            <div class="settings-card">{% for item in refresh_decided %}{{ refresh_item(item, true) }}{% endfor %}</div>
+        </section>
+        {% endif %}
+        <h2 class="settings-group__title">Suggestions · {{ suggestions | length }}</h2>
         <section class="settings-card review-queue">
             {% for item in suggestions %}
             {% set who = senders.get(item.id) %}
