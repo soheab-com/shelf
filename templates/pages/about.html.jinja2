@@ -235,9 +235,9 @@
                 <div class="info-row"><dt>Last discovery</dt><dd>{{ ago(a.last_discover.finished if a.last_discover else '') }}{% if a.last_discover %} · {{ a.last_discover.added | length }} new{% endif %}</dd></div>
                 <div class="info-row"><dt>Data last changed</dt><dd>{{ ago(catalog.updated) }}</dd></div>
             </dl>
-            <p>The scheduler checks once a minute whether a refresh or a discovery is due, counting from the last finished one. Only one scan runs at a time; if one is already running, the next waits. A scan pauses when it approaches a GitHub rate limit and continues when the limit resets.</p>
+            <p>The scheduler checks once a minute whether anything is due. Only one scan runs at a time; if one is already running, the next waits. A scan pauses when it approaches a GitHub rate limit and continues when the limit resets.</p>
             <ul>
-                <li><strong>Refresh</strong> re-reads every library in the catalog. If GitHub no longer has a repository, it's reported as “gone”. If one library fails, it keeps its previous data, as do commit, issue and PR details if only those requests fail.</li>
+                <li><strong>Refresh</strong> re-reads repos when they’re due. Popular libraries come up every few hours, quiet ones every few days, add-ons and forks weekly or less. Stars and the last push for every repo are updated once a day. If GitHub no longer has a repository, it’s reported as “gone”. If a repo fails, it keeps its previous data and is tried again an hour later.</li>
                 <li><strong>Discovery</strong> runs the searches above and adds what passes.</li>
                 <li>The database is copied to the catalog's own GitHub repository after each scheduled run, but only when library data, edits or exclusions changed; run history, logs and status text don't count.</li>
                 <li>A refresh reuses what can't have changed: package files when nothing was pushed since the last check, star history when the star count is the same, and top forks when the fork count is. Other GitHub requests carry the previous answer's ETag, so unchanged ones come back as “not modified” without spending the hourly limit.</li>
@@ -245,6 +245,14 @@
             </ul>
             <p>{{ a.runs }} runs are in the history; the 30 most recent are kept.</p>
         </section>
+
+        {% if catalog.public_refresh == 'full' %}
+        <section class="settings-card" id="refreshing">
+            <h2>How refreshing works</h2>
+            <p>Every repo has its own refresh interval. The ones people look at most, and the ones with recent pushes, releases, stars and reviews, are refreshed more often: popular libraries every few hours, quiet ones every few days. Add-ons and forks are checked weekly or less, and archived repos only by hand.</p>
+            <p>Each library page shows its priority and what added to it. Stars and the last push for every repo are updated once a day. If a page looks out of date, you can ask for a refresh from its overview.</p>
+        </section>
+        {% endif %}
 
         <section class="settings-card" id="about-edits">
             <h2>Suggestions and edits</h2>

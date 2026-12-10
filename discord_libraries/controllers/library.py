@@ -10,6 +10,7 @@ from calendar import Calendar
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
+import logging
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -156,6 +157,24 @@ async def _library_for(request: Request, owner: str, repo: str) -> tuple[int, bo
     if library_id is None or library_id not in catalog.libraries:
         raise NotFoundException("Library not found.")
     return library_id, repository_slug(library_id) == (owner, repo)
+
+
+from .. import refresh_requests  # noqa: E402
+
+log = logging.getLogger(__name__)
+
+async def refresh_details(catalog: Any, library_id: int, owner: bool) -> Any:
+    """Refresh timing for the library page (an `admin_data.RepoBox`): for the owner always, for
+    everyone else only when the public setting shows it."""
+    from .. import admin_data
+
+    if not owner and catalog.public_refresh == "off":
+        return None
+    try:
+        return await admin_data.repo_box(catalog, library_id)
+    except Exception:
+        log.exception("Could not read refresh details")
+        return None
 
 
 class LibraryController(Controller):
@@ -573,6 +592,18 @@ class LibraryController(Controller):
                     has_support_server=has_support_server,
                     submitted=submitted,
                     suggestion_error=suggestion_error,
+                ),
+                "refresh_box": await refresh_details(catalog, library_id, owner)
+                if tab == "overview"
+                else None,
+                "show_freshness": tab == "overview",
+                "refresh_result": (
+                    request.query_params.get("refresh", "")
+                    if request.query_params.get("refresh", "") in ("auto", "pending", "error")
+                    else ""
+                ),
+                "refresh_error": refresh_requests.MESSAGES.get(
+                    request.query_params.get("refresh_error", ""), ""
                 ),
                 "feedback": await asyncio.to_thread(feedback.view, request, library_id, "review")
                 if tab in ("overview", "reviews") and await feedback.reviews_enabled(request) else None,
