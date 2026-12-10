@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import hashlib
 import uuid
 from typing import Annotated, Literal
 
@@ -21,30 +22,32 @@ from .common import HEADERS, base_context, is_owner, require_owner
 NO_STORE = HEADERS
 log = logging.getLogger("uvicorn.error").getChild("site_reviews")
 
-# The analytics visitor id soheab.com's theme-init.ts sets for request logs.
-VISITOR_COOKIE = "visit_browser"
-VISITOR_AGE = 90 * 86400
+# soheab.com proxies the catalog and sends the visitor key its request logs
+# use: a hash of the visit_browser id, or of IP, user agent, language and
+# timezone when the browser has no id yet.
+VISITOR_HEADER = "x-catalog-visitor"
 # Readable by the popup script so it stops inviting visitors who already reviewed.
 REVIEWED_COOKIE = "catalog-site-reviewed"
 YEAR = 365 * 86400
 
 
 def visitor_id(request: Request) -> str | None:
+    value = request.headers.get(VISITOR_HEADER, "")
+    if len(value) == 64 and all(c in "0123456789abcdef" for c in value):
+        return value
+    # Direct access (development): fall back to the analytics cookie.
     try:
-        return str(uuid.UUID(request.cookies.get(VISITOR_COOKIE, "")))
+        browser = str(uuid.UUID(request.cookies.get("visit_browser", "")))
     except ValueError:
         return None
+    return hashlib.sha256(f"id:{browser}".encode()).hexdigest()
 
 
-def visitor_cookies(request: Request, visitor: str, reviewed: bool) -> list[Cookie]:
-    cookies = []
-    if visitor_id(request) != visitor:
-        # Same shape as theme-init.ts so the logs pick it up too.
-        cookies.append(Cookie(VISITOR_COOKIE, value=visitor, path="/", max_age=VISITOR_AGE, secure=True, samesite="lax"))
-    if reviewed:
-        path = request.app.route_reverse("catalog-site-review").rsplit("/", 1)[0] or "/"
-        cookies.append(Cookie(REVIEWED_COOKIE, value="1", path=path, max_age=YEAR, secure=True, samesite="lax"))
-    return cookies
+def visitor_cookies(request: Request, reviewed: bool) -> list[Cookie]:
+    if not reviewed:
+        return []
+    path = request.app.route_reverse("catalog-site-review").rsplit("/", 1)[0] or "/"
+    return [Cookie(REVIEWED_COOKIE, value="1", path=path, max_age=YEAR, secure=True, samesite="lax")]
 
 
 async def has_reviewed(visitor: str | None) -> bool:
@@ -96,7 +99,7 @@ class ReviewsController(Controller):
         return Template(
             "pages/site-review.html.jinja2",
             headers=NO_STORE,
-            cookies=visitor_cookies(request, visitor or str(uuid.uuid4()), reviewed),
+            cookies=visitor_cookies(request, reviewed),
             context={
                 **context,
                 "review_design": "split"
@@ -120,22 +123,23 @@ class ReviewsController(Controller):
             raise ValidationException("Choose a recommendation score from 0 to 10.")
         if "\x00" in data.message:
             raise ValidationException("The message contains an invalid character.")
-        visitor = visitor_id(request) or str(uuid.uuid4())
+        visitor = visitor_id(request)
         path = request.app.route_reverse("catalog-site-review")
         async with database.suggestions_transaction(immediate=True) as conn:
-            taken = await (await conn.execute(
+            taken = visitor and await (await conn.execute(
                 "SELECT 1 FROM site_review_visitors WHERE visitor = ?", (visitor,)
             )).fetchone()
             if taken:
-                return Redirect(path, status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, visitor, True))
+                return Redirect(path, status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, True))
             review = await (await conn.execute(
                 "INSERT INTO site_reviews (rating, recommendation, message) VALUES (?, ?, ?) RETURNING id",
                 (data.rating, scores.get(data.recommendation), data.message.strip()),
             )).fetchone()
-            await conn.execute(
-                "INSERT INTO site_review_visitors (visitor, review_id) VALUES (?, ?)",
-                (visitor, review[0]),
-            )
+            if visitor:
+                await conn.execute(
+                    "INSERT INTO site_review_visitors (visitor, review_id) VALUES (?, ?)",
+                    (visitor, review[0]),
+                )
         log.info(
             "review_event=submitted kind=site source=%s has_message=%s has_recommendation=%s",
             data.source,
@@ -143,7 +147,7 @@ class ReviewsController(Controller):
             bool(data.recommendation),
         )
         return Redirect(
-            f"{path}?sent=1", status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, visitor, True)
+            f"{path}?sent=1", status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, True)
         )
 
     @post("/review/events", status_code=204, request_max_body_size=1024)
