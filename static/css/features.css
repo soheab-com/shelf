@@ -67,3 +67,6 @@ a.gf-row:active { background: var(--c-muted-tint); }
 /* The colour key stays in view while scrolling. */
 .gf-legend--sticky { position: sticky; top: max(.5rem, env(safe-area-inset-top)); z-index: 5; justify-self: start; margin: 0; padding: .45rem .8rem; border: 1px solid var(--c-separator); border-radius: var(--radius-capsule); background: color-mix(in srgb, var(--c-surface) 96%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
 .gf-summary__legend { position: static; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Breathing room: the sticky key clears the status bar and screen edges, and the credits box sits apart from the last card. */
+.gf-legend--sticky { top: calc(env(safe-area-inset-top) + .75rem); margin-inline: .5rem; padding: .55rem 1rem; }
+.gf ~ .feature-source, [data-detail-content^="feature"] .feature-source, .gf-cards + .feature-source { margin-block-start: 1.25rem; }
