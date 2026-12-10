@@ -48,18 +48,22 @@ async def shrink(dry_run: bool = False) -> dict[str, tuple[int, int]]:
                 "SELECT repository_id FROM refresh_state WHERE slim = 1"
             )
         }
+        changed = False
         for key, raw in await conn.fetchall("SELECT id, metadata FROM repositories"):
             if key not in slim:
                 continue
             lib = msgspec.json.decode(raw, type=Library)
             if all(getattr(lib, field) is None for field in HEAVY):
                 continue
+            changed = True
             for field in HEAVY:
                 setattr(lib, field, None)
             await conn.execute(
                 "UPDATE repositories SET metadata = ? WHERE id = ?",
                 (msgspec.json.encode(lib), key),
             )
+        if changed:
+            await database.mark_catalog_changed(conn)
         for table, key_column, column in (
             ("github_http_cache", "key", "body"),
             ("library_feature_tracking", "repository", "features"),

@@ -13,7 +13,10 @@
             <h1 class="site-header__title site-brand"><img class="site-brand__icon" src="{{ static_url('/favicon.svg') }}" alt="" width="40" height="40">About Shelf</h1>
             <p class="site-header__fresh">{{ tab_titles[tab] }}</p>
         </div>
-        <img class="about-brand-banner" src="{{ static_url('/shelf-banner.png') }}" alt="Discord libraries, tracked properly." width="1200" height="630">
+        <picture>
+            <source type="image/webp" srcset="{{ static_url('/shelf-banner.webp') }}">
+            <img class="about-brand-banner" src="{{ static_url('/shelf-banner.png') }}" alt="Discord libraries, tracked properly." width="1200" height="630">
+        </picture>
     </header>
 {% endblock %}
 

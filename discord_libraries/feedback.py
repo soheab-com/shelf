@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -23,6 +24,7 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 import aiohttp
+import msgspec
 from litestar import Request, get, post
 from litestar.connection import ASGIConnection
 from litestar.datastructures import Cookie
@@ -32,7 +34,6 @@ from litestar.params import FromQuery
 from litestar.response import Redirect, Response
 
 from .addresses import library_path
-from .catalog import load
 from .database import CATALOG, database as catalog_database
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
@@ -175,8 +176,6 @@ def health_inputs(include_views: bool, include_reviews: bool) -> tuple[dict[int,
 async def queue_if_on_demand(library: int) -> None:
     """In on-demand mode, a view of a repo older than its kind's shortest interval queues a refresh.
     The page itself never waits; the runner picks it up within 15 minutes."""
-    import msgspec
-
     from . import refresher
     from .database import database as catalog_db
 
@@ -201,6 +200,16 @@ async def queue_if_on_demand(library: int) -> None:
         log.exception("Could not queue an on-demand refresh")
 
 
+def increment_library_views(library: int) -> None:
+    today = datetime.now(UTC).date()
+    with database() as db:
+        db.execute("DELETE FROM library_views WHERE day < ?", ((today - timedelta(days=29)).isoformat(),))
+        db.execute("""
+            INSERT INTO library_views VALUES (?, ?, 1)
+            ON CONFLICT(day, library) DO UPDATE SET total = total + 1
+        """, (today.isoformat(), library))
+
+
 @post(ROOT + "/view/{library:int}")
 async def record_view(request: Request, library: int) -> Response[None]:
     origin = preview_origin()
@@ -208,13 +217,7 @@ async def record_view(request: Request, library: int) -> Response[None]:
         raise NotFoundException()
     if request.cookies.get("catalog-health-views") != "off":
         await checked_library(library, "review")
-        today = datetime.now(UTC).date()
-        with database() as db:
-            db.execute("DELETE FROM library_views WHERE day < ?", ((today - timedelta(days=29)).isoformat(),))
-            db.execute("""
-                INSERT INTO library_views VALUES (?, ?, 1)
-                ON CONFLICT(day, library) DO UPDATE SET total = total + 1
-            """, (today.isoformat(), library))
+        await asyncio.to_thread(increment_library_views, library)
         await queue_if_on_demand(library)
     return Response(None, status_code=204, headers=HEADERS)
 
@@ -236,14 +239,23 @@ def destination(library: int, kind: str, result: str = "") -> str:
     return f"{path}?{urlencode(query)}" if query else path
 
 
+class ReviewLibrary(msgspec.Struct):
+    archived: bool = False
+
+
 async def checked_library(library: int, kind: str) -> bool:
     if not enabled() or kind not in KINDS:
         raise NotFoundException()
-    catalog = await load()
-    item = catalog.libraries.get(library)
-    if item is None or library in catalog.excluded:
+    async with catalog_database.catalog_connection() as conn:
+        row = await conn.fetchone("""
+            SELECT metadata FROM repositories
+            WHERE id = ? AND NOT EXISTS (
+                SELECT 1 FROM exclusions WHERE repository_id = repositories.id
+            )
+        """, (library,))
+    if row is None:
         raise NotFoundException()
-    return not item.archived
+    return not msgspec.json.decode(row[0], type=ReviewLibrary).archived
 
 
 def contains_profanity(text: str) -> bool:

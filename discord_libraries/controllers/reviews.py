@@ -119,7 +119,6 @@ class ReviewsController(Controller):
         context = await base_context(
             request,
             nav_section="review",
-            catalog=await load(),
             owner=is_owner(request),
             busy=False,
         )
@@ -226,7 +225,6 @@ class ReviewsController(Controller):
             context=await base_context(
                 request,
                 nav_section="repository-reviews",
-                catalog=await load(),
                 owner=is_owner(request),
                 busy=False,
             ),

@@ -5,7 +5,6 @@ from __future__ import annotations
 from litestar import Controller, Request, get
 from litestar.response import Redirect, Template
 
-from ..catalog import load
 from .common import (
     HEADERS,
     assessed_catalog,
@@ -44,14 +43,12 @@ class SettingsController(Controller):
     async def look(self, request: Request) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
-        catalog = await load()
         return Template(
             template_name="pages/settings/look.html.jinja2",
             headers=HEADERS,
             context=await base_context(
                 request,
                 nav_section="settings",
-                catalog=catalog,
                 owner=owner,
                 busy=busy,
                 settings="look",
@@ -100,14 +97,12 @@ class SettingsController(Controller):
     async def health(self, request: Request) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
-        catalog = await load()
         return Template(
             template_name="pages/settings/health.html.jinja2",
             headers=HEADERS,
             context=await base_context(
                 request,
                 nav_section="settings",
-                catalog=catalog,
                 owner=owner,
                 busy=busy,
                 settings="health",
@@ -142,14 +137,12 @@ class SettingsController(Controller):
     async def navbar(self, request: Request) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
-        catalog = await load()
         return Template(
             template_name="pages/settings/navbar.html.jinja2",
             headers=HEADERS,
             context=await base_context(
                 request,
                 nav_section="settings",
-                catalog=catalog,
                 owner=owner,
                 busy=busy,
                 settings="navbar",
@@ -167,14 +160,12 @@ class SettingsController(Controller):
     async def _sharing(self, request: Request, kind: str) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
-        catalog = await load()
         return Template(
             template_name="pages/settings/sharing.html.jinja2",
             headers=HEADERS,
             context=await base_context(
                 request,
                 nav_section="settings",
-                catalog=catalog,
                 owner=owner,
                 busy=busy,
                 settings=kind,

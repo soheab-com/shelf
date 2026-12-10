@@ -33,7 +33,10 @@
         {{ tour_row('sparkles', 'File Type Filtering', '18 of 42 libraries released') }}
     </div>
     {% elif kind == 'shelf-brand' %}
-    <img class="wn-shelf-banner" src="{{ static_url('/shelf-banner.png') }}" alt="" width="1200" height="630">
+    <picture>
+            <source type="image/webp" srcset="{{ static_url('/shelf-banner.webp') }}">
+            <img class="wn-shelf-banner" src="{{ static_url('/shelf-banner.png') }}" alt="" width="1200" height="630">
+        </picture>
     {% elif kind == 'about-tabs' %}
     <div class="wn-feature-preview">
         <div class="wn-feature-preview__header"><strong><span data-icon="info"></span> About Shelf</strong></div>

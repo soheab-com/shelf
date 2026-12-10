@@ -258,7 +258,7 @@ export class BottomSheet {
     if (event.key !== 'Tab' || event.defaultPrevented) return;
     const focusable = [...this.element.querySelectorAll<HTMLElement>('button, a[href], textarea, input, select, summary, [tabindex]')]
       .filter((element) => !element.matches(':disabled') && element.tabIndex >= 0 && !element.closest('[inert]') && element.getClientRects().length);
-    const first = focusable[0], last = focusable.at(-1);
+    const first = focusable[0], last = focusable[focusable.length - 1];
     if (!first || !last) { event.preventDefault(); this.options.handle.focus(); return; }
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }

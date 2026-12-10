@@ -154,11 +154,11 @@ BANNER_HOSTS = (
 class CatalogController(Controller):
     path = "/"
 
-    @get("/banner/{library_id:int}", name="catalog-banner", cache=False)
+    @get("/banner/{library_id:int}", name="catalog-banner", cache=False, opt={"asset": True})
     async def banner(self, library_id: int) -> Response[bytes]:
         """A library's banner from this origin, so the page can measure how bright it is and only dim
         bright ones in dark mode. It serves catalog banners only, never an arbitrary address."""
-        catalog = await load()
+        catalog, _ = await assessed_catalog()
         library = catalog.libraries.get(library_id)
         url = safe_url((library.banner or "") if library else "")
         if not url or library_id in set(catalog.excluded):
@@ -267,6 +267,21 @@ class CatalogController(Controller):
                 for name in popular
             },
         }
+
+    @get("/whats-new/tour", name="catalog-whats-new-tour")
+    async def whats_new_tour(self, request: Request) -> Template:
+        catalog, rows = await assessed_catalog()
+        excluded = set(catalog.excluded)
+        active = [row for row in rows if row["id"] not in excluded]
+        return Template(
+            "components/whats_new_tour.html.jinja2",
+            headers=HEADERS,
+            context={
+                **await base_context(request, nav_section="catalog", owner=False, busy=False),
+                "tour_library": tour_library_for(active),
+                "tour_people_library": tour_people_library_for(active),
+            },
+        )
 
     @get("/", name="catalog-home", cache=False)
     async def index(
@@ -543,7 +558,6 @@ class CatalogController(Controller):
         features = sorted(
             {item for row in rows for item in row["features"]}, key=str.casefold
         )
-        tour_library = tour_library_for(active_rows)
         first_days = await first_catalog_days() if sort == "added" else {}
         added_dates = {}
         if sort == "added":
@@ -826,8 +840,6 @@ class CatalogController(Controller):
                 "addon_count": kind_counts["addon"],
                 "fork_count": kind_counts["fork"],
                 "health_filters": health_checks.HEALTH_FILTERS,
-                "tour_people_library": tour_people_library_for(active_rows),
-                "tour_library": tour_library,
                 "excluded": excluded,
                 "addons": dict(
                     sorted(

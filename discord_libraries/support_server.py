@@ -354,6 +354,12 @@ class SupportServerCache:
 
             return None
 
+    def current(self, repository: str) -> tuple[bool, SupportServer | None]:
+        cached = self._cache.get(repository.casefold())
+        if cached is not None and time.monotonic() < cached[0]:
+            return True, cached[1]
+        return False, None
+
     async def server_for(
         self,
         repository: str,

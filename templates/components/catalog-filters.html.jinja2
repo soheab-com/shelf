@@ -5,7 +5,7 @@
     </select></label>
 {% endmacro %}
 <div class="filter-backdrop" aria-hidden="true"></div>
-<section class="surface filter-panel" id="catalog-filters" role="dialog" aria-modal="true" aria-labelledby="catalog-filter-title" hidden>
+<section class="surface filter-panel" id="catalog-filters" aria-labelledby="catalog-filter-title">
     <div class="filter-panel__handle" data-filter-swipe-handle aria-hidden="true"></div>
     <header class="filter-panel__header">
         <div><h2 id="catalog-filter-title" tabindex="-1">Filters</h2><p>{{ tab_name | capitalize if tab_name else 'All repositories' }}</p></div>

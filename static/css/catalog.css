@@ -1765,3 +1765,19 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
 :root:is([data-card-review-style="off"], [data-catalog-reviews="off"]) .card-review { display: none; }
 :root[data-card-review-style="stars"] .card-review__stars,
 :root[data-card-review-style="count"] .card-review__count { display: inline-flex; }
+
+
+:root:root:not([data-filter-dialog]) main.catalog-home :is(#catalog-filters:not(:target), #open-catalog-filters, [data-open-filters], #close-catalog-filters),
+:root[data-filter-dialog] .catalog-filter-link {
+    display: none;
+}
+
+:root:root:not([data-filter-dialog]) main.catalog-home #catalog-filters:target {
+    display: flex;
+    flex-direction: column;
+    position: static;
+    width: 100%;
+    max-height: none;
+    margin-block: 1rem;
+    overflow: visible;
+}

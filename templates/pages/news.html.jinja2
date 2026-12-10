@@ -16,7 +16,7 @@
 {% endblock %}
 
 {% block content %}
-    {% macro avatar(row) %}<span class="language-tile news-avatar{% if row and row.avatar %} has-avatar{% endif %}">{% if row and row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>{% endmacro %}
+    {% macro avatar(row) %}<span class="language-tile news-avatar{% if row and row.avatar %} has-avatar{% endif %}">{% if row and row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>{% endmacro %}
     {% macro relation(row) %}{% if row and row.fork and row.fork_parent %}Fork of {{ row.fork_parent.split('/')[-1] }}{% elif row and row.parents %}Add-on for {{ row.parents[0].split('/')[-1] }}{% endif %}{% endmacro %}
     <div class="settings-stack news-page" data-detail-content="news-{{ news_section }}">
         {% if news_section == 'releases' %}

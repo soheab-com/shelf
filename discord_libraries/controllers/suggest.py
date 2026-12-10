@@ -35,14 +35,12 @@ class SuggestController(Controller):
     ) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
-        catalog = await load()
         return Template(
             template_name="pages/suggest.html.jinja2",
             headers=HEADERS,
             context=await base_context(
                 request,
                 nav_section="suggest",
-                catalog=catalog,
                 owner=owner,
                 busy=busy,
                 settings="suggest",

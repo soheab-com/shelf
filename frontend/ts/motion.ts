@@ -107,7 +107,7 @@ export function createVelocityTracker(): VelocityTracker {
     },
     velocity(time = performance.now()) {
       const recent = samples.filter((sample) => time - sample.time <= 100);
-      const first = recent[0], last = recent.at(-1);
+      const first = recent[0], last = recent[recent.length - 1];
       if (!first || !last || last.time === first.time) return 0;
       return ((last.position - first.position) / (last.time - first.time)) * 1000;
     },

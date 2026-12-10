@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import asqlite
 import msgspec
@@ -78,7 +79,6 @@ class Database:
         self._catalog_loop: asyncio.AbstractEventLoop | None = None
         self._suggestions_loop: asyncio.AbstractEventLoop | None = None
         self._locks: dict[int, asyncio.Lock] = {}
-        self._catalog_revision: int = 0
 
     def _lock(self) -> asyncio.Lock:
         loop_id = id(asyncio.get_running_loop())
@@ -221,20 +221,18 @@ class Database:
                 ("1" if enabled else "0",),
             )
 
-    def catalog_cache_key(self) -> tuple[int, int, int, int, int]:
-        """Fast fingerprint of the catalog database (including its WAL file and in-process writes)."""
-        try:
-            stat = self.catalog_path.stat()
-            main_sig = (stat.st_mtime_ns, stat.st_size)
-        except OSError:
-            main_sig = (0, 0)
-        wal = self.catalog_path.with_name(self.catalog_path.name + "-wal")
-        try:
-            wstat = wal.stat()
-            wal_sig = (wstat.st_mtime_ns, wstat.st_size)
-        except OSError:
-            wal_sig = (0, 0)
-        return (*main_sig, *wal_sig, self._catalog_revision)
+    async def catalog_cache_key(self) -> str:
+        """Ignore writes to request logs, analytics and the HTTP cache."""
+        async with self.catalog_connection() as conn:
+            row = await conn.fetchone("SELECT value FROM scan_state WHERE key = 'catalog_revision'")
+        return row[0] if row else ""
+
+    @staticmethod
+    async def mark_catalog_changed(conn: asqlite.ProxiedConnection) -> None:
+        await conn.execute(
+            "INSERT OR REPLACE INTO scan_state VALUES ('catalog_revision', ?)",
+            (uuid4().hex,),
+        )
 
     # -- Catalog & scan state ------------------------------------------------------------------------
 
@@ -301,6 +299,7 @@ class Database:
                 "INSERT OR REPLACE INTO repositories VALUES (?, ?, ?)",
                 (lib.id, lib.repository, msgspec.json.encode(lib)),
             )
+            await self.mark_catalog_changed(conn)
 
     async def save_catalog(self, catalog: Catalog) -> None:
         from .catalog import HISTORY_LIMIT
@@ -357,7 +356,7 @@ class Database:
             await conn.executemany(
                 "INSERT OR REPLACE INTO scan_state VALUES (?, ?)", state_rows
             )
-        self._catalog_revision += 1
+            await self.mark_catalog_changed(conn)
 
     async def star_history(self, days: int = 400) -> dict[int, list[tuple[str, int]]]:
         """Daily star counts per library, oldest first, as the catalog recorded them."""
@@ -420,6 +419,7 @@ class Database:
             await conn.execute(
                 "INSERT OR REPLACE INTO scan_state VALUES ('message', ?)", (message,)
             )
+            await self.mark_catalog_changed(conn)
 
     async def append_scan_log(
         self, started: str, line: int, at: str, level: str, text: str

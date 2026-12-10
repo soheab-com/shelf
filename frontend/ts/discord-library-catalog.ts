@@ -321,12 +321,19 @@ function updateTopButton(force = false): void {
     if (button) navbar.setItemHidden(button, !show);
   }
 }
-addEventListener('scroll', () => requestAnimationFrame(() => updateTopButton()), { passive: true });
+let topButtonFrame = 0;
+addEventListener('scroll', () => {
+  if (topButtonFrame) return;
+  topButtonFrame = requestAnimationFrame(() => {
+    topButtonFrame = 0;
+    updateTopButton();
+  });
+}, { passive: true });
 document.addEventListener('click', event => {
   if (!(event.target instanceof Element) || !event.target.closest('[data-scroll-top]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }, { capture: true });
 // The search hint follows the "Only this tab" toggle.
 document.addEventListener('change', event => {
@@ -402,7 +409,7 @@ document.addEventListener('click', event => {
   event.stopImmediatePropagation();
   if (action === 'search') {
     const input = document.querySelector<HTMLInputElement>('#catalog-search-input');
-    input?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    input?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
     input?.focus({ preventScroll: true });
   } else if (action === 'filters') {
     const opener = document.querySelector<HTMLButtonElement>('#open-catalog-filters');
@@ -662,10 +669,11 @@ phone.addEventListener('change', () => {
   }
 });
 
+const navbarMotion = document.documentElement.dataset.motion !== 'off';
 const NAVBAR_LOOK = {
   magnify: false,
-  animations: { reflow: true, popovers: true, tap: true, badges: true },
-  lens: { pressScale: [1.04, 1.04], dragScale: [1.08, 1.08] },
+  animations: { reflow: navbarMotion, popovers: navbarMotion, tap: navbarMotion, badges: navbarMotion },
+  lens: { pressScale: navbarMotion ? 1.04 : 1, dragScale: navbarMotion ? 1.08 : 1 },
   contrast: { halo: false, glow: false },
   // Plain backdrop blur everywhere: no copied or SVG-displaced refraction.
   refractionSources: false,
@@ -1160,6 +1168,26 @@ function initializeFeatureSheet(signal: AbortSignal): void {
   if (initial) openFeatureSheet(initial);
 }
 
+function loadSupportCard(root: ParentNode): void {
+  const placeholder = root.querySelector<HTMLElement>('[data-support-server-card]');
+  const url = placeholder?.dataset.supportServerCard;
+  if (!placeholder || !url) return;
+  delete placeholder.dataset.supportServerCard;
+
+  void fetch(url).then(async response => {
+    if (response.status === 204) {
+      placeholder.remove();
+    } else if (response.ok) {
+      const html = await response.text();
+      if (!placeholder.isConnected) return;
+      const template = document.createElement('template');
+      template.innerHTML = html;
+      renderIcons(template.content);
+      placeholder.replaceWith(template.content);
+    }
+  }).catch(() => undefined);
+}
+
 function initializePage(): void {
   disposePage?.();
   const listeners = new AbortController();
@@ -1347,6 +1375,7 @@ function initializePage(): void {
     listeners.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
   }
   renderIcons();
+  loadSupportCard(document);
   initializeFeatureSheet(listeners.signal);
   mountNavbars(document);
   scheduleSwipeTip(listeners.signal);
@@ -1361,6 +1390,9 @@ function initializePage(): void {
   const header = document.querySelector<HTMLElement>('[data-catalog-controls]');
 
   if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    document.documentElement.dataset.filterDialog = '';
     // The desktop panel follows the header. On phones, CSS anchors it above the bottom bar.
     const place = (): void => panel.style.setProperty('--filters-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
     const triggers = [opener, ...document.querySelectorAll<HTMLElement>('[data-open-filters]')];
@@ -1438,7 +1470,7 @@ function initializePage(): void {
         const focusable = [...panel.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary')]
           .filter(field => field.getClientRects().length && (!(field instanceof HTMLInputElement) || field.type !== 'radio' || field.checked));
         const first = focusable[0];
-        const last = focusable.at(-1);
+        const last = focusable[focusable.length - 1];
         const focused = document.activeElement;
         if (first && last && ((event.shiftKey && (focused === first || !(focused instanceof HTMLElement && focusable.includes(focused)))) || (!event.shiftKey && focused === last))) {
           event.preventDefault();
@@ -1862,7 +1894,7 @@ function initializePage(): void {
     const box = row.getBoundingClientRect();
     scrollTo({
       top: scrollY + box.top - covered - Math.max(16, (visible - box.height) / 2),
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      behavior: reducedMotion() ? 'auto' : 'smooth',
     });
     row.classList.remove('setting-row--highlight');
     void row.offsetWidth;
@@ -1879,7 +1911,7 @@ function initializePage(): void {
     if (!highlightBannerTheme()) location.assign(`${catalogBase}/settings/cards#banner-theme-setting`);
   }, { capture: true, signal: listeners.signal });
   const showBanners = (): void => {
-    if (root.dataset.cardBanner === 'off') return;
+    if (root.dataset.cardBanner === 'off' || 'saveData' in root.dataset) return;
     for (const template of document.querySelectorAll<HTMLTemplateElement>('template[data-card-banner]')) {
       const frame = template.content.firstElementChild?.cloneNode(true);
       const image = frame instanceof HTMLElement ? frame.querySelector('img') : null;
@@ -1921,7 +1953,6 @@ function updateBar(selector: string, next: Document, prepend = false): void {
     navbarSources.set(current, replacement.cloneNode(true) as HTMLElement);
     applyNavbarOrder(replacement);
     applyPhoneCaps(replacement);
-    showWhatsNewTour(replacement);
     // The incoming markup always has Top visible; carry over the live state so the update doesn't
     // briefly show it (which also pushes Filters into More and back).
     const top = replacement.querySelector<HTMLElement>('[data-scroll-top]');
@@ -2063,6 +2094,7 @@ function replacePage(next: Document): boolean {
     const status = nextMain.querySelector('[data-scan-status]');
     if (status) nextDetail.before(status);
     renderIcons(nextDetail);
+    loadSupportCard(nextDetail);
     renderRelativeTimes(nextDetail);
     mountNavbars(nextDetail);
     // Settings tabs carry form controls whose listeners live in initializePage.
@@ -2077,6 +2109,7 @@ function replacePage(next: Document): boolean {
   document.title = next.title;
   document.body.toggleAttribute('data-catalog-busy', next.body.hasAttribute('data-catalog-busy'));
   updateNavbars(next);
+  void openLatestTour();
   syncThemeControl();
   updateTopButton(true);
   return sameDetail;
@@ -2542,7 +2575,7 @@ document.addEventListener('submit', async event => {
       candidate.setAttribute('aria-label', `${label}: ${candidate.form?.dataset.favoriteName}`);
       const text = candidate.querySelector('[data-favorite-label]');
       if (text) text.textContent = label;
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!reducedMotion()) {
         candidate.querySelector('svg')?.animate(
           [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
           { duration: 230, easing: 'ease-out' },
@@ -2672,7 +2705,7 @@ function showWhatsNewTour(root: ParentNode = document): void {
     index = Math.max(0, target);
     sync();
     moving = Date.now();
-    slides.scrollTo({ left: index * slides.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    slides.scrollTo({ left: index * slides.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
   };
   let settle = 0;
   slides.addEventListener('scroll', () => {
@@ -2703,16 +2736,59 @@ function showWhatsNewTour(root: ParentNode = document): void {
     next.focus({ preventScroll: true });
   };
   tour.addEventListener('tour:open', open);
-  let seen = false;
-  try { seen = localStorage.getItem('catalog-whats-new-seen') === latest; } catch { seen = true; }
-  if (tour.hasAttribute('data-autoshow') && !seen) open();
 }
-showWhatsNewTour();
-// Buttons that open the tour, seen or not: Settings → What's new, and the preview's floating button.
+let tourRequest: Promise<void> | undefined;
+async function openLatestTour(manual = false): Promise<void> {
+  const source = document.querySelector<HTMLElement>('[data-tour-source]');
+  if (!source || (!manual && !source.hasAttribute('data-autoshow'))) return;
+  if (!manual) {
+    if ('saveData' in document.documentElement.dataset || document.documentElement.dataset.motion === 'off') return;
+    try {
+      if (localStorage.getItem('catalog-whats-new-seen') === source.dataset.latest) return;
+    } catch { return; }
+  }
+  if (tourRequest) return tourRequest;
+  tourRequest = (async () => {
+    try {
+      let tour = document.querySelector<HTMLElement>('[data-whats-new-tour]');
+      const style = source.dataset.tourStyle;
+      if (!style) return;
+      const stylePromise = new Promise<void>((resolve, reject) => {
+        if ([...document.styleSheets].some(sheet => sheet.href === new URL(style, location.href).href)) {
+          resolve();
+          return;
+        }
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = style;
+        link.addEventListener('load', () => resolve(), { once: true });
+        link.addEventListener('error', () => { link.remove(); reject(); }, { once: true });
+        document.head.append(link);
+      });
+      if (tour?.dataset.latest !== source.dataset.latest) {
+        const url = source.dataset.tourSource;
+        if (!url) return;
+        const [response] = await Promise.all([fetch(url), stylePromise]);
+        if (!response.ok || !source.isConnected) return;
+        const template = document.createElement('template');
+        template.innerHTML = await response.text();
+        const incoming = template.content.querySelector<HTMLElement>('[data-whats-new-tour]');
+        if (!incoming || !source.isConnected) return;
+        tour?.remove();
+        document.body.append(incoming);
+        tour = incoming;
+      } else {
+        await stylePromise;
+      }
+      if (!source.isConnected) return;
+      showWhatsNewTour();
+      tour?.dispatchEvent(new Event('tour:open'));
+    } catch { /* The updates page remains available. */ }
+  })();
+  try { await tourRequest; } finally { tourRequest = undefined; }
+}
+
+void openLatestTour();
 document.addEventListener('click', event => {
-  if (!(event.target as Element).closest('[data-tour-open]')) return;
-  const tour = document.querySelector<HTMLElement>('[data-whats-new-tour]');
-  if (!tour) return;
-  showWhatsNewTour(tour.parentElement ?? document);
-  tour.dispatchEvent(new Event('tour:open'));
+  if (event.target instanceof Element && event.target.closest('[data-tour-open]')) void openLatestTour(true);
 });

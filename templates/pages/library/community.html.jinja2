@@ -5,7 +5,7 @@
         {% if s.banner_url or s.splash_url %}
         {% set server_art = s.banner_url or s.splash_url %}
         <div class="support-hero__art">
-            <img src="{{ server_art }}" alt="{{ s.name }} banner" referrerpolicy="no-referrer" loading="lazy" role="button" tabindex="0" data-media-view data-media-group="support-server" data-media-src="{{ server_art }}" data-media-alt="{{ s.name }} banner" data-media-caption="{{ s.name }} · Banner">
+            <img src="{{ server_art | replace('size=2048', 'size=1024') }}" decoding="async" alt="{{ s.name }} banner" referrerpolicy="no-referrer" loading="lazy" role="button" tabindex="0" data-media-view data-media-group="support-server" data-media-src="{{ server_art }}" data-media-alt="{{ s.name }} banner" data-media-caption="{{ s.name }} · Banner">
         </div>
         {% endif %}
         <div class="support-hero__body">

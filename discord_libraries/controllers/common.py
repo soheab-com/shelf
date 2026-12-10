@@ -264,42 +264,46 @@ def edit_value(field: str, value: object, repository: str) -> str:
 
 
 _assessed: (
-    tuple[tuple[int, int, int, int, int, int], Any, list[dict[str, Any]]] | None
+    tuple[tuple[str, int], Any, list[dict[str, Any]], dict[int, list[tuple[str, int]]]] | None
 ) = None
+_assessment_lock = asyncio.Lock()
 
 
 async def assessed_catalog(request: Request | None = None, *, card_reviews: bool = False) -> tuple[Any, list[dict[str, Any]]]:
     """The catalog and its display rows with health attached. Scoring every library takes most of a
-    page render, so the result is reused until the database file changes, or for ten minutes at most
+    page render, so the result is reused until the catalog changes, or for ten minutes at most
     (health counts days since the last push and release)."""
     global _assessed
-    key = (*database.catalog_cache_key(), int(time.monotonic() // 600))
+    key = (await database.catalog_cache_key(), int(time.monotonic() // 600))
     if _assessed is None or _assessed[0] != key:
-        catalog, stars = await asyncio.gather(load(), star_history())
+        async with _assessment_lock:
+            key = (await database.catalog_cache_key(), int(time.monotonic() // 600))
+            if _assessed is None or _assessed[0] != key:
+                catalog, stars = await asyncio.gather(load(), star_history())
 
-        def build() -> list[dict[str, Any]]:
-            rows = [
-                display(lib, catalog.edits.get(lib.id, {}))
-                for lib in catalog.libraries.values()
-            ]
-            for row in rows:
-                row["search_entry"] = SearchEntry.from_row(row)
-            health_checks.assess_catalog(rows, stars)
-            return rows
+                def build() -> list[dict[str, Any]]:
+                    rows = [
+                        display(lib, catalog.edits.get(lib.id, {}))
+                        for lib in catalog.libraries.values()
+                    ]
+                    for row in rows:
+                        row["search_entry"] = SearchEntry.from_row(row)
+                    health_checks.assess_catalog(rows, stars)
+                    return rows
 
-        rows = await asyncio.to_thread(build)
-        _assessed = (key, catalog, rows)
-        remember_addresses({row["id"]: row["repository"] for row in rows})
-    base_key, catalog, rows = _assessed
+                rows = await asyncio.to_thread(build)
+                _assessed = (key, catalog, rows, stars)
+                remember_addresses({row["id"]: row["repository"] for row in rows})
+    base_key, catalog, rows, stars = _assessed
     if feedback.enabled() and request is not None:
         include_views = request.cookies.get("catalog-health-views") != "off"
         reviews_enabled = await feedback.reviews_enabled(request)
         card_reviews = card_reviews and reviews_enabled
         review_health = reviews_enabled and request.cookies.get("catalog-health-reviews") != "off"
         views = await _recent_views() if include_views else {}
-        _, reviews = await asyncio.to_thread(
-            feedback.health_inputs, False, review_health or card_reviews
-        )
+        reviews = {}
+        if review_health or card_reviews:
+            _, reviews = await asyncio.to_thread(feedback.health_inputs, False, True)
         health_reviews = reviews if review_health else {}
         # Rescoring every library with views and reviews takes most of a second, so each mix of
         # inputs is scored once and reused until the catalog, the view snapshot or a review changes.
@@ -319,7 +323,6 @@ async def assessed_catalog(request: Request | None = None, *, card_reviews: bool
                     for row in adjusted
                 ]
             if views or health_reviews:
-                stars = await star_history()
                 adjusted = [dict(row) for row in adjusted]
                 await asyncio.to_thread(
                     health_checks.assess_catalog, adjusted, stars, views=views, reviews=health_reviews
@@ -368,7 +371,7 @@ async def base_context(
     request: Request,
     *,
     nav_section: str,
-    catalog: Any,
+    catalog: Any = None,
     owner: bool,
     busy: bool,
     settings: str = "",
@@ -376,7 +379,6 @@ async def base_context(
     selected: dict[str, Any] | None = None,
     detail_tab: str = "",
     has_feature_tracking: bool = False,
-    has_support_server: bool = False,
     submitted: bool = False,
     suggestion_error: str = "",
 ) -> dict[str, Any]:
@@ -415,7 +417,6 @@ async def base_context(
         "catalog_views_enabled": feedback.enabled(),
         "feedback_samples": reviews_enabled and not feedback.PRODUCTION,
         "has_feature_tracking": has_feature_tracking,
-        "has_support_server": has_support_server,
         "submitted": submitted,
         "suggestion_error": suggestion_error[:200],
         "now_iso": now(),

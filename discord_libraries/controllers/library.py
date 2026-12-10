@@ -15,10 +15,11 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from .. import feedback
+from ..models import Catalog, SupportServer
 
-from litestar import Controller, Request, get
+from litestar import Controller, Request, Response, get
 from litestar.exceptions import NotFoundException
-from litestar.params import FromQuery
+from litestar.params import FromPath, FromQuery
 from litestar.response import Redirect, Template
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
@@ -147,12 +148,13 @@ async def _renamed_id(name: str) -> int | None:
     return None
 
 
-async def _library_for(request: Request, owner: str, repo: str) -> tuple[int, bool]:
+async def _library_for(
+    catalog: Catalog, rows: list[dict[str, Any]], owner: str, repo: str
+) -> tuple[int, bool]:
     """The library id for an owner/repo address, and whether the address is already the canonical one."""
     name = f"{owner}/{repo}"
     if not REPOSITORY_NAME.fullmatch(name):
         raise NotFoundException("Library not found.")
-    catalog, rows = await assessed_catalog(request)
     match = next((row for row in rows if row["repository"].casefold() == name.casefold()), None)
     library_id = match["id"] if match else await _renamed_id(name)
     if library_id is None or library_id not in catalog.libraries:
@@ -176,6 +178,16 @@ async def refresh_details(catalog: Any, library_id: int, owner: bool) -> Any:
     except Exception:
         log.exception("Could not read refresh details")
         return None
+
+
+async def resolve_support_server(row: dict[str, Any]) -> SupportServer | None:
+    return await support_servers.server_for(
+        row["repository"],
+        stored_invite=row.get("discord_invite"),
+        homepage=row.get("homepage"),
+        description=row.get("description"),
+        default_branch=row.get("default_branch"),
+    )
 
 
 class LibraryController(Controller):
@@ -297,16 +309,44 @@ class LibraryController(Controller):
             surprise_pool="result",
         )
 
+    @get("/{owner:str}/{repo:str}/community-card", name="library-community-card")
+    async def community_card(
+        self, request: Request, owner: FromPath[str], repo: FromPath[str]
+    ) -> Template | Response[None]:
+        catalog, rows = await assessed_catalog()
+        library_id, _ = await _library_for(catalog, rows, owner, repo)
+        if library_id in catalog.excluded and not is_owner(request):
+            raise NotFoundException()
+        selected = next(row for row in rows if row["id"] == library_id)
+        server = await resolve_support_server(selected)
+        if server is None:
+            return Response(None, status_code=204, headers=HEADERS)
+        return Template(
+            "components/support-server-card.html.jinja2",
+            headers=HEADERS,
+            context={
+                "selected": selected,
+                "support_server": server,
+                "community_url": library_url(request.app, library_id, "community"),
+            },
+        )
+
     async def _page(
         self, request: Request, segments: list[str], query_tab: str, **options: Any
     ) -> Template | Redirect:
         """Render the page the path segments name, or redirect to its owner/repo address."""
-        catalog, _ = await assessed_catalog(request)
+        catalog, rows = await assessed_catalog(request)
         first = segments[0]
         if first.isdigit() and int(first) in catalog.libraries:
             library_id, rest, canonical = int(first), segments[1:], False
         elif len(segments) >= 2:
-            library_id, canonical = await _library_for(request, segments[0], segments[1])
+            repo = segments[1]
+            clean_repo, separator, legacy_tab = repo.partition("&tab=")
+            repair_tab = len(segments) == 2 and bool(separator) and legacy_tab in DETAIL_TABS
+            if repair_tab:
+                repo, query_tab = clean_repo, legacy_tab
+            library_id, canonical = await _library_for(catalog, rows, first, repo)
+            canonical = canonical and not repair_tab
             rest = segments[2:]
         else:
             raise NotFoundException("Library not found.")
@@ -327,6 +367,8 @@ class LibraryController(Controller):
         return await self._render(
             request=request,
             library_id=library_id,
+            catalog=catalog,
+            rows=rows,
             tab=tab,
             feature_key=feature_key or None,
             **options,
@@ -337,6 +379,8 @@ class LibraryController(Controller):
         *,
         request: Request,
         library_id: int,
+        catalog: Catalog,
+        rows: list[dict[str, Any]],
         tab: str,
         feature_key: str | None = None,
         activity_state: str,
@@ -351,8 +395,6 @@ class LibraryController(Controller):
     ) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
-        catalog, rows = await assessed_catalog(request)
-        rows = list(rows)
         selected = next((row for row in rows if row["id"] == library_id), None)
         if selected is None or (library_id in catalog.excluded and not owner):
             raise NotFoundException("Library not found.")
@@ -361,18 +403,28 @@ class LibraryController(Controller):
         active_rows = [row for row in rows if row["id"] not in excluded_ids]
         by_repository = {row["repository"].casefold(): row for row in active_rows}
 
-        (feature_tracking, tracking_initialized), support_server = await asyncio.gather(
-            tracking.features_for(selected["repository"]),
-            support_servers.server_for(
-                selected["repository"],
-                stored_invite=selected.get("discord_invite"),
-                homepage=selected.get("homepage"),
-                description=selected.get("description"),
-                default_branch=selected.get("default_branch"),
-            ),
+        tab = (
+            "addons"
+            if tab == "ecosystem"
+            else tab
+            if tab in DETAIL_TABS and (tab != "manage" or owner)
+            else "overview"
         )
+
+        repository_name = selected["repository"]
+        repo_owner, repo_name = repository_name.split("/", 1)
+        support_server = None
+        support_server_pending = False
+        if tab == "community":
+            (feature_tracking, tracking_initialized), support_server = await asyncio.gather(
+                tracking.features_for(repository_name), resolve_support_server(selected),
+            )
+        else:
+            feature_tracking, tracking_initialized = await tracking.features_for(repository_name)
+            if tab == "overview":
+                cached, support_server = support_servers.current(repository_name)
+                support_server_pending = not cached
         has_feature_tracking = bool(feature_tracking) or not tracking_initialized
-        has_support_server = support_server is not None
 
         selected_feature = None
         if feature_key is not None:
@@ -381,14 +433,6 @@ class LibraryController(Controller):
             )
             if selected_feature is None:
                 raise NotFoundException("Feature not found.")
-
-        tab = (
-            "addons"
-            if tab == "ecosystem"
-            else tab
-            if tab in DETAIL_TABS and (tab != "manage" or owner)
-            else "overview"
-        )
 
         repository = selected["repository"].casefold()
         related = sorted(
@@ -590,7 +634,6 @@ class LibraryController(Controller):
                     selected=selected,
                     detail_tab=tab,
                     has_feature_tracking=has_feature_tracking,
-                    has_support_server=has_support_server,
                     submitted=submitted,
                     suggestion_error=suggestion_error,
                 ),
@@ -632,6 +675,11 @@ class LibraryController(Controller):
                     Markup(FEATURE_MARKDOWN.render(text)) if text and text.strip() else None
                 ),
                 "support_server": support_server,
+                "support_server_pending": support_server_pending,
+                "community_url": library_url(request.app, library_id, "community"),
+                "support_server_card_url": request.app.route_reverse(
+                    "library-community-card", owner=repo_owner, repo=repo_name,
+                ) if support_server_pending else "",
                 "people_commit_window": people_commit_window,
                 "people_commit_window_estimated": not full_window and not pulse_checked,
                 "people_commits_complete": bool(full_window),

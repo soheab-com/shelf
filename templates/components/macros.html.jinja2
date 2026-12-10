@@ -45,7 +45,7 @@
         {% set h = row.health %}
         <div class="card-head">
             <span data-card-part="avatar" class="language-tile{% if row.avatar %} has-avatar{% endif %}">
-                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                {% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}
                 <span class="language-fallback" data-language-icon="{{ row.language }}"></span>
             </span>
             <div class="card-name">

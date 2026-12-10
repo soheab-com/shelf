@@ -4,12 +4,13 @@
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
-    <link rel="stylesheet" href="{{ static_url('/css/tour.css') }}" data-page-style>
 {% endblock %}
 
 {% block main_attrs %} class="catalog-home"{% endblock %}
 
 {% block header %}
+    {% set auto_tour = not (preview_tools and request.query_params.get('review-preview') in ('card', 'split', 'repository')) %}
+    {% include "components/tour-source.html.jinja2" %}
     <header class="site-header catalog-title">
         <h1 class="site-header__title site-brand"><img class="site-brand__icon" src="{{ static_url('/favicon.svg') }}" alt="" width="40" height="40">Shelf</h1>
         <p class="site-brand__slogan">Discord libraries, tracked properly.</p>
@@ -31,7 +32,7 @@
             <ul class="news-teaser__list" id="news-teaser-list">
                 {% for row in recent_releases.rows %}
                 <li><a class="news-teaser__item" href="{{ library_url(row.id) }}">
-                    <span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>
+                    <span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>
                     <span class="news-teaser__name">{{ row.name }}</span>
                     <span class="news-teaser__meta"><span class="news-teaser__version">{{ release_text(row.release) }}</span> · <time datetime="{{ row.released }}" data-relative-time>{{ row.released[:10] }}</time></span>
                 </a></li>
@@ -55,6 +56,7 @@
                 {% if tab_name %}<input type="hidden" form="catalog-query" name="tabsearch" value="1"><input type="hidden" form="catalog-query" name="within" value="tab">{% endif %}
                 <ul id="catalog-suggestions" class="suggestions" role="listbox" aria-label="Library suggestions" hidden></ul>
             </div>
+            <a class="glass glass--button catalog-filter-link" href="#catalog-filters">Filters</a>
             <button type="button" class="glass glass--button catalog-sort-btn" data-open-filters aria-controls="catalog-filters" aria-expanded="false" aria-label="Sort: {{ sort_label }}"><span data-icon="list-filter"></span><span class="glass__label"><span class="chip__key">Sort</span> {{ sort_label }}</span></button>
             <button type="button" class="glass glass--button" id="open-catalog-filters" aria-controls="catalog-filters" aria-expanded="false" aria-label="Filters"><span data-icon="sliders-horizontal"></span><span class="glass__label">Filters</span><span class="filter-count" data-filter-count hidden></span></button>
             {% if surprise_count %}<a class="glass glass--button catalog-random-btn" href="{{ url(surprise='true') }}" target="_self" aria-label="Random {{ 'repository' if surprise_pool == 'result' else surprise_pool }}"><span data-icon="shuffle"></span><span class="glass__label">Random</span></a>{% endif %}
@@ -203,9 +205,4 @@
     {% endif %}
     {% if not mixed_sections %}{{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}{% endif %}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}/suggest">Suggest one</a> · <a class="text-button" href="{{ page }}/review">Review the site</a></p>
-{% endblock %}
-
-{% block overlays %}
-    {% set tour_autoshow = not (preview_tools and request.query_params.get('review-preview') in ('card', 'split', 'repository')) %}
-    {% include "components/whats_new_tour.html.jinja2" %}
 {% endblock %}
