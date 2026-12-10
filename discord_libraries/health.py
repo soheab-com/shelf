@@ -45,7 +45,7 @@ WEIGHTS = {
     "basics": 0.05,
 }
 SIGNALS = {
-    "views": ("Catalog views", "activity"),
+    "views": ("Shelf page views", "activity"),
     "reviews": ("Community reviews", "star"),
     "recency": ("Last maintenance activity", "git-commit"),
     "development": ("Development pace", "activity"),
@@ -498,7 +498,7 @@ def assess(
     if views >= 5:
         extra_weights["views"] = 0.02
         scores["views"] = log_score(views, 100)
-        details["views"] = f"{plural(views, 'catalog view')} in the past 30 days"
+        details["views"] = f"{plural(views, 'Shelf page view')} in the past 30 days"
     if reviews:
         count, average = reviews
         extra_weights["reviews"] = min(count, 5) * 0.01

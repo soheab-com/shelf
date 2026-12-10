@@ -35,7 +35,7 @@
         {% endfor %}
     </ul>
     {% elif selected.recent_commits is none %}
-    <p class="info-empty">Commit history is unavailable in the catalog. <a href="{{ history_url }}" rel="noopener">See commits on GitHub</a>.</p>
+    <p class="info-empty">Commit history is unavailable on Shelf. <a href="{{ history_url }}" rel="noopener">See commits on GitHub</a>.</p>
     {% else %}
     <p class="info-empty">No commits on the default branch. <a href="{{ history_url }}" rel="noopener">View on GitHub</a>.</p>
     {% endif %}
@@ -73,6 +73,6 @@
     <p>No {{ activity_state ~ ' ' if activity_state != 'all' else '' }}{{ detail_tabs[detail_tab][0] | lower }} in the recent activity.</p>
     {% endif %}
     {% else %}
-    <p>GitHub activity is unavailable in the catalog. View the full list on GitHub.</p>
+    <p>GitHub activity is unavailable on Shelf. View the full list on GitHub.</p>
     {% endif %}
 </section>

@@ -428,7 +428,7 @@ class RefreshManageController(Controller):
 
         handle = acquire()
         if handle is None:
-            raise ClientException("A catalog run is in progress. Try again in a minute.", status_code=409)
+            raise ClientException("Shelf is already running a refresh or discovery job. Try again in a minute.", status_code=409)
         with handle:
             catalog = await load()
             catalog.refresh_mode = data.refresh_mode
@@ -476,7 +476,7 @@ class RefreshManageController(Controller):
     ) -> Redirect:
         handle = acquire()
         if handle is None:
-            raise ClientException("A catalog run is in progress. Try again in a minute.", status_code=409)
+            raise ClientException("Shelf is already running a refresh or discovery job. Try again in a minute.", status_code=409)
         with handle:
             catalog = await load()
             catalog.auto_approve = data.auto_approve == "on"
@@ -492,7 +492,7 @@ class RefreshManageController(Controller):
 
         handle = acquire()
         if handle is None:
-            raise ClientException("A catalog run is in progress. Try again in a minute.", status_code=409)
+            raise ClientException("Shelf is already running a refresh or discovery job. Try again in a minute.", status_code=409)
 
         async def run() -> None:
             with handle:
@@ -591,7 +591,7 @@ class ManageController(Controller):
             "add",
             "keep-out",
         ):
-            raise ValidationException("Unknown catalog action.")
+            raise ValidationException("Unknown Shelf action.")
 
         # Actions started from Tools → "Would discovery find it?" go back to that check.
         checked = str(form.get("check", ""))[:200]
@@ -632,7 +632,7 @@ class ManageController(Controller):
                     if library.id not in catalog.excluded:
                         catalog.excluded.append(library.id)
                 catalog.message = (
-                    f"Kept {library.repository} out of the catalog."
+                    f"Kept {library.repository} off Shelf."
                     if action == "keep-out"
                     else f"Added {library.repository}."
                 )
@@ -729,11 +729,11 @@ class ManageController(Controller):
             if action == "exclude":
                 if library_id not in catalog.excluded:
                     catalog.excluded.append(library_id)
-                catalog.message = "Excluded from the catalog."
+                catalog.message = "Hidden from Shelf."
             elif action == "restore":
                 if library_id in catalog.excluded:
                     catalog.excluded.remove(library_id)
-                catalog.message = "Restored to the catalog."
+                catalog.message = "Visible on Shelf again."
             elif action == "reset":
                 catalog.edits.pop(library_id, None)
                 catalog.message = "Restored GitHub values."

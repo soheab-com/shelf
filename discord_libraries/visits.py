@@ -402,7 +402,10 @@ async def report(days: int) -> Report:
                 ((today - timedelta(days=days - 1 - i)).isoformat(), per_day.get((today - timedelta(days=days - 1 - i)).isoformat(), 0))
                 for i in range(days)
             ],
-            "pages": await top("page"),
+            "pages": [
+                ("Shelf home" if page == "Catalog" else page, count)
+                for page, count in await top("page")
+            ],
             "libraries": [(name.split("/")[-1] or str(key), views) for key, name, views in libraries],
             "referrers": await top_visitors("referrer"),
             "countries": await top_visitors("country"),

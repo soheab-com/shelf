@@ -12,7 +12,7 @@ FEATURES: list[dict[str, object]] = [
             {
                 "title": "Meet Shelf",
                 "mockup": "shelf-brand",
-                "description": "The Discord libraries catalog now lives at shelf.soheab.com, with a new name, icon and sharing banner. Old catalog links redirect to their new addresses.",
+                "description": "Shelf now lives at shelf.soheab.com, with a new name, icon and sharing banner. Links from the old address redirect to the same pages.",
             },
             {
                 "title": "A clearer navbar and About page",
@@ -35,7 +35,7 @@ FEATURES: list[dict[str, object]] = [
         "date": "2026-12-09",
         "title": "Review Shelf",
         "items": [
-            "Choose Review the site from the catalog to leave a rating and tell us what would make Shelf better for you.",
+            "Choose Review the site on Shelf to leave a rating and tell us what would make Shelf better for you.",
         ],
     },
     {
@@ -53,7 +53,7 @@ FEATURES: list[dict[str, object]] = [
             {
                 "title": "Recent activity comes first",
                 "mockup": "catalog-recommendations",
-                "description": "Catalog tabs default to active or maintained repositories pushed within the last 90 days. Recommended sorting uses health, push recency, and GitHub stars. Tap a Health, Status, or Pushed in pill to change it, or open Filters for more options. Try Healthy (score 60+) when choosing a library for a new project, Last 30 days for recent activity, or a custom number of days.",
+                "description": "Shelf tabs default to active or maintained repositories pushed within the last 90 days. Recommended sorting uses health, push recency, and GitHub stars. Tap a Health, Status, or Pushed in pill to change it, or open Filters for more options. Try Healthy (score 60+) when choosing a library for a new project, Last 30 days for recent activity, or a custom number of days.",
             },
             {
                 "title": "Choose how many cards you see",
@@ -91,7 +91,7 @@ FEATURES: list[dict[str, object]] = [
         ],
         "items": [
             "You can have one active review per repository and publish up to two new reviews there per UTC day. You can edit each review once and delete it whenever you want.",
-            "Hide reviews in Settings → Appearance. In Settings → Health, you can separately choose whether review ratings and recent visits to the catalog page count toward the Health score.",
+            "Hide reviews in Settings → Appearance. In Settings → Health, you can separately choose whether review ratings and recent visits to the Shelf page count toward the Health score.",
         ],
     },
     {
@@ -210,7 +210,7 @@ FEATURES: list[dict[str, object]] = [
             {
                 "title": "Fairer health scores",
                 "mockup": "health",
-                "description": "Health uses non-bot commits and default-branch pull requests with a human author or merger. Bot-only activity and routine branch merges are excluded. Catalog pages also reuse health scores to load faster.",
+                "description": "Health uses non-bot commits and default-branch pull requests with a human author or merger. Bot-only activity and routine branch merges are excluded. Shelf pages also reuse health scores to load faster.",
             },
             {
                 "title": "Recent releases",
@@ -225,7 +225,7 @@ FEATURES: list[dict[str, object]] = [
             {
                 "title": "Richer package details",
                 "mockup": "packages",
-                "description": "The Packages tab groups details by manifest section and reads more fields from supported package files. The catalog can also recognise MIT license text when GitHub leaves the license unclassified.",
+                "description": "The Packages tab groups details by manifest section and reads more fields from supported package files. Shelf can also recognise MIT license text when GitHub leaves the license unclassified.",
             },
             {
                 "title": "People and roles",
@@ -235,7 +235,7 @@ FEATURES: list[dict[str, object]] = [
             {
                 "title": "Smarter discovery",
                 "mockup": "discovery",
-                "description": "Discovery combines a recent sweep with a deeper crawl, recognises bot frameworks, and skips bot projects and untouched forks. Catalog owners can test a repository against discovery and follow logs for refresh and discovery runs.",
+                "description": "Discovery combines a recent sweep with a deeper crawl, recognises bot frameworks, and skips bot projects and untouched forks. Shelf owners can test a repository against discovery and follow logs for refresh and discovery runs.",
             },
         ],
     },
@@ -252,7 +252,7 @@ FEATURES: list[dict[str, object]] = [
         "items": [
             "The new Health tab explains why: reasons to use it or not, what updates to expect, how often it releases, who works on it, and how the score is made.",
             "Tap the heart on a card for a quick summary.",
-            "Sort and filter the catalog by health.",
+            "Sort and filter Shelf by health.",
             "Hide any part of it in Settings → Health.",
         ],
     },
@@ -261,7 +261,7 @@ FEATURES: list[dict[str, object]] = [
         "title": "Star history",
         "items": [
             "A Stars tab in each library's activities shows new stars week by week, with a bar for every day.",
-            "The Changes tab lists daily star gains from GitHub next to the catalog's own checks.",
+            "The Changes tab lists daily star gains from GitHub next to Shelf's own checks.",
         ],
     },
     {
@@ -287,7 +287,7 @@ FEATURES: list[dict[str, object]] = [
         "title": "Themes and settings",
         "items": [
             "Pick light, dark or your device's look, and an accent colour.",
-            "Latest commits, top forks and a history of catalog checks for every library.",
+            "Latest commits, top forks and a history of Shelf checks for every library.",
         ],
     },
     {

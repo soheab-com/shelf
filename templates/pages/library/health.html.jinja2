@@ -45,7 +45,7 @@
                 </li>
             {% endfor %}</ul>
             {% if h.trend.points %}<svg class="health-spark" viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Star count since {{ h.trend.since }}"><polyline points="{{ h.trend.points }}" vector-effect="non-scaling-stroke"/></svg>{% endif %}
-            {% if h.trend.points %}<p class="health-footnote">{% if h.trend.source == 'github' %}Stars over the last {{ h.trend.weeks }} weeks: {{ "{:+,}".format(h.trend.change) }} ({{ "{:+,.1f}".format(h.trend.per_month) }} a month), from GitHub's weekly star history. Removed stars aren't counted.{% else %}Stars since {{ h.trend.since }}, from the catalog's own daily counts.{% endif %}</p>{% endif %}
+            {% if h.trend.points %}<p class="health-footnote">{% if h.trend.source == 'github' %}Stars over the last {{ h.trend.weeks }} weeks: {{ "{:+,}".format(h.trend.change) }} ({{ "{:+,.1f}".format(h.trend.per_month) }} a month), from GitHub's weekly star history. Removed stars aren't counted.{% else %}Stars since {{ h.trend.since }}, from Shelf's own daily counts.{% endif %}</p>{% endif %}
             <p class="health-footnote">Worked out from GitHub data collected on every refresh. It measures upkeep and popularity, not code quality.</p>
         </details>
         <p class="health-hint">You can hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings → Health</a>.</p>
@@ -63,7 +63,7 @@
             {% endfor %}
         </fieldset>
         <label class="health-report__note">Details<textarea name="note" rows="3" minlength="5" maxlength="1000" required placeholder="For example: it had a release last week, or it moved to a new repository."></textarea></label>
-        <p class="health-report__hint">Reports go to the catalog owner. Health is recalculated from GitHub on every refresh, so tell us what the data is missing.</p>
+        <p class="health-report__hint">Reports go to the Shelf owner. Health is recalculated from GitHub on every refresh, so tell us what the data is missing.</p>
         <div class="actions"><button class="primary" type="submit">Send report</button></div>
     </form>
 </details>

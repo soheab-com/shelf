@@ -84,7 +84,7 @@ SORT_LABELS = {
     "added": ("Earliest added", "Latest added"),
 }
 VIEWS = {
-    "catalog": "Catalog",
+    "catalog": "Shelf",
     "fork": "Upstream fork",
     "push": "Push month",
     "language": "Language",
@@ -104,7 +104,7 @@ DETAIL_TABS = {
     "pulls": ("Pull requests", "git-pull-request"),
     "commits": ("Commits", "git-commit"),
     "stars": ("Stars", "star"),
-    "changes": ("Catalog changes", "history"),
+    "changes": ("Shelf changes", "history"),
     "edit": ("Suggest an edit", "message-square-plus"),
     "manage": ("Edit", "pencil"),
 }

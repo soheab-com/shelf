@@ -76,7 +76,7 @@
                 <li><strong>Recent sweep</strong>: each search sorted by most recently updated, back to the previous run (up to 300 results per search). Anything created, pushed to or edited since then, such as a new topic or description, is seen however few stars it has.</li>
                 <li><strong>Deep crawl</strong>: the next 16 result pages, sorted by stars and shared out across the searches. Each search keeps its own place, so short searches are done quickly and long ones keep going. A search that has been read to the end rests for 4 weeks, since the recent sweep already catches anything new in it, then starts again from the top. GitHub search stops at 1,000 results, so a search with more is split into creation-date ranges that each stay under that, and every repository can be reached.</li>
             </ul>
-            <p>A repository already in the catalog is skipped. One that was judged and left out before is only judged again once GitHub shows it changed. For the rest, the catalog fetches only what the decision needs: the search result alone decides private repositories, ones with no detected language and descriptions that read as a bot or template; the README (up to the first 96&nbsp;KB) is fetched only when its first lines could change the outcome, 25 at a time in one GraphQL query. Forks count only once someone has pushed their own work to them and they have a star. Only repositories that pass are read in full. Candidates that fail to load are tried again next run. They're judged in this order:</p>
+            <p>A repository already on Shelf is skipped. One that was judged and left out before is only judged again once GitHub shows it changed. For the rest, Shelf fetches only what the decision needs: the search result alone decides private repositories, ones with no detected language and descriptions that read as a bot or template; the README (up to the first 96&nbsp;KB) is fetched only when its first lines could change the outcome, 25 at a time in one GraphQL query. Forks count only once someone has pushed their own work to them and they have a star. Only repositories that pass are read in full. Candidates that fail to load are tried again next run. They're judged in this order:</p>
             <ol>
                 <li><strong>Skip</strong> if it's private or GitHub detected no language.</li>
                 <li><strong>Add-on</strong> if the description, or one of the first 8 lines of README text, names a known library next to an add-on word (see <a href="{{ page }}/about/finding#about-addons">Add-ons</a>). It's then listed under that library.</li>
@@ -86,7 +86,7 @@
                 <li>Otherwise it's <strong>left out</strong>.</li>
             </ol>
             <p><code>PROJECT</code> catches descriptions that say the repository is something other than a library: one that starts with “Discord bot”, “template”, “list” and the like, or one that calls it a bot, template or game anywhere, such as “A multipurpose Discord bot built on discord.js” or “…, an advanced Discord payment bot”. “Bot framework”, “bot library”, “bot plugin” and plural “bots” don't count, so “A framework for building Discord.js bots” is still judged as a library. A README line can't overrule a description that calls the project a viewer, webhook tool, activity changer or the like.</p>
-            <p>The rule that let a library in is kept and shown on its page as “Found through …”. The counts above under “How each was found” come from that. “Known repository” means one of the 20 well-known libraries the catalog was seeded with when it was empty.</p>
+            <p>The rule that let a library in is kept and shown on its page as “Found through …”. The counts above under “How each was found” come from that. “Known repository” means one of the 20 well-known libraries Shelf was seeded with when it was empty.</p>
         </section>
         <section class="settings-card" id="about-addons">
             <h2>Add-ons and extensions</h2>
@@ -105,8 +105,8 @@
         {% elif tab == 'reading' %}
         <section class="settings-card" id="about-check">
             <h2>Reading a repository</h2>
-            <p>How much the catalog reads depends on the repo. Most libraries are stored in full. One GraphQL query brings in the repository details, the README, recent commits, issues and pull requests, and the numbers behind <a href="{{ page }}/about/health">health</a>. A handful of REST requests add the root folder, package files, the latest release, top forks and star history. That's usually 6 to 12 requests, at most 6 at a time, each with a 15-second limit. With the configured token, GitHub allows 5,000 REST requests and 5,000 GraphQL points an hour.</p>
-            <p>Add-ons, forks and the least-viewed libraries are stored slim: the catalog skips the commit, issue, pull request and fork lists and keeps only the summary health needs, which takes about 3 requests. A slim repo goes back to full once enough people look at it. <span class="about-live">{{ a.slim }} of {{ a.total }} stored slim</span></p>
+            <p>How much Shelf reads depends on the repo. Most libraries are stored in full. One GraphQL query brings in the repository details, the README, recent commits, issues and pull requests, and the numbers behind <a href="{{ page }}/about/health">health</a>. A handful of REST requests add the root folder, package files, the latest release, top forks and star history. That's usually 6 to 12 requests, at most 6 at a time, each with a 15-second limit. With the configured token, GitHub allows 5,000 REST requests and 5,000 GraphQL points an hour.</p>
+            <p>Add-ons, forks and the least-viewed libraries are stored slim: Shelf skips the commit, issue, pull request and fork lists and keeps only the summary health needs, which takes about 3 requests. A slim repo goes back to full once enough people look at it. <span class="about-live">{{ a.slim }} of {{ a.total }} stored slim</span></p>
             <table class="about-table"><tbody>
                 <tr><th>Repository</th><td>Stars, forks, open issues and PRs (one combined number from GitHub), licence, topics, homepage, default branch, created and last-push dates, archived and fork status, and the owner's avatar.</td></tr>
                 <tr><th>README</th><td>The first 96&nbsp;KB. Used for discovery, features, documentation and changelog links, maintainers, a banner image and version badges.</td></tr>
@@ -179,7 +179,7 @@
         {% elif tab == 'health' %}
         <section class="settings-card" id="about-health">
             <h2>Health</h2>
-            <p>Every library gets a status, a score from 0 to 100 and a verdict, worked out from data the catalog already keeps, so judging the whole catalog costs no extra GitHub requests. Open a library's Health tab to see each part.</p>
+            <p>Every library gets a status, a score from 0 to 100 and a verdict, worked out from data Shelf already keeps, so scoring all repositories costs no extra GitHub requests. Open a library's Health tab to see each part.</p>
             <h3>Status</h3>
             <p>Status follows the most recent non-bot commit or qualifying pull request merge in the available history.</p>
             <table class="about-table"><tbody>
@@ -220,7 +220,7 @@
         <section class="settings-card" id="about-activity">
             <h2>Stars and activity</h2>
             <ul>
-                <li><strong>Stars</strong>: GitHub's weekly star history covers about the last seven months. GitHub doesn't subtract unstars there, so the weekly numbers can add up to slightly more than today's total. The catalog also records each library's star count every day it refreshes, which fills in the trend where GitHub's history is missing.</li>
+                <li><strong>Stars</strong>: GitHub's weekly star history covers about the last seven months. GitHub doesn't subtract unstars there, so the weekly numbers can add up to slightly more than today's total. Shelf also records each library's star count every day it refreshes, which fills in the trend where GitHub's history is missing.</li>
                 <li><strong>Commits</strong>: the 15 newest on the default branch, each with the full first line of its message (GitHub's own “headline” cuts long ones short).</li>
                 <li><strong>Issues and pull requests</strong>: the 15 most recently updated of each, any state.</li>
                 <li><strong>Changes</strong>: each library's Changes tab lists what every refresh noticed, such as a new release or commit, a changed description or licence, being archived, and changes in stars, forks and open issues.</li>
@@ -247,31 +247,31 @@
             <ul>
                 <li><strong>Refresh</strong> re-reads the repos that are due. If GitHub no longer has a repository, it’s reported as “gone”. If a repo fails, it keeps its previous data and is tried again an hour later.</li>
                 <li><strong>Discovery</strong> runs the searches on the <a href="{{ page }}/about/finding">Finding</a> tab and adds what passes.</li>
-                <li>The database is copied to the catalog's own GitHub repository after each scheduled run, but only when library data, edits or exclusions changed; run history, logs and status text don't count.</li>
+                <li>The database is copied to Shelf's own GitHub repository after each scheduled run, but only when library data, edits or exclusions changed; run history, logs and status text don't count.</li>
                 <li>A refresh reuses what can't have changed: package files when nothing was pushed since the last check, star history when the star count is the same, and top forks when the fork count is. Other GitHub requests carry the previous answer's ETag, so unchanged ones come back as “not modified” without spending the hourly limit.</li>
-                <li>Every run keeps a log of what it did, what it skipped and why, and how many GitHub requests it made. The catalog owner can read the logs of the 30 most recent runs.</li>
+                <li>Every run keeps a log of what it did, what it skipped and why, and how many GitHub requests it made. The Shelf owner can read the logs of the 30 most recent runs.</li>
             </ul>
             <p>{{ a.runs }} runs are in the history; the 30 most recent are kept.</p>
         </section>
         <section class="settings-card" id="about-news">
             <h2>Releases and activity</h2>
             <ul>
-                <li><strong>On the home page</strong>, the release strip shows the 8 newest releases across the catalog, and counts how many came out in the last 7 days.</li>
+                <li><strong>On the home page</strong>, the release strip shows the 8 newest releases across Shelf, and counts how many came out in the last 7 days.</li>
                 <li><strong>Releases</strong> lists the newest version of each library by the day it was published.</li>
-                <li><strong>Activity</strong> shows what changed each time the catalog checked GitHub.</li>
-                <li><strong>New</strong> lists libraries the catalog found or removed.</li>
-                <li>Changes to the catalog itself are listed under Settings → What's new. The latest update opens once on the home page.</li>
+                <li><strong>Activity</strong> shows what changed each time Shelf checked GitHub.</li>
+                <li><strong>New</strong> lists libraries Shelf found or removed.</li>
+                <li>Changes to Shelf are listed under More → What's new on the home page. The latest update opens once on the home page.</li>
             </ul>
         </section>
         <section class="settings-card" id="about-edits">
             <h2>Suggestions and edits</h2>
             <p>Anyone can suggest a new repository, or a change to a library's name, description, documentation or changelog link, maintainers, features or parent library. Suggestions wait for review and aren't shown until approved. Identical pending suggestions are merged, and the queue holds up to 500.</p>
-            <p>An approved edit is stored separately from GitHub's data and shown instead of it, so refreshes don't undo it. <span class="about-live">{{ a.edited }} libraries have edits</span> Restoring GitHub values removes the edit. A library can also be hidden from the catalog without deleting its data. <span class="about-live">{{ a.excluded }} hidden</span></p>
+            <p>An approved edit is stored separately from GitHub's data and shown instead of it, so refreshes don't undo it. <span class="about-live">{{ a.edited }} libraries have edits</span> Restoring GitHub values removes the edit. A library can also be hidden from Shelf without deleting its data. <span class="about-live">{{ a.excluded }} hidden</span></p>
         </section>
         {% elif tab == 'privacy' %}
         <section class="settings-card" id="about-privacy">
-            <h2>What the catalog keeps about you</h2>
-            <p>The catalog counts visits and stores the totals for each day: which pages were viewed, where people came from, their country, browser and device type, and what they searched for. Your IP address isn't stored. Unique visitors are counted with a code made from your connection that changes every day and is thrown away at midnight, so a visit today can't be linked to one tomorrow. A small cookie remembers the day of your first visit, which is how returning visitors are told apart from new ones.</p>
+            <h2>What Shelf keeps about you</h2>
+            <p>Shelf counts visits and stores the totals for each day: which pages were viewed, where people came from, their country, browser and device type, and what they searched for. Your IP address isn't stored. Unique visitors are counted with a code made from your connection that changes every day and is thrown away at midnight, so a visit today can't be linked to one tomorrow. A small cookie remembers the day of your first visit, which is how returning visitors are told apart from new ones.</p>
             <p>If you turn off view counting in <a href="{{ page }}/settings/health">Settings → Health</a>, none of your visits are counted.</p>
             <p>When you sign in with Discord to post a review, send a suggestion or request a refresh, your Discord username, display name and avatar are kept with it so the owner can see who sent it. Only the owner sees this.</p>
             <p>A search term only appears in the owner's stats once at least two different people have searched for it.</p>

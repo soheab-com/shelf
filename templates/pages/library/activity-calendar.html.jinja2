@@ -30,7 +30,7 @@
             {% if pulls %}<span title="Opened pull requests"><span data-icon="git-pull-request"></span>{{ pulls | length }}<span class="sr-only"> opened pull requests</span></span>{% endif %}
             {% if issues %}<span title="Opened issues"><span data-icon="issue-open"></span>{{ issues | length }}<span class="sr-only"> opened issues</span></span>{% endif %}
             {% if forks %}<span title="New forks"><span data-icon="git-fork"></span>{{ forks | length }}<span class="sr-only"> new forks</span></span>{% endif %}
-            {% if changes %}<span title="Catalog changes"><span data-icon="history"></span>{{ changes | map('first') | map('length') | sum }}<span class="sr-only"> catalog changes</span></span>{% endif %}
+            {% if changes %}<span title="Shelf changes"><span data-icon="history"></span>{{ changes | map('first') | map('length') | sum }}<span class="sr-only"> Shelf changes</span></span>{% endif %}
         </span>
     </button>
     {% else %}
@@ -85,7 +85,7 @@
                 {% endif %}
                 {% if changes %}
                 <section class="activity-day-sheet__changes">
-                    <h4><span data-icon="history"></span>Catalog changes <span class="activity-day-sheet__count">({{ changes | map('first') | map('length') | sum }})</span></h4>
+                    <h4><span data-icon="history"></span>Shelf changes <span class="activity-day-sheet__count">({{ changes | map('first') | map('length') | sum }})</span></h4>
                     <ul>
                         {% for items, release in changes %}
                         {% for item in items %}

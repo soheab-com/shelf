@@ -16,7 +16,7 @@
         <section class="settings-group">
             <h2 class="settings-group__title">Database size</h2>
             <div class="settings-card">{{ bars(data.sizes, 'bytes') }}</div>
-            <p class="settings-footnote">The catalog file each day, recorded once a day.</p>
+            <p class="settings-footnote">Shelf records the database size once a day.</p>
         </section>
         <section class="settings-group">
             <h2 class="settings-group__title">GitHub calls per day</h2>
@@ -39,11 +39,11 @@
                 <tbody>{% for t in data.tables %}<tr><td class="code">{{ t.name }}</td><td class="num">{{ '{:,}'.format(t.rows) }}</td><td class="num">{{ mb(t.size) }}</td><td class="num">{% if t.growth is none %}—{% else %}{{ '%+.2f' | format(t.growth / 1000000) }} MB{% endif %}</td><td><a href="{{ page }}/admin/stats/table/{{ t.name }}">Browse</a></td></tr>{% endfor %}</tbody>
             </table></div>
             <div class="schedule-controls">
-                <a class="button primary" href="{{ page }}/admin/stats/download" download>Download the catalog database</a>
+                <a class="button primary" href="{{ page }}/admin/stats/download" download>Download the Shelf database</a>
                 <form method="post" action="{{ page }}/manage/shrink"><button{% if busy %} disabled title="Wait for the current run to finish"{% endif %}>Slim now and compact</button></form>
             </div>
         </div>
-        <p class="settings-footnote">The download is a copy of the catalog database only. Reviews, suggestions and sign-ins are in a separate database that isn’t shown here.</p>
+        <p class="settings-footnote">The download contains Shelf’s repository data. Reviews, suggestions, favorites and sign-ins are stored separately.</p>
     </section>
     <section class="settings-group">
         <h2 class="settings-group__title">Library page views · last 30 days · {{ '{:,}'.format(data.views_total) }}</h2>

@@ -75,7 +75,7 @@
             <h2 class="settings-group__title" id="settings-home">Home page</h2>
             <div class="settings-card">
                 <div class="setting-row">
-                    <label for="catalog-news-teaser-show"><strong>Recent releases strip</strong><span>Show the collapsible weekly releases strip at the top of the catalog.</span></label>
+                    <label for="catalog-news-teaser-show"><strong>Recent releases strip</strong><span>Show the collapsible weekly releases strip at the top of the home page.</span></label>
                     <input id="catalog-news-teaser-show" type="checkbox" class="switch" checked>
                 </div>
             </div>
@@ -92,6 +92,6 @@
         </section>
         {% endif %}
         <p class="settings-footnote">These choices are saved in this browser.</p>
-        <p class="settings-owner">{% if owner %}Signed in as the catalog owner.{% else %}Maintain this catalog? <a href="{{ sign_in_url(route_url('settings-look')) }}">Owner sign-in</a>{% endif %}</p>
+        <p class="settings-owner">{% if owner %}Signed in as the Shelf owner.{% else %}Maintain Shelf? <a href="{{ sign_in_url(route_url('settings-look')) }}">Owner sign-in</a>{% endif %}</p>
     </div>
 {% endblock %}

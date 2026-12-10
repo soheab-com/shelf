@@ -40,7 +40,7 @@
         {% else %}<p class="settings-card">No releases yet.</p>{% endfor %}
 
         {% elif news_section == 'activity' %}
-        <p class="news-intro">What changed each time the catalog checked GitHub.</p>
+        <p class="news-intro">What changed each time Shelf checked GitHub.</p>
         {% for run in news.runs %}
         <section class="settings-group">
             <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action in ('discover', 'discover-popular') %}Searched GitHub{% else %}{{ run.updated }} updated{% endif %}</h2>
@@ -67,7 +67,7 @@
         {% else %}<p class="settings-card">No checks recorded yet.</p>{% endfor %}
 
         {% else %}
-        <p class="news-intro">Libraries recently added to or removed from the catalog.</p>
+        <p class="news-intro">Libraries recently added to or removed from Shelf.</p>
         {% if news.catalog_events %}
         <ul class="news-cards">
             {% for event in news.catalog_events %}
@@ -82,7 +82,7 @@
             {% if event.row %}</a>{% else %}</span>{% endif %}</li>
             {% endfor %}
         </ul>
-        {% else %}<p class="settings-card news-plain">No recent additions or removals.{% if news.runs | selectattr('bulk_added') | list %} The catalog's first big import isn't listed here.{% endif %}</p>{% endif %}
+        {% else %}<p class="settings-card news-plain">No recent additions or removals.{% if news.runs | selectattr('bulk_added') | list %} Shelf's first big import isn't listed here.{% endif %}</p>{% endif %}
         {% endif %}
     </div>
 {% endblock %}

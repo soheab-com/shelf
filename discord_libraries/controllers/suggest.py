@@ -73,7 +73,7 @@ class SuggestController(Controller):
                     for lib in catalog.libraries.values()
                 ):
                     raise ValidationException(
-                        "This repository is already in the catalog."
+                        "This repository is already on Shelf."
                     )
                 field = ""
                 value = edit_value("parents", form.get("parents", ""), repository)

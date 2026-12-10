@@ -20,9 +20,9 @@ from .common import (
 Tab = Literal["overview", "finding", "reading", "health", "updates", "privacy", "patterns"]
 TABS: dict[str, tuple[str, str, str]] = {
     # key: (label, icon, subtitle)
-    "overview": ("Overview", "info", "What's in the catalog, and what it can't do."),
+    "overview": ("Overview", "info", "What’s on Shelf and where its coverage ends."),
     "finding": ("Finding", "search", "How libraries, add-ons and forks are found and sorted."),
-    "reading": ("Reading", "code", "What the catalog reads from each repository."),
+    "reading": ("Reading", "code", "What Shelf reads from each repository."),
     "health": ("Health", "heart-pulse", "How health, stars and activity are worked out."),
     "updates": ("Updates", "refresh-cw", "When things are refreshed, and how to ask for it."),
     "privacy": ("Privacy", "shield", "What's counted about visitors, and what isn't."),

@@ -54,7 +54,7 @@
 <section class="empty-state" aria-labelledby="packages-empty-title">
     <span class="empty-state__icon" data-icon="package" aria-hidden="true"></span>
     <h2 id="packages-empty-title">No package files found</h2>
-    <p>The catalog reads package manifests in the repository's root folder, such as <code>pyproject.toml</code>, <code>package.json</code>, <code>Cargo.toml</code>, <code>go.mod</code> or a <code>.csproj</code>, and none were there when it last checked{% if selected.checked %} (<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>){% endif %}.</p>
+    <p>Shelf reads package manifests in the repository's root folder, such as <code>pyproject.toml</code>, <code>package.json</code>, <code>Cargo.toml</code>, <code>go.mod</code> or a <code>.csproj</code>, and none were there when it last checked{% if selected.checked %} (<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>){% endif %}.</p>
     <p class="empty-state__actions">
         <a class="button" href="https://github.com/{{ selected.repository }}">Browse the repository</a>
         <a class="button" href="{{ page }}/about#about-packages">Which files are read</a>

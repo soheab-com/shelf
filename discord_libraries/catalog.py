@@ -607,7 +607,7 @@ def detect(
             (
                 "Known repository",
                 True,
-                "Seeded, already in the catalog or approved from a suggestion",
+                "Seeded, already on Shelf or approved from a suggestion",
             )
         )
     evidence = (

@@ -44,7 +44,7 @@ class RequestError(Exception):
 
 MESSAGES = {
     "sign-in": "Sign in with Discord to request a refresh.",
-    "unknown": "That repository isn't in the catalog.",
+    "unknown": "That repository isn't on Shelf.",
     "archived": "Archived repositories aren't refreshed on request.",
 }
 

@@ -1253,9 +1253,9 @@ function initializePage(): void {
         const remove = samples || form.dataset.feedbackAction === 'delete';
         confirmationTitle.textContent = samples ? 'Remove sample reviews?' : remove ? 'Delete your review?' : edit ? 'Save your edit?' : 'Publish your review?';
         confirmationCopy.textContent = samples ? 'This removes the generated reviews and their votes from this library.'
-          : remove ? 'Your review will be removed from the catalog.'
+          : remove ? 'Your review will be removed from Shelf.'
           : edit ? 'You can edit this review once. You can still delete it after saving.'
-          : 'Your avatar, display name, username and Discord ID will be visible to people who can view the catalog.';
+          : 'Your avatar, display name, username and Discord ID will be visible to people who can view Shelf.';
         confirmationIdentity.hidden = remove || edit;
         confirmationAccept.textContent = samples ? 'Remove samples' : remove ? 'Delete review' : edit ? 'Save edit' : 'Publish review';
         confirmationAccept.classList.toggle('feedback-confirmation__danger', remove);
@@ -2108,11 +2108,11 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     const response = await fetch(url, {
       method: body ? 'POST' : 'GET', body, signal: controller.signal, cache: 'no-store',
     });
-    if (!response.ok) throw new Error('Catalog request failed.');
+    if (!response.ok) throw new Error('Shelf request failed.');
     const next = readPage(await response.text());
     if (controller.signal.aborted) return;
     if (!next.querySelector('main') || !next.querySelector('.catalog-floating-navigation')) {
-      throw new Error('Catalog response was incomplete.');
+      throw new Error('Shelf response was incomplete.');
     }
     const cleanupStyles = await loadPageStyles(next);
     if (controller.signal.aborted) return;

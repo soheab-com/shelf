@@ -18,7 +18,7 @@
 
 {% block content %}
     <div class="settings-stack settings-page" data-detail-content="settings-features">
-        <p class="feature-updates__intro">New in the catalog itself. For library releases, see <a href="{{ page }}/news">releases and changes</a>.</p>
+        <p class="feature-updates__intro">New in Shelf. For library releases, see <a href="{{ page }}/news">releases and changes</a>.</p>
         <button type="button" class="button feature-updates__tour" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>Show the latest update</button>
         <style>{% for week in feature_weeks %}.feature-weeks:has([value="{{ week.key }}"]:checked) [data-week="{{ week.key }}"]{% if not loop.last %},{% endif %}{% endfor %} { display: grid; }</style>
         <div class="feature-weeks">

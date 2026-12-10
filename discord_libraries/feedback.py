@@ -387,7 +387,7 @@ def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_cod
 def expired_bridge() -> Response[str]:
     return bridge_page(
         '<h1>Sign-in link expired</h1><p>Open the repository’s Reviews tab and sign in again.</p>'
-        f'<a class="button primary" href="{escape(preview_origin() + PAGE, quote=True)}">Back to the catalog</a>',
+        f'<a class="button primary" href="{escape(preview_origin() + PAGE, quote=True)}">Back to Shelf</a>',
         status_code=400,
     )
 

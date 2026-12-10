@@ -310,7 +310,7 @@ class Discovery:
                 candidates[repo["id"]] = repo
         self.outcome.candidates = len(candidates)
         await self.log.add(
-            f"{len(candidates)} to judge; skipped {known} already in the catalog and "
+            f"{len(candidates)} to judge; skipped {known} already on Shelf and "
             f"{unchanged} left out before and unchanged since."
         )
         passed = await self.judge(list(candidates.values()))

@@ -15,7 +15,7 @@
         <div class="actions">
             <button class="primary" name="action" value="edit"{% if busy %} disabled{% endif %}>Save edits</button>
             {% if overrides %}<button name="action" value="reset" formnovalidate{% if busy %} disabled{% endif %}>Restore GitHub values</button>{% endif %}
-            <button name="action" value="{{ 'restore' if is_excluded else 'exclude' }}" formnovalidate{% if busy %} disabled{% endif %}>{{ 'Include in catalog' if is_excluded else 'Exclude from catalog' }}</button>
+            <button name="action" value="{{ 'restore' if is_excluded else 'exclude' }}" formnovalidate{% if busy %} disabled{% endif %}>{{ 'Show on Shelf' if is_excluded else 'Hide from Shelf' }}</button>
         </div>
     </form>
 </section>

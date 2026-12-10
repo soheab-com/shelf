@@ -199,7 +199,7 @@
     </section>
     {% endif %}
     {% if not matches and not mixed_sections %}
-    <p class="empty surface">{% if total %}No repositories match these filters.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate the catalog.{% else %}Waiting for GitHub results.{% endif %}</p>
+    <p class="empty surface">{% if total %}No repositories match these filters.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate Shelf.{% else %}Waiting for GitHub results.{% endif %}</p>
     {% endif %}
     {% if not mixed_sections %}{{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}{% endif %}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}/suggest">Suggest one</a> · <a class="text-button" href="{{ page }}/review">Review the site</a></p>

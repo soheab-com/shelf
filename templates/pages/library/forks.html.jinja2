@@ -1,7 +1,7 @@
 {% from "components/paginator.html.jinja2" import pagination %}
 {% if related_forks %}
 <section class="surface detail" id="library-catalog-forks">
-    <h2 class="info-title"><span data-icon="boxes"></span>In the catalog <span class="count">{{ related_fork_count }}</span></h2>
+    <h2 class="info-title"><span data-icon="boxes"></span>On Shelf <span class="count">{{ related_fork_count }}</span></h2>
     <ul class="fork-list">
         {% for fork in related_forks %}
         <li><a class="fork-row" href="{{ library_url(fork.id) }}">
@@ -11,7 +11,7 @@
         </a></li>
         {% endfor %}
     </ul>
-    {{ pagination('catalog_fork_page', catalog_fork_page, catalog_fork_pages, 'library-catalog-forks', 'Catalog fork pages', pagination_url) }}
+    {{ pagination('catalog_fork_page', catalog_fork_page, catalog_fork_pages, 'library-catalog-forks', 'Shelf fork pages', pagination_url) }}
 </section>
 {% endif %}
 <section class="surface detail" id="library-top-forks">
@@ -25,7 +25,7 @@
         {% set known = by_repository.get(fork.repository | lower) %}
         <li><a class="fork-row" href="{{ library_url(known.id) if known else 'https://github.com/' ~ fork.repository }}">
             <span class="fork-avatar">{% if fork.avatar %}<img src="{{ fork.avatar }}&s=128" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
-            <span class="fork-body"><strong>{{ fork.repository }}</strong>{% if fork.description and fork.description != selected.description %}<span class="fork-description">{{ fork.description }}</span>{% endif %}{% if fork.pushed %}<span class="fork-meta">Pushed <time datetime="{{ fork.pushed }}" data-relative-time>{{ fork.pushed[:10] }}</time>{% if known %} · in catalog{% endif %}</span>{% endif %}</span>
+            <span class="fork-body"><strong>{{ fork.repository }}</strong>{% if fork.description and fork.description != selected.description %}<span class="fork-description">{{ fork.description }}</span>{% endif %}{% if fork.pushed %}<span class="fork-meta">Pushed <time datetime="{{ fork.pushed }}" data-relative-time>{{ fork.pushed[:10] }}</time>{% if known %} · on Shelf{% endif %}</span>{% endif %}</span>
             <span class="fork-stars"><span data-icon="star"></span>{{ "{:,}".format(fork.stars) }}</span>
         </a></li>
         {% endfor %}

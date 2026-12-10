@@ -32,7 +32,7 @@
     {% block header %}{% endblock %}
     {% block notices %}
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
-    {% if submitted %}<p class="status" role="status">{{ 'Thanks, your health report was sent to the catalog owner.' if detail_tab == 'health' else 'Suggestion sent for review.' }}</p>{% endif %}
+    {% if submitted %}<p class="status" role="status">{{ 'Thanks, your health report was sent to the Shelf owner.' if detail_tab == 'health' else 'Suggestion sent for review.' }}</p>{% endif %}
     {% set last = catalog.history[0] if catalog.history else none %}
     {% if owner and busy %}
     <p class="status" data-scan-status role="status">GitHub scan in progress…</p>

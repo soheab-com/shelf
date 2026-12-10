@@ -115,14 +115,14 @@
         {% if committers or leads | selectattr('commits') | list %}
         <p class="people-card__scope">{% if people_commits_complete %}Commit counts cover the full history{% else %}Commit counts use up to 100 sampled commits{% endif %}
             on the default branch{% if people_commit_branch %} <code>{{ people_commit_branch }}</code>{% endif %}
-            {% if people_commit_window %}from <time datetime="{{ people_commit_window[0].date() }}">{{ people_commit_window[0].date() }}</time> to <time datetime="{{ people_commit_window[1].date() }}">{{ people_commit_window[1].date() }}</time> (UTC{% if people_commit_window_estimated %}, estimated from the catalog check{% endif %}){% else %}from the past year at the time of collection{% endif %}.
+            {% if people_commit_window %}from <time datetime="{{ people_commit_window[0].date() }}">{{ people_commit_window[0].date() }}</time> to <time datetime="{{ people_commit_window[1].date() }}">{{ people_commit_window[1].date() }}</time> (UTC{% if people_commit_window_estimated %}, estimated from Shelf’s last check{% endif %}){% else %}from the past year at the time of collection{% endif %}.
         </p>
         {% endif %}
         {% if leads or selected.maintainers %}
         <h3 class="people-card__label">Maintainers</h3>
         <ul class="people-list">
             {% for p in leads %}{{ person_chip(p, show_commits=true) }}{% endfor %}
-            {% for login in selected.maintainers if login | lower not in (leads | map(attribute='login') | map('lower') | list) %}{{ person_chip({'login': login, 'name': '', 'roles': ['maintainer'], 'sources': ['catalog edit']}) }}{% endfor %}
+            {% for login in selected.maintainers if login | lower not in (leads | map(attribute='login') | map('lower') | list) %}{{ person_chip({'login': login, 'name': '', 'roles': ['maintainer'], 'sources': ['Shelf edit']}) }}{% endfor %}
         </ul>
         {% endif %}
         {% if committers %}

@@ -204,7 +204,7 @@ class SupportServerCache:
             codes, guild_ids = extract_discord_links(stored_invite)
             if not codes and re.fullmatch(r"[A-Za-z0-9-]{2,64}", stored_invite.strip()):
                 codes = [stored_invite.strip()]
-            source = "Catalog metadata"
+            source = "Shelf metadata"
 
         meta_codes, meta_guilds = extract_discord_links(
             homepage=homepage, description=description

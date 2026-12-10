@@ -60,7 +60,7 @@
         <span class="surprise-notice__icon" aria-hidden="true">✓</span>
         <div class="surprise-notice__copy" role="status">
             <strong>{{ kind | capitalize }} {{ 'published' if feedback.result == 'posted' else 'removed' }}</strong>
-            <span>{{ 'Visible to others in this catalog.' if feedback.result == 'posted' else 'It’s no longer visible in the catalog.' }}</span>
+            <span>{{ 'Visible to others on Shelf.' if feedback.result == 'posted' else 'It’s no longer visible on Shelf.' }}</span>
         </div>
         <button type="button" data-dismiss-notice aria-label="Dismiss notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
     </aside>
@@ -79,9 +79,9 @@
             <button type="submit" class="button primary">Sign in with Discord</button>
         </form>
         {% endif %}
-        <p>Use your existing main-site login. The catalog only receives your Discord identity.</p>
+        <p>Use your existing main-site login. Shelf only receives your Discord identity.</p>
         {% else %}
-        <p>Main-site sign-in is unavailable for the catalog.</p>
+        <p>Main-site sign-in is unavailable for Shelf.</p>
         {% endif %}
     </div>
     {% elif feedback.at_limit %}

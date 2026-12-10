@@ -109,7 +109,7 @@ def main() -> None:
 
     handle = acquire()
     if handle is None:
-        raise SystemExit("A catalog run is in progress. Try again when it's finished.")
+        raise SystemExit("Shelf is already running a refresh or discovery job. Try again when it's finished.")
     with handle:
         print(report(asyncio.run(shrink(args.dry_run))))
 

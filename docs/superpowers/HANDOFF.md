@@ -30,8 +30,9 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 - The gateway forwards visitor counts, refresh requests and admin forms. Shelf's form origin is checked in the catalog gateway.
 - [Favorites](plans/2026-12-10-favorites.md) lets visitors sign in with Discord through soheab.com, save repositories, and see them in a dedicated Shelf tab.
 
+- User-facing wording now uses Shelf across the site, the soheab.com home card and shared Discord previews. URLs, database names and saved preferences retain their existing identifiers.
+
 ## Next
 
 1. Verify a refresh request with a signed-in Discord account on Shelf.
 2. Compare the database size in Stats on December 17 with the December 10 baseline of 20.3 MB.
-3. Replace remaining user-facing uses of “catalog” with “Shelf” across the site, including navigation, help, settings, review prompts, notices, and What's New. Keep existing technical identifiers and URLs for compatibility.

@@ -1,7 +1,7 @@
 {% extends "base.html.jinja2" %}
 {% from "components/macros.html.jinja2" import release_text %}
 
-{% block title %}Catalog updates · Shelf{% endblock %}
+{% block title %}Updates · Shelf{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
@@ -34,7 +34,7 @@
         </section>
         {% endif %}
         <section class="settings-card data-updates">
-            <p class="settings-note">Only you can see this. Libraries are refreshed when they’re due: popular ones every few hours, quiet ones every few days, add-ons and forks weekly or less. Discovery searches for new ones. Scheduled GitHub runs back up catalog changes.</p>
+            <p class="settings-note">Only you can see this. Libraries are refreshed when they’re due: popular ones every few hours, quiet ones every few days, add-ons and forks weekly or less. Discovery searches for new ones. Scheduled GitHub runs back up Shelf changes.</p>
             {% macro when(value) %}{% if catalog.paused %}Paused{% elif busy %}After the current run{% elif value %}<time datetime="{{ value }}" data-relative-time>{{ value[:16] | replace('T', ' ') }}</time>{% else %}Within a minute{% endif %}{% endmacro %}
             <dl class="info-list">
                 <div class="info-row"><dt>Scheduler</dt><dd><span class="badge {{ 'badge-warn' if catalog.paused else 'badge-mint' }}">{{ 'Paused' if catalog.paused else ('Running a scan' if busy else 'Active') }}</span></dd></div>

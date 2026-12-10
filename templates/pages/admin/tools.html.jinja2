@@ -1,6 +1,6 @@
 {% extends "base.html.jinja2" %}
 
-{% block title %}Catalog tools · Shelf{% endblock %}
+{% block title %}Tools · Shelf{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
@@ -23,7 +23,7 @@
             <form method="post" action="{{ page }}/manage">
                 <input type="hidden" name="action" value="set-reviews">
                 <div class="setting-row">
-                    <label for="admin-reviews-enabled"><strong>Enable library reviews</strong><span>Show reviews and ratings across the catalog and let people post and vote.</span></label>
+                    <label for="admin-reviews-enabled"><strong>Enable library reviews</strong><span>Show reviews and ratings across Shelf and let people post and vote.</span></label>
                     <input type="checkbox" class="switch" id="admin-reviews-enabled" name="reviews_enabled" role="switch"{% if feedback_preview %} checked{% endif %}>
                 </div>
                 <div class="actions"><button class="primary" type="submit">Save</button></div>
@@ -60,7 +60,7 @@
                     {% else %}Wouldn't be detected.{% endif %}</p>
                 <p class="detection-check__repo"><a href="{{ check.url }}">{{ check.repository }}</a>{% if check.language %} · {{ check.language }}{% endif %} · {{ '{:,}'.format(check.stars) }} stars{% if check.fork %} · fork{% endif %}</p>
                 {% if check.description %}<p class="detection-check__description">{{ check.description }}</p>{% endif %}
-                {% if check.library %}<p class="detection-check__note">Already in the catalog{% if check.excluded %}, but excluded{% endif %}, recorded as found via {{ check.library.evidence }}. <a href="{{ library_url(check.library.id) }}">Open it</a></p>
+                {% if check.library %}<p class="detection-check__note">Already on Shelf{% if check.excluded %}, but excluded{% endif %}, recorded as found via {{ check.library.evidence }}. <a href="{{ library_url(check.library.id) }}">Open it</a></p>
                 {% elif check.excluded %}<p class="detection-check__note">This repository is on the exclusion list.</p>{% endif %}
                 <form method="post" action="{{ page }}/manage" class="actions detection-check__actions">
                     <input type="hidden" name="check" value="{{ check_query }}">
@@ -72,7 +72,7 @@
                     {% else %}<button name="action" value="exclude"{% if busy %} disabled{% endif %}><span data-icon="x"></span>Exclude</button>{% endif %}
                     {% else %}
                     <input type="hidden" name="repository" value="{{ check.repository }}">
-                    <button class="primary" name="action" value="add"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Add{{ ' as add-on' if d.parents }} to catalog</button>
+                    <button class="primary" name="action" value="add"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Add{{ ' as add-on' if d.parents }} to Shelf</button>
                     {% if check.verdict != 'rejected' %}<button name="action" value="keep-out"{% if busy %} disabled{% endif %} title="Adds it as excluded, so discovery never brings it in"><span data-icon="x"></span>Keep out</button>{% endif %}
                     {% endif %}
                 </form>

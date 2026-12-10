@@ -219,7 +219,7 @@
             <span class="wn-lines"><i>HEALTH SCORE</i><b class="wn-embed__score">{{ h.score if h else 97 }} / 100</b><b>{{ (h.verdict_label ~ ' · ' ~ h.status_label) if h else 'Recommended · Active' }}</b></span>
             {% if repo and repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
         </div>
-        <div class="wn-ft-card__actions"><span class="wn-ft-btn">Health details</span><span class="wn-ft-btn">Catalog entry</span></div>
+        <div class="wn-ft-card__actions"><span class="wn-ft-btn">Health details</span><span class="wn-ft-btn">View on Shelf</span></div>
     </div>
     {% elif kind == 'style-refresh' %}
     <div class="wn-style-refresh">
@@ -308,7 +308,7 @@
                 {% elif entry.mockup == 'embeds' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/embeds" data-tour-done>Open Embeds settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'catalog-preview-size' %}
-                <a class="wn-slide__link" href="{{ route_url('catalog-home') }}#results" data-tour-done>Browse the catalog <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                <a class="wn-slide__link" href="{{ route_url('catalog-home') }}#results" data-tour-done>Browse Shelf <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'navbar' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/navbar" data-tour-done>Open Navbar settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% else %}
