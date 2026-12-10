@@ -218,7 +218,7 @@ const keepsPosition = (): boolean => true;
 
 // Only compact bottom bars on scroll; top and side bars stay steady so nothing shifts or uncompacts mid-scroll.
 const navbarScrollCompact = (): false | { threshold: number } =>
-  currentNavbarPosition() === 'bottom' ? { threshold: 24 } : false;
+  currentNavbarPosition() === 'bottom' ? { threshold: 40 } : false;
 
 let lastScrollCompactEnabled: boolean | null = null;
 function syncNavbarScrollCompact(): void {

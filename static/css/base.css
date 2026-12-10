@@ -1553,6 +1553,20 @@ body { padding-top: var(--catalog-navbar-top); padding-bottom: var(--catalog-nav
 
 :root[data-navbar-position="top"] .catalog-floating-navigation .lg-navbar--multirow:has(> [data-navbar-key="owner"]) > .lg-navbar__break { order: 1 !important; }
 
+/* Match the package's label animation so the two home rows settle together. */
+:root:root:not([data-navbar-position]) .catalog-floating-navigation .lg-navbar--enabled:has(> [data-navbar-key="catalog-overview"]) {
+    --home-compact-progress: var(--_lg-compact, 0);
+}
+:root:root:not([data-navbar-position]) .catalog-floating-navigation .lg-navbar--compact:has(> [data-navbar-key="catalog-overview"]) {
+    --home-compact-progress: 1;
+}
+:root:root:not([data-navbar-position]) .catalog-floating-navigation .lg-navbar--enabled:has(> [data-navbar-key="catalog-overview"]) > [data-navbar-section] {
+    padding-block: calc(4px - 1px * var(--home-compact-progress));
+}
+:root:root:not([data-navbar-position]) .catalog-floating-navigation .lg-navbar--enabled:has(> [data-navbar-key="catalog-overview"]) > [data-navbar-section] > :is(a, button) {
+    min-height: calc(49px - 5px * var(--home-compact-progress));
+}
+
 :root[data-navbar-position="top"][data-navbar-sticky="off"] { --catalog-navbar-top: 0px; }
 
 :root[data-navbar-position="top"][data-navbar-sticky="off"] body {
