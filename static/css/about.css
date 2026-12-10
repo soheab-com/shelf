@@ -1,5 +1,31 @@
 /* About this catalog page. */
 
+/* Keep all About destinations in view while leaving room for each touch target. */
+@media (max-width: 899px) {
+    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) [data-navbar-key="about-tabs"] {
+        display: grid;
+        grid-template-columns: repeat(8, 44px);
+        gap: 0;
+        padding: 4px;
+    }
+
+    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) [data-navbar-key="about-tabs"] > a {
+        min-width: 0;
+        min-height: 44px;
+        padding-inline: 0;
+    }
+
+    [data-navbar-key="about-tabs"] [data-navbar-label] { font-size: .625rem; }
+}
+
+@media (max-width: 379px) {
+    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) [data-navbar-key="about-tabs"] {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: min(320px, calc(100vw - 24px));
+        border-radius: 26px;
+    }
+}
+
 /* About page and site footer. */
 .about .settings-card h2 { margin-bottom: .5rem; }
 

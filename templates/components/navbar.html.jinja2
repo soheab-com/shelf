@@ -67,12 +67,10 @@
             {% endfor %}
         </div>
         {% elif nav_section == 'about' and about_tabs %}
-        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+        <div data-navbar-section data-navbar-key="about-tabs" aria-label="About navigation">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
-        </div>
-        <div data-navbar-section data-navbar-key="about-tabs" aria-label="About sections">
             {% for key, (label, icon, _) in about_tabs.items() %}
-            <a href="{{ page }}/about{% if key != 'overview' %}/{{ key }}{% endif %}" aria-label="{{ label }}" data-catalog-destination="about-{{ key }}" data-navbar-overflow="{{ 'never' if key == tab else 'auto' }}" class="bar-tab"{% if tab == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
+            <a href="{{ page }}/about{% if key != 'overview' %}/{{ key }}{% endif %}" aria-label="{{ label }}" data-catalog-destination="about-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if tab == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
             {% endfor %}
         </div>
         {% elif nav_section in ('suggest', 'about', 'review', 'repository-reviews') %}
@@ -81,7 +79,7 @@
         </div>
         {% endif %}
 
-        {% if on_catalog or nav_section in ('news', 'suggest', 'about', 'review', 'repository-reviews') %}
+        {% if on_catalog or nav_section in ('news', 'suggest', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links">
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
