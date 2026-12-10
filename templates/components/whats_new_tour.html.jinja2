@@ -301,7 +301,7 @@
             <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
         </header>
         <div class="wn-tour__slides" data-tour-slides tabindex="0" aria-label="New features, swipe for more">
-            {% for entry in latest_slides | reverse %}
+            {% for entry in (latest_slides | selectattr('mockup', 'equalto', 'shelf-brand') | list) + (latest_slides | reverse | rejectattr('mockup', 'equalto', 'shelf-brand') | list) %}
             <article class="wn-slide" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ entry.title }}">
                 {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
                 <h3>{{ entry.title }}</h3>
