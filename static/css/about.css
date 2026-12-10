@@ -1,5 +1,23 @@
 /* About this catalog page. */
 
+:root:root main > .about-header {
+    display: grid;
+    align-items: center;
+    gap: 1rem 2rem;
+}
+
+.about-brand-banner {
+    display: block;
+    width: 100%;
+    max-width: 32rem;
+    height: auto;
+    border-radius: var(--radius-card);
+}
+
+@media (min-width: 760px) {
+    :root:root main > .about-header { grid-template-columns: minmax(0, 1fr) minmax(0, 32rem); }
+}
+
 /* Keep all About destinations in view while leaving room for each touch target. */
 @media (max-width: 899px) {
     :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) [data-navbar-key="about-tabs"] {
