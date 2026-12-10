@@ -42,3 +42,9 @@ a.gf-row:active { background: var(--c-muted-tint); }
 .gf-fcard__links { display: flex; flex-wrap: wrap; gap: .4rem; }
 .gf-fcard__links .feature-detail__link { font-size: .8rem; padding-block: .3rem; }
 .gf-fcard__links [aria-current="page"] { color: var(--c-accent-text); }
+/* Long code lines scroll inside their box instead of widening the page. */
+.gf { grid-template-columns: minmax(0, 1fr); }
+.gf > *, .gf-about, .gf-about > div { min-inline-size: 0; max-inline-size: 100%; }
+.gf-about :is(pre, .feature-code) { max-inline-size: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.gf-about pre { white-space: pre; }
+.gf-about .feature-code > summary { padding: .6rem .9rem; }
