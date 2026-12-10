@@ -1,4 +1,4 @@
-const week = 7 * 86400 * 1000;
+const gap = 3 * 86400 * 1000;
 
 function read(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -38,6 +38,7 @@ export function initializeReviewInvitation(signal: AbortSignal) {
   const optOut = `catalog-review-${kind}-off`;
   const lastShown = 'catalog-review-last-shown';
   const unavailable = () => read(optOut) ||
+    (kind === 'site' && /(?:^|; )catalog-site-reviewed=1/.test(document.cookie)) ||
     (kind === 'repository' && document.documentElement.dataset.catalogReviews === 'off');
   let previousFocus: HTMLElement | null = null;
   let timer: number | undefined;
@@ -79,9 +80,9 @@ export function initializeReviewInvitation(signal: AbortSignal) {
     opener.addEventListener('click', () => record('repository_clicked'), { signal });
   }
 
-  if (!invite.hidden || unavailable() || (!forced && (Date.now() - Number(read(lastShown)) < week || Math.random() >= .15))) return;
+  if (!invite.hidden || unavailable() || (!forced && (Date.now() - Number(read(lastShown)) < gap || Math.random() >= .5))) return;
   function show() {
-    if (!root?.isConnected || unavailable() || (!forced && Date.now() - Number(read(lastShown)) < week)) return;
+    if (!root?.isConnected || unavailable() || (!forced && Date.now() - Number(read(lastShown)) < gap)) return;
     if (document.visibilityState !== 'visible' ||
         [...document.querySelectorAll('dialog:modal, [role="dialog"]:not(dialog)[aria-modal="true"]')]
           .some((modal) => modal.getClientRects().length > 0) ||
@@ -96,6 +97,6 @@ export function initializeReviewInvitation(signal: AbortSignal) {
     if (!forced) remember(lastShown, String(Date.now()));
   }
 
-  timer = window.setTimeout(show, forced ? 250 : 22000);
+  timer = window.setTimeout(show, forced ? 250 : 10000);
   signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true });
 }

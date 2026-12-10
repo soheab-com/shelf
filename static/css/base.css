@@ -2021,3 +2021,8 @@ body:has(.media-lightbox[open]) {
 }
 .media-lightbox__nav--prev { left: .85rem; }
 .media-lightbox__nav--next { right: .85rem; }
+
+/* iOS zooms into any field under 16px when it is tapped. */
+@media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select { font-size: max(16px, 1em) !important; }
+}

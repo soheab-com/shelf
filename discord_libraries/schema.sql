@@ -97,3 +97,9 @@ CREATE TABLE IF NOT EXISTS site_reviews (
     message TEXT NOT NULL CHECK (length(message) <= 2000),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- One site review per visitor (the catalog-visitor cookie).
+CREATE TABLE IF NOT EXISTS site_review_visitors (
+    visitor TEXT PRIMARY KEY,
+    review_id INTEGER NOT NULL REFERENCES site_reviews (id)
+);

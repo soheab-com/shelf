@@ -15,11 +15,12 @@
     <section class="site-review-panel">
         <header class="site-review-intro">
             <span class="site-review-mark" aria-hidden="true">★</span>
-            <h1>{{ "Thanks for your review!" if review_sent else "How’s the site working for you?" }}</h1>
-            {% if not review_sent %}<p>Your feedback helps improve how people find and compare Discord libraries.</p>{% endif %}
+            <h1>{{ "Thanks for your review!" if review_sent else ("You’ve already reviewed the site" if already_reviewed else "How’s the site working for you?") }}</h1>
+            {% if already_reviewed %}<p>Thanks for sending it. Each visitor can send one review.</p>
+            {% elif not review_sent %}<p>Your feedback helps improve how people find and compare Discord libraries.</p>{% endif %}
         </header>
         <div class="site-review-body">
-            {% if not review_sent %}{{ review.form("catalog-review-page", page) }}{% endif %}
+            {% if not review_sent and not already_reviewed %}{{ review.form("catalog-review-page", page) }}{% endif %}
             {{ review.embed_tip(page) }}
         </div>
     </section>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from typing import Annotated, Literal
 
 import msgspec
@@ -10,6 +11,7 @@ from litestar import Controller, Request, get, post
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import PermissionDeniedException, ValidationException
 from litestar.params import Body
+from litestar.datastructures import Cookie
 from litestar.response import Redirect, Response, Template
 
 from ..catalog import load
@@ -18,6 +20,32 @@ from .common import HEADERS, base_context, is_owner, require_owner
 
 NO_STORE = HEADERS
 log = logging.getLogger("uvicorn.error").getChild("site_reviews")
+
+VISITOR_COOKIE = "catalog-visitor"
+# Readable by the popup script so it stops inviting visitors who already reviewed.
+REVIEWED_COOKIE = "catalog-site-reviewed"
+YEAR = 365 * 86400
+
+
+def visitor_id(request: Request) -> str | None:
+    value = request.cookies.get(VISITOR_COOKIE, "")
+    return value if 20 <= len(value) <= 64 and value.replace("-", "").replace("_", "").isalnum() else None
+
+
+def visitor_cookies(request: Request, visitor: str, reviewed: bool) -> list[Cookie]:
+    path = request.app.route_reverse("catalog-site-review").rsplit("/", 1)[0] or "/"
+    cookies = [Cookie(VISITOR_COOKIE, value=visitor, path=path, max_age=YEAR, secure=True, httponly=True, samesite="lax")]
+    if reviewed:
+        cookies.append(Cookie(REVIEWED_COOKIE, value="1", path=path, max_age=YEAR, secure=True, samesite="lax"))
+    return cookies
+
+
+async def has_reviewed(visitor: str | None) -> bool:
+    if not visitor:
+        return False
+    async with database.suggestions_transaction() as conn:
+        row = await (await conn.execute("SELECT 1 FROM site_review_visitors WHERE visitor = ?", (visitor,))).fetchone()
+    return row is not None
 
 
 class ReviewEvent(msgspec.Struct):
@@ -56,9 +84,12 @@ class ReviewsController(Controller):
             owner=is_owner(request),
             busy=False,
         )
+        visitor = visitor_id(request)
+        reviewed = await has_reviewed(visitor)
         return Template(
             "pages/site-review.html.jinja2",
             headers=NO_STORE,
+            cookies=visitor_cookies(request, visitor or secrets.token_urlsafe(24), reviewed),
             context={
                 **context,
                 "review_design": "split"
@@ -66,6 +97,7 @@ class ReviewsController(Controller):
                 and request.query_params.get("design") == "split"
                 else "card",
                 "review_sent": request.query_params.get("sent") == "1",
+                "already_reviewed": reviewed and request.query_params.get("sent") != "1",
             },
         )
 
@@ -81,10 +113,21 @@ class ReviewsController(Controller):
             raise ValidationException("Choose a recommendation score from 0 to 10.")
         if "\x00" in data.message:
             raise ValidationException("The message contains an invalid character.")
+        visitor = visitor_id(request) or secrets.token_urlsafe(24)
+        path = request.app.route_reverse("catalog-site-review")
         async with database.suggestions_transaction(immediate=True) as conn:
-            await conn.execute(
-                "INSERT INTO site_reviews (rating, recommendation, message) VALUES (?, ?, ?)",
+            taken = await (await conn.execute(
+                "SELECT 1 FROM site_review_visitors WHERE visitor = ?", (visitor,)
+            )).fetchone()
+            if taken:
+                return Redirect(path, status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, visitor, True))
+            review = await (await conn.execute(
+                "INSERT INTO site_reviews (rating, recommendation, message) VALUES (?, ?, ?) RETURNING id",
                 (data.rating, scores.get(data.recommendation), data.message.strip()),
+            )).fetchone()
+            await conn.execute(
+                "INSERT INTO site_review_visitors (visitor, review_id) VALUES (?, ?)",
+                (visitor, review[0]),
             )
         log.info(
             "review_event=submitted kind=site source=%s has_message=%s has_recommendation=%s",
@@ -92,8 +135,9 @@ class ReviewsController(Controller):
             bool(data.message.strip()),
             bool(data.recommendation),
         )
-        path = request.app.route_reverse("catalog-site-review")
-        return Redirect(f"{path}?sent=1", status_code=303, headers=NO_STORE)
+        return Redirect(
+            f"{path}?sent=1", status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, visitor, True)
+        )
 
     @post("/review/events", status_code=204, request_max_body_size=1024)
     async def event(
