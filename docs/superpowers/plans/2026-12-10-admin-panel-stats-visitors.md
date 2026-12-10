@@ -83,3 +83,10 @@
 
 ### Task 9: Tests, review, deploy
 - `uv run pytest -q` all pass. A fresh reviewer checks parts 2 and 3. Fix the important findings, then deploy (backup, fast-forward, restart) and push.
+
+### Task 10: Rewrite the About page
+- Rework the About page (`templates/pages/about.html.jinja2` and `controllers/about.py`) so it's accurate for how the catalog works now: due-based refreshes, slim storage, the daily stars pass, refresh requests, health, reviews, discovery, visitor stats and privacy.
+- Split it into tabs, shown as a bottom tab bar on phones and a top bar on wider screens, using the existing navbar component: Overview, How it works, Health, Data and privacy, Updates, Credits. Each tab gets proper sections with short headings and short paragraphs or lists.
+- The copy must read as written by a person: plain words, short sentences, no filler or AI tone. Check it with the humanizer skill.
+- Keep the anchors existing links use (for example `#about-updates` and `#refreshing`) working, or redirect them to the right tab.
+- Commit: `Rewrite the About page with tabs`
