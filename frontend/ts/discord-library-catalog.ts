@@ -780,6 +780,8 @@ let unlockFiltersForNavigation: (() => void) | undefined;
 const BANNER_TONES_KEY = 'catalog-banner-tones';
 let bannerTones: Record<string, 'light' | 'dark'> | null = null;
 const bannerQueue: HTMLElement[] = [];
+const pendingBannerTones = new Set<string>();
+let bannerObserver: IntersectionObserver | undefined;
 let bannerWorkers = 0;
 
 function readBannerTones(): Record<string, 'light' | 'dark'> {
@@ -834,8 +836,9 @@ async function bannerWorker(): Promise<void> {
     for (let frame = bannerQueue.shift(); frame; frame = bannerQueue.shift()) {
       const id = frame.dataset.bannerId;
       const source = frame.dataset.bannerSrc;
-      if (!id || !source) continue;
-      const tone = await bannerTone(id).catch(() => null);
+      if (!source) continue;
+      const tone = id && frame.isConnected ? await bannerTone(id).catch(() => null) : null;
+      pendingBannerTones.delete(source);
       if (!tone) continue;
       saveBannerTone(source, tone);
       for (const match of document.querySelectorAll<HTMLElement>('.banner-frame[data-banner-src]')) {
@@ -847,18 +850,34 @@ async function bannerWorker(): Promise<void> {
   }
 }
 
+function queueBannerTone(frame: HTMLElement): void {
+  const source = frame.dataset.bannerSrc;
+  if (!source || pendingBannerTones.has(source) || readBannerTones()[source]) return;
+  pendingBannerTones.add(source);
+  bannerQueue.push(frame);
+  while (bannerWorkers < 3 && bannerQueue.length) void bannerWorker();
+}
+
 function measureBanners(root: HTMLElement): void {
   const dark = root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
   const tones = readBannerTones();
-  const waiting = new Set(bannerQueue.map(frame => frame.dataset.bannerSrc));
+  bannerObserver?.disconnect();
+  if (dark && root.dataset.cardBannerTheme !== 'off' && 'IntersectionObserver' in window) {
+    bannerObserver ??= new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || !entry.target.isConnected) continue;
+        bannerObserver?.unobserve(entry.target);
+        queueBannerTone(entry.target as HTMLElement);
+      }
+    }, { rootMargin: '100px 0px' });
+  }
   for (const frame of document.querySelectorAll<HTMLElement>('.banner-frame[data-banner-src]')) {
     const source = frame.dataset.bannerSrc!;
     if (tones[source]) { frame.dataset.tone = tones[source]; continue; }
-    if (!dark || root.dataset.cardBannerTheme === 'off' || waiting.has(source)) continue;
-    waiting.add(source);
-    bannerQueue.push(frame);
+    if (!dark || root.dataset.cardBannerTheme === 'off') continue;
+    if (bannerObserver) bannerObserver.observe(frame);
+    else queueBannerTone(frame);
   }
-  while (bannerWorkers < 3 && bannerQueue.length) void bannerWorker();
 }
 
 function showFeatureSheetContent(dialog: HTMLDialogElement, link: HTMLAnchorElement): HTMLElement | null {
