@@ -1,0 +1,29 @@
+{% extends "base.html.jinja2" %}
+{% block title %}{{ name }} · Admin · Discord libraries &amp; extensions{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>{% endblock %}
+{% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
+{% block content %}
+<div class="settings-stack" data-detail-content="settings">
+    {% include "components/admin-tabs.html.jinja2" %}
+    <section class="settings-group">
+        <h2 class="settings-group__title"><span class="code">{{ name }}</span> · {{ '{:,}'.format(data.total) }} rows</h2>
+        <div class="settings-card">
+            <form class="filters" method="get" onsubmit="this.action='{{ page }}/admin/stats/table/' + this.table.value">
+                <select name="table" aria-label="Table">{% for t in table_names %}<option{% if t == name %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+                {% if data.filter_column %}<input type="search" name="q" value="{{ q }}" placeholder="Filter {{ data.filter_column }}" aria-label="Filter rows">{% endif %}
+                <button>Show</button>
+                <a class="button" href="{{ page }}/admin/stats">Back to stats</a>
+            </form>
+            <div class="table-wrap"><table class="mock-table">
+                <thead><tr>{% for c in data.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+                <tbody>{% for row in data.rows %}<tr>{% for value in row %}<td class="code">{{ value }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ data.columns | length }}">No rows.</td></tr>{% endfor %}</tbody>
+            </table></div>
+            <div class="pager">
+                {% if data.previous is not none %}<a class="button" href="?offset={{ data.previous }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}">Previous</a>{% endif %}
+                <span class="settings-note">Read-only. Rows {{ offset + 1 if data.total else 0 }}–{{ [offset + 50, data.total] | min }} of {{ '{:,}'.format(data.total) }}.</span>
+                {% if data.next is not none %}<a class="button" href="?offset={{ data.next }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}">Next</a>{% endif %}
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

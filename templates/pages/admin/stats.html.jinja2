@@ -1,0 +1,54 @@
+{% extends "base.html.jinja2" %}
+{% from "components/admin-page.html.jinja2" import bars, top_list, mb %}
+{% block title %}Stats · Admin · Discord libraries &amp; extensions{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>{% endblock %}
+{% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
+{% block content %}
+<div class="settings-stack" data-detail-content="settings">
+    {% include "components/admin-tabs.html.jinja2" %}
+    <div class="tiles">
+        <div class="tile"><span>Database</span><b>{{ mb(data.size) }}</b><small>{% if data.size_week_ago %}was {{ mb(data.size_week_ago) }} a week ago{% else %}size history starts today{% endif %}</small></div>
+        <div class="tile"><span>Stored slim</span><b>{{ data.slim }}</b><small>of {{ data.total }} repos</small></div>
+        <div class="tile"><span>GitHub calls today</span><b>{{ '{:,}'.format(data.calls_today) }}</b><small>last week’s average {{ '{:,}'.format(data.calls_week_avg) }} a day</small></div>
+        <div class="tile"><span>Typical age</span><b>{% if data.median_age is not none %}{{ data.median_age }} h{% else %}—{% endif %}</b><small>top 50: {% if data.median_top_age is not none %}{{ data.median_top_age }} h{% else %}—{% endif %}</small></div>
+    </div>
+    <div class="two-col">
+        <section class="settings-group">
+            <h2 class="settings-group__title">Database size</h2>
+            <div class="settings-card">{{ bars(data.sizes, 'bytes') }}</div>
+            <p class="settings-footnote">The catalog file each day, recorded once a day.</p>
+        </section>
+        <section class="settings-group">
+            <h2 class="settings-group__title">GitHub calls per day</h2>
+            <div class="settings-card">{{ bars(data.daily_calls, 'calls') }}</div>
+            <p class="settings-footnote">Everything combined. Hover a bar for the count.</p>
+        </section>
+    </div>
+    <section class="settings-group">
+        <h2 class="settings-group__title">Calls by caller · last 7 days</h2>
+        <div class="settings-card"><div class="table-wrap"><table class="mock-table">
+            <thead><tr><th>Caller</th><th class="num">Calls</th><th class="num">Share</th><th class="num">Per repo</th></tr></thead>
+            <tbody>{% for row in data.callers %}<tr><td>{{ row.caller }}</td><td class="num">{{ '{:,}'.format(row.calls) }}</td><td class="num">{{ row.share }}%</td><td class="num">{{ row.per_repo }}</td></tr>{% else %}<tr><td colspan="4">No calls recorded yet.</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+    </section>
+    <section class="settings-group">
+        <h2 class="settings-group__title">Tables</h2>
+        <div class="settings-card">
+            <div class="table-wrap"><table class="mock-table">
+                <thead><tr><th>Table</th><th class="num">Rows</th><th class="num">Size</th><th class="num">Last 7 days</th><th></th></tr></thead>
+                <tbody>{% for t in data.tables %}<tr><td class="code">{{ t.name }}</td><td class="num">{{ '{:,}'.format(t.rows) }}</td><td class="num">{{ mb(t.size) }}</td><td class="num">{% if t.growth is none %}—{% else %}{{ '%+.2f' | format(t.growth / 1000000) }} MB{% endif %}</td><td><a href="{{ page }}/admin/stats/table/{{ t.name }}">Browse</a></td></tr>{% endfor %}</tbody>
+            </table></div>
+            <div class="schedule-controls">
+                <a class="button primary" href="{{ page }}/admin/stats/download" download>Download the catalog database</a>
+                <form method="post" action="{{ page }}/manage/shrink"><button{% if busy %} disabled title="Wait for the current run to finish"{% endif %}>Slim now and compact</button></form>
+            </div>
+        </div>
+        <p class="settings-footnote">The download is a copy of the catalog database only. Reviews, suggestions and sign-ins are in a separate database that isn’t shown here.</p>
+    </section>
+    <section class="settings-group">
+        <h2 class="settings-group__title">Library page views · last 30 days · {{ '{:,}'.format(data.views_total) }}</h2>
+        <div class="settings-card">{{ top_list(data.top_views) }}</div>
+        <p class="settings-footnote">More on the <a href="{{ page }}/admin/visitors">Visitors</a> tab.</p>
+    </section>
+</div>
+{% endblock %}
