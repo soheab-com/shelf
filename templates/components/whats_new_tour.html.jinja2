@@ -21,7 +21,12 @@
 {% endmacro %}
 {% macro tour_mockup(kind, repo) %}
 <div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
-    {% if kind == 'shelf-brand' %}
+    {% if kind == 'favorites' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header"><strong><span data-icon="star"></span> Favorites</strong></div>
+        {{ tour_row('star', 'Repository saved', 'Find it in your Favorites tab') }}
+    </div>
+    {% elif kind == 'shelf-brand' %}
     <img class="wn-shelf-banner" src="{{ static_url('/shelf-banner.png') }}" alt="" width="1200" height="630">
     {% elif kind == 'about-tabs' %}
     <div class="wn-feature-preview">
@@ -263,7 +268,9 @@
 </div>
 {% endmacro %}
 {% macro featured_link(kind, repo, dismiss=false) %}
-    {% if kind == 'shelf-brand' %}
+    {% if kind == 'favorites' %}
+        {% set href, label = route_url('catalog-favorites'), 'Open Favorites' %}
+    {% elif kind == 'shelf-brand' %}
         {% set href, label = route_url('catalog-home'), 'Browse Shelf' %}
     {% elif kind == 'about-tabs' %}
         {% set href, label = route_url('catalog-about'), 'Open About' %}
