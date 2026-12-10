@@ -2488,12 +2488,23 @@ document.addEventListener('change', event => {
 
 let favoriteNoticeTimer = 0;
 
-function showFavoriteNotice(message: string): void {
+function showFavoriteNotice(message: string, showLink = false): void {
   const notice = document.querySelector<HTMLElement>('[data-favorite-notice]');
   if (!notice) return;
   clearTimeout(favoriteNoticeTimer);
   notice.textContent = message;
-  favoriteNoticeTimer = window.setTimeout(() => { notice.textContent = ''; }, 3200);
+  if (showLink && notice.dataset.favoritesUrl) {
+    const link = document.createElement('a');
+    link.href = notice.dataset.favoritesUrl;
+    link.textContent = 'See all Favorites';
+    notice.append(' ', link);
+  }
+  const dismiss = (): void => {
+    if (notice.matches(':focus-within, :hover')) {
+      favoriteNoticeTimer = window.setTimeout(dismiss, 1000);
+    } else notice.textContent = '';
+  };
+  favoriteNoticeTimer = window.setTimeout(dismiss, showLink ? 5500 : 3200);
 }
 
 document.addEventListener('submit', async event => {
@@ -2543,7 +2554,7 @@ document.addEventListener('submit', async event => {
       const empty = document.querySelector<HTMLElement>('[data-favorites-empty]');
       if (empty && !grid?.querySelector('.library-card')) empty.hidden = false;
     }
-    showFavoriteNotice(saved ? 'Added to favorites' : 'Removed from favorites');
+    showFavoriteNotice(saved ? 'Added to favorites' : 'Removed from favorites', true);
   } catch {
     showFavoriteNotice('Could not update favorites. Try again.');
   } finally {

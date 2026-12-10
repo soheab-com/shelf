@@ -2125,6 +2125,7 @@ body:has(.media-lightbox[open]) {
     box-shadow: 0 4px 18px var(--glass-shadow, #0003);
 }
 .favorite-notice:empty { display: none; }
+.favorite-notice a { margin-inline-start: .45rem; color: var(--link); font-weight: 650; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
     .favorite-notice:not(:empty) { animation: favorite-notice-in .18s ease-out; }
     @keyframes favorite-notice-in { from { opacity: 0; transform: translateY(6px); } }

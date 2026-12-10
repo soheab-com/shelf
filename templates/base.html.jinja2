@@ -44,7 +44,7 @@
     {% include "components/review-invitation.html.jinja2" %}
 </main>
 {% include "components/navbar.html.jinja2" %}
-<div class="favorite-notice" data-favorite-notice role="status"></div>
+<div class="favorite-notice" data-favorite-notice data-favorites-url="{{ route_url('catalog-favorites') }}" role="status"></div>
 <dialog class="media-lightbox" data-media-lightbox aria-label="Image viewer">
     <div class="media-lightbox__frame">
         <div class="media-lightbox__bar">
