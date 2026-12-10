@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 import logging
 import os
 import re
@@ -14,7 +16,7 @@ from litestar.exceptions import NotFoundException
 from litestar.response import File
 from litestar.template.config import TemplateConfig
 
-from . import feedback
+from . import feedback, visits
 from .catalog import is_dev_mode, scheduler
 from .controllers import CONTROLLERS
 from .database import database
@@ -113,23 +115,24 @@ def start_scheduler() -> None:
     task.add_done_callback(tasks.discard)
 
 
-async def on_startup() -> None:
+@asynccontextmanager
+async def lifespan(_: Litestar) -> AsyncGenerator[None]:
+    """Open the database and start the scheduler; stop both on shutdown. Listed first, so it is
+    exited last and later lifespans (visitor counts) can still write on the way out."""
     await database.open()
     if not feedback.enabled() or feedback.PRODUCTION:
         start_scheduler()
-
-
-async def on_shutdown() -> None:
-    for task in list(tasks):
-        task.cancel()
-    if tasks:
-        await asyncio.gather(*tasks, return_exceptions=True)
-    await database.close()
+    try:
+        yield
+    finally:
+        for task in list(tasks):
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        await database.close()
 
 
 application = Litestar(
-    on_startup=[on_startup],
-    on_shutdown=[on_shutdown],
     route_handlers=[catalog_router, *([feedback.login, feedback.login_form, feedback.bridge, feedback.authorize_bridge,
         feedback.callback, feedback.submit, feedback.record_view] if feedback.enabled() else [])],
     openapi_config=None,
@@ -140,5 +143,7 @@ application = Litestar(
         engine_callback=configure_templates,
     ),
     debug=False,
+    middleware=[visits.VisitMiddleware()],
+    lifespan=[lifespan, visits.lifespan],
     exception_handlers={500: internal_server_error},
 )

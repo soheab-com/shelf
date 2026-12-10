@@ -1,0 +1,16 @@
+{# Tabs across the admin pages. `admin` is the current tab's key. #}
+{% set tabs = [
+    ('overview', 'Overview', '/admin', 'gauge'),
+    ('refresh', 'Refresh', '/admin/refresh', 'refresh-cw'),
+    ('review', 'Requests', '/admin/requests', 'inbox'),
+    ('site-reviews', 'Reviews', '/admin/reviews', 'star'),
+    ('visitors', 'Visitors', '/admin/visitors', 'users'),
+    ('updates', 'Runs', '/admin/runs', 'history'),
+    ('stats', 'Stats', '/admin/stats', 'chart-bar'),
+    ('tools', 'Tools', '/admin/tools', 'wrench'),
+] %}
+<nav class="admin-tabs" aria-label="Admin">
+    {% for key, label, path, icon in tabs %}
+    <a href="{{ page }}{{ path }}"{% if admin == key %} aria-current="page"{% endif %}><span data-icon="{{ icon }}"></span>{{ label }}{% if key == 'review' and admin_counts.requests %} <span class="admin-tabs__count">{{ admin_counts.requests }}</span>{% endif %}</a>
+    {% endfor %}
+</nav>

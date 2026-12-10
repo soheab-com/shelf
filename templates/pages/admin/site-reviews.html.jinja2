@@ -1,9 +1,16 @@
 {% extends "base.html.jinja2" %}
 {% block title %}Site reviews · Discord libraries &amp; extensions{% endblock %}
 {% import "components/sender.html.jinja2" as sender %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+{% block header %}
+    <header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>
+{% endblock %}
 {% block content %}
+{% include "components/admin-tabs.html.jinja2" %}
 <div class="site-review-inbox">
-    <h1>Site reviews</h1>
+    <h2>Site reviews</h2>
     <p>{{ review_count }} review{{ "" if review_count == 1 else "s" }} sent.</p>
     {% for kind, items in stats.items() %}
     <section class="surface detail">

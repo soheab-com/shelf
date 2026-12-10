@@ -384,7 +384,16 @@ async def base_context(
     reviews_enabled = await feedback.reviews_enabled(request)
     updates = feature_updates(reviews_enabled)
     latest = updates[0]
+    admin_counts = {}
+    if admin:
+        from .. import refresh_requests, suggestions as suggestion_queue
+
+        admin_counts = {
+            "requests": await refresh_requests.pending_count()
+            + len(await suggestion_queue.pending()),
+        }
     return {
+        "admin_counts": admin_counts,
         "page": app.route_reverse("catalog-home").rstrip("/"),
         "library_url": partial(library_url, app),
         "feature_url": partial(feature_url, app),

@@ -10,13 +10,14 @@
 {% block header %}
     <header class="site-header settings-header">
         <div>
-            <h1 class="site-header__title">Catalog updates</h1>
+            <h1 class="site-header__title">Admin</h1>
         </div>
     </header>
 {% endblock %}
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings">
+        {% include "components/admin-tabs.html.jinja2" %}
         {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh-features': 'Discord feature refresh', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery', 'refresh-due:library': 'Library refresh', 'refresh-due:addon': 'Add-on refresh', 'refresh-due:fork': 'Fork refresh', 'stars': 'Daily stars update'} %}
         {% if log_run %}
         <section class="settings-card run-log" id="run-log" aria-labelledby="run-log-title">

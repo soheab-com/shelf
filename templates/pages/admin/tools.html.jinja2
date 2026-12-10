@@ -9,13 +9,14 @@
 {% block header %}
     <header class="site-header settings-header">
         <div>
-            <h1 class="site-header__title">Catalog tools</h1>
+            <h1 class="site-header__title">Admin</h1>
         </div>
     </header>
 {% endblock %}
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings">
+        {% include "components/admin-tabs.html.jinja2" %}
         {% if catalog_views_enabled %}
         <section class="settings-card" id="community-reviews">
             <h2>Community reviews</h2>

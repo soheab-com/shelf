@@ -232,7 +232,12 @@ class ReviewsController(Controller):
             ),
         )
 
-    @get("/admin/site-reviews", name="admin-site-reviews", guards=[require_owner])
+    @get("/admin/site-reviews", name="admin-site-reviews-old", guards=[require_owner])
+    async def inbox_old(self, request: Request, offset: int = 0) -> Redirect:
+        target = request.app.route_reverse("admin-site-reviews")
+        return Redirect(target + (f"?offset={offset}" if offset else ""), status_code=301)
+
+    @get("/admin/reviews", name="admin-site-reviews", guards=[require_owner])
     async def inbox(self, request: Request, offset: int = 0) -> Template:
         if not 0 <= offset <= 1_000_000:
             raise ValidationException("Invalid offset.")

@@ -1,0 +1,11 @@
+{# Shared frame for the admin tabs that are new pages. #}
+{% macro bars(values, unit) -%}
+{% set top = (values | map(attribute=1) | max) or 1 %}
+<div class="bars" role="img" aria-label="{{ unit }} per period">{% for label, value in values %}<span style="height:{{ (100 * value / top) | round(1) }}%" data-tip="{{ label }}: {{ '{:,}'.format(value) }} {{ unit }}"></span>{% endfor %}</div>
+<div class="bars-axis"><span>{{ values[0][0] }}</span><span>{{ values[(values | length) // 2][0] }}</span><span>{{ values[-1][0] }}</span></div>
+{%- endmacro %}
+{% macro top_list(items) -%}
+{% set top = (items | map(attribute=1) | max) if items else 1 %}
+<div class="breakdown">{% for name, value in items %}<div><span>{{ name }}</span><i style="--v:{{ (100 * value / (top or 1)) | round }}%"></i><span>{{ '{:,}'.format(value) }}</span></div>{% else %}<p class="settings-note">Nothing yet.</p>{% endfor %}</div>
+{%- endmacro %}
+{% macro mb(bytes) %}{{ '%.1f' | format(bytes / 1000000) }} MB{% endmacro %}
