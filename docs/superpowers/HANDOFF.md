@@ -33,3 +33,4 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 
 1. Verify a refresh request with a signed-in Discord account on Shelf.
 2. Compare the database size in Stats on December 17 with the December 10 baseline of 20.3 MB.
+3. [Favorites](plans/2026-12-10-favorites.md) lets visitors sign in with Discord through soheab.com, save repositories, and see them in a dedicated Shelf tab.
