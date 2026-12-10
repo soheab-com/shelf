@@ -77,7 +77,7 @@
 
         {% if on_catalog or nav_section in ('news', 'suggest', 'about', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links">
-            {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>News</span></a>{% endif %}
+            {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
             <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>
             <a href="{{ page }}/review" data-navbar-overflow="auto" data-catalog-destination="site-review"{% if nav_section == "review" %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Review the site</span></a>

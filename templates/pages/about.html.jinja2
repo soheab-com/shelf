@@ -21,7 +21,7 @@
     {% macro ago(stamp) %}{% if stamp %}<time datetime="{{ stamp }}" data-relative-time>{{ stamp[:16] | replace('T', ' ') }}</time>{% else %}never{% endif %}{% endmacro %}
     <div class="settings-stack about" data-detail-content="about">
         <nav class="about-toc settings-card" aria-label="On this page">
-            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-people">People</a><a href="#about-health">Health</a><a href="#about-activity">Stars and activity</a><a href="#about-news">Library news</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
+            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-people">People</a><a href="#about-health">Health</a><a href="#about-activity">Stars and activity</a><a href="#about-news">Releases and activity</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
         </nav>
 
         <section class="settings-card" id="about-what">
@@ -214,7 +214,7 @@
         </section>
 
         <section class="settings-card" id="about-news">
-            <h2>Library news</h2>
+            <h2>Releases and activity</h2>
             <ul>
                 <li><strong>On the home page</strong>, the release strip shows the 8 newest releases across the catalog, and counts how many came out in the last 7 days.</li>
                 <li><strong>Releases</strong> lists the newest version of each library by the day it was published.</li>
