@@ -12,7 +12,7 @@ type ReviewEvent = 'shown' | 'opened' | 'dismissed' | 'opted_out' | 'closed' | '
 
 function logReview(event: ReviewEvent, kind: string, library = '') {
   const base = document.body.dataset.catalogBase;
-  if (!base) return;
+  if (base === undefined) return;
   const url = `${base}/review/events`;
   const body = new URLSearchParams({ event, kind, library });
   if (!navigator.sendBeacon?.(url, body)) {

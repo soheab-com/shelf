@@ -40,7 +40,11 @@ ROOT = PAGE + "/feedback"
 SESSION_COOKIE = "catalog-feedback-session"
 STATE_COOKIE = "catalog-feedback-state"
 BRIDGE_COOKIE = "catalog-preview-handoff"
-MAIN_ORIGIN = "https://soheab.com"
+# Where visitors see the catalog (shelf.soheab.com), and where soheab.com's Discord sign-in lives.
+MAIN_ORIGIN = os.environ.get("CATALOG_ORIGIN", "https://soheab.com").rstrip("/")
+SIGN_IN_ORIGIN = "https://soheab.com"
+# soheab.com redirects its old catalog paths here, so a sign-in can come back through them.
+LEGACY_PREFIX = "/discord/libraries" if not PAGE else ""
 log = logging.getLogger(__name__)
 PRODUCTION = os.environ.get("CATALOG_REVIEWS_PRODUCTION") == "1"
 BRIDGE = ROOT + "/connect" if PRODUCTION else "/discord/oauth2/catalog-preview"
@@ -425,7 +429,9 @@ async def bridge(request: Request) -> Response[str]:
     identity = await main_site_identity(request.cookies.get("session_id", ""))
     if identity is None and PRODUCTION:
         next_path = BRIDGE + "?" + urlencode({"state": state})
-        return Redirect("/discord/oauth2/login?" + urlencode({"next": next_path}), status_code=303,
+        return Redirect(
+            SIGN_IN_ORIGIN + "/discord/oauth2/login?" + urlencode({"next": LEGACY_PREFIX + next_path}),
+            status_code=303,
                         headers={**HEADERS, **review_library_header(pending["library"])})
     if identity is None:
         return bridge_page('<h1>Sign in to Reviews</h1><p>Sign in on <a href="https://soheab.com/">soheab.com</a> first, then return to the preview and try again.</p>')

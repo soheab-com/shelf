@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 import re
 import secrets
 from collections import Counter
@@ -275,9 +276,10 @@ class VisitMiddleware(ASGIMiddleware):
     """Counts GET requests that return an HTML page with status 200, outside admin and forms."""
 
     scopes = (ScopeType.HTTP,)
-    # Matched against handler paths, which include the router prefix (/discord/libraries).
+    # Matched against handler paths, which include the router prefix (CATALOG_PATH, maybe empty).
     exclude_path_pattern = (
-        r"^/[^/]+/libraries/(admin|manage|assets|banner|feedback|scan|request-refresh)(/|$)",
+        rf"^{re.escape(os.environ.get('CATALOG_PATH', '/discord/libraries').rstrip('/'))}"
+        r"/(admin|manage|assets|banner|feedback|scan|request-refresh)(/|$)",
     )
 
     def should_bypass_for_scope(self, scope: Scope) -> bool:

@@ -1929,7 +1929,7 @@ function updateNavbars(next: Document): void {
 let pendingVisit: AbortController | undefined;
 let pollId: number | undefined;
 const scrollHistory = new Map<string, number>();
-const catalogBase = (document.body.dataset.catalogBase || '/discord/libraries').replace(/\/+$/, '');
+const catalogBase = (document.body.dataset.catalogBase ?? '/discord/libraries').replace(/\/+$/, '');
 const isCatalogRoute = (pathname: string): boolean => {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean !== catalogBase && !clean.startsWith(`${catalogBase}/`)) return false;
