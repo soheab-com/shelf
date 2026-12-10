@@ -229,12 +229,12 @@
             <span class="wn-browser-dots"><i></i><i></i><i></i></span>
             <span class="wn-browser-tab">
                 <img src="{{ static_url('/favicon.svg') }}" alt="" width="16" height="16">
-                <span>{{ (repo.name ~ ' · Discord libraries') if repo else 'Discord libraries & extensions' }}</span>
+                <span>{{ (repo.name ~ ' · Shelf') if repo else 'Shelf · Discord libraries, tracked properly' }}</span>
             </span>
         </div>
         <div class="wn-fav-showcase">
             <img class="wn-fav-large" src="{{ static_url('/favicon.svg') }}" alt="" width="44" height="44">
-            <span class="wn-lines"><b>Discord libraries</b><i>Vector SVG favicon</i></span>
+            <span class="wn-lines"><b>Shelf</b><i>Vector SVG favicon</i></span>
         </div>
     </div>
     {% elif kind == 'discovery' %}

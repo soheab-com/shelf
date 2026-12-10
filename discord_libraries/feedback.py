@@ -360,7 +360,7 @@ def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_cod
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>Sign in to Reviews</title><link rel="stylesheet" href="{PAGE}/assets/base-style">'
         '<script>' + BRIDGE_THEME + '</script><style>' + BRIDGE_CSS + '</style></head>'
-        '<body class="catalog-auth"><main class="surface"><span class="brand">Discord Libraries</span>'  + content + '</main></body></html>',
+        '<body class="catalog-auth"><main class="surface"><span class="brand">Shelf</span>'  + content + '</main></body></html>',
         status_code=status_code, media_type="text/html", cookies=cookies,
         headers={
             **HEADERS,
