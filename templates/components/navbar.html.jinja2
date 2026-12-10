@@ -11,11 +11,14 @@
         {% endif %}
 
         {% if on_catalog %}
-        <div data-navbar-section data-navbar-key="catalog-presets" data-navbar-equal aria-label="Shelf tabs">
+        <div data-navbar-section data-navbar-key="catalog-overview" data-navbar-row="1" aria-label="Overview">
             <a href="{{ url(kind='', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Overview" data-catalog-destination="all" data-navbar-overflow="never"{% if not filters.kind and not filters.parent and filters.fork != 'fork' and view != 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>Overview</span></a>
+        </div>
+        <div data-navbar-section data-navbar-key="catalog-presets" data-navbar-row="1" aria-label="Shelf tabs">
             <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Libraries" data-catalog-destination="libraries" data-navbar-overflow="never"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries <span class="tab-count">{{ "{:,}".format(wrapper_count) }}</span></span></a>
             <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Add-ons" data-catalog-destination="addons-tab" data-navbar-overflow="never"{% if filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons <span class="tab-count">{{ "{:,}".format(addon_count) }}</span></span></a>
             <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" aria-label="Forks" data-catalog-destination="forks-tab" data-navbar-overflow="never"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks <span class="tab-count">{{ "{:,}".format(fork_count) }}</span></span></a>
+            <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="never"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages</span></a>
         </div>
         {% elif on_settings %}
         <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
@@ -78,24 +81,22 @@
         {% endif %}
 
         {% if on_catalog %}
-        <div data-navbar-section data-navbar-key="catalog-more" data-navbar-max-visible="0" aria-label="More site links">
+        <div data-navbar-section data-navbar-key="catalog-more" data-navbar-row="2" data-navbar-max-visible="0" aria-label="More site links">
             <a href="{{ page }}/settings/features" data-catalog-destination="features"><span data-navbar-icon data-icon="sparkles"></span><span data-navbar-label>What's new</span></a>
         </div>
         {% endif %}
 
-        {% if nav_section == 'favorites' %}
-        <div data-navbar-section data-navbar-key="favorites" aria-label="Favorites">
+        {% if on_catalog or nav_section == 'favorites' %}
+        <div data-navbar-section data-navbar-key="favorites" aria-label="Favorites"{% if on_catalog %} data-navbar-row="2"{% endif %}>
+            {% if not on_catalog %}
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
-            <a href="{{ route_url('catalog-favorites') }}" data-catalog-destination="favorites" data-navbar-overflow="never" aria-current="page"><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
+            {% endif %}
+            <a href="{{ route_url('catalog-favorites') }}" data-catalog-destination="favorites" data-navbar-overflow="never"{% if not on_catalog %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
         </div>
         {% endif %}
 
         {% if on_catalog or nav_section in ('news', 'suggest', 'review', 'repository-reviews') %}
-        <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links"{% if on_catalog %} data-navbar-max-visible="0"{% endif %}>
-            {% if on_catalog %}
-            <a href="{{ route_url('catalog-favorites') }}" data-catalog-destination="favorites" data-navbar-overflow="never"><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
-            <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="never"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages</span></a>
-            {% endif %}
+        <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links"{% if on_catalog %} data-navbar-row="2" data-navbar-max-visible="0"{% endif %}>
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
             <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>

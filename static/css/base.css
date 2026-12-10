@@ -1547,11 +1547,11 @@ body { padding-top: var(--catalog-navbar-top); padding-bottom: var(--catalog-nav
     text-overflow: ellipsis;
 }
 
-:root[data-navbar-position="top"] .catalog-floating-navigation .lg-navbar--multirow > [data-navbar-row="1"] { order: 2 !important; }
+:root[data-navbar-position="top"] .catalog-floating-navigation .lg-navbar--multirow:has(> [data-navbar-key="owner"]) > [data-navbar-row="1"] { order: 2 !important; }
 
-:root[data-navbar-position="top"] .catalog-floating-navigation .lg-navbar--multirow > [data-navbar-row="2"] { order: 0 !important; }
+:root[data-navbar-position="top"] .catalog-floating-navigation .lg-navbar--multirow:has(> [data-navbar-key="owner"]) > [data-navbar-row="2"] { order: 0 !important; }
 
-:root[data-navbar-position="top"] .catalog-floating-navigation .lg-navbar--multirow > .lg-navbar__break { order: 1 !important; }
+:root[data-navbar-position="top"] .catalog-floating-navigation .lg-navbar--multirow:has(> [data-navbar-key="owner"]) > .lg-navbar__break { order: 1 !important; }
 
 :root[data-navbar-position="top"][data-navbar-sticky="off"] { --catalog-navbar-top: 0px; }
 
