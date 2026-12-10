@@ -30,6 +30,7 @@ ASSET_ROUTES = {
     "/css/library.css": "library-style",
     "/css/settings.css": "settings-style",
     "/css/news.css": "news-style",
+    "/css/features.css": "features-style",
     "/css/about.css": "about-style",
     "/css/tour.css": "tour-style",
     "/css/bottom-sheet.css": "sheet-style",

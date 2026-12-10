@@ -1,0 +1,30 @@
+/* Shelf-wide Discord features: list and detail pages. */
+.gf-head { display: grid; gap: .35rem; }
+.gf-head__kicker { margin: 0; color: var(--c-secondary); font-size: var(--size-meta); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.gf-head__links { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .15rem 0 0; font-size: .9rem; }
+.gf-head__links a { display: inline-flex; align-items: center; gap: .3rem; color: var(--link); text-decoration: none; font-weight: 600; }
+.gf { display: grid; gap: 1rem; }
+.gf-card { border: 1px solid var(--c-separator); border-radius: var(--radius-card); background: var(--c-surface); }
+.gf-summary { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .75rem 1rem; padding: 1rem; }
+.gf-summary__text { display: grid; gap: .1rem; }
+.gf-summary__text span { color: var(--c-secondary); font-size: .9rem; }
+.gf-summary__bar { grid-column: 1 / -1; }
+.gf-about { padding: .2rem 1rem; }
+.gf-about summary { display: flex; justify-content: space-between; align-items: center; padding: .7rem 0; font-weight: 650; cursor: pointer; list-style: none; }
+.gf-about summary::-webkit-details-marker { display: none; }
+.gf-about[open] summary [data-icon] { transform: rotate(180deg); }
+.gf-about > div { padding-bottom: .6rem; }
+.gf-about__media { display: block; max-inline-size: 100%; border-radius: var(--radius-inner); margin-block-end: .8rem; }
+.gf-group { display: grid; gap: .45rem; }
+.gf-group__title { display: flex; align-items: center; gap: .45rem; margin: .4rem .25rem 0; font-size: .95rem; }
+.gf-group__title > span:last-child { color: var(--c-secondary); font-weight: 500; }
+.gf-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.gf-list li + li { border-top: 1px solid var(--c-separator); }
+.gf-row { display: flex; align-items: center; gap: .55rem; min-block-size: 46px; padding: .45rem .9rem; color: var(--c-text); text-decoration: none; }
+a.gf-row:active { background: var(--c-muted-tint); }
+.gf-row__name { flex: 1 1 auto; min-inline-size: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-row__lang { flex: none; color: var(--c-secondary); font-size: .82rem; }
+.gf-row__version { flex: none; max-inline-size: 6.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: .75rem ui-monospace, "SF Mono", Menlo, monospace; padding: .1rem .35rem; border-radius: .35rem; background: var(--c-muted-tint); }
+.gf-row__go { flex: none; color: var(--c-secondary); }
+.gf-credit { margin: .5rem .25rem 0; color: var(--c-secondary); font-size: .85rem; }
+.gf-credit a { color: var(--link); }
