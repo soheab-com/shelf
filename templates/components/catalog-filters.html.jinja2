@@ -11,7 +11,7 @@
         <div><h2 id="catalog-filter-title" tabindex="-1">Filters</h2><p>{{ tab_name | capitalize if tab_name else 'All repositories' }}</p></div>
         <button type="button" id="close-catalog-filters" aria-label="Close filters"><span data-icon="x" aria-hidden="true"></span></button>
     </header>
-    <form id="catalog-query" class="filter-form" action="{{ page }}" method="get">
+    <form id="catalog-query" class="filter-form" action="{{ route_url('catalog-home') }}" method="get">
         {% if preview != default_preview_size %}<input type="hidden" name="preview" value="{{ preview }}">{% endif %}
         {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
         {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}

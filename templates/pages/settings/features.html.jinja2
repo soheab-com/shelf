@@ -44,7 +44,7 @@
                                 <h4>{{ slide.title }}</h4>
                                 <p>{{ slide.description | safe }}</p>
                                 {% if slide.mockup == 'catalog-recommendations' %}
-                                <a class="wn-slide__link" href="{{ page }}?kind=wrapper#results">Open the Libraries tab <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                                <a class="wn-slide__link" href="{{ route_url('catalog-home') }}?kind=wrapper#results">Open the Libraries tab <span data-icon="chevron-right" aria-hidden="true"></span></a>
                                 {% endif %}
                             </article>
                             {% endfor %}

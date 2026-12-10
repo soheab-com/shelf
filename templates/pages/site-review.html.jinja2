@@ -4,7 +4,7 @@
 {% block content %}
 <div class="site-review-page site-review" data-design="{{ review_design }}">
     <div class="site-review-page-nav">
-        <a href="{{ page }}">← Browse libraries</a>
+        <a href="{{ route_url('catalog-home') }}">← Browse libraries</a>
         {% if preview_tools %}
         <nav aria-label="Design previews">
             <a href="{{ page }}/review"{% if review_design == "card" %} aria-current="page"{% endif %}>Card</a>
@@ -26,7 +26,7 @@
     </section>
     <p><a class="site-review-preview-link" href="{{ page }}/repository-reviews">Looking to review a specific library?</a></p>
     {% if preview_tools %}
-    <p><a class="site-review-preview-link" href="{{ page }}?review-preview={{ review_design }}">Show this popup on the library list</a></p>
+    <p><a class="site-review-preview-link" href="{{ route_url('catalog-home') }}?review-preview={{ review_design }}">Show this popup on the library list</a></p>
     {% endif %}
 </div>
 {% endblock %}

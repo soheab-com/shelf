@@ -69,14 +69,14 @@
                 {% else %}<a href="{{ url(p=0, **{field: value}) }}">{{ title }}</a>{% endif %}
                 {% endfor %}
                 {% if field in ('health', 'min_health') %}
-                <form class="chip-option-form" action="{{ page }}" method="get" data-catalog-quick-filter>
+                <form class="chip-option-form" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
                     {% for name, value in health_score_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
                     <label>Minimum health score <input name="min_health" type="number" min="0" max="100" step="1" value="{{ filters.min_health }}" placeholder="Any"></label>
                     <button class="button" type="submit">Apply</button>
                 </form>
                 {% endif %}
                 {% if field == 'activity' %}
-                <form class="chip-option-form" action="{{ page }}" method="get" data-catalog-quick-filter>
+                <form class="chip-option-form" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
                     {% for name, value in custom_activity_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
                     <label>Custom days <input name="activity" type="number" min="1" step="1" value="{{ current if current not in push_windows else '' }}" required></label>
                     <button class="button" type="submit">Apply</button>
@@ -140,7 +140,7 @@
     <div class="results" id="results">
         <p>{% if mixed_sections %}{{ matches }}{% elif matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent, by_repository, library_url) }}{% endif %}</p>
         {% if mixed_sections %}
-        <form class="preview-size" action="{{ page }}" method="get" data-catalog-quick-filter>
+        <form class="preview-size" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
             {% for name, value in preview_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
             <label>Cards per section
                 <select name="preview" data-submit-on-change>

@@ -22,7 +22,7 @@
         </div>
         {% elif on_settings %}
         <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
-            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="preferences" data-phone-cap="{{ 0 if settings in ('features', 'health', 'embeds', 'images') else 1 }}" aria-label="Preferences">
             <a data-navbar-overflow="never" href="{{ page }}/settings/look" data-catalog-destination="look" aria-label="Appearance"{% if settings in ('look', 'account') %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="palette"></span><span data-navbar-label>Appearance</span></a>
@@ -48,7 +48,7 @@
         {% endif %}
         {% elif selected %}
         <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
-            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         <div data-navbar-section data-navbar-key="library-bar" data-phone-cap="0" aria-label="Library">
             {% set lib_tabs = [('overview', 'Overview', 'Overview', 'book-open'), ('health', 'Health', 'Health', 'heart-pulse')] + ([('features', 'Discord features', 'Features', 'sparkles')] if has_feature_tracking else []) + ([('community', 'Support server', 'Discord', 'discord')] if has_support_server else []) + [('issues', 'Activity', 'Activity', 'activity')] + ([('reviews', 'Reviews', 'Reviews', 'star')] if feedback_preview else []) + [('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
@@ -59,7 +59,7 @@
         </div>
         {% elif nav_section == 'news' %}
         <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
-            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         <div data-navbar-section data-navbar-key="news-tabs" aria-label="Library news tabs">
             {% for key, label, icon in [('releases', 'Releases', 'tag'), ('activity', 'Activity', 'activity'), ('catalog', 'New', 'sparkles')] %}
@@ -68,7 +68,7 @@
         </div>
         {% elif nav_section == 'about' and about_tabs %}
         <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
-            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         <div data-navbar-section data-navbar-key="about-tabs" aria-label="About sections">
             {% for key, (label, icon, _) in about_tabs.items() %}
@@ -77,7 +77,7 @@
         </div>
         {% elif nav_section in ('suggest', 'about', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
-            <a href="{{ page }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         {% endif %}
 

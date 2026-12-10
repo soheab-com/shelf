@@ -2,7 +2,7 @@
 {% block title %}Repository reviews · Shelf{% endblock %}
 {% block content %}
 <div class="site-review-page site-review" data-design="card">
-    <div class="site-review-page-nav"><a href="{{ page }}">← Browse libraries</a></div>
+    <div class="site-review-page-nav"><a href="{{ route_url('catalog-home') }}">← Browse libraries</a></div>
     <section class="site-review-panel">
         <header class="site-review-intro">
             <span class="site-review-mark" aria-hidden="true">★</span>
@@ -16,10 +16,10 @@
         <div class="site-review-body">
             {% if feedback_preview %}
             <p>Find an active repository, open <strong>Reviews</strong> and sign in with Discord to post. Other visitors can see repository reviews.</p>
-            <a class="site-review-preview-link" href="{{ page }}">Find a repository</a>
+            <a class="site-review-preview-link" href="{{ route_url('catalog-home') }}">Find a repository</a>
             {% endif %}
             <a class="site-review-preview-link" href="{{ page }}/review">Leave feedback about the site</a>
-            {% if preview_tools %}<a class="site-review-preview-link" href="{{ page }}?review-preview=repository">Show the repository prompt</a>{% endif %}
+            {% if preview_tools %}<a class="site-review-preview-link" href="{{ route_url('catalog-home') }}?review-preview=repository">Show the repository prompt</a>{% endif %}
         </div>
     </section>
 </div>

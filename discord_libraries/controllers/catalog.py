@@ -610,7 +610,7 @@ class CatalogController(Controller):
         p = min(max(p, 1), page_count)
         start = (p - 1) * size
 
-        home_path = request.app.route_reverse("catalog-home").rstrip("/")
+        home_path = request.app.route_reverse("catalog-home")
 
         def url_params(**updates: str | int) -> dict[str, str | int]:
             query = {
