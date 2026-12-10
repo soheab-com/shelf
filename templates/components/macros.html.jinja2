@@ -29,10 +29,10 @@
 
 {% macro favorite_button(row, url, saved, return_to, icon_only=false) %}
     {% set label = 'Remove from favorites' if saved else 'Add to favorites' %}
-    <form class="favorite-form" method="post" action="{{ url }}/{{ row.id }}">
+    <form class="favorite-form" data-favorite-name="{{ row.name }}" method="post" action="{{ url }}/{{ row.id }}">
         <input type="hidden" name="return_to" value="{{ return_to }}">
         <button class="button favorite-toggle" type="submit" name="action" value="{{ 'remove' if saved else 'save' }}" aria-label="{{ label }}: {{ row.name }}" title="{{ label }}"{% if saved %} data-favorited{% endif %}>
-            <span data-icon="star" aria-hidden="true"></span>{% if not icon_only %}{{ label }}{% endif %}
+            <span data-icon="star" aria-hidden="true"></span>{% if not icon_only %}<span data-favorite-label>{{ label }}</span>{% endif %}
         </button>
     </form>
 {% endmacro %}

@@ -24,11 +24,11 @@ async def test_favorite_writes_are_account_scoped_and_idempotent(monkeypatch):
 
     app = Litestar([home, favorites.FavoritesController])
     async with AsyncTestClient(app) as client:
-        async def submit(session, repository, action):
+        async def submit(session, repository, action, response="page"):
             client.cookies.set("session_id", session)
             return await client.post(
                 f"/favorites/{repository}",
-                data={"action": action, "return_to": "favorites"},
+                data={"action": action, "return_to": "favorites", "response": response},
                 follow_redirects=False,
             )
 
@@ -42,3 +42,8 @@ async def test_favorite_writes_are_account_scoped_and_idempotent(monkeypatch):
         assert await favorites.saved_repositories("first") == [102, 101]
         assert (await submit("first", 101, "remove")).status_code == 303
         assert await favorites.saved_repositories("first") == [102]
+        assert (await submit("first", 101, "save", "json")).json() == {"saved": True}
+        assert (await submit("first", 101, "remove", "json")).json() == {"saved": False}
+        guest = await submit("", 101, "save", "json")
+        assert guest.status_code == 401
+        assert "/discord/oauth2/login?" in guest.json()["sign_in"]

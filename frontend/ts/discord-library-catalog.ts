@@ -2467,6 +2467,71 @@ document.addEventListener('change', event => {
   }
 });
 
+let favoriteNoticeTimer = 0;
+
+function showFavoriteNotice(message: string): void {
+  const notice = document.querySelector<HTMLElement>('[data-favorite-notice]');
+  if (!notice) return;
+  clearTimeout(favoriteNoticeTimer);
+  notice.textContent = message;
+  favoriteNoticeTimer = window.setTimeout(() => { notice.textContent = ''; }, 3200);
+}
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  const button = event.submitter;
+  if (!(form instanceof HTMLFormElement) || !form.matches('.favorite-form') || !(button instanceof HTMLButtonElement)) return;
+  event.preventDefault();
+  const fields = new URLSearchParams();
+  for (const [key, value] of new FormData(form, button)) {
+    if (typeof value === 'string') fields.set(key, value);
+  }
+  fields.set('response', 'json');
+  const action = form.getAttribute('action');
+  if (!action) return;
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('.favorite-toggle')]
+    .filter(candidate => candidate.form?.getAttribute('action') === action);
+  buttons.forEach(candidate => { candidate.disabled = true; });
+  try {
+    const response = await fetch(action, { method: 'POST', body: fields });
+    const result = await response.json() as { saved?: boolean; sign_in?: string };
+    if (response.status === 401 && result.sign_in) {
+      location.assign(result.sign_in);
+      return;
+    }
+    if (!response.ok || typeof result.saved !== 'boolean') throw new Error('Favorite update failed');
+
+    const saved = result.saved;
+    const label = saved ? 'Remove from favorites' : 'Add to favorites';
+    for (const candidate of buttons) {
+      candidate.value = saved ? 'remove' : 'save';
+      candidate.toggleAttribute('data-favorited', saved);
+      candidate.title = label;
+      candidate.setAttribute('aria-label', `${label}: ${candidate.form?.dataset.favoriteName}`);
+      const text = candidate.querySelector('[data-favorite-label]');
+      if (text) text.textContent = label;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        candidate.querySelector('svg')?.animate(
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
+          { duration: 230, easing: 'ease-out' },
+        );
+      }
+    }
+    if (!saved && fields.get('return_to') === 'favorites') {
+      const card = form.closest('.library-card');
+      const grid = card?.parentElement;
+      card?.remove();
+      const empty = document.querySelector<HTMLElement>('[data-favorites-empty]');
+      if (empty && !grid?.querySelector('.library-card')) empty.hidden = false;
+    }
+    showFavoriteNotice(saved ? 'Added to favorites' : 'Removed from favorites');
+  } catch {
+    showFavoriteNotice('Could not update favorites. Try again.');
+  } finally {
+    buttons.forEach(candidate => { candidate.disabled = false; });
+  }
+});
+
 document.addEventListener('submit', event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;

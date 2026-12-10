@@ -7,7 +7,7 @@ from litestar import Controller, Request, get, post
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import NotFoundException
 from litestar.params import Body, FromPath
-from litestar.response import Redirect, Template
+from litestar.response import Redirect, Response, Template
 
 from ..catalog import load
 from ..database import database
@@ -33,6 +33,7 @@ async def favorite_ids(request: Request) -> set[int]:
 class FavoriteForm(msgspec.Struct):
     action: Literal["save", "remove"]
     return_to: Literal["home", "repository", "favorites"]
+    response: Literal["page", "json"] = "page"
 
 
 class FavoritesController(Controller):
@@ -67,7 +68,7 @@ class FavoritesController(Controller):
     async def update(
         self, request: Request, repository: FromPath[int],
         data: Annotated[FavoriteForm, Body(media_type=RequestEncodingType.URL_ENCODED)],
-    ) -> Redirect:
+    ) -> Response:
         catalog = await load()
         if not 0 < repository <= 2**63 - 1 or (
             data.action == "save" and (repository not in catalog.libraries or repository in catalog.excluded)
@@ -79,7 +80,10 @@ class FavoritesController(Controller):
                 request.app.route_reverse("catalog-favorites")
                 if data.return_to == "favorites" else library_url(request.app, repository)
             )
-            return Redirect(sign_in_url(destination), status_code=303, headers=HEADERS)
+            login = sign_in_url(destination)
+            if data.response == "json":
+                return Response({"sign_in": login}, status_code=401, headers=HEADERS)
+            return Redirect(login, status_code=303, headers=HEADERS)
 
         async with database.suggestions_transaction(immediate=True) as conn:
             if data.action == "save":
@@ -93,6 +97,8 @@ class FavoritesController(Controller):
                     "DELETE FROM favorites WHERE discord_id = ? AND repository_id = ?",
                     (identity[0], repository),
                 )
+        if data.response == "json":
+            return Response({"saved": data.action == "save"}, status_code=200, headers=HEADERS)
         if data.return_to == "repository":
             destination = library_url(request.app, repository)
         else:

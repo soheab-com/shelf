@@ -16,12 +16,11 @@
             <p>Sign in to save repositories and see your favorites from any device.</p>
             <a class="button primary" href="{{ sign_in_url(route_url('catalog-favorites')) }}">Sign in with Discord</a>
         </section>
-    {% elif not favorites_rows %}
-        <section class="surface">
+    {% else %}
+        <section class="surface" data-favorites-empty{% if favorites_rows %} hidden{% endif %}>
             <p>No favorites yet. Save a library, add-on, or fork to find it here later.</p>
             <a class="button" href="{{ route_url('catalog-home') }}">Browse Shelf</a>
         </section>
-    {% else %}
         <div class="card-grid">
         {% for row in favorites_rows %}
             {{ card(row, by_repository, library_url, now_iso, favorites_url=route_url('catalog-favorites'), favorite_ids=favorite_ids, return_to='favorites') }}
