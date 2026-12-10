@@ -64,7 +64,7 @@
         {% macro chip(key, label, remove=none, edit=false, field='', options=(), current=none) %}
         <div class="glass glass--chip">
             {% if edit and (options or field == 'min_health') %}
-            <button type="button" class="chip__edit" popovertarget="chip-filter-{{ field }}" aria-label="Change {{ key }}: {{ label }}"><span class="chip__key">{{ key }}</span><span class="chip__value">{{ label }}</span><span data-icon="chevron-down" aria-hidden="true"></span></button>
+            <button type="button" class="chip__edit" popovertarget="chip-filter-{{ field }}"><span class="chip__key">{{ key }}</span> <span class="chip__value">{{ label }}</span><span data-icon="chevron-down" aria-hidden="true"></span></button>
             <div class="surface chip-options" id="chip-filter-{{ field }}" popover role="group" aria-label="{{ key }}">
                 {% for value, title in options %}
                 {% if value == current %}<span aria-current="true">{{ title }}</span>

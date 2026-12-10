@@ -971,7 +971,7 @@ main .site-header:not(.surface) + * { margin-top: 0; }
     --background: light-dark(#d5e4ec, #253541);
     --surface: light-dark(#edf5fa, #324654);
     --text: light-dark(#24374b, #edf6fa);
-    --muted: light-dark(#425872, #bbd0dc);
+    --muted: light-dark(#425872, #c8dce7);
     --border: light-dark(#9eb6c8, #536e80);
     --link: light-dark(#255b7c, #a0d4e5);
     --accent: light-dark(#326f91, #71a9be);
@@ -1854,7 +1854,7 @@ html, body {
 :root:root .banner-frame > .banner-adapted {
     position: absolute; z-index: 3; right: .85rem; bottom: .85rem; display: none; align-items: center; gap: .25rem;
     padding: .12rem .45rem .12rem .35rem; border-radius: 99rem; font-size: .68rem; font-weight: 650; line-height: 1.4;
-    color: #e8eaf2; background: rgb(14 16 24 / .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0; min-height: 0; width: auto; cursor: pointer; font-family: inherit;
+    color: #e8eaf2; background: rgb(14 16 24 / .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0; min-height: 24px; width: auto; cursor: pointer; font-family: inherit;
 }
 .banner-adapted svg { width: .75rem; height: .75rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -2162,4 +2162,22 @@ body:has(.media-lightbox[open]) {
 
 :root:root[data-motion="off"] {
     --glass-bg: var(--glass-solid);
+}
+
+
+.skip-to-content {
+    position: fixed;
+    inset-block-start: .5rem;
+    inset-inline-start: .5rem;
+    z-index: 100;
+    padding: .6rem .85rem;
+    background: var(--surface);
+    color: var(--text);
+}
+.skip-to-content:not(:focus) { clip-path: inset(50%); }
+
+:root main :is(button.primary, a.button.primary):not(.glass--primary) {
+    background: #373ba0;
+    background: oklch(from var(--accent) min(l, .46) c h);
+    color: #fff;
 }

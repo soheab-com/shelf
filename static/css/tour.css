@@ -3,11 +3,13 @@
 .wn-card-health { margin-inline-start: auto; }
 
 /* ---------- What's new tour on the catalog home ---------- */
-.wn-tour { position: fixed; inset: 0; z-index: 80; display: grid; place-items: end center; }
+.wn-tour { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; background: transparent; }
+.wn-tour[open] { display: grid; place-items: end center; }
+.wn-tour::backdrop { background: transparent; }
 
-.wn-tour[hidden] { display: none; }
+.wn-tour:not([open]) { display: none; }
 
-@media (min-width: 700px) { .wn-tour { place-items: center; } }
+@media (min-width: 700px) { .wn-tour[open] { place-items: center; } }
 
 .wn-tour__backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .35); backdrop-filter: blur(3px); }
 
@@ -21,8 +23,8 @@
 @media (min-width: 700px) { .wn-tour__sheet { border-radius: 24px; padding-bottom: 1rem; } }
 
 @media (prefers-reduced-motion: no-preference) {
-    .wn-tour:not([hidden]) .wn-tour__sheet { animation: wn-sheet-in .5s cubic-bezier(.32, 1.15, .5, 1) both; }
-    .wn-tour:not([hidden]) .wn-tour__backdrop { animation: wn-fade .3s ease both; }
+    .wn-tour[open] .wn-tour__sheet { animation: wn-sheet-in .5s cubic-bezier(.32, 1.15, .5, 1) both; }
+    .wn-tour[open] .wn-tour__backdrop { animation: wn-fade .3s ease both; }
 }
 
 @keyframes wn-sheet-in { from { transform: translateY(40px); opacity: 0; } }

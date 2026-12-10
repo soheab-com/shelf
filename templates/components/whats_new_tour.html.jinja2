@@ -296,9 +296,9 @@
     {% endif %}
     {% if href %}<a class="wn-slide__link" href="{{ href }}"{% if dismiss %} data-tour-done{% endif %}>{{ label }} <span data-icon="chevron-right" aria-hidden="true"></span></a>{% endif %}
 {% endmacro %}
-<div class="wn-tour" data-whats-new-tour data-latest="{{ features_latest }}"{% if tour_autoshow %} data-autoshow{% endif %} hidden>
+<dialog class="wn-tour" aria-labelledby="wn-tour-title" data-whats-new-tour data-latest="{{ features_latest }}"{% if tour_autoshow %} data-autoshow{% endif %}>
     <div class="wn-tour__backdrop" data-tour-close></div>
-    <section class="wn-tour__sheet" role="dialog" aria-modal="true" aria-labelledby="wn-tour-title">
+    <section class="wn-tour__sheet">
         <header class="wn-tour__head">
             <h2 id="wn-tour-title"><span data-icon="sparkles" aria-hidden="true"></span>What's new</h2>
             <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
@@ -344,4 +344,4 @@
         </footer>
         <a class="wn-tour__all" href="{{ page }}/settings/features" data-tour-done>See everything in What's new</a>
     </section>
-</div>
+</dialog>

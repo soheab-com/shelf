@@ -5,26 +5,26 @@
 <div class="catalog-floating-navigation">
     <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if owner_row or on_catalog %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Shelf' }}">
         {% if owner_row %}
-        <div data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
+        <div role="group" data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
             <a data-navbar-overflow="never" href="{{ page }}/admin" data-catalog-destination="admin"{% if admin %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="shield"></span><span data-navbar-label>Admin</span></a>
         </div>
         {% endif %}
 
         {% if on_catalog %}
-        <div data-navbar-section data-navbar-key="catalog-overview" data-navbar-row="1" aria-label="Overview">
+        <div role="group" data-navbar-section data-navbar-key="catalog-overview" data-navbar-row="1" aria-label="Overview">
             <a href="{{ url(kind='', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Overview" data-catalog-destination="all" data-navbar-overflow="never"{% if not filters.kind and not filters.parent and filters.fork != 'fork' and view != 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>Overview</span></a>
         </div>
-        <div data-navbar-section data-navbar-key="catalog-presets" data-navbar-row="1" aria-label="Shelf tabs">
-            <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Libraries" data-catalog-destination="libraries" data-navbar-overflow="never"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries <span class="tab-count">{{ "{:,}".format(wrapper_count) }}</span></span></a>
-            <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) }}" aria-label="Add-ons" data-catalog-destination="addons-tab" data-navbar-overflow="never"{% if filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons <span class="tab-count">{{ "{:,}".format(addon_count) }}</span></span></a>
-            <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" aria-label="Forks" data-catalog-destination="forks-tab" data-navbar-overflow="never"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks <span class="tab-count">{{ "{:,}".format(fork_count) }}</span></span></a>
+        <div role="group" data-navbar-section data-navbar-key="catalog-presets" data-navbar-row="1" aria-label="Shelf tabs">
+            <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) }}" data-catalog-destination="libraries" data-navbar-overflow="never"{% if filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries <span class="tab-count">{{ "{:,}".format(wrapper_count) }}</span></span></a>
+            <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) }}" data-catalog-destination="addons-tab" data-navbar-overflow="never"{% if filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons <span class="tab-count">{{ "{:,}".format(addon_count) }}</span></span></a>
+            <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" data-catalog-destination="forks-tab" data-navbar-overflow="never"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks <span class="tab-count">{{ "{:,}".format(fork_count) }}</span></span></a>
             <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="never"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages</span></a>
         </div>
         {% elif on_settings %}
-        <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
+        <div role="group" data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
-        <div data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="preferences" data-phone-cap="{{ 0 if settings in ('features', 'health', 'embeds', 'images') else 1 }}" aria-label="Preferences">
+        <div role="group" data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="preferences" data-phone-cap="{{ 0 if settings in ('features', 'health', 'embeds', 'images') else 1 }}" aria-label="Preferences">
             <a data-navbar-overflow="never" href="{{ page }}/settings/look" data-catalog-destination="look" aria-label="Appearance"{% if settings == 'look' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="palette"></span><span data-navbar-label>Appearance</span></a>
             <a data-navbar-overflow="never" href="{{ page }}/settings/account" data-catalog-destination="account"{% if settings == 'account' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="discord"></span><span data-navbar-label>Discord</span></a>
             <a data-navbar-overflow="never" href="{{ page }}/settings/cards" data-catalog-destination="cards" aria-label="Cards"{% if settings == 'cards' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>Cards</span></a>
@@ -34,66 +34,66 @@
             <a href="{{ page }}/settings/images" data-catalog-destination="images" aria-label="Images"{% if settings == 'images' %} aria-current="page" data-navbar-overflow="never"{% endif %}><span data-navbar-icon data-icon="image"></span><span data-navbar-label>Images</span></a>
         </div>
         {% elif on_activity %}
-        <div data-navbar-section data-navbar-key="library-back" aria-label="Back">
+        <div role="group" data-navbar-section data-navbar-key="library-back" aria-label="Back">
             <a href="{{ library_url(selected.id) }}" aria-label="Back to library overview" data-catalog-destination="overview" data-navbar-overflow="never"><span data-navbar-icon data-icon="arrow-left"></span><span data-navbar-label>Back</span></a>
         </div>
         {% if on_activity %}
-        <div data-navbar-section data-navbar-key="activity-tabs" aria-label="Activity tabs">
+        <div role="group" data-navbar-section data-navbar-key="activity-tabs" aria-label="Activity tabs">
             {% for key, label in [('issues', 'Issues'), ('pulls', 'PRs'), ('commits', 'Commits'), ('stars', 'Calendar')] %}
             {% set total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
             {% set title = 'Activity calendar' if key == 'stars' else detail_tabs[key][0] %}
             {% set active = key == detail_tab or (key == 'stars' and detail_tab == 'changes') %}
-            <a href="{{ library_url(selected.id, key) }}" aria-label="{{ title }}{% if total is not none %}, {{ '{:,}'.format(total) }} open{% endif %}" data-catalog-destination="activity-{{ key }}" data-navbar-overflow="{{ 'never' if active or key in ('issues', 'pulls', 'commits') else 'auto' }}" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ detail_tabs[key][1] }}"></span><span data-navbar-label>{{ label }}{% if total is not none %} <span class="tab-count" aria-hidden="true">{{ '{:,}'.format(total) }}</span>{% endif %}</span></a>
+            <a href="{{ library_url(selected.id, key) }}" aria-label="{{ label }}{% if title != label %}, {{ title }}{% endif %}{% if total is not none %}, {{ '{:,}'.format(total) }} open{% endif %}" data-catalog-destination="activity-{{ key }}" data-navbar-overflow="{{ 'never' if active or key in ('issues', 'pulls', 'commits') else 'auto' }}" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ detail_tabs[key][1] }}"></span><span data-navbar-label>{{ label }}{% if total is not none %} <span class="tab-count" aria-hidden="true">{{ '{:,}'.format(total) }}</span>{% endif %}</span></a>
             {% endfor %}
         </div>
         {% endif %}
         {% elif selected %}
-        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+        <div role="group" data-navbar-section data-navbar-key="library-home" aria-label="Home">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
-        <div data-navbar-section data-navbar-key="library-bar" data-phone-cap="0" aria-label="Library">
+        <div role="group" data-navbar-section data-navbar-key="library-bar" data-phone-cap="0" aria-label="Library">
             {% set lib_tabs = [('overview', 'Overview', 'Overview', 'book-open'), ('health', 'Health', 'Health', 'heart-pulse')] + ([('features', 'Discord features', 'Features', 'sparkles')] if has_feature_tracking else []) + [('community', 'Support server', 'Discord', 'discord')] + [('issues', 'Activity', 'Activity', 'activity')] + ([('reviews', 'Reviews', 'Reviews', 'star')] if feedback_preview else []) + [('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
             {% for key, title, short, icon in lib_tabs %}
             {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits', 'stars', 'changes')) %}
-            <a href="{{ library_url(selected.id, '' if key == 'overview' else key) }}" aria-label="{{ title }}"{% if key == "reviews" %} data-catalog-reviews{% endif %} data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}" data-navbar-overflow="{{ 'never' if active or key in ('overview', 'health', 'reviews') else 'auto' }}" data-navbar-priority="{{ 'low' if key in ('packages', 'addons', 'forks') else 'high' }}" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ short }}</span></a>
+            <a href="{{ library_url(selected.id, '' if key == 'overview' else key) }}" aria-label="{{ short }}{% if title != short %}, {{ title }}{% endif %}"{% if key == "reviews" %} data-catalog-reviews{% endif %} data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}" data-navbar-overflow="{{ 'never' if active or key in ('overview', 'health', 'reviews') else 'auto' }}" data-navbar-priority="{{ 'low' if key in ('packages', 'addons', 'forks') else 'high' }}" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ short }}</span></a>
             {% endfor %}
         </div>
         {% elif nav_section == 'news' %}
-        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+        <div role="group" data-navbar-section data-navbar-key="library-home" aria-label="Home">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
-        <div data-navbar-section data-navbar-key="news-tabs" aria-label="Library news tabs">
+        <div role="group" data-navbar-section data-navbar-key="news-tabs" aria-label="Library news tabs">
             {% for key, label, icon in [('releases', 'Releases', 'tag'), ('activity', 'Activity', 'activity'), ('catalog', 'New', 'sparkles')] %}
             <a href="{{ page }}/news{% if key != 'releases' %}?section={{ key }}{% endif %}" aria-label="{{ 'New and removed' if key == 'catalog' else label }}" data-catalog-destination="news-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if news_section == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
             {% endfor %}
         </div>
         {% elif nav_section == 'about' and about_tabs %}
-        <div data-navbar-section data-navbar-key="about-tabs" aria-label="About navigation">
+        <div role="group" data-navbar-section data-navbar-key="about-tabs" aria-label="About navigation">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
             {% for key, (label, icon, _) in about_tabs.items() %}
             <a href="{{ page }}/about{% if key != 'overview' %}/{{ key }}{% endif %}" aria-label="{{ label }}" data-catalog-destination="about-{{ key }}" data-navbar-overflow="never" class="bar-tab"{% if tab == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
             {% endfor %}
         </div>
         {% elif nav_section == 'features' %}
-        <div data-navbar-section data-navbar-key="features-nav" aria-label="Back">
-            <a href="{{ route_url('catalog-features') if item is defined and item else route_url('catalog-home') }}" aria-label="{{ 'All features' if item is defined and item else 'Home' }}" data-catalog-destination="{{ 'discord-features' if item is defined and item else 'catalog' }}" data-navbar-overflow="never"><span data-navbar-icon data-icon="chevron-left"></span><span data-navbar-label>Back</span></a>
+        <div role="group" data-navbar-section data-navbar-key="features-nav" aria-label="Back">
+            <a href="{{ route_url('catalog-features') if item is defined and item else route_url('catalog-home') }}" aria-label="{{ 'Back to all features' if item is defined and item else 'Back to Home' }}" data-catalog-destination="{{ 'discord-features' if item is defined and item else 'catalog' }}" data-navbar-overflow="never"><span data-navbar-icon data-icon="chevron-left"></span><span data-navbar-label>Back</span></a>
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         {% elif nav_section in ('suggest', 'about', 'review', 'repository-reviews') %}
-        <div data-navbar-section data-navbar-key="library-home" aria-label="Home">
+        <div role="group" data-navbar-section data-navbar-key="library-home" aria-label="Home">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
         {% endif %}
 
         {% if on_catalog %}
-        <div data-navbar-section data-navbar-key="catalog-more" data-navbar-row="2" data-navbar-max-visible="0" aria-label="More site links">
+        <div role="group" data-navbar-section data-navbar-key="catalog-more" data-navbar-row="2" data-navbar-max-visible="0" aria-label="More site links">
             <a href="{{ route_url('catalog-features') }}" data-catalog-destination="discord-features"><span data-navbar-icon data-icon="discord"></span><span data-navbar-label>Discord features</span></a>
             <a href="{{ page }}/settings/features" data-catalog-destination="features"><span data-navbar-icon data-icon="sparkles"></span><span data-navbar-label>What's new</span></a>
         </div>
         {% endif %}
 
         {% if on_catalog or nav_section == 'favorites' %}
-        <div data-navbar-section data-navbar-key="favorites" aria-label="Favorites"{% if on_catalog %} data-navbar-row="2"{% endif %}>
+        <div role="group" data-navbar-section data-navbar-key="favorites" aria-label="Favorites"{% if on_catalog %} data-navbar-row="2"{% endif %}>
             {% if not on_catalog %}
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
             {% endif %}
@@ -102,7 +102,7 @@
         {% endif %}
 
         {% if on_catalog or nav_section in ('news', 'suggest', 'review', 'repository-reviews', 'features') %}
-        <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links"{% if on_catalog %} data-navbar-row="2" data-navbar-max-visible="0"{% elif nav_section == 'features' %} data-navbar-max-visible="0"{% endif %}>
+        <div role="group" data-navbar-section data-navbar-key="catalog-links" aria-label="Site links"{% if on_catalog %} data-navbar-row="2" data-navbar-max-visible="0"{% elif nav_section == 'features' %} data-navbar-max-visible="0"{% endif %}>
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
             <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>

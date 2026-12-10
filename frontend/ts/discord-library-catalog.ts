@@ -414,7 +414,7 @@ document.addEventListener('click', event => {
   } else if (action === 'filters') {
     const opener = document.querySelector<HTMLButtonElement>('#open-catalog-filters');
     if (opener && !opener.hidden) opener.click();
-    else document.querySelector('#catalog-filters')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    else document.querySelector('#catalog-filters')?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 }, { capture: true });
 
@@ -2172,7 +2172,7 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     if (controller.signal.aborted) return;
     const listPage = (href: string): boolean => {
       const parsed = new URL(href);
-      return (parsed.pathname.replace(/\/+$/, '') || '/') === catalogBase;
+      return (parsed.pathname.replace(/\/+$/, '') || '/') === (catalogBase || '/');
     };
     // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
     const keepPosition = keepsPosition() && listPage(location.href) && listPage(url.href) ? scrollY : null;
@@ -2189,6 +2189,9 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
       else if (!revealAnchor(location.hash) && !body) {
         if (keepPosition !== null) {
           scrollTo(0, keepPosition);
+          const announcement = document.querySelector<HTMLElement>('[data-catalog-announcement]');
+          const summary = document.querySelector('#results > p')?.textContent?.trim();
+          if (announcement && summary) announcement.textContent = summary;
         } else if (!sameDetail) {
           scrollTo(0, 0);
           const heading = document.querySelector<HTMLElement>('main h1');
@@ -2676,7 +2679,7 @@ document.addEventListener('pointerout', event => {
 
 // The What's new tour on the catalog home: shown until the newest entry has been seen.
 function showWhatsNewTour(root: ParentNode = document): void {
-  const tour = root.querySelector<HTMLElement>('[data-whats-new-tour]');
+  const tour = root.querySelector<HTMLDialogElement>('[data-whats-new-tour]');
   if (!tour || tour.dataset.bound) return;
   tour.dataset.bound = '1';
   const latest = tour.dataset.latest ?? '';
@@ -2688,16 +2691,23 @@ function showWhatsNewTour(root: ParentNode = document): void {
   // The slide number is kept here; scrolling (a swipe) only updates it once it settles.
   let index = 0;
   let moving = 0;
+  let returnFocus: HTMLElement | null = null;
   const fromScroll = (): number => Math.min(total - 1, Math.max(0, Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth))));
   const sync = (): void => {
+    for (const [position, slide] of Array.from(slides.children).entries()) {
+      if (!(slide instanceof HTMLElement)) continue;
+      if (position !== index && slide.contains(document.activeElement)) slides.focus({ preventScroll: true });
+      slide.inert = position !== index;
+    }
     count.textContent = `${index + 1} of ${total}`;
     back.disabled = index === 0;
     next.textContent = index === total - 1 ? next.dataset.doneLabel! : next.dataset.nextLabel!;
   };
   const close = (): void => {
     saveChoice('catalog-whats-new-seen', latest, '');
-    tour.hidden = true;
+    tour.close();
     document.documentElement.removeAttribute('data-tour-showing');
+    if (returnFocus?.isConnected && returnFocus !== document.body) returnFocus.focus({ preventScroll: true });
   };
   const go = (step: number): void => {
     const target = index + step;
@@ -2722,18 +2732,21 @@ function showWhatsNewTour(root: ParentNode = document): void {
   next.addEventListener('click', () => go(1));
   for (const control of tour.querySelectorAll('[data-tour-close], [data-tour-done]')) control.addEventListener('click', close);
   tour.addEventListener('keydown', event => {
-    if (event.key === 'Escape') close();
-    else if (event.key === 'ArrowRight') go(1);
-    else if (event.key === 'ArrowLeft') go(-1);
+    if (event.altKey || event.ctrlKey || event.metaKey || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+    event.preventDefault();
+    go(event.key === 'ArrowRight' ? 1 : -1);
   });
+  tour.addEventListener('cancel', event => { event.preventDefault(); close(); });
   const open = (): void => {
+    if (tour.open || typeof tour.showModal !== 'function') return;
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     renderIcons(tour);
-    tour.hidden = false;
+    tour.showModal();
     document.documentElement.setAttribute('data-tour-showing', '');
     index = 0;
     slides.scrollTo({ left: 0 });
     sync();
-    next.focus({ preventScroll: true });
+    tour.querySelector<HTMLButtonElement>('.wn-tour__x')?.focus({ preventScroll: true });
   };
   tour.addEventListener('tour:open', open);
 }

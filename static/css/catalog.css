@@ -601,12 +601,11 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 /* Language labels in their logo's colour, clamped so they stay readable in light and dark themes */
 :root main :is(.language-pill, .info-language)[style*="--language-color"],
 :root main .library-card :is(.language-pill, .info-language)[style*="--language-color"] {
-    color: var(--language-color);
-    color: light-dark(oklch(from var(--language-color) min(l, .7) c h), oklch(from var(--language-color) max(l, .55) c h));
+    color: var(--c-text);
 }
 
 :root main :is(.language-pill, .info-language)[style*="--language-color"] [data-language-icon],
-:root main .library-card .language-pill[style*="--language-color"] [data-language-icon] { color: inherit; }
+:root main .library-card .language-pill[style*="--language-color"] [data-language-icon] { color: var(--language-color); }
 
 :root main [data-detail-content] > .library-card-heading + .overview { margin-top: var(--stack-gap); }
 

@@ -1236,7 +1236,7 @@ code.dep-chip__name { font-size: var(--size-meta); background: none; padding: 0;
 
 .people-card__org { margin-top: var(--space-3); font-size: var(--size-meta); }
 
-.people-card__org summary { cursor: pointer; color: var(--c-secondary); }
+.people-card__org summary { cursor: pointer; color: var(--c-secondary); min-block-size: 24px; padding-block: .2rem; }
 
 .people-card__org[open] summary { margin-bottom: var(--space-2); }
 
@@ -2219,7 +2219,7 @@ body:has(.feature-dialog[open]) {
     flex: none;
 }
 .support-badge--partner {
-    color: #5865f2;
+    color: #343b95; color: light-dark(#343b95, #b8c2ff);
     background: color-mix(in srgb, #5865f2 14%, transparent);
 }
 .discord-invite-card {

@@ -36,8 +36,10 @@
     </style></noscript>
 </head>
 <body data-catalog-base="{{ page }}"{% if busy %} data-catalog-busy{% endif %}>
+<a class="skip-to-content" href="#main-content">Skip to main content</a>
 {% include "components/navbar.html.jinja2" %}
-<main{% block main_attrs %}{% endblock %}>
+<p class="sr-only" role="status" data-catalog-announcement></p>
+<main id="main-content" tabindex="-1"{% block main_attrs %}{% endblock %}>
     {% block header %}{% endblock %}
     {% block notices %}
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}

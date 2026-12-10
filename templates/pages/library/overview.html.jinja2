@@ -74,7 +74,7 @@
         {% if show_commits and p.commits %}
             {% set count = p.commits ~ ' commit' ~ ('s' if p.commits != 1 else '') %}
             {% if p.login %}
-            <a class="person__activity" href="https://github.com/{{ selected.repository }}/commits/{{ (people_commit_branch or 'HEAD') | urlencode }}/?author={{ p.login | urlencode }}{% if people_commit_window %}&amp;since={{ people_commit_window[0].strftime('%Y-%m-%dT%H:%M:%SZ') }}&amp;until={{ people_commit_window[1].strftime('%Y-%m-%dT%H:%M:%SZ') }}{% endif %}" aria-label="View {{ p.login }}’s commits on GitHub ({{ count }}{% if not people_commits_complete %} sampled{% endif %})" rel="noopener">{{ count }}</a>
+            <a class="person__activity" href="https://github.com/{{ selected.repository }}/commits/{{ (people_commit_branch or 'HEAD') | urlencode }}/?author={{ p.login | urlencode }}{% if people_commit_window %}&amp;since={{ people_commit_window[0].strftime('%Y-%m-%dT%H:%M:%SZ') }}&amp;until={{ people_commit_window[1].strftime('%Y-%m-%dT%H:%M:%SZ') }}{% endif %}" aria-label="{{ count }} by {{ p.login }} on GitHub{% if not people_commits_complete %}, sampled{% endif %}" rel="noopener">{{ count }}</a>
             {% else %}<small class="person__activity">{{ count }}</small>{% endif %}
         {% endif %}
         </div>
@@ -114,7 +114,8 @@
         {% if selected.owner_type == 'Organization' %}
         {% set org = selected.repository.split('/')[0] %}
         <details class="people-card__org">
-            <summary>Owned by the <a href="https://github.com/{{ org }}">{{ selected.owner_name or org }}</a> organisation{% if selected.member_total %} · {{ selected.member_total }} public member{{ 's' if selected.member_total != 1 }}{% endif %}</summary>
+            <summary>Owned by the {{ selected.owner_name or org }} organisation{% if selected.member_total %} · {{ selected.member_total }} public member{{ 's' if selected.member_total != 1 }}{% endif %}</summary>
+            <p class="people-card__more"><a href="https://github.com/{{ org }}">View {{ selected.owner_name or org }} on GitHub</a></p>
             {% if members %}<ul class="people-list people-list--compact">{% for p in members %}{{ person_chip(p) }}{% endfor %}</ul>
             {% if selected.member_total > members | length %}<p class="people-card__more"><a href="https://github.com/orgs/{{ org }}/people">All {{ selected.member_total }} on GitHub</a></p>{% endif %}
             {% else %}<p class="people-card__more">No members are public.</p>{% endif %}
