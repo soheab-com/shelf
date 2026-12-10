@@ -1,0 +1,77 @@
+"""Each test gets an empty catalog database; nothing touches the live one."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+_DIR = Path(tempfile.mkdtemp(prefix="dl-tests-"))
+os.environ["CATALOG_DATABASE"] = str(_DIR / "catalog.sqlite3")
+os.environ.pop("CATALOG_REVIEWS_PRODUCTION", None)
+os.environ.pop("GITHUB_TOKEN", None)
+
+from contextlib import asynccontextmanager  # noqa: E402
+from typing import Any  # noqa: E402
+
+import msgspec  # noqa: E402
+import pytest  # noqa: E402
+
+from discord_libraries.database import database  # noqa: E402
+from discord_libraries.models import Catalog, Library  # noqa: E402
+
+FIXTURE = (Path(__file__).parent / "fixtures" / "library.json").read_bytes()
+
+
+def make_library(key: int, repository: str = "", **changes: Any) -> Library:
+    lib = msgspec.json.decode(FIXTURE, type=Library)
+    lib.id = key
+    lib.repository = repository or f"owner{key}/repo{key}"
+    lib.parents = []
+    lib.fork = False
+    lib.archived = False
+    for name, value in changes.items():
+        setattr(lib, name, value)
+    return lib
+
+
+def make_catalog(libraries: list[Library]) -> Catalog:
+    return Catalog(libraries={lib.id: lib for lib in libraries})
+
+
+@pytest.fixture(autouse=True)
+async def empty_tables():
+    from discord_libraries import refresher
+
+    refresher._last_rescore = None
+    async with database.catalog_transaction(immediate=True) as conn:
+        for table in ("refresh_state", "api_calls", "rate_limits", "repositories", "scan_state", "star_counts"):
+            await conn.execute(f"DELETE FROM {table}")
+    yield
+
+
+class FakeResponse:
+    def __init__(self, status: int = 200, headers: dict[str, str] | None = None, payload: Any = None):
+        self.status = status
+        self.headers = headers or {}
+        self.payload = payload or {}
+
+    async def json(self, content_type: Any = None) -> Any:
+        return self.payload
+
+    def raise_for_status(self) -> None:
+        pass
+
+
+class FakeSession:
+    closed = False
+
+    def __init__(self, responses: list[FakeResponse]):
+        self.responses = responses
+
+    @asynccontextmanager
+    async def request(self, method: str, url: str, **kwargs: Any):
+        yield self.responses.pop(0)
+
+    async def close(self) -> None:
+        self.closed = True
