@@ -2130,6 +2130,9 @@ body:has(.media-lightbox[open]) {
 .card-meta .favorite-toggle [data-icon] { margin: 0; }
 .favorite-toggle[data-favorited] { color: var(--c-accent-text); }
 .favorite-toggle[data-favorited] svg { fill: currentColor; }
+.library-title .favorite-form { margin-inline-start: auto; align-self: center; flex: none; }
+.library-title .favorite-toggle { inline-size: 38px; block-size: 38px; min-block-size: 0; padding: 0; border-radius: 999px; justify-content: center; }
+.library-title .favorite-toggle [data-icon] { margin: 0; }
 .favorite-notice {
     position: fixed; z-index: 60; inset-inline-start: 50%; translate: -50% 0;
     bottom: calc(var(--catalog-navbar-bottom) + 1rem + env(safe-area-inset-bottom));
