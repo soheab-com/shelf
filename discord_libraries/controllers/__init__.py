@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .about import AboutController
+from .account import AccountController
 from .admin import AdminController, ManageController, RefreshManageController
 from .catalog import CatalogController
 from .common import library_url, route_url
@@ -23,6 +24,7 @@ CONTROLLERS = [
     ReviewsController,
     SuggestController,
     AboutController,
+    AccountController,
     SettingsController,
     AdminController,
     ManageController,

@@ -1,0 +1,107 @@
+"""Shelf's Discord account settings and private data export."""
+
+import asyncio
+from typing import Annotated, Literal
+
+import msgspec
+from litestar import Controller, Request, get, post
+from litestar.enums import RequestEncodingType
+from litestar.exceptions import NotAuthorizedException
+from litestar.params import Body
+from litestar.response import Redirect, Response, Template
+
+from .. import feedback
+from ..catalog import load
+from ..database import database
+from .common import HEADERS, base_context, is_owner, library_url
+
+
+def repository_reviews(discord_id: str) -> list[dict]:
+    with feedback.database() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT library, body, rating, posted FROM posts WHERE kind = 'review' AND author_id = ? ORDER BY posted DESC",
+            (discord_id,),
+        )]
+
+
+async def account_activity(discord_id: str) -> dict:
+    async with database.suggestions_connection() as conn:
+        favorites = await conn.fetchall(
+            "SELECT repository_id FROM favorites WHERE discord_id = ? ORDER BY id DESC", (discord_id,)
+        )
+        suggestions = await conn.fetchall(
+            "SELECT s.repository, s.field, s.value, s.note, s.created, s.status "
+            "FROM suggestions AS s JOIN suggestion_details AS d ON d.suggestion_id = s.id "
+            "WHERE d.discord_id = ? ORDER BY s.id DESC", (discord_id,)
+        )
+        site_reviews = await conn.fetchall(
+            "SELECT r.rating, r.recommendation, r.message, r.created_at "
+            "FROM site_reviews AS r JOIN site_review_details AS d ON d.review_id = r.id "
+            "WHERE d.discord_id = ? ORDER BY r.id DESC", (discord_id,)
+        )
+    async with database.catalog_connection() as conn:
+        requests = await conn.fetchall(
+            "SELECT repository, created, status FROM refresh_requests WHERE discord_id = ? ORDER BY id DESC",
+            (discord_id,),
+        )
+    return {
+        "favorites": [row["repository_id"] for row in favorites],
+        "suggestions": [dict(row) for row in suggestions],
+        "site_reviews": [dict(row) for row in site_reviews],
+        "repository_reviews": await asyncio.to_thread(repository_reviews, discord_id),
+        "refresh_requests": [dict(row) for row in requests],
+    }
+
+
+class ClearFavoritesForm(msgspec.Struct):
+    confirm: Literal["yes"]
+
+
+class AccountController(Controller):
+    path = "/settings/account"
+
+    @get("/", name="settings-account")
+    async def page(self, request: Request) -> Template:
+        identity = await feedback.main_site_identity(request.cookies.get("session_id", ""))
+        catalog = await load()
+        activity = await account_activity(identity[0]) if identity else {}
+        return Template(
+            "pages/settings/account.html.jinja2",
+            headers=HEADERS,
+            context={
+                **await base_context(
+                    request, nav_section="settings", catalog=catalog,
+                    owner=is_owner(request), busy=False, settings="account",
+                ),
+                "account": identity,
+                "activity": activity,
+                "review_repositories": {
+                    row["library"]: catalog.libraries[row["library"]].repository
+                    for row in activity.get("repository_reviews", [])
+                    if row["library"] in catalog.libraries
+                },
+                "favorites_cleared": request.query_params.get("cleared") == "1",
+            },
+        )
+
+    @get("/export", name="settings-account-export")
+    async def export(self, request: Request) -> Response:
+        identity = await feedback.main_site_identity(request.cookies.get("session_id", ""))
+        if identity is None:
+            raise NotAuthorizedException()
+        return Response(
+            {"discord_id": identity[0], **await account_activity(identity[0])},
+            headers={**HEADERS, "Content-Disposition": 'attachment; filename="shelf-account.json"'},
+        )
+
+    @post("/clear-favorites", name="settings-account-clear-favorites", status_code=303, request_max_body_size=1024)
+    async def clear_favorites(
+        self, request: Request,
+        data: Annotated[ClearFavoritesForm, Body(media_type=RequestEncodingType.URL_ENCODED)],
+    ) -> Redirect:
+        identity = await feedback.main_site_identity(request.cookies.get("session_id", ""))
+        if identity is None:
+            raise NotAuthorizedException()
+        async with database.suggestions_transaction(immediate=True) as conn:
+            await conn.execute("DELETE FROM favorites WHERE discord_id = ?", (identity[0],))
+        return Redirect(request.app.route_reverse("settings-account") + "?cleared=1", status_code=303, headers=HEADERS)

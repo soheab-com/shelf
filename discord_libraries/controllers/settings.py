@@ -40,12 +40,6 @@ class SettingsController(Controller):
             request.app.route_reverse("settings-look"), status_code=302, headers=HEADERS
         )
 
-    @get("/account", name="settings-account")
-    async def account_redirect(self, request: Request) -> Redirect:
-        return Redirect(
-            request.app.route_reverse("settings-look"), status_code=302, headers=HEADERS
-        )
-
     @get("/look", name="settings-look")
     async def look(self, request: Request) -> Template:
         owner = is_owner(request)

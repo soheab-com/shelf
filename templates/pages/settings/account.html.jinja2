@@ -1,0 +1,66 @@
+{% extends "base.html.jinja2" %}
+{% block title %}Discord settings · Shelf{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+{% block header %}
+    <header class="site-header settings-header"><h1 class="site-header__title">Discord settings</h1></header>
+{% endblock %}
+{% block content %}
+<div class="settings-stack settings-page" data-detail-content="settings-account">
+    {% if account %}
+    <section class="settings-card">
+        <h2>Signed in as {{ account[2] or account[1] }}</h2>
+        <p>@{{ account[1] }}</p>
+        <div class="row-actions">
+            <a class="button" href="https://soheab.com/discord/oauth2/authorization">Manage Discord access</a>
+            <form method="post" action="https://soheab.com/discord/oauth2/logout"><button class="button" type="submit">Sign out of soheab.com</button></form>
+        </div>
+    </section>
+    <section class="settings-card">
+        <h2>Your activity</h2>
+        <dl class="info-list">
+            <div class="info-row"><dt>Favorites</dt><dd><a href="{{ route_url('catalog-favorites') }}">{{ activity.favorites | length }} saved</a></dd></div>
+            <div class="info-row"><dt>Repository reviews</dt><dd>{{ activity.repository_reviews | length }}</dd></div>
+            <div class="info-row"><dt>Site reviews</dt><dd>{{ activity.site_reviews | length }}</dd></div>
+            <div class="info-row"><dt>Suggestions</dt><dd>{{ activity.suggestions | length }} sent</dd></div>
+            <div class="info-row"><dt>Refresh requests</dt><dd>{{ activity.refresh_requests | length }} sent</dd></div>
+        </dl>
+        {% if review_repositories %}
+        <h3>Manage repository reviews</h3>
+        <ul>{% for id, repository in review_repositories.items() %}<li><a href="{{ library_url(id, 'reviews') }}">{{ repository }}</a></li>{% endfor %}</ul>
+        {% endif %}
+    </section>
+    <section class="settings-card">
+        <h2>Your data</h2>
+        <p>Download your favorites, reviews, suggestions and refresh requests linked to this Discord account.</p>
+        <div class="row-actions"><a class="button" href="{{ route_url('settings-account-export') }}" download>Download your Shelf data</a></div>
+        {% if favorites_cleared %}<p role="status">Favorites cleared.</p>{% endif %}
+        {% if activity.favorites %}
+        <details>
+            <summary>Clear all favorites</summary>
+            <form method="post" action="{{ route_url('settings-account-clear-favorites') }}">
+                <p>This removes every repository from your Favorites on all devices.</p>
+                <label><input type="checkbox" name="confirm" value="yes" required> I want to clear my favorites</label>
+                <button class="button" type="submit">Clear favorites</button>
+            </form>
+        </details>
+        {% endif %}
+    </section>
+    {% else %}
+    <section class="settings-card">
+        <h2>Sign in with Discord</h2>
+        <p>Use your soheab.com sign-in to see your activity and manage your data on Shelf.</p>
+        <a class="button primary" href="{{ sign_in_url(route_url('settings-account')) }}">Sign in with Discord</a>
+    </section>
+    {% endif %}
+    <section class="settings-card">
+        <h2>Privacy</h2>
+        <p>Visit counts are aggregated. You can turn off counting for this browser in Health settings.</p>
+        <div class="row-actions">
+            <a href="{{ route_url('settings-health') }}">Manage visit counting</a>
+            <a href="{{ route_url('catalog-about-tab', tab='privacy') }}">Read Shelf’s privacy information</a>
+        </div>
+    </section>
+</div>
+{% endblock %}
