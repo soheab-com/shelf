@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-import secrets
+import uuid
 from typing import Annotated, Literal
 
 import msgspec
@@ -21,21 +21,28 @@ from .common import HEADERS, base_context, is_owner, require_owner
 NO_STORE = HEADERS
 log = logging.getLogger("uvicorn.error").getChild("site_reviews")
 
-VISITOR_COOKIE = "catalog-visitor"
+# The analytics visitor id soheab.com's theme-init.ts sets for request logs.
+VISITOR_COOKIE = "visit_browser"
+VISITOR_AGE = 90 * 86400
 # Readable by the popup script so it stops inviting visitors who already reviewed.
 REVIEWED_COOKIE = "catalog-site-reviewed"
 YEAR = 365 * 86400
 
 
 def visitor_id(request: Request) -> str | None:
-    value = request.cookies.get(VISITOR_COOKIE, "")
-    return value if 20 <= len(value) <= 64 and value.replace("-", "").replace("_", "").isalnum() else None
+    try:
+        return str(uuid.UUID(request.cookies.get(VISITOR_COOKIE, "")))
+    except ValueError:
+        return None
 
 
 def visitor_cookies(request: Request, visitor: str, reviewed: bool) -> list[Cookie]:
-    path = request.app.route_reverse("catalog-site-review").rsplit("/", 1)[0] or "/"
-    cookies = [Cookie(VISITOR_COOKIE, value=visitor, path=path, max_age=YEAR, secure=True, httponly=True, samesite="lax")]
+    cookies = []
+    if visitor_id(request) != visitor:
+        # Same shape as theme-init.ts so the logs pick it up too.
+        cookies.append(Cookie(VISITOR_COOKIE, value=visitor, path="/", max_age=VISITOR_AGE, secure=True, samesite="lax"))
     if reviewed:
+        path = request.app.route_reverse("catalog-site-review").rsplit("/", 1)[0] or "/"
         cookies.append(Cookie(REVIEWED_COOKIE, value="1", path=path, max_age=YEAR, secure=True, samesite="lax"))
     return cookies
 
@@ -89,7 +96,7 @@ class ReviewsController(Controller):
         return Template(
             "pages/site-review.html.jinja2",
             headers=NO_STORE,
-            cookies=visitor_cookies(request, visitor or secrets.token_urlsafe(24), reviewed),
+            cookies=visitor_cookies(request, visitor or str(uuid.uuid4()), reviewed),
             context={
                 **context,
                 "review_design": "split"
@@ -113,7 +120,7 @@ class ReviewsController(Controller):
             raise ValidationException("Choose a recommendation score from 0 to 10.")
         if "\x00" in data.message:
             raise ValidationException("The message contains an invalid character.")
-        visitor = visitor_id(request) or secrets.token_urlsafe(24)
+        visitor = visitor_id(request) or str(uuid.uuid4())
         path = request.app.route_reverse("catalog-site-review")
         async with database.suggestions_transaction(immediate=True) as conn:
             taken = await (await conn.execute(
