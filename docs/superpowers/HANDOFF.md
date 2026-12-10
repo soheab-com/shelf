@@ -22,22 +22,14 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 
 ## Done
 
-- Part 1: scheduler (priority score, refresh_state, runners every 15 min for libraries and 6 h for add-ons and forks, daily stars pass, rate-limit tracking, slim refreshes). Live.
-- Part 1b: compression and the shrink command. Live database went from 69 MB to 20.3 MB. Live.
-- Part 2/3 code, uncommitted, in the worktree:
-  - `admin_data.py`, `browse.py`, `visits.py` and `refresh_requests.py`
-  - controllers `admin.py` (tabs and RefreshManageController) and `refresh_request.py`
-  - templates `pages/admin/{overview,refresh,stats,browse,visitors}`, `components/{admin-tabs,admin-page,refresh-box}`
-  - the About section
-  - CSS appended to `static/css/base.css`
-- soheab.com (`~/projects/soheab.com/src/soheab_com/features/discord_libraries/routes.py`), uncommitted: sends the `X-Catalog-Visit` header and the `catalog-visited` cookie, allowlists the new admin pages, and adds `POST /request-refresh/{id}` and `GET /admin/stats/table/{name}`. soheab.com has other people's uncommitted work, so stage only this file. Deploy with `systemctl --user restart soheabcomapi@8000` (check for an @8002 too).
+- Part 1: scheduler, rate-limit tracking, slim refreshes, daily stars pass. Live.
+- Part 1b: compression and the shrink command. Live database went from 69 MB to 20.3 MB.
+- Parts 2/3: admin tabs (overview, refresh, requests, reviews, visitors, runs, stats, tools), refresh requests, public refresh toggle, library freshness and admin box, stats, table browser, download, visitor counting. Live since 2026-12-10 16:0x.
+- soheab.com proxy change: committed (bd18def, not pushed) and live. It sends X-Catalog-Visit, forwards `/manage/*`, `/request-refresh/*`, the admin tabs and Content-Disposition.
 
 ## Next
 
-1. Find out why `/admin/visitors` returns 500 once there are visit rows (`visits.report`), and fix it.
-2. Run the app against a copy of the database (`sqlite3 <live> ".backup /tmp/dlr-catalog.sqlite3"`, then `CATALOG_DATABASE=/tmp/dlr-catalog.sqlite3 CATALOG_DEV_MODE=1 uv run uvicorn discord_libraries.application:application --port 19690`). The owner header is `X-Catalog-Owner: 1`, if `is_owner` accepts it; check `controllers/common.py`. Load every admin tab and a library page, and fix template errors.
-3. Write the tests listed in the part 2/3 plan (Tasks 4, 5, 7 and 8), then run `uv run pytest -q`.
-4. Get a fresh review of the branch and fix the important findings.
-5. Commit by task, back up the live database, fast-forward `discord-libraries-production`, restart `discord-libraries.service`, then deploy the soheab.com change. Push `feat/dynamic-refresh`.
-6. Part 2/3 plan, Task 10: rewrite the About page with tabs (bottom tab bar on phones), accurate, easy to read and written like a person wrote it.
-7. Then the rebrand (new name, logo, banner, slogan) as its own design round with the owner.
+1. Confirm real visits land in `visits_daily` (live DB) after some traffic, and that a refresh request through soheab.com works while signed in.
+2. Part 2/3 plan, Task 10: rewrite the About page with tabs (bottom tab bar on phones). It must be accurate, easy to read and written like a person wrote it.
+3. Deferred minors from review: cache `browse.tables()` per request; reject `/..` in `back_url`; hoist the function-local imports in the `catalog.py` scan loop.
+4. Then the rebrand (new name, logo, banner, slogan) as its own design round with the owner.
