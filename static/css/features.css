@@ -61,3 +61,6 @@ a.gf-row:active { background: var(--c-muted-tint); }
 .gf-legend li { display: inline-flex; align-items: center; gap: .35rem; }
 .gf-legend b { color: var(--c-text); font-weight: 650; }
 .gf-summary__legend { grid-column: 1 / -1; margin: 0; }
+.gf-fcard__top { align-items: center; }
+.gf-fcard__ring { --ring-size: 3.3rem; }
+.gf-fcard__ring strong { font-size: .72rem; }

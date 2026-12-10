@@ -1,4 +1,5 @@
 {% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import feature_progress_ring %}
 
 {% block title %}Discord features · Shelf{% endblock %}
 {% block styles %}
@@ -32,7 +33,7 @@
             <a class="gf-fcard__main" href="{{ href }}">
                 <span class="gf-fcard__top">
                     <span class="gf-fcard__title">{{ item.title }}</span>
-                    {% if adoption and adoption.total_libraries %}<span class="gf-fcard__pct">{{ adoption.released_percent | round | int }}%</span>{% endif %}
+                    {% if adoption and adoption.total_libraries %}{{ feature_progress_ring(adoption.released_percent, adoption.released_percent | round | int, 'feature-adoption-ring gf-fcard__ring') }}{% endif %}
                 </span>
                 {% if item.discord_release_date or item.category %}
                 {% set release_date = item.discord_release_date | as_datetime if item.discord_release_date else none %}
