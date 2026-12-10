@@ -1,5 +1,6 @@
 {% extends "base.html.jinja2" %}
 {% block title %}Site reviews · Discord libraries &amp; extensions{% endblock %}
+{% import "components/sender.html.jinja2" as sender %}
 {% block content %}
 <div class="site-review-inbox">
     <h1>Site reviews</h1>
@@ -26,32 +27,16 @@
         </ol>
     </details>
     <h2>Reviews</h2>
-    {% set labels = {"ip": "IP", "country": "Country", "browser": "Browser", "platform": "Platform", "device": "Device", "browser_language": "Language", "referrer_host": "Came from", "host": "Host", "user_agent": "User agent"} %}
     {% for review in reviews %}
     <article class="surface detail site-review-entry">
         <header class="site-review-entry-head">
-            {% if review.discord_id %}<img src="{{ review.discord_avatar }}" alt="" width="40" height="40">{% endif %}
-            <div>
-                <h2>{{ "★" * review.rating }}{{ "☆" * (5 - review.rating) }} <span class="site-review-sr">{{ review.rating }} out of 5 stars</span></h2>
-                <p>
-                    {% if review.discord_id %}<strong>{{ review.discord_name or review.discord_username }}</strong> @{{ review.discord_username }} · <code>{{ review.discord_id }}</code>
-                    {% else %}Not signed in with Discord{% endif %}
-                    {% if review.context.owner %} · You{% endif %}
-                </p>
-                <time datetime="{{ review.created_at }}">{{ review.created_at[:10] }} · {{ review.created_at[11:16] }} UTC</time>{% if review.source %} · from the {{ review.source }}{% endif %}
-            </div>
+            <h2>{{ "★" * review.rating }}{{ "☆" * (5 - review.rating) }} <span class="site-review-sr">{{ review.rating }} out of 5 stars</span></h2>
+            <time datetime="{{ review.created_at }}">{{ review.created_at[:10] }} · {{ review.created_at[11:16] }} UTC</time>{% if review.source %} · from the {{ review.source }}{% endif %}
         </header>
+        {{ sender.who(review if review.source else none) }}
         {% if review.recommendation is not none %}<p>Likelihood to recommend: {{ review.recommendation }} out of 10</p>{% endif %}
         {% if review.message %}<p class="site-review-message">{{ review.message | e }}</p>{% endif %}
-        {% if review.context or review.visitor %}
-        <details>
-            <summary>Visitor details</summary>
-            <dl class="site-review-facts">
-                {% for key, label in labels.items() %}{% if review.context[key] %}<dt>{{ label }}</dt><dd>{{ review.context[key] }}</dd>{% endif %}{% endfor %}
-                {% if review.visitor %}<dt>Visitor key</dt><dd><code>{{ review.visitor[:12] }}</code></dd>{% endif %}
-            </dl>
-        </details>
-        {% else %}<p class="site-review-muted">Sent before visitor details were recorded.</p>{% endif %}
+        {{ sender.facts(review.context, review.visitor) }}
     </article>
     {% else %}
     <p>No reviews on this page.</p>

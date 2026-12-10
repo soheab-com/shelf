@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 import sqlite3
@@ -527,6 +528,7 @@ class Database:
         value: str,
         note: str,
         created: str,
+        sender: tuple[str, str, str, str, str] | None = None,
     ) -> None:
         async with self.suggestions_transaction(immediate=True) as conn:
             duplicate = await conn.fetchone(
@@ -543,10 +545,32 @@ class Database:
                 raise ValueError(
                     "The suggestion queue is full. Please try again later."
                 )
-            await conn.execute(
-                "INSERT INTO suggestions (library, repository, field, value, note, created) VALUES (?, ?, ?, ?, ?, ?)",
+            row = await conn.fetchone(
+                "INSERT INTO suggestions (library, repository, field, value, note, created) "
+                "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
                 (library, repository, field, value, note, created),
             )
+            if sender and row:
+                await conn.execute(
+                    "INSERT INTO suggestion_details (suggestion_id, discord_id, discord_username, discord_name, "
+                    "discord_avatar, context) VALUES (?, ?, ?, ?, ?, ?)",
+                    (row[0], *sender),
+                )
+
+    async def suggestion_senders(self, ids: list[int]) -> dict[int, dict[str, object]]:
+        """Sender details per suggestion id (missing for older suggestions)."""
+        if not ids:
+            return {}
+        marks = ", ".join("?" * len(ids))
+        async with self.suggestions_connection() as conn:
+            rows = await conn.fetchall(
+                "SELECT suggestion_id, discord_id, discord_username, discord_name, discord_avatar, context "
+                f"FROM suggestion_details WHERE suggestion_id IN ({marks})",
+                tuple(ids),
+            )
+        return {
+            row["suggestion_id"]: {**dict(row), "context": json.loads(row["context"] or "{}")} for row in rows
+        }
 
     async def list_pending_suggestions(
         self,
@@ -569,10 +593,25 @@ class Database:
 
     async def finish_suggestion(self, item: int, status: str) -> None:
         async with self.suggestions_transaction(immediate=True) as conn:
-            await conn.execute(
+            changed = await conn.execute(
                 "UPDATE suggestions SET status = ? WHERE id = ? AND status = 'pending'",
                 (status, item),
             )
+            if changed.get_cursor().rowcount:
+                await conn.execute(
+                    "INSERT OR REPLACE INTO suggestion_handled (suggestion_id) VALUES (?)", (item,)
+                )
+
+    async def handled_suggestions(self, limit: int = 50) -> list[dict[str, object]]:
+        """Approved and rejected suggestions, newest first."""
+        async with self.suggestions_connection() as conn:
+            rows = await conn.fetchall(
+                f"SELECT {self.SUGGESTION_FIELDS}, s.status, h.handled_at FROM suggestions s "
+                "LEFT JOIN suggestion_handled h ON h.suggestion_id = s.id "
+                "WHERE s.status != 'pending' ORDER BY s.id DESC LIMIT ?",
+                (limit,),
+            )
+        return [dict(row) for row in rows]
 
     # -- Snapshot backup (used by publish.py) --------------------------------------------------------
 

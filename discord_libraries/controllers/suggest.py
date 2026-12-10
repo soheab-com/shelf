@@ -6,6 +6,7 @@ from litestar import Controller, Request, get, post
 from litestar.exceptions import ValidationException
 from litestar.response import Redirect, Template
 
+from ..visitors import signed_in, visitor_record
 from .. import suggestions
 from ..catalog import load
 from .common import (
@@ -118,7 +119,8 @@ class SuggestController(Controller):
             else:
                 raise ValidationException("Choose a suggestion type.")
             try:
-                await suggestions.submit(library_id, repository, field, value, note)
+                sender = visitor_record(await signed_in(request), request)
+                await suggestions.submit(library_id, repository, field, value, note, sender)
             except ValueError as exc:
                 raise ValidationException(str(exc)) from exc
         except ValidationException as exc:

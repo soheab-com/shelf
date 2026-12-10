@@ -90,6 +90,22 @@ CREATE TABLE IF NOT EXISTS suggestions (
     status TEXT NOT NULL DEFAULT 'pending'
 );
 
+-- Who sent each suggestion, as the request logs describe a visitor.
+CREATE TABLE IF NOT EXISTS suggestion_details (
+    suggestion_id INTEGER PRIMARY KEY REFERENCES suggestions (id),
+    discord_id TEXT NOT NULL DEFAULT '',
+    discord_username TEXT NOT NULL DEFAULT '',
+    discord_name TEXT NOT NULL DEFAULT '',
+    discord_avatar TEXT NOT NULL DEFAULT '',
+    context TEXT NOT NULL DEFAULT '{}'
+);
+
+-- When a suggestion was approved or rejected (older ones have no row).
+CREATE TABLE IF NOT EXISTS suggestion_handled (
+    suggestion_id INTEGER PRIMARY KEY REFERENCES suggestions (id),
+    handled_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 CREATE TABLE IF NOT EXISTS site_reviews (
     id INTEGER PRIMARY KEY,
     rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),

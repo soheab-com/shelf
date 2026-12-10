@@ -18,7 +18,7 @@ from litestar.response import Redirect, Response, Template
 
 from ..catalog import load
 from ..database import database
-from ..feedback import main_site_identity
+from ..visitors import review_context, signed_in
 from .common import HEADERS, base_context, is_owner, require_owner
 
 NO_STORE = HEADERS
@@ -28,12 +28,6 @@ log = logging.getLogger("uvicorn.error").getChild("site_reviews")
 # use: a hash of the visit_browser id, or of IP, user agent, language and
 # timezone when the browser has no id yet.
 VISITOR_HEADER = "x-catalog-visitor"
-# The same visitor details soheab.com puts in its Discord logs (JSON).
-CONTEXT_HEADER = "x-catalog-review-context"
-CONTEXT_FIELDS = (
-    "owner", "ip", "country", "browser", "platform", "device", "browser_language",
-    "referrer_host", "host", "user_agent",
-)
 # Readable by the popup script so it stops inviting visitors who already reviewed.
 REVIEWED_COOKIE = "catalog-site-reviewed"
 YEAR = 365 * 86400
@@ -78,30 +72,8 @@ EVENT_LABELS = {
 }
 
 
-async def signed_in(request: Request) -> tuple[str, str, str, str] | None:
-    """The Discord account signed in on soheab.com, if any."""
-    try:
-        return await main_site_identity(request.cookies.get("session_id", ""))
-    except HTTPException:
-        return None
-
-
 def review_keys(visitor: str | None, identity: tuple[str, str, str, str] | None) -> list[str]:
     return [key for key in (visitor, f"discord:{identity[0]}" if identity else None) if key]
-
-
-def review_context(request: Request) -> dict[str, object]:
-    try:
-        raw = json.loads(request.headers.get(CONTEXT_HEADER, "") or "{}")
-    except ValueError:
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        key: value[:2048] if isinstance(value, str) else value
-        for key, value in raw.items()
-        if key in CONTEXT_FIELDS and isinstance(value, (str, bool)) and value != ""
-    }
 
 
 async def has_reviewed(keys: list[str]) -> bool:

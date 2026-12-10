@@ -8,9 +8,10 @@ from .models import Suggestion
 
 
 async def submit(
-    library: int, repository: str, field: str, value: str, note: str
+    library: int, repository: str, field: str, value: str, note: str,
+    sender: tuple[str, str, str, str, str] | None = None,
 ) -> None:
-    await database.submit_suggestion(library, repository, field, value, note, now())
+    await database.submit_suggestion(library, repository, field, value, note, now(), sender)
 
 
 async def pending() -> list[Suggestion]:

@@ -72,6 +72,10 @@ class AdminController(Controller):
                     admin="review",
                 ),
                 "suggestions": pending,
+                "handled": (handled := await database.handled_suggestions()),
+                "senders": await database.suggestion_senders(
+                    [item.id for item in pending] + [int(row["id"]) for row in handled]
+                ),
                 "field_names": FIELD_NAMES,
             },
         )

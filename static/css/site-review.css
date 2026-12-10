@@ -198,3 +198,11 @@ html:is([data-navbar-position="right"], [data-navbar-position="left"]) .site-rev
 .site-review-facts dt { color: var(--muted); }
 .site-review-facts dd { margin: 0; overflow-wrap: anywhere; }
 .site-review-as { display: flex; align-items: center; gap: .5rem; color: var(--review-muted); }
+.sender-who { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; color: var(--muted); font-size: .9rem; }
+.sender-who img { border-radius: 50%; }
+.sender-who strong { color: var(--text); }
+.sender-you { padding: .1rem .5rem; border-radius: 99rem; background: var(--c-accent-soft, var(--border)); color: var(--accent); font-size: .78rem; font-weight: 650; }
+.sender-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.sender-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem 1rem; margin: 0; font-size: .9rem; }
+.sender-facts dt { color: var(--muted); }
+.sender-facts dd { margin: 0; overflow-wrap: anywhere; }

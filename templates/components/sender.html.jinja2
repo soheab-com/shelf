@@ -1,0 +1,25 @@
+{# Who sent a site review or a suggestion: Discord account and visitor details. #}
+{% set sender_labels = {"ip": "IP", "country": "Country", "browser": "Browser", "platform": "Platform", "device": "Device", "browser_language": "Language", "referrer_host": "Came from", "host": "Host", "user_agent": "User agent"} %}
+
+{% macro who(sender) %}
+<p class="sender-who">
+    {% if sender and sender.discord_id %}
+    <img src="{{ sender.discord_avatar }}" alt="" width="28" height="28" loading="lazy">
+    <span><strong>{{ sender.discord_name or sender.discord_username }}</strong> @{{ sender.discord_username }} · <code>{{ sender.discord_id }}</code></span>
+    {% elif sender %}<span>Not signed in with Discord</span>
+    {% else %}<span>Sender unknown (sent before details were recorded)</span>{% endif %}
+    {% if sender and sender.context.owner %}<span class="sender-you">You</span>{% endif %}
+</p>
+{% endmacro %}
+
+{% macro facts(context, visitor="") %}
+{% if context or visitor %}
+<details class="sender-details">
+    <summary>Visitor details</summary>
+    <dl class="sender-facts">
+        {% for key, label in sender_labels.items() %}{% if context[key] %}<dt>{{ label }}</dt><dd>{{ context[key] }}</dd>{% endif %}{% endfor %}
+        {% if visitor %}<dt>Visitor key</dt><dd><code>{{ visitor[:12] }}</code></dd>{% endif %}
+    </dl>
+</details>
+{% endif %}
+{% endmacro %}
