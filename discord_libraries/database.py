@@ -17,7 +17,7 @@ import asqlite
 import msgspec
 
 from .models import Catalog, Library, ScanRun
-from .models.catalog import DEFAULT_POPULAR_MIN_STARS
+from .models.catalog import DEFAULT_INTERVALS, DEFAULT_POPULAR_MIN_STARS, DEFAULT_WEIGHTS
 
 CATALOG = Path(
     os.environ.get(
@@ -272,7 +272,29 @@ class Database:
             history=msgspec.json.decode(
                 values.get("history", "[]"), type=list[ScanRun]
             ),
+            refresh_mode=values.get("refresh_mode") or "score",
+            intervals=msgspec.json.decode(values["intervals"], type=dict[str, list[float]])
+            if values.get("intervals")
+            else dict(DEFAULT_INTERVALS),
+            archived_hours=float(values.get("archived_hours") or -1),
+            slim_below=float(values.get("slim_below") or 35),
+            reserve_share=float(values.get("reserve_share") or 0.1),
+            weights=msgspec.json.decode(values["weights"], type=dict[str, float])
+            if values.get("weights")
+            else dict(DEFAULT_WEIGHTS),
+            last_stars_pass=values.get("last_stars_pass") or None,
+            last_runs=msgspec.json.decode(values["last_runs"], type=dict[str, str])
+            if values.get("last_runs")
+            else {},
         )
+
+    async def save_library(self, lib: Library) -> None:
+        """Store one refreshed library right away, so a run that stops halfway keeps what it did."""
+        async with self.catalog_transaction(immediate=True) as conn:
+            await conn.execute(
+                "INSERT OR REPLACE INTO repositories VALUES (?, ?, ?)",
+                (lib.id, lib.repository, msgspec.json.encode(lib)),
+            )
 
     async def save_catalog(self, catalog: Catalog) -> None:
         from .catalog import HISTORY_LIMIT
@@ -299,6 +321,14 @@ class Database:
             ("paused", "1" if catalog.paused else "0"),
             ("schedule_anchor", catalog.schedule_anchor or ""),
             ("history", msgspec.json.encode(catalog.history[:HISTORY_LIMIT]).decode()),
+            ("refresh_mode", catalog.refresh_mode),
+            ("intervals", msgspec.json.encode(catalog.intervals).decode()),
+            ("archived_hours", str(catalog.archived_hours)),
+            ("slim_below", str(catalog.slim_below)),
+            ("reserve_share", str(catalog.reserve_share)),
+            ("weights", msgspec.json.encode(catalog.weights).decode()),
+            ("last_stars_pass", catalog.last_stars_pass or ""),
+            ("last_runs", msgspec.json.encode(catalog.last_runs).decode()),
         ]
         async with self.catalog_transaction(immediate=True) as conn:
             await conn.execute("DELETE FROM edits")

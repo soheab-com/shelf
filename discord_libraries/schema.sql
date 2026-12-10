@@ -36,6 +36,38 @@ CREATE TABLE IF NOT EXISTS star_counts (
     PRIMARY KEY (repository_id, day)
 ) WITHOUT ROWID;
 
+-- Dynamic refresh: GitHub rate limits per bucket, call counts per hour and caller,
+-- and when each repo is next due.
+CREATE TABLE IF NOT EXISTS rate_limits (
+    bucket TEXT PRIMARY KEY,
+    limit_total INTEGER NOT NULL,
+    remaining INTEGER NOT NULL,
+    reset_at INTEGER NOT NULL,
+    updated TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS api_calls (
+    hour TEXT NOT NULL,
+    bucket TEXT NOT NULL,
+    caller TEXT NOT NULL,
+    calls INTEGER NOT NULL,
+    PRIMARY KEY (hour, bucket, caller)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS refresh_state (
+    repository_id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    score REAL NOT NULL,
+    signals TEXT NOT NULL,
+    interval_hours REAL,
+    last_refreshed TEXT,
+    next_due TEXT,
+    slim INTEGER NOT NULL DEFAULT 0,
+    pinned_hours REAL,
+    last_calls INTEGER NOT NULL DEFAULT 0,
+    postponed_until TEXT
+);
+
 CREATE TABLE IF NOT EXISTS scan_logs (
     started TEXT NOT NULL,
     line INTEGER NOT NULL,

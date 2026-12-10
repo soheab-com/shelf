@@ -44,6 +44,24 @@ class ScanRun(msgspec.Struct, omit_defaults=True):
 DEFAULT_POPULAR_MIN_STARS = 100
 
 
+DEFAULT_INTERVALS: dict[str, list[float]] = {
+    "library": [6, 72],
+    "addon": [168, 504],
+    "fork": [336, 720],
+}
+DEFAULT_WEIGHTS: dict[str, float] = {
+    "views": 25,
+    "position": 15,
+    "stars": 10,
+    "health": 10,
+    "reviews": 8,
+    "push": 12,
+    "release": 8,
+    "changes": 6,
+    "open_items": 6,
+}
+
+
 class Catalog(msgspec.Struct, omit_defaults=True):
     libraries: dict[int, Library] = msgspec.field(default_factory=dict)
     edits: dict[int, dict[str, str]] = msgspec.field(default_factory=dict)
@@ -60,6 +78,18 @@ class Catalog(msgspec.Struct, omit_defaults=True):
     history: list[ScanRun] = msgspec.field(default_factory=list)
     feature_refresh_hours: int = 12
     last_feature_refresh: str | None = None
+    # Dynamic refresh: "score", "groups" or "on_demand".
+    refresh_mode: str = "score"
+    # Shortest and longest interval in hours per kind.
+    intervals: dict[str, list[float]] = msgspec.field(default_factory=lambda: dict(DEFAULT_INTERVALS))
+    # -1 means archived repos are refreshed only by hand.
+    archived_hours: float = -1
+    slim_below: float = 35
+    reserve_share: float = 0.1
+    weights: dict[str, float] = msgspec.field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    last_stars_pass: str | None = None
+    # When each action last started; history keeps only the latest runs.
+    last_runs: dict[str, str] = msgspec.field(default_factory=dict)
 
     def add_manually(self, library: Library) -> None:
         if library.id not in self.libraries:
