@@ -208,3 +208,63 @@ async def test_slim_refresh_drops_heavy_fields():  # slim=True -> recent_commits
 - [ ] **Step 2:** Run `uv run pytest -q`. Expected: all pass.
 - [ ] **Step 3:** Back up the live DB (`sqlite3 ~/.local/share/discord-libraries/catalog.sqlite3 ".backup /tmp/catalog-before-slim.sqlite3"`), deploy, and let the slim repos slim over their next refreshes. Record the file size on day 0 and day 7 for the stats baseline.
 - [ ] **Step 4:** Show the diff, then commit: `Add tests for refresh scheduling and rate limits`
+
+---
+
+## Part 1b: Shrinking the database
+
+Added 2026-12-10 at the owner's request, after the scheduler went live. Measured on a copy of the live catalog database (68.8 MB, 988 repos):
+
+| What | Size | After |
+|---|---|---|
+| `github_http_cache` bodies (4,723 rows, raw JSON) | 45.5 MB | about 5.5 MB compressed |
+| `repositories` metadata | 13.6 MB | about 7 MB once the slim repos have slimmed |
+| `library_feature_tracking` | 3.6 MB | compressed |
+| Everything else (scan logs, discovery, stars, ...) | under 2 MB | trimmed by age |
+
+The reviews and suggestions databases are under 75 KB each, so this is only about the catalog. Target: under 15 MB.
+
+### Task 9: Compress the HTTP cache
+
+**Files:**
+- Modify: `discord_libraries/database.py` (the `github_http_cache` read and write helpers, `prune_http_cache`)
+
+**Interfaces:**
+- Bodies are stored as `b"z1" + zlib.compress(body, 6)`. Reads decompress anything starting with `b"z1"` and return other bodies as they are, so old rows keep working until rewritten.
+- `prune_http_cache` also deletes rows not accessed for 30 days.
+
+- [ ] **Step 1:** Implement it.
+- [ ] **Step 2:** Against a copy, run a library refresh twice. Expected: the second run is answered from the cache (`cached` count in the run log), and new rows start with `z1`.
+- [ ] **Step 3:** Show the diff, then commit: `Compress cached GitHub responses`
+
+### Task 10: Compress feature tracking
+
+**Files:**
+- Modify: `discord_libraries/lala_library_tracking.py` (where `features` is written and read)
+
+**Interfaces:**
+- Same `z1` prefix scheme as Task 9, with a shared `compress(data: bytes) -> bytes` and `decompress(data: bytes) -> bytes` in a new `discord_libraries/packing.py`. Task 9 uses them too.
+
+- [ ] **Step 1:** Implement it.
+- [ ] **Step 2:** Run `refresh-features` on a copy. Expected: same entry count as before and smaller rows.
+- [ ] **Step 3:** Show the diff, then commit: `Compress stored Discord feature data`
+
+### Task 11: One-off shrink command
+
+**Files:**
+- Create: `discord_libraries/shrink.py` (`uv run python -m discord_libraries.shrink [--dry-run]`)
+
+**Interfaces:**
+- `async def shrink(dry_run: bool) -> dict[str, tuple[int, int]]` returns before and after bytes per table. It:
+  1. Drops the heavy fields (`recent_commits`, `recent_pulls`, `recent_issues`, `recent_forks`, `top_forks`) from every repo whose `refresh_state.slim` is set, without calling GitHub.
+  2. Rewrites every cache and feature row compressed.
+  3. Trims `discovery_seen` and `scan_logs` to what the code still reads: logs for the 30 kept runs, and discovery rows from the last 90 days.
+  4. Runs `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)`.
+- Must hold `acquire()` for the whole run and refuse to start if a scan is running.
+- Part 3's Stats tab button ("Slim now and compact") calls this same function.
+
+- [ ] **Step 1:** Implement it.
+- [ ] **Step 2:** Run it on a copy, then open the site on the copy: catalog, a slim addon page, a full library page and the admin updates page all load. Expected: the file is under 15 MB and the printed table shows each saving.
+- [ ] **Step 3:** Tests: `test_shrink_keeps_full_repos_full`, `test_shrink_slims_only_slim_repos`, `test_compressed_and_plain_cache_rows_both_read`, `test_dry_run_changes_nothing`. Run `uv run pytest -q`.
+- [ ] **Step 4:** Show the diff, then commit: `Add a command that shrinks the catalog database`
+- [ ] **Step 5:** Back up the live database, stop the service, run the shrink on the live database, start the service again. Record the before and after sizes.
