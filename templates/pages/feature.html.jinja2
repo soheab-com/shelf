@@ -35,7 +35,7 @@
 
     {% if description_html or item.description or item.media %}
     <details class="gf-card gf-about">
-        <summary>What it is <span data-icon="chevron-down" aria-hidden="true"></span></summary>
+        <summary>What it is <span data-icon="chevron-right" aria-hidden="true"></span></summary>
         <div class="feature-detail__markdown">{{ description_html or item.description or '' }}</div>
         {% for media_item in item.media if not media_item.is_video %}
         <img class="gf-about__media" src="{{ media_item.url }}" alt="{{ media_item.description or item.title }}" loading="lazy" decoding="async">
@@ -47,8 +47,8 @@
     {% set peers = [] %}
     {% for lang, members in adoption.peers_by_language.items() %}{% for peer in members %}{% set _ = peers.append((peer, lang)) %}{% endfor %}{% endfor %}
     {% for bucket in adoption.status_buckets if bucket.count %}
-    <section class="gf-group" aria-labelledby="gf-{{ bucket.status.value }}">
-        <h2 class="gf-group__title" id="gf-{{ bucket.status.value }}"><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>{{ bucket.status.label }} <span>{{ bucket.count }}</span></h2>
+    <details class="gf-group" open>
+        <summary class="gf-group__title"><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>{{ bucket.status.label }} <span class="gf-group__count">{{ bucket.count }}</span><span class="gf-group__chevron" data-icon="chevron-right" aria-hidden="true"></span></summary>
         <ul class="gf-card gf-list">
             {% for peer, lang in peers | sort(attribute='0.name') if peer.status == bucket.status %}
             {% set row = by_repository.get(peer.repository) if peer.repository else none %}
@@ -63,7 +63,7 @@
             </li>
             {% endfor %}
         </ul>
-    </section>
+    </details>
     {% endfor %}
     {% endif %}
 
