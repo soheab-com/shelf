@@ -1,12 +1,24 @@
 from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from discord_libraries import browse, refresh_requests, refresher, visits
+from discord_libraries import browse, feedback, refresh_requests, refresher, visits
 from conftest import make_catalog, make_library
 from test_refresher import NOW, signals
 
 ME = ("111", "me", "Me", "")
+
+
+def test_shelf_sign_in_returns_through_legacy_catalog_path(monkeypatch):
+    monkeypatch.setattr(feedback, "LEGACY_PREFIX", "/discord/libraries")
+    target = urlsplit(feedback.sign_in_url("/library/owner/repo#refresh"))
+    assert (target.scheme, target.netloc, target.path) == (
+        "https",
+        "soheab.com",
+        "/discord/oauth2/login",
+    )
+    assert parse_qs(target.query) == {"next": ["/discord/libraries/library/owner/repo#refresh"]}
 
 
 async def catalog_with(*libs):

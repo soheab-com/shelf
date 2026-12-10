@@ -87,6 +87,10 @@ def enabled() -> bool:
     return PRODUCTION or os.environ.get("CATALOG_FEEDBACK_PREVIEW") == "1"
 
 
+def sign_in_url(next_path: str) -> str:
+    return SIGN_IN_ORIGIN + "/discord/oauth2/login?" + urlencode({"next": LEGACY_PREFIX + next_path})
+
+
 async def reviews_enabled(connection: ASGIConnection) -> bool:
     if "reviews_enabled" not in connection.state:
         connection.state.reviews_enabled = (
@@ -430,7 +434,7 @@ async def bridge(request: Request) -> Response[str]:
     if identity is None and PRODUCTION:
         next_path = BRIDGE + "?" + urlencode({"state": state})
         return Redirect(
-            SIGN_IN_ORIGIN + "/discord/oauth2/login?" + urlencode({"next": LEGACY_PREFIX + next_path}),
+            sign_in_url(next_path),
             status_code=303,
                         headers={**HEADERS, **review_library_header(pending["library"])})
     if identity is None:

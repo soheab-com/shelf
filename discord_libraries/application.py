@@ -35,6 +35,7 @@ ASSET_ROUTES = {
     "/css/bottom-sheet.css": "sheet-style",
     "/js/discord-library-catalog.js": "script",
     "/favicon.svg": "favicon",
+    "/shelf-banner.png": "shelf-banner",
 }
 ASSET_FILES = {
     name: PROJECT / "static" / path.lstrip("/") for path, name in ASSET_ROUTES.items()
@@ -49,13 +50,11 @@ def serve_asset(asset: str, request: Request) -> File:
     if not file.is_file():
         raise NotFoundException()
     versioned = request.query_params.get("v") == str(file.stat().st_mtime_ns)
-    media_type = (
-        "text/javascript"
-        if asset == "script"
-        else "image/svg+xml"
-        if asset == "favicon"
-        else "text/css"
-    )
+    media_type = {
+        "script": "text/javascript",
+        "favicon": "image/svg+xml",
+        "shelf-banner": "image/png",
+    }.get(asset, "text/css")
     return File(
         file,
         media_type=media_type,

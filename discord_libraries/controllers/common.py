@@ -395,6 +395,7 @@ async def base_context(
     return {
         "admin_counts": admin_counts,
         "page": app.route_reverse("catalog-home").rstrip("/"),
+        "sign_in_url": feedback.sign_in_url,
         "library_url": partial(library_url, app),
         "feature_url": partial(feature_url, app),
         "route_url": partial(route_url, app),

@@ -92,6 +92,6 @@
         </section>
         {% endif %}
         <p class="settings-footnote">These choices are saved in this browser.</p>
-        <p class="settings-owner">{% if owner %}Signed in as the catalog owner.{% else %}Maintain this catalog? <a href="/discord/oauth2/login?next={{ (page ~ '/settings/look') | urlencode }}">Owner sign-in</a>{% endif %}</p>
+        <p class="settings-owner">{% if owner %}Signed in as the catalog owner.{% else %}Maintain this catalog? <a href="{{ sign_in_url(route_url('settings-look')) }}">Owner sign-in</a>{% endif %}</p>
     </div>
 {% endblock %}

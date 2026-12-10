@@ -5,7 +5,7 @@
     <h2 class="info-title" id="refresh-title"><span data-icon="refresh-cw"></span>Freshness</h2>
     {% if refresh_result == 'auto' %}<p class="settings-note">Thanks, it’s queued. This page will have the latest from GitHub within about 15 minutes.</p>
     {% elif refresh_result == 'pending' %}<p class="settings-note">Thanks. Your request is waiting for a quick check before it runs.</p>
-    {% elif refresh_result == 'error' %}<p class="settings-note">{{ refresh_error or 'That didn’t work. Try again later.' }}</p>{% endif %}
+    {% elif refresh_result == 'error' %}<p class="settings-note">{% if refresh_sign_in %}<a href="{{ refresh_sign_in }}">Sign in with Discord</a> to request a refresh.{% else %}{{ refresh_error or 'That didn’t work. Try again later.' }}{% endif %}</p>{% endif %}
     <dl class="info-list">
         <div class="info-row"><dt>Last updated</dt><dd>{% if selected.checked %}<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>{% else %}not yet{% endif %}
             {% if not selected.archived %}<form class="request-form" method="post" action="{{ page }}/request-refresh/{{ selected.id }}"><button type="submit" title="Ask for this page to be updated from GitHub. Needs a Discord sign-in.">Request refresh</button></form>{% endif %}</dd></div>
