@@ -633,7 +633,12 @@ def about_context(catalog: Any) -> dict[str, Any]:
 
     runs = [run for run in catalog.history if run.finished]
     last_refresh = next(
-        (run for run in runs if run.action in ("auto", "refresh-all")), None
+        (
+            run
+            for run in runs
+            if run.action in ("auto", "refresh-all") or run.action.startswith("refresh-due:")
+        ),
+        None,
     )
     last_discover = next(
         (run for run in runs if run.action in ("auto", "discover", "discover-popular")), None
@@ -727,6 +732,7 @@ def about_context(catalog: Any) -> dict[str, Any]:
         "features": list(source.FEATURES.items()),
         "files": sorted(KNOWN_FILES),
         "refresh_hours": catalog.refresh_hours,
+        "intervals": catalog.intervals,
         "discover_days": catalog.discover_days,
         "paused": catalog.paused,
         "discovery_page": catalog.discovery_page,

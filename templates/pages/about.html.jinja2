@@ -227,7 +227,9 @@
         <section class="settings-card" id="about-updates">
             <h2>Updates</h2>
             <dl class="info-list">
-                <div class="info-row"><dt>Refresh every library</dt><dd>{{ 'Paused' if a.paused else 'every ' ~ a.refresh_hours ~ ' hours' }}</dd></div>
+                {% macro hours(value) %}{{ (value | int) ~ ' hours' if value < 48 else ((value / 24) | round | int) ~ ' days' }}{% endmacro %}
+                <div class="info-row"><dt>Refresh libraries</dt><dd>{{ 'Paused' if a.paused else 'every ' ~ hours(a.intervals.library[0]) ~ ' to ' ~ hours(a.intervals.library[1]) ~ ', more often for the ones people look at most' }}</dd></div>
+                <div class="info-row"><dt>Refresh add-ons and forks</dt><dd>{{ 'Paused' if a.paused else 'every ' ~ hours(a.intervals.addon[0]) ~ ' to ' ~ hours(a.intervals.fork[1]) }}</dd></div>
                 <div class="info-row"><dt>Look for new libraries</dt><dd>{{ 'Paused' if a.paused else ('every day' if a.discover_days == 1 else 'every ' ~ a.discover_days ~ ' days') }}</dd></div>
                 <div class="info-row"><dt>Last refresh</dt><dd>{{ ago(a.last_refresh.finished if a.last_refresh else '') }}{% if a.last_refresh %} · {{ a.last_refresh.refreshed }} of {{ a.last_refresh.total }}{% endif %}</dd></div>
                 <div class="info-row"><dt>Last discovery</dt><dd>{{ ago(a.last_discover.finished if a.last_discover else '') }}{% if a.last_discover %} · {{ a.last_discover.added | length }} new{% endif %}</dd></div>

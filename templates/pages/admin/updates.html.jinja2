@@ -17,7 +17,7 @@
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings">
-        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh-features': 'Discord feature refresh', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery'} %}
+        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh-features': 'Discord feature refresh', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery', 'refresh-due:library': 'Library refresh', 'refresh-due:addon': 'Add-on refresh', 'refresh-due:fork': 'Fork refresh', 'stars': 'Daily stars update'} %}
         {% if log_run %}
         <section class="settings-card run-log" id="run-log" aria-labelledby="run-log-title">
             <div class="run-log__head">
@@ -33,12 +33,15 @@
         </section>
         {% endif %}
         <section class="settings-card data-updates">
-            <p class="settings-note">Only you can see this. Refreshes update every library from GitHub; discovery searches for new ones. Scheduled GitHub runs back up catalog changes.</p>
+            <p class="settings-note">Only you can see this. Libraries are refreshed when they’re due: popular ones every few hours, quiet ones every few days, add-ons and forks weekly or less. Discovery searches for new ones. Scheduled GitHub runs back up catalog changes.</p>
             {% macro when(value) %}{% if catalog.paused %}Paused{% elif busy %}After the current run{% elif value %}<time datetime="{{ value }}" data-relative-time>{{ value[:16] | replace('T', ' ') }}</time>{% else %}Within a minute{% endif %}{% endmacro %}
             <dl class="info-list">
                 <div class="info-row"><dt>Scheduler</dt><dd><span class="badge {{ 'badge-warn' if catalog.paused else 'badge-mint' }}">{{ 'Paused' if catalog.paused else ('Running a scan' if busy else 'Active') }}</span></dd></div>
                 <div class="info-row"><dt>Last data update</dt><dd>{% if catalog.updated %}<time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:16] | replace('T', ' ') }}</time>{% else %}Never{% endif %}</dd></div>
-                <div class="info-row"><dt>Next refresh</dt><dd>{{ when(next_runs['refresh-all']) }}</dd></div>
+                <div class="info-row"><dt>Next library refresh</dt><dd>{{ when(next_runs['refresh-due:library']) }}</dd></div>
+                <div class="info-row"><dt>Next add-on refresh</dt><dd>{{ when(next_runs['refresh-due:addon']) }}</dd></div>
+                <div class="info-row"><dt>Next fork refresh</dt><dd>{{ when(next_runs['refresh-due:fork']) }}</dd></div>
+                <div class="info-row"><dt>Next stars update</dt><dd>{{ when(next_runs['stars']) }}</dd></div>
                 <div class="info-row"><dt>Next Discord feature refresh</dt><dd>{{ when(next_runs['refresh-features']) }}</dd></div>
                 <div class="info-row"><dt>Next discovery</dt><dd>{{ when(next_runs['discover']) }}</dd></div>
                 <div class="info-row"><dt>Libraries</dt><dd>{{ catalog.libraries | length }}{% if catalog.excluded %} · {{ catalog.excluded | length }} excluded{% endif %}</dd></div>
@@ -49,9 +52,7 @@
                 <button name="action" value="restart" title="Start all waits again from now"><span data-icon="rotate-ccw"></span>Restart timers</button>
             </form>
             <form method="post" action="{{ page }}/manage" class="schedule-form">
-                <label>Refresh libraries<select name="refresh_hours" autocomplete="off">
-                    {% for hours in refresh_intervals %}<option value="{{ hours }}"{% if hours == catalog.refresh_hours %} selected{% endif %}>Every {{ hours }} hours</option>{% endfor %}
-                </select></label>
+                <input type="hidden" name="refresh_hours" value="{{ catalog.refresh_hours if catalog.refresh_hours in refresh_intervals else refresh_intervals[0] }}">
                 <label>Refresh Discord features<select name="feature_refresh_hours" autocomplete="off">
                     {% for hours in refresh_intervals %}<option value="{{ hours }}"{% if hours == catalog.feature_refresh_hours %} selected{% endif %}>Every {{ hours }} hours</option>{% endfor %}
                 </select></label>

@@ -40,7 +40,7 @@
         {% else %}<p class="settings-card">No releases yet.</p>{% endfor %}
 
         {% elif news_section == 'activity' %}
-        <p class="news-intro">What changed each time the catalog checked GitHub (every {{ catalog.refresh_hours or 12 }} hours).</p>
+        <p class="news-intro">What changed each time the catalog checked GitHub.</p>
         {% for run in news.runs %}
         <section class="settings-group">
             <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action in ('discover', 'discover-popular') %}Searched GitHub{% else %}{{ run.updated }} updated{% endif %}</h2>

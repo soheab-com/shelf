@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import base64
 import hashlib
 import json
@@ -39,6 +41,7 @@ SESSION_COOKIE = "catalog-feedback-session"
 STATE_COOKIE = "catalog-feedback-state"
 BRIDGE_COOKIE = "catalog-preview-handoff"
 MAIN_ORIGIN = "https://soheab.com"
+log = logging.getLogger(__name__)
 PRODUCTION = os.environ.get("CATALOG_REVIEWS_PRODUCTION") == "1"
 BRIDGE = ROOT + "/connect" if PRODUCTION else "/discord/oauth2/catalog-preview"
 STATE_AGE = 600
@@ -161,6 +164,35 @@ def health_inputs(include_views: bool, include_reviews: bool) -> tuple[dict[int,
     return views, reviews
 
 
+async def queue_if_on_demand(library: int) -> None:
+    """In on-demand mode, a view of a repo older than its kind's shortest interval queues a refresh.
+    The page itself never waits; the runner picks it up within 15 minutes."""
+    import json
+
+    from . import refresher
+    from .database import database as catalog_db
+
+    try:
+        async with catalog_db.catalog_transaction() as conn:
+            rows = dict(
+                await conn.fetchall(
+                    "SELECT key, value FROM scan_state WHERE key IN ('refresh_mode', 'intervals')"
+                )
+            )
+        if rows.get("refresh_mode") != "on_demand":
+            return
+        state = await refresher.get(library)
+        if state is None or state.interval_hours is None:
+            return
+        intervals = json.loads(rows.get("intervals") or "{}")
+        shortest = (intervals.get(state.kind) or [6])[0]
+        last = datetime.fromisoformat(state.last_refreshed) if state.last_refreshed else None
+        if last is None or datetime.now(UTC) - last > timedelta(hours=shortest):
+            await refresher.queue_now(library)
+    except Exception:
+        log.exception("Could not queue an on-demand refresh")
+
+
 @post(ROOT + "/view/{library:int}")
 async def record_view(request: Request, library: int) -> Response[None]:
     origin = preview_origin()
@@ -175,6 +207,7 @@ async def record_view(request: Request, library: int) -> Response[None]:
                 INSERT INTO library_views VALUES (?, ?, 1)
                 ON CONFLICT(day, library) DO UPDATE SET total = total + 1
             """, (today.isoformat(), library))
+        await queue_if_on_demand(library)
     return Response(None, status_code=204, headers=HEADERS)
 
 

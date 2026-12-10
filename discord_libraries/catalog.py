@@ -1536,6 +1536,7 @@ class GitHub:
         previous_parents: tuple[str, ...] = (),
         graphql: dict[str, Any] | None = None,
         previous: Library | None = None,
+        slim: bool = False,
     ) -> Library | None:
         """Everything the catalog keeps about a repository. With `previous` (the library as it was last
         time), parts GitHub says can't have changed are reused instead of fetched again."""
@@ -1762,7 +1763,9 @@ class GitHub:
         pulse = graphql_pulse(graphql) if graphql else None
         people_commit_window = None
         if graphql and graphql.get("owner"):
-            history = await self.people_commit_history(name, graphql)
+            history = (
+                None if slim else await self.people_commit_history(name, graphql)
+            )
             if history is not None:
                 people_commit_window, contributors = history
             else:
@@ -1822,20 +1825,28 @@ class GitHub:
         issues, pulls, commits, open_issue_count, open_pull_count = (
             self.graphql_activity(graphql)
         )
-        if commits is None:
+        if slim:
+            # Slim repos keep the pulse summary and counts but not the activity lists.
+            commits = issues = pulls = None
+        elif commits is None:
             commits = await self.recent_commits(path, repo["default_branch"])
         same_forks = (
             previous is not None
             and previous.top_forks is not None
             and previous.fork_count == repo.get("forks_count")
         )
-        forks = (
-            (previous.top_forks if same_forks else await self.repository_forks(path, sort="stargazers"))
-            if repo.get("forks_count")
-            else []
-        )
-        recent_forks = []
-        if repo.get("forks_count"):
+        if slim:
+            forks = None
+        elif repo.get("forks_count"):
+            forks = (
+                previous.top_forks
+                if same_forks
+                else await self.repository_forks(path, sort="stargazers")
+            )
+        else:
+            forks = []
+        recent_forks = None if slim else []
+        if repo.get("forks_count") and not slim:
             if same_forks and previous.recent_forks is not None:
                 recent_forks = previous.recent_forks
             else:
@@ -1845,7 +1856,11 @@ class GitHub:
             and previous.star_weeks is not None
             and previous.stars == repo.get("stargazers_count")
         )
-        star_weeks = previous.star_weeks if same_stars else await self.star_weeks(path)
+        star_weeks = (
+            previous.star_weeks
+            if same_stars or (slim and previous is not None)
+            else await self.star_weeks(path)
+        )
         if open_pull_count is None:
             open_pull_count = await self.open_pull_total(path)
         if not issues_enabled:
@@ -1859,9 +1874,9 @@ class GitHub:
             ):
                 # GitHub's open_issues_count includes pull requests.
                 open_issue_count = max(0, repo["open_issues_count"] - open_pull_count)
-            if issues is None:
+            if issues is None and not slim:
                 issues = await self.recent_activity(path, pulls=False)
-        if pulls is None:
+        if pulls is None and not slim:
             pulls = await self.recent_activity(path, pulls=True)
         return Library(
             id=repo["id"],
@@ -1921,7 +1936,9 @@ class GitHub:
             manifest_version=MANIFEST_VERSION,
         )
 
-    async def refresh(self, library: Library) -> Library | None:
+    async def refresh(self, library: Library, *, slim: bool = False) -> Library | None:
+        """Fetch a library again. `slim` skips the activity lists (commits, issues, pulls, forks)
+        and drops any stored ones; the pulse summary and counts are kept."""
         graphql = await self.graphql_repository(library.repository, details=True)
         repo = self.graphql_metadata(graphql, library.id)
         if repo is None or (repo["fork"] and "source" not in repo):
@@ -1939,8 +1956,15 @@ class GitHub:
             previous_parents=tuple(library.parents),
             graphql=graphql,
             previous=library,
+            slim=slim,
         )
-        if refreshed is not None:
+        if refreshed is not None and slim:
+            for field in ("open_issue_count", "open_pull_count", "pulse", "star_weeks"):
+                if getattr(refreshed, field) is None:
+                    setattr(refreshed, field, getattr(library, field))
+            refreshed.manually_added = library.manually_added
+            refreshed.discovered_at = library.discovered_at
+        elif refreshed is not None:
             refreshed.manually_added = library.manually_added
             refreshed.discovered_at = library.discovered_at
             if refreshed.recent_issues is None:
@@ -2188,6 +2212,10 @@ async def run_scan(
             "refresh": "Refresh",
             "discover": "Discovery",
             "discover-popular": "Popular discovery",
+            "refresh-due:library": "Library refresh",
+            "refresh-due:addon": "Add-on refresh",
+            "refresh-due:fork": "Fork refresh",
+            "stars": "Daily stars update",
         }
         await runlog.add(
             f"{names.get(action, action)} started ({'scheduled' if trigger == 'auto' else 'started by the owner'})."
@@ -2222,13 +2250,62 @@ async def run_scan(
             messages.append(message)
         try:
             if action != "refresh-features":
+                caller = (
+                    {"library": "libraries", "addon": "addons", "fork": "forks"}[action.split(":")[1]]
+                    if action.startswith("refresh-due:")
+                    else "stars"
+                    if action == "stars"
+                    else "discovery"
+                    if action in discovery_actions
+                    else trigger
+                    if trigger in ("requests",)
+                    else "manual"
+                )
                 async with HTTPClient(
-                    token, db=database, timeout=15.0, on_wait=report_wait
+                    token, db=database, timeout=15.0, on_wait=report_wait, caller=caller
                 ) as http:
                     github = GitHub(http)
                     if action in discovery_actions:
                         http.rate_wait_budget = discovery_wait_seconds
                     await github.prime_limits()
+                    if rate_wait_budget(action) == 0:
+                        http.rate_wait_budget = 0
+                    if action.startswith("refresh-due:") or action == "stars":
+                        from . import ratelimits, refresher
+
+                        kind = action.split(":")[1] if ":" in action else ""
+                        limit = http.limits.get("graphql")
+                        if limit is not None and ratelimits.below_reserve(
+                            limit, catalog.reserve_share
+                        ):
+                            reset = datetime.fromtimestamp(limit.reset_at, UTC).strftime("%H:%M")
+                            text = f"Paused until GitHub's limit resets at {reset} UTC."
+                            await runlog.add(text, "warn")
+                            messages.append(text)
+                        elif action == "stars":
+                            await refresher.stars_pass(github, catalog, runlog)
+                            catalog.last_stars_pass = now()
+                            messages.append("Updated stars for every repo.")
+                        else:
+                            budget = (
+                                min(
+                                    refresher.RUN_CAP,
+                                    ratelimits.run_budget(
+                                        limit,
+                                        time.time(),
+                                        refresher.PERIODS[kind],
+                                        catalog.reserve_share,
+                                    ),
+                                )
+                                if limit is not None
+                                else refresher.RUN_CAP
+                            )
+                            await refresher.run_due(
+                                github, catalog, kind, budget, runlog, run, health_before
+                            )
+                            messages.append(
+                                f"Refreshed {run.refreshed} of {run.total} due {kind} repos."
+                            )
                     if action in ("refresh-all", "refresh", "auto"):
                         targets = (
                             [catalog.libraries[library_id]]
@@ -2320,10 +2397,30 @@ async def run_scan(
                 record_health_changes, catalog, run, health_before, stars
             )
         run.message = catalog.message
-        catalog.history.insert(0, run)
+        catalog.last_runs[action] = run.started
+        if keep_in_history(run):
+            catalog.history.insert(0, run)
         await save(catalog)
         await database.clear_running_scan()
         await prune_logs([item.started for item in catalog.history[:HISTORY_LIMIT]])
+
+
+def rate_wait_budget(action: str) -> float | None:
+    """Seconds a run may wait for GitHub's rate limit. Due refreshes and the stars pass stop
+    instead (their repos stay due), so they never hold the catalog lock for up to an hour."""
+    if action.startswith("refresh-due:") or action == "stars":
+        return 0
+    if action in ("discover", "discover-popular"):
+        return 300
+    return None
+
+
+def keep_in_history(run: ScanRun) -> bool:
+    """Runs that did nothing (nothing due, or paused for the rate limit) would push real runs out
+    of the 30-run history."""
+    if (run.message or "").startswith("Paused until GitHub"):
+        return False
+    return not (run.action.startswith("refresh-due:") and run.total == 0 and not run.failed)
 
 
 def last_run(catalog: Catalog, actions: tuple[str, ...]) -> str:
@@ -2335,7 +2432,8 @@ def last_run(catalog: Catalog, actions: tuple[str, ...]) -> str:
         ),
         "",
     )
-    return max(started, catalog.schedule_anchor or "")
+    recorded = max((catalog.last_runs.get(action, "") for action in actions), default="")
+    return max(started, recorded, catalog.schedule_anchor or "")
 
 
 def next_runs(catalog: Catalog) -> dict[str, str]:
@@ -2356,9 +2454,28 @@ def next_runs(catalog: Catalog) -> dict[str, str]:
         if feature_anchor
         else ""
     )
+    stars_day = (catalog.last_stars_pass or "")[:10]
+    today = datetime.now(UTC).date()
+    stars_next = (
+        datetime.combine(
+            today + timedelta(days=1) if stars_day == today.isoformat() else today,
+            datetime.min.time(),
+            UTC,
+        )
+        + timedelta(hours=4, minutes=10)
+    ).isoformat()
     return {
-        "refresh-all": due(
-            ("refresh-all", "auto"), timedelta(hours=catalog.refresh_hours)
+        "refresh-due:library": due(("refresh-due:library",), timedelta(minutes=15)),
+        "refresh-due:addon": due(("refresh-due:addon",), timedelta(hours=6)),
+        "refresh-due:fork": due(("refresh-due:fork",), timedelta(hours=6)),
+        # A paused stars run tries again after 15 minutes, not every minute.
+        "stars": max(
+            stars_next,
+            (
+                datetime.fromisoformat(catalog.last_runs["stars"]) + timedelta(minutes=15)
+            ).isoformat()
+            if catalog.last_runs.get("stars")
+            else "",
         ),
         "discover": due(("discover", "auto"), timedelta(days=catalog.discover_days)),
         "refresh-features": next_features,
@@ -2398,7 +2515,7 @@ async def scheduler(token: str) -> None:
                 if handle is None:
                     break
                 await run_scan(token, action, 0, handle, trigger="auto")
-                if action != "refresh-features":
+                if action in ("stars", "discover", "refresh-due:addon", "refresh-due:fork"):
                     await asyncio.to_thread(publish_snapshot)
                 break
         except Exception:
