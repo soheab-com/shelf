@@ -287,6 +287,11 @@ class Database:
             last_runs=msgspec.json.decode(values["last_runs"], type=dict[str, str])
             if values.get("last_runs")
             else {},
+            public_refresh=values.get("public_refresh") or "off",
+            auto_approve=values.get("auto_approve", "1") != "0",
+            request_floor_hours=float(values.get("request_floor_hours") or 6),
+            requests_per_person=int(values.get("requests_per_person") or 5),
+            requests_per_day=int(values.get("requests_per_day") or 50),
         )
 
     async def save_library(self, lib: Library) -> None:
@@ -330,6 +335,11 @@ class Database:
             ("weights", msgspec.json.encode(catalog.weights).decode()),
             ("last_stars_pass", catalog.last_stars_pass or ""),
             ("last_runs", msgspec.json.encode(catalog.last_runs).decode()),
+            ("public_refresh", catalog.public_refresh),
+            ("auto_approve", "1" if catalog.auto_approve else "0"),
+            ("request_floor_hours", str(catalog.request_floor_hours)),
+            ("requests_per_person", str(catalog.requests_per_person)),
+            ("requests_per_day", str(catalog.requests_per_day)),
         ]
         async with self.catalog_transaction(immediate=True) as conn:
             await conn.execute("DELETE FROM edits")

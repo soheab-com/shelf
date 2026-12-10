@@ -32,6 +32,12 @@ RUNTIME_TABLES = (
     "api_calls",
     "rate_limits",
     "refresh_state",
+    "refresh_requests",
+    "db_sizes",
+    "visits_daily",
+    "visitor_days",
+    "visit_terms",
+    "visit_term_hashes",
 )
 
 

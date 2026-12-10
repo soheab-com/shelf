@@ -2326,6 +2326,11 @@ async def run_scan(
                                 health_before[result.id] = before.health_snapshot
                                 catalog.libraries[result.id] = result
                                 run.refreshed += 1
+                                from . import refresher
+
+                                await refresher.mark_refreshed(
+                                    result.id, datetime.now(UTC), 0
+                                )
                             elif result is None:
                                 run.gone.append(before.repository)
                                 await runlog.add(

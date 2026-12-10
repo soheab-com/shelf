@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
+import shutil
+import sqlite3
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+
+import msgspec
+from urllib.parse import quote
 
 from litestar import Controller, Request, get, post
 from litestar.background_tasks import BackgroundTask
-from litestar.exceptions import HTTPException, NotFoundException, ValidationException
+from litestar.params import Parameter
+from litestar.enums import RequestEncodingType
+from litestar.exceptions import ClientException, HTTPException, NotFoundException, ValidationException
+from litestar.params import Body
 from litestar.response import Redirect, Template
 
 from .. import suggestions
@@ -44,21 +55,197 @@ from .common import (
 )
 
 
+DOWNLOAD_LOCK = asyncio.Lock()
+# Today's salted visitor hashes only exist to count unique visitors; they don't leave the server.
+PRIVATE_TABLES = ("visitor_days", "visit_term_hashes")
+
+
+def strip_private(path: str) -> None:
+    with sqlite3.connect(path) as conn:
+        for table in PRIVATE_TABLES:
+            conn.execute(f"DELETE FROM {table}")
+    with sqlite3.connect(path) as conn:
+        conn.execute("VACUUM")
+
+
+RUN_NAMES = {
+    "auto": "Automatic update",
+    "refresh-all": "Refresh all",
+    "refresh-features": "Discord feature refresh",
+    "refresh": "Refresh",
+    "discover": "Discovery",
+    "discover-popular": "Popular discovery",
+    "refresh-due:library": "Library refresh",
+    "refresh-due:addon": "Add-on refresh",
+    "refresh-due:fork": "Fork refresh",
+    "stars": "Daily stars update",
+}
+
+
 class AdminController(Controller):
     path = "/admin"
     guards = [require_owner]
 
-    @get("/", name="admin-root")
-    async def admin_root(self, request: Request) -> Redirect:
-        return Redirect(
-            request.app.route_reverse("admin-review"), status_code=302, headers=HEADERS
+    @staticmethod
+    async def page(request: Request, tab: str, template: str, **context: Any) -> Template:
+        catalog = context.pop("catalog", None) or await load()
+        return Template(
+            template_name=f"pages/admin/{template}.html.jinja2",
+            headers=HEADERS,
+            context={
+                **await base_context(
+                    request,
+                    nav_section="admin",
+                    catalog=catalog,
+                    owner=True,
+                    busy=context.pop("busy", scan_busy(True)),
+                    admin=tab,
+                ),
+                **context,
+            },
         )
 
-    @get("/review", name="admin-review")
+    @get("/", name="admin-root")
+    async def overview(self, request: Request) -> Template:
+        from .. import admin_data
+
+        catalog = await load()
+        return await self.page(
+            request,
+            "overview",
+            "overview",
+            catalog=catalog,
+            data=await admin_data.overview(catalog),
+            next_runs=next_runs(catalog),
+            run_names=RUN_NAMES,
+        )
+
+    @get("/refresh", name="admin-refresh")
+    async def refresh(
+        self,
+        request: Request,
+        kind: Literal["", "library", "addon", "fork"] = "",
+        state_filter: Annotated[
+            Literal["", "due", "overdue", "slim", "archived", "pinned"], Parameter(query="state")
+        ] = "",
+        q: Annotated[str, Parameter(max_length=100)] = "",
+        sort: Literal["score", "next", "last", "name"] = "score",
+        p: Annotated[int, Parameter(ge=0, le=1000)] = 0,
+    ) -> Template:
+        from .. import admin_data
+        from ..priority import KINDS, kind_of
+
+        catalog = await load()
+        state = state_filter
+        page_number = p
+        rows, total = await admin_data.refresh_rows(
+            catalog, kind=kind, state=state, q=q, sort=sort, offset=page_number * 50
+        )
+        return await self.page(
+            request,
+            "refresh",
+            "refresh",
+            catalog=catalog,
+            rows=rows,
+            total=total,
+            filters={"kind": kind, "state": state, "q": q, "sort": sort, "p": page_number},
+            kinds={
+                key: sum(1 for lib in catalog.libraries.values() if kind_of(lib) == key)
+                for key in KINDS
+            },
+            signal_labels=admin_data.SIGNAL_LABELS,
+            states=admin_data.STATES,
+        )
+
+    @get("/stats", name="admin-stats")
+    async def stats(self, request: Request) -> Template:
+        from .. import admin_data
+
+        catalog = await load()
+        return await self.page(
+            request, "stats", "stats", catalog=catalog, data=await admin_data.stats(catalog)
+        )
+
+    @get("/stats/download", name="admin-stats-download")
+    async def download(self, request: Request) -> Any:
+        import tempfile
+
+        from litestar.response import File
+
+        folder = tempfile.mkdtemp(prefix="catalog-download-")
+        path = os.path.join(folder, "catalog.sqlite3")
+
+        def cleanup() -> None:
+            shutil.rmtree(folder, ignore_errors=True)
+
+        if DOWNLOAD_LOCK.locked():
+            cleanup()
+            raise ClientException("A download is already being prepared.", status_code=429)
+        try:
+            async with DOWNLOAD_LOCK:
+                async with database.catalog_connection() as conn:
+                    await conn.execute("VACUUM INTO ?", (path,))
+                await asyncio.to_thread(strip_private, path)
+        except Exception:
+            cleanup()
+            raise
+
+        return File(
+            path,
+            filename=f"catalog-{datetime.now(UTC).date().isoformat()}.sqlite3",
+            media_type="application/vnd.sqlite3",
+            headers=HEADERS,
+            background=BackgroundTask(cleanup),
+        )
+
+    @get("/stats/table/{name:str}", name="admin-stats-table")
+    async def table(
+        self,
+        request: Request,
+        name: str,
+        offset: Annotated[int, Parameter(ge=0, le=10_000_000)] = 0,
+        q: Annotated[str, Parameter(max_length=100)] = "",
+    ) -> Template:
+        from .. import browse
+
+        if name not in await browse.tables():
+            raise NotFoundException("No such table.")
+        data = await browse.rows(name, offset=offset, q=q)
+        return await self.page(
+            request, "stats", "browse", name=name, data=data, offset=offset, q=q,
+            table_names=await browse.tables(),
+        )
+
+    @get("/visitors", name="admin-visitors")
+    async def visitors(
+        self,
+        request: Request,
+        window: Annotated[Literal["today", "30", "90", "365"], Parameter(query="range")] = "30",
+    ) -> Template:
+        from .. import visits
+
+        days = {"today": 1, "30": 30, "90": 90, "365": 365}[window]
+        return await self.page(
+            request, "visitors", "visitors", data=await visits.report(days), range=window
+        )
+
+    @get("/review", name="admin-review-old")
+    async def review_old(self, request: Request) -> Redirect:
+        return Redirect(request.app.route_reverse("admin-review"), status_code=301, headers=HEADERS)
+
+    @get("/updates", name="admin-updates-old")
+    async def updates_old(self, request: Request, log: str = "") -> Redirect:
+        target = request.app.route_reverse("admin-updates")
+        return Redirect(target + (f"?log={quote(log)}" if log else ""), status_code=301, headers=HEADERS)
+
+    @get("/requests", name="admin-review")
     async def review(self, request: Request) -> Template:
+        from .. import refresh_requests
+
         busy = scan_busy(True)
         catalog = await load()
         pending = await suggestions.pending()
+        waiting, decided = await refresh_requests.listing()
         return Template(
             template_name="pages/admin/review.html.jinja2",
             headers=HEADERS,
@@ -77,10 +264,13 @@ class AdminController(Controller):
                     [item.id for item in pending] + [int(row["id"]) for row in handled]
                 ),
                 "field_names": FIELD_NAMES,
+                "refresh_waiting": waiting,
+                "refresh_decided": decided,
+                "refresh_counts": await refresh_requests.counts_today("", datetime.now(UTC)),
             },
         )
 
-    @get("/updates", name="admin-updates")
+    @get("/runs", name="admin-updates")
     async def updates(self, request: Request, log: str = "") -> Template:
         lock = acquire()
         busy = lock is None
@@ -155,6 +345,155 @@ class AdminController(Controller):
                 else None,
                 "discovery_query_count": len(QUERIES),
             },
+        )
+
+
+def parse_hours(raw: str, default: float) -> float:
+    """Hours from what the owner typed: "6", "6 h", "36 hours" or "3 days"."""
+    text = raw.strip().lower()
+    factor = 24 if text.endswith(("d", "day", "days")) else 1
+    number = text.rstrip("daysourh ").strip()
+    try:
+        return min(24 * 365, max(1, float(number) * factor))
+    except ValueError:
+        return default
+
+
+class RefreshSettingsForm(msgspec.Struct):
+    refresh_mode: Literal["score", "groups", "on_demand"] = "score"
+    public_refresh: Literal["off", "basic", "full"] = "off"
+    library_min: str = ""
+    library_max: str = ""
+    addon_min: str = ""
+    addon_max: str = ""
+    fork_min: str = ""
+    fork_max: str = ""
+    archived: Literal["manual", "60d"] = "manual"
+    slim_below: Annotated[float, msgspec.Meta(ge=0, le=100)] = 35
+    reserve: Annotated[float, msgspec.Meta(ge=0, le=50)] = 10
+    weight_views: Annotated[float, msgspec.Meta(ge=0, le=100)] = 25
+    weight_position: Annotated[float, msgspec.Meta(ge=0, le=100)] = 15
+    weight_stars: Annotated[float, msgspec.Meta(ge=0, le=100)] = 10
+    weight_health: Annotated[float, msgspec.Meta(ge=0, le=100)] = 10
+    weight_reviews: Annotated[float, msgspec.Meta(ge=0, le=100)] = 8
+    weight_push: Annotated[float, msgspec.Meta(ge=0, le=100)] = 12
+    weight_release: Annotated[float, msgspec.Meta(ge=0, le=100)] = 8
+    weight_changes: Annotated[float, msgspec.Meta(ge=0, le=100)] = 6
+    weight_open_items: Annotated[float, msgspec.Meta(ge=0, le=100)] = 6
+
+
+class RequestRulesForm(msgspec.Struct):
+    auto_approve: Literal["on", ""] = ""
+    request_floor_hours: str = "6"
+    requests_per_person: Annotated[int, msgspec.Meta(ge=1, le=100)] = 5
+    requests_per_day: Annotated[int, msgspec.Meta(ge=1, le=10_000)] = 50
+
+
+class PinForm(msgspec.Struct):
+    library: int
+    pin: str = "score"
+    back: str = ""
+
+
+Form = Body(media_type=RequestEncodingType.URL_ENCODED)
+
+
+def back_url(app: Any, back: str, default: str) -> str:
+    """Where to go after a form: the page it came from when that's one of ours."""
+    page = app.route_reverse("catalog-home").rstrip("/")
+    if back.startswith(page + "/") and "//" not in back and "\\" not in back and len(back) < 500:
+        return back
+    return route_url(app, default)
+
+
+class RefreshManageController(Controller):
+    """The owner's refresh settings, pins, refresh-request decisions and database shrinking."""
+
+    path = "/manage"
+    guards = [require_owner]
+
+    @post("/refresh-settings", name="manage-refresh-settings", status_code=303)
+    async def refresh_settings(
+        self, request: Request, data: Annotated[RefreshSettingsForm, Form]
+    ) -> Redirect:
+        from .. import refresher
+        from ..priority import KINDS
+
+        handle = acquire()
+        if handle is None:
+            raise ClientException("A catalog run is in progress. Try again in a minute.", status_code=409)
+        with handle:
+            catalog = await load()
+            catalog.refresh_mode = data.refresh_mode
+            catalog.public_refresh = data.public_refresh
+            for kind in KINDS:
+                lo = parse_hours(getattr(data, f"{kind}_min"), catalog.intervals[kind][0])
+                hi = parse_hours(getattr(data, f"{kind}_max"), catalog.intervals[kind][1])
+                catalog.intervals[kind] = [min(lo, hi), max(lo, hi)]
+            catalog.archived_hours = -1 if data.archived == "manual" else 1440
+            catalog.slim_below = data.slim_below
+            catalog.reserve_share = data.reserve / 100
+            catalog.weights = {name: getattr(data, f"weight_{name}") for name in catalog.weights}
+            await save(catalog)
+            await refresher.rescore(catalog)
+        return Redirect(route_url(request.app, "admin-refresh"), status_code=303, headers=HEADERS)
+
+    @post("/pin", name="manage-pin", status_code=303)
+    async def pin(self, request: Request, data: Annotated[PinForm, Form]) -> Redirect:
+        from .. import refresher
+
+        state = await refresher.get(data.library)
+        if state is None:
+            raise NotFoundException("Library not found.")
+        pinned = (
+            None if data.pin in ("", "score")
+            else -1.0 if data.pin == "manual"
+            else parse_hours(data.pin, 24)
+        )
+        await refresher.update(state.repository_id, pinned_hours=pinned)
+        await refresher.rescore(await load())
+        return Redirect(back_url(request.app, data.back, "admin-refresh"), status_code=303, headers=HEADERS)
+
+    @post("/requests/{request_id:int}/{decision:str}", name="manage-request", status_code=303)
+    async def decide(
+        self, request: Request, request_id: int, decision: Literal["approve", "deny"]
+    ) -> Redirect:
+        from .. import refresh_requests
+
+        await refresh_requests.decide(request_id, decision == "approve")
+        return Redirect(route_url(request.app, "admin-review"), status_code=303, headers=HEADERS)
+
+    @post("/request-rules", name="manage-request-rules", status_code=303)
+    async def request_rules(
+        self, request: Request, data: Annotated[RequestRulesForm, Form]
+    ) -> Redirect:
+        handle = acquire()
+        if handle is None:
+            raise ClientException("A catalog run is in progress. Try again in a minute.", status_code=409)
+        with handle:
+            catalog = await load()
+            catalog.auto_approve = data.auto_approve == "on"
+            catalog.request_floor_hours = parse_hours(data.request_floor_hours, 6)
+            catalog.requests_per_person = data.requests_per_person
+            catalog.requests_per_day = data.requests_per_day
+            await save(catalog)
+        return Redirect(route_url(request.app, "admin-review"), status_code=303, headers=HEADERS)
+
+    @post("/shrink", name="manage-shrink", status_code=303)
+    async def shrink(self, request: Request) -> Redirect:
+        from ..shrink import shrink
+
+        handle = acquire()
+        if handle is None:
+            raise ClientException("A catalog run is in progress. Try again in a minute.", status_code=409)
+
+        async def run() -> None:
+            with handle:
+                await shrink()
+
+        return Redirect(
+            route_url(request.app, "admin-stats"), status_code=303, headers=HEADERS,
+            background=BackgroundTask(run),
         )
 
 

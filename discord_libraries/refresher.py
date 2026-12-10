@@ -7,7 +7,6 @@ overdue first, and refresh them within a call budget that follows GitHub's real 
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -46,7 +45,7 @@ COLUMNS = (
 
 
 def from_row(row: tuple) -> RefreshState:
-    signals = json.loads(row[3] or "{}")
+    signals = msgspec.json.decode(row[3] or "{}", type=dict[str, float])
     return RefreshState(
         repository_id=row[0],
         kind=row[1],
@@ -68,7 +67,7 @@ def to_row(state: RefreshState) -> tuple:
         state.repository_id,
         state.kind,
         state.score,
-        json.dumps({**state.signals, "_standing": state.standing}),
+        msgspec.json.encode({**state.signals, "_standing": state.standing}).decode(),
         state.interval_hours,
         state.last_refreshed,
         state.next_due,
@@ -331,7 +330,8 @@ async def stars_pass(github, catalog: Catalog, runlog) -> int:
         for index, lib in enumerate(chunk):
             owner, name = lib.repository.split("/", 1)
             parts.append(
-                f"r{index}: repository(owner: {json.dumps(owner)}, name: {json.dumps(name)})"
+                f"r{index}: repository(owner: {msgspec.json.encode(owner).decode()},"
+                f" name: {msgspec.json.encode(name).decode()})"
                 " { databaseId stargazerCount pushedAt isArchived }"
             )
         query = "query { " + " ".join(parts) + " }"

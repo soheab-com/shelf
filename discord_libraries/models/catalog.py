@@ -90,6 +90,13 @@ class Catalog(msgspec.Struct, omit_defaults=True):
     last_stars_pass: str | None = None
     # When each action last started; history keeps only the latest runs.
     last_runs: dict[str, str] = msgspec.field(default_factory=dict)
+    # What visitors see about refresh timing: "off", "basic" or "full".
+    public_refresh: str = "off"
+    # Refresh requests from visitors.
+    auto_approve: bool = True
+    request_floor_hours: float = 6
+    requests_per_person: int = 5
+    requests_per_day: int = 50
 
     def add_manually(self, library: Library) -> None:
         if library.id not in self.libraries:

@@ -167,7 +167,7 @@ def health_inputs(include_views: bool, include_reviews: bool) -> tuple[dict[int,
 async def queue_if_on_demand(library: int) -> None:
     """In on-demand mode, a view of a repo older than its kind's shortest interval queues a refresh.
     The page itself never waits; the runner picks it up within 15 minutes."""
-    import json
+    import msgspec
 
     from . import refresher
     from .database import database as catalog_db
@@ -184,7 +184,7 @@ async def queue_if_on_demand(library: int) -> None:
         state = await refresher.get(library)
         if state is None or state.interval_hours is None:
             return
-        intervals = json.loads(rows.get("intervals") or "{}")
+        intervals = msgspec.json.decode(rows.get("intervals") or "{}", type=dict[str, list[float]])
         shortest = (intervals.get(state.kind) or [6])[0]
         last = datetime.fromisoformat(state.last_refreshed) if state.last_refreshed else None
         if last is None or datetime.now(UTC) - last > timedelta(hours=shortest):

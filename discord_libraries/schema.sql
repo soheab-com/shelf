@@ -68,6 +68,69 @@ CREATE TABLE IF NOT EXISTS refresh_state (
     postponed_until TEXT
 );
 
+CREATE TABLE IF NOT EXISTS refresh_requests (
+    id INTEGER PRIMARY KEY,
+    library INTEGER NOT NULL,
+    repository TEXT NOT NULL,
+    discord_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    name TEXT NOT NULL,
+    avatar TEXT NOT NULL,
+    context TEXT NOT NULL,
+    created TEXT NOT NULL,
+    status TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    decided TEXT
+);
+
+CREATE INDEX IF NOT EXISTS refresh_requests_by_created ON refresh_requests (created);
+
+-- Catalog database size once a day, for the admin's stats.
+CREATE TABLE IF NOT EXISTS db_sizes (
+    day TEXT PRIMARY KEY,
+    bytes INTEGER NOT NULL,
+    tables TEXT NOT NULL
+);
+
+-- Visitor stats: daily totals only. visitor_days holds today's salted visitor hashes so unique
+-- visitors can be counted; older days are deleted.
+CREATE TABLE IF NOT EXISTS visits_daily (
+    day TEXT NOT NULL,
+    page TEXT NOT NULL,
+    library INTEGER NOT NULL,
+    referrer TEXT NOT NULL,
+    country TEXT NOT NULL,
+    browser TEXT NOT NULL,
+    device TEXT NOT NULL,
+    repeat INTEGER NOT NULL,
+    bot INTEGER NOT NULL,
+    views INTEGER NOT NULL,
+    visitors INTEGER NOT NULL,
+    PRIMARY KEY (day, page, library, referrer, country, browser, device, repeat, bot)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS visitor_days (
+    day TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    PRIMARY KEY (day, hash)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS visit_terms (
+    day TEXT NOT NULL,
+    term TEXT NOT NULL,
+    searches INTEGER NOT NULL,
+    visitors INTEGER NOT NULL,
+    clicks INTEGER NOT NULL,
+    PRIMARY KEY (day, term)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS visit_term_hashes (
+    day TEXT NOT NULL,
+    term TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    PRIMARY KEY (day, term, hash)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS scan_logs (
     started TEXT NOT NULL,
     line INTEGER NOT NULL,
