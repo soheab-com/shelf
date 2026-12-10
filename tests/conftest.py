@@ -45,7 +45,7 @@ async def empty_tables():
 
     refresher._last_rescore = None
     async with database.catalog_transaction(immediate=True) as conn:
-        for table in ("refresh_state", "api_calls", "rate_limits", "repositories", "scan_state", "star_counts"):
+        for table in ("refresh_state", "api_calls", "rate_limits", "repositories", "scan_state", "star_counts", "refresh_requests", "visits_daily", "visitor_days", "visit_terms", "visit_term_hashes"):
             await conn.execute(f"DELETE FROM {table}")
     yield
 
