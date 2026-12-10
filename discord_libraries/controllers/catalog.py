@@ -20,6 +20,7 @@ from .. import health as health_checks
 from ..catalog import first_catalog_days, load, safe_url
 from ..models import Library
 from ..search import normalize
+from .favorites import favorite_ids
 from .common import (
     HEADERS,
     PAGE_SIZES,
@@ -746,6 +747,7 @@ class CatalogController(Controller):
                     busy=busy,
                 ),
                 "url": url,
+                "favorite_ids": await favorite_ids(request) if not excluded else set(),
                 "health_score_params": url_params(min_health="", p=0),
                 "custom_activity_params": url_params(activity="", p=0),
                 "push_windows": PUSH_WINDOWS,

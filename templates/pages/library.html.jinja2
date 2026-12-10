@@ -1,4 +1,5 @@
 {% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import favorite_button %}
 
 {% block title %}{% if selected_feature %}{{ selected_feature.title }} · {% endif %}{{ selected.name }} · Shelf{% endblock %}
 
@@ -34,6 +35,7 @@
                 <h1 class="site-header__title">{{ selected.name }}</h1>
                 <p class="repo">{{ selected.repository }}</p>
             </div>
+            {% if not is_excluded %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository') }}{% endif %}
         </header>
         <div{% if catalog_views_enabled and detail_tab == 'overview' and not is_excluded %} data-health-view-url="{{ page }}/feedback/view/{{ selected.id }}"{% endif %} data-detail-content="{{ selected.id }}-{{ detail_tab }}{% if selected_feature %}-{{ selected_feature.key }}{% endif %}">
             {% if detail_tab == 'overview' %}

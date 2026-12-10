@@ -174,6 +174,13 @@ CREATE TABLE IF NOT EXISTS discovery_seen (
 );
 
 -- @section suggestions
+CREATE TABLE IF NOT EXISTS favorites (
+    id INTEGER PRIMARY KEY,
+    discord_id TEXT NOT NULL,
+    repository_id INTEGER NOT NULL,
+    UNIQUE (discord_id, repository_id)
+);
+
 CREATE TABLE IF NOT EXISTS suggestions (
     id INTEGER PRIMARY KEY,
     library INTEGER NOT NULL,

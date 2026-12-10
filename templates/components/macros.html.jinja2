@@ -27,7 +27,17 @@
 
 {% macro info_row(label) %}<div class="info-row"><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
 
-{% macro card(row, by_repository, library_url, now_iso, relation=true, sort='', added_dates={}) %}
+{% macro favorite_button(row, url, saved, return_to, icon_only=false) %}
+    {% set label = 'Remove from favorites' if saved else 'Add to favorites' %}
+    <form class="favorite-form" method="post" action="{{ url }}/{{ row.id }}">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        <button class="button favorite-toggle" type="submit" name="action" value="{{ 'remove' if saved else 'save' }}" aria-label="{{ label }}: {{ row.name }}" title="{{ label }}"{% if saved %} data-favorited{% endif %}>
+            <span data-icon="star" aria-hidden="true"></span>{% if not icon_only %}{{ label }}{% endif %}
+        </button>
+    </form>
+{% endmacro %}
+
+{% macro card(row, by_repository, library_url, now_iso, relation=true, sort='', added_dates={}, favorites_url='', favorite_ids=(), return_to='home') %}
     <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
         {% if row.banner %}
         <template data-card-banner><span class="banner-frame" data-card-part="banner" data-banner-id="{{ row.id }}" data-banner-src="{{ row.banner }}"><img class="card-banner artwork" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"><button type="button" class="banner-adapted" title="Dimmed for dark mode. Open the setting." aria-label="Dimmed for dark mode. Open the Adapt banners to theme setting."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Dimmed</button></span></template>
@@ -84,6 +94,7 @@
             <span class="meta-item" title="GitHub stars" data-card-part="stars"><span data-icon="star"></span>{{ "{:,}".format(row.stars) }}<span class="sr-only"> stars</span></span>
             {% if row.fork_count is not none %}<span class="meta-item" title="Forks" data-card-part="forks"><span data-icon="git-fork"></span>{{ "{:,}".format(row.fork_count) }}<span class="sr-only"> forks</span></span>{% endif %}
             {% if row.pushed %}<span class="meta-item" title="Last activity" data-card-part="activity"><span data-icon="history"></span><time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time></span>{% endif %}
+            {% if favorites_url %}{{ favorite_button(row, favorites_url, row.id in favorite_ids, return_to, true) }}{% endif %}
         </div>
     </article>
 {% endmacro %}

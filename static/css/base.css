@@ -2110,3 +2110,7 @@ body:has(.media-lightbox[open]) {
 .site-brand{display:flex;align-items:center;gap:.6rem}
 .site-brand__icon{width:2.4rem;height:2.4rem;flex:none}
 .site-brand__slogan{margin:.15rem 0 0;color:var(--muted);font-size:1rem}
+
+.card-meta .favorite-form { margin-inline-start: auto; position: relative; z-index: 1; }
+.favorite-toggle[data-favorited] { color: var(--c-accent-text); }
+.favorite-toggle[data-favorited] svg { fill: currentColor; }

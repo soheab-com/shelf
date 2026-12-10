@@ -85,6 +85,15 @@
         </div>
         {% endif %}
 
+        {% if nav_section in ('catalog', 'favorites') %}
+        <div data-navbar-section data-navbar-key="favorites" aria-label="Favorites">
+            {% if nav_section == 'favorites' %}
+            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            {% endif %}
+            <a href="{{ route_url('catalog-favorites') }}" data-catalog-destination="favorites" data-navbar-overflow="never"{% if nav_section == 'favorites' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
+        </div>
+        {% endif %}
+
         {% if on_catalog or nav_section in ('news', 'suggest', 'review', 'repository-reviews') %}
         <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links">
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}

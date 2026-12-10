@@ -37,6 +37,7 @@ from ..http import HTTPClient, HTTPError
 from ..lala_library_tracking import tracking
 from ..package_view import package_views
 from ..support_server import support_servers
+from .favorites import favorite_ids
 from .common import (
     ACTIVITY_LIMIT,
     DETAIL_TABS,
@@ -597,6 +598,7 @@ class LibraryController(Controller):
                 if tab == "overview"
                 else None,
                 "show_freshness": tab == "overview",
+                "favorite_ids": await favorite_ids(request),
                 "refresh_result": (
                     request.query_params.get("refresh", "")
                     if request.query_params.get("refresh", "") in ("auto", "pending", "error")

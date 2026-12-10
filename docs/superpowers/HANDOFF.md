@@ -28,9 +28,10 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 - About page tabs, the follow-up review cleanups, and the public pin test.
 - Shelf uses the approved logo and slogan, with a matching social preview banner. Caddy redirects old `soheab.com/discord/libraries` links and preserves deep links and queries. Discord sign-in starts on soheab.com and uses the legacy redirect to return to Shelf.
 - The gateway forwards visitor counts, refresh requests and admin forms. Shelf's form origin is checked in the catalog gateway.
+- [Favorites](plans/2026-12-10-favorites.md) lets visitors sign in with Discord through soheab.com, save repositories, and see them in a dedicated Shelf tab.
 
 ## Next
 
 1. Verify a refresh request with a signed-in Discord account on Shelf.
 2. Compare the database size in Stats on December 17 with the December 10 baseline of 20.3 MB.
-3. [Favorites](plans/2026-12-10-favorites.md) lets visitors sign in with Discord through soheab.com, save repositories, and see them in a dedicated Shelf tab.
+3. Replace remaining user-facing uses of “catalog” with “Shelf” across the site, including navigation, help, settings, review prompts, notices, and What's New. Keep existing technical identifiers and URLs for compatibility.

@@ -1310,9 +1310,9 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     [data-card-activity="off"] [data-card-part="activity"]
 ) { display: none; }
 
-:root:root[data-card-stars="off"][data-card-forks="off"] .card-meta:not(:has([data-card-part="activity"])),
-:root:root[data-card-stars="off"][data-card-activity="off"] .card-meta:not(:has([data-card-part="forks"])),
-:root:root[data-card-stars="off"][data-card-activity="off"][data-card-forks="off"] .card-meta { display: none; }
+:root:root[data-card-stars="off"][data-card-forks="off"] .card-meta:not(:has([data-card-part="activity"], .favorite-form)),
+:root:root[data-card-stars="off"][data-card-activity="off"] .card-meta:not(:has([data-card-part="forks"], .favorite-form)),
+:root:root[data-card-stars="off"][data-card-activity="off"][data-card-forks="off"] .card-meta:not(:has(.favorite-form)) { display: none; }
 
 :root:root[data-card-compact="on"] :is(main.catalog-home, .card-preview) .library-card {
     --avatar-size: 30px;

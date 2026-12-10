@@ -6,6 +6,7 @@ from .about import AboutController
 from .admin import AdminController, ManageController, RefreshManageController
 from .catalog import CatalogController
 from .common import library_url, route_url
+from .favorites import FavoritesController
 from .library import LibraryController
 from .news import NewsController
 from .reviews import ReviewsController
@@ -17,6 +18,7 @@ from .refresh_request import RefreshRequestController
 CONTROLLERS = [
     CatalogController,
     LibraryController,
+    FavoritesController,
     NewsController,
     ReviewsController,
     SuggestController,

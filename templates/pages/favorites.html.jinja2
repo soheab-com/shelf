@@ -1,0 +1,32 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import card %}
+
+{% block title %}Favorites · Shelf{% endblock %}
+{% block main_attrs %} class="catalog-home"{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
+{% endblock %}
+{% block header %}
+    <header class="site-header"><h1 class="site-header__title">Favorites</h1></header>
+{% endblock %}
+{% block content %}
+    <div data-detail-content="favorites">
+    {% if not favorites_signed_in %}
+        <section class="surface">
+            <p>Sign in to save repositories and see your favorites from any device.</p>
+            <a class="button primary" href="{{ sign_in_url(route_url('catalog-favorites')) }}">Sign in with Discord</a>
+        </section>
+    {% elif not favorites_rows %}
+        <section class="surface">
+            <p>No favorites yet. Save a library, add-on, or fork to find it here later.</p>
+            <a class="button" href="{{ route_url('catalog-home') }}">Browse Shelf</a>
+        </section>
+    {% else %}
+        <div class="card-grid">
+        {% for row in favorites_rows %}
+            {{ card(row, by_repository, library_url, now_iso, favorites_url=route_url('catalog-favorites'), favorite_ids=favorite_ids, return_to='favorites') }}
+        {% endfor %}
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}

@@ -161,7 +161,7 @@
             <h2>{% if view == 'fork' and '/' in label %}{{ parent_link(label, by_repository, library_url, true, true) }}{% else %}{{ group_label(label) }}{% endif %}</h2>
             {% if not group %}<a class="text-button" href="{{ url(group=label, p=0) }}">Show only {{ group_label(label) }}</a>{% endif %}
         </div>
-        <div class="card-grid">{% for row in entries %}{{ card(row, by_repository, library_url, now_iso, true, sort, added_dates) }}{% endfor %}</div>
+        <div class="card-grid">{% for row in entries %}{{ card(row, by_repository, library_url, now_iso, true, sort, added_dates, route_url('catalog-favorites') if not excluded else '', favorite_ids) }}{% endfor %}</div>
     </section>
     {% endfor %}
     {% for heading, entries in mixed_sections.items() %}
@@ -172,20 +172,20 @@
     }[heading] %}
     <section class="listing-group catalog-preview" aria-label="{{ heading }}">
         <div class="group-heading"><h2>{{ heading }} <span class="preview-count">{{ entries | length }} shown</span></h2><a class="text-button" href="{{ destination }}">Browse {{ heading | lower }}</a></div>
-        {% if entries %}<div class="card-grid">{% for row in entries %}{{ card(row, by_repository, library_url, now_iso, true, sort, added_dates) }}{% endfor %}</div>
+        {% if entries %}<div class="card-grid">{% for row in entries %}{{ card(row, by_repository, library_url, now_iso, true, sort, added_dates, route_url('catalog-favorites') if not excluded else '', favorite_ids) }}{% endfor %}</div>
         {% else %}<p class="surface empty">No {{ heading | lower }} match these filters.</p>{% endif %}
     </section>
     {% endfor %}
     {% if rows %}
     <section aria-label="{{ 'Search results' if flat_search else 'Libraries' }}">
-        <div class="card-grid">{% for row in rows %}{{ card(row, by_repository, library_url, now_iso, true, sort, added_dates) }}{% endfor %}</div>
+        <div class="card-grid">{% for row in rows %}{{ card(row, by_repository, library_url, now_iso, true, sort, added_dates, route_url('catalog-favorites') if not excluded else '', favorite_ids) }}{% endfor %}</div>
     </section>
     {% endif %}
     {% if fork_groups %}
     <section class="addons fork-groups" aria-label="Forks by upstream library">
         {% for upstream, entries in fork_groups.items() %}
         <div class="group-heading"><h2>{% if upstream %}Forks of {{ parent_link(upstream, by_repository, library_url, true, true) }}{% else %}Upstream unavailable{% endif %}</h2>{% if upstream and not filters.upstream %}<a class="text-button" href="{{ url(fork='fork', upstream=upstream, p=0) }}">Show only forks of {{ upstream.split('/')[-1] }}</a>{% elif filters.upstream %}<a class="text-button" href="{{ url(upstream='', p=0) }}">Show all forks</a>{% endif %}</div>
-        <div class="card-grid">{% for row in entries %}{{ card(row, by_repository, library_url, now_iso, false, sort, added_dates) }}{% endfor %}</div>
+        <div class="card-grid">{% for row in entries %}{{ card(row, by_repository, library_url, now_iso, false, sort, added_dates, route_url('catalog-favorites') if not excluded else '', favorite_ids) }}{% endfor %}</div>
         {% endfor %}
     </section>
     {% endif %}
@@ -194,7 +194,7 @@
         {% if rows %}<h2 id="addons-title" class="listing-title">Add-ons</h2>{% else %}<h2 id="addons-title" class="sr-only">Add-ons</h2>{% endif %}
         {% for parent, entries in addons.items() %}
         {% set parent_row = by_repository.get(parent | lower) %}<div class="group-heading"><h2>For {{ parent_link(parent, by_repository, library_url, false, true) }}</h2>{% if not filters.parent %}<a class="text-button" href="{{ url(kind='addon',parent=parent,p=0) }}">Show only {{ parent_row.name if parent_row else parent.split('/')[-1] }} add-ons</a>{% else %}<a class="text-button" href="{{ url(parent='', p=0) }}">Show all add-ons</a>{% endif %}</div>
-        <div class="card-grid">{% for addon in entries %}{{ card(addon, by_repository, library_url, now_iso, addon.parents | length > 1, sort, added_dates) }}{% endfor %}</div>
+        <div class="card-grid">{% for addon in entries %}{{ card(addon, by_repository, library_url, now_iso, addon.parents | length > 1, sort, added_dates, route_url('catalog-favorites') if not excluded else '', favorite_ids) }}{% endfor %}</div>
         {% endfor %}
     </section>
     {% endif %}
