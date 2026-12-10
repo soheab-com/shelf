@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from litestar import Controller, Request, get
 from litestar.response import Template
 
@@ -15,11 +17,34 @@ from .common import (
 )
 
 
+Tab = Literal["overview", "finding", "reading", "health", "updates", "privacy", "patterns"]
+TABS: dict[str, tuple[str, str, str]] = {
+    # key: (label, icon, subtitle)
+    "overview": ("Overview", "info", "What's in the catalog, and what it can't do."),
+    "finding": ("Finding", "search", "How libraries, add-ons and forks are found and sorted."),
+    "reading": ("Reading", "code", "What the catalog reads from each repository."),
+    "health": ("Health", "heart-pulse", "How health, stars and activity are worked out."),
+    "updates": ("Updates", "refresh-cw", "When things are refreshed, and how to ask for it."),
+    "privacy": ("Privacy", "shield", "What's counted about visitors, and what isn't."),
+    "patterns": ("Patterns", "list-filter", "The exact patterns the scanner uses."),
+}
+# Sections that used to be anchors on one long page, and the tab that has them now.
+ANCHOR_TABS = {"about-what": "", "about-limits": "", "about-find": "finding", "about-addons": "finding", "about-check": "reading", "about-versions": "reading", "about-packages": "reading", "about-people": "reading", "about-health": "health", "about-activity": "health", "about-updates": "updates", "about-news": "updates", "about-edits": "updates", "about-patterns": "patterns", "about-privacy": "privacy", "refreshing": "updates"}
+
+
 class AboutController(Controller):
     path = "/about"
 
     @get("/", name="catalog-about")
     async def page(self, request: Request) -> Template:
+        return await self.tab_page(request, "overview")
+
+    @get("/{tab:str}", name="catalog-about-tab")
+    async def tab(self, request: Request, tab: Tab) -> Template:
+        return await self.tab_page(request, tab)
+
+    @staticmethod
+    async def tab_page(request: Request, tab: Tab) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
         catalog, all_rows = await assessed_catalog()
@@ -44,5 +69,9 @@ class AboutController(Controller):
                 "addon_count": len(rows) - wrapper_count,
                 "fork_count": sum(row["fork"] for row in rows),
                 "zip_languages": [(value, value) for value in languages],
+                "tab": tab,
+                "about_tabs": TABS,
+                "tab_titles": {key: value[2] for key, value in TABS.items()},
+                "anchor_tabs": ANCHOR_TABS,
             },
         )

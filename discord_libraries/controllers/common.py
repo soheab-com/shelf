@@ -751,6 +751,7 @@ def about_context(catalog: Any) -> dict[str, Any]:
         "with_commit": sum(1 for lib in libraries if lib.latest_commit),
         "with_pulse": sum(1 for lib in libraries if lib.pulse),
         "with_star_weeks": sum(1 for lib in libraries if lib.star_weeks),
+        "slim": sum(1 for lib in libraries if lib.recent_commits is None and lib.top_forks is None),
         "health_weights": [
             (health_checks.SIGNALS[key][0], round(weight * 100))
             for key, weight in health_checks.WEIGHTS.items()

@@ -11,7 +11,7 @@
     <header class="site-header about-header settings-header">
         <div>
             <h1 class="site-header__title">About this catalog</h1>
-            <p class="site-header__fresh">How libraries are found, what's checked, and what isn't.</p>
+            <p class="site-header__fresh">{{ tab_titles[tab] }}</p>
         </div>
     </header>
 {% endblock %}
@@ -20,10 +20,16 @@
     {% set a = about %}
     {% macro ago(stamp) %}{% if stamp %}<time datetime="{{ stamp }}" data-relative-time>{{ stamp[:16] | replace('T', ' ') }}</time>{% else %}never{% endif %}{% endmacro %}
     <div class="settings-stack about" data-detail-content="about">
-        <nav class="about-toc settings-card" aria-label="On this page">
-            <a href="#about-what">What's in it</a><a href="#about-find">Finding libraries</a><a href="#about-addons">Add-ons</a><a href="#about-check">Reading a repository</a><a href="#about-versions">Versions</a><a href="#about-packages">Packages</a><a href="#about-people">People</a><a href="#about-health">Health</a><a href="#about-activity">Stars and activity</a><a href="#about-news">Releases and activity</a><a href="#about-updates">Updates</a><a href="#about-edits">Suggestions and edits</a><a href="#about-patterns">All patterns</a><a href="#about-limits">Limits</a>
-        </nav>
-
+        <script>
+            // Old links pointed at sections of one long page; send them to the tab that has the section now.
+            (() => {
+                const tabs = {{ anchor_tabs | tojson }};
+                const id = location.hash.slice(1);
+                const tab = tabs[id];
+                if (tab !== undefined && tab !== {{ tab | tojson }}) location.replace({{ (page ~ '/about') | tojson }} + (tab ? '/' + tab : '') + '#' + id);
+            })();
+        </script>
+        {% if tab == 'overview' %}
         <section class="settings-card" id="about-what">
             <h2>What's in it</h2>
             <p>Open-source projects for building on Discord: API wrappers (the libraries you write a bot or app with), extensions and add-ons for them, and forks of both.</p>
@@ -48,7 +54,19 @@
                 {% endfor %}
             </ul>
         </section>
-
+        <section class="settings-card" id="about-limits">
+            <h2>Limits</h2>
+            <ul>
+                <li>Only public GitHub repositories are searched.</li>
+                <li>Discovery is based on wording, so some projects are miscategorised or missed, especially ones whose description doesn't say what they are. GitHub search also stops at 1,000 results per query.</li>
+                <li>Only the first 96&nbsp;KB of a README and the first 10,000 characters of README text are read.</li>
+                <li>Issues and PRs show the 15 most recent of each, not the full history; open issue counts from GitHub include pull requests.</li>
+                <li>Dependencies come from the package files listed under <a href="{{ page }}/about/reading#about-packages">Packages</a>, so transitive ones, and ones a build script works out while it runs, are missing.</li>
+                <li>Each library page says when it was last updated from GitHub.</li>
+            </ul>
+            <p>Spotted something wrong? <a href="{{ page }}/suggest">Suggest a library</a>, or open one and choose “Suggest an edit”.</p>
+        </section>
+        {% elif tab == 'finding' %}
         <section class="settings-card" id="about-find">
             <h2>Finding libraries</h2>
             <p>Discovery uses these {{ a.queries | length }} searches on GitHub's repository search, 100 results a page:</p>
@@ -61,7 +79,7 @@
             <p>A repository already in the catalog is skipped. One that was judged and left out before is only judged again once GitHub shows it changed. For the rest, the catalog fetches only what the decision needs: the search result alone decides private repositories, ones with no detected language and descriptions that read as a bot or template; the README (up to the first 96&nbsp;KB) is fetched only when its first lines could change the outcome, 25 at a time in one GraphQL query. Forks count only once someone has pushed their own work to them and they have a star. Only repositories that pass are read in full. Candidates that fail to load are tried again next run. They're judged in this order:</p>
             <ol>
                 <li><strong>Skip</strong> if it's private or GitHub detected no language.</li>
-                <li><strong>Add-on</strong> if the description, or one of the first 8 lines of README text, names a known library next to an add-on word (see <a href="#about-addons">Add-ons</a>). It's then listed under that library.</li>
+                <li><strong>Add-on</strong> if the description, or one of the first 8 lines of README text, names a known library next to an add-on word (see <a href="{{ page }}/about/finding#about-addons">Add-ons</a>). It's then listed under that library.</li>
                 <li><strong>Library</strong> if the description matches <code>WRAPPER</code> and <code>LIBRARY</code>, and matches neither <code>PROJECT</code> nor <code>DEPENDENCY</code>.</li>
                 <li><strong>Library by topic</strong> if it has one of the topics {% for t in a.library_topics %}<code>{{ t }}</code>{% if not loop.last %}, {% endif %}{% endfor %}, its description contains “discord” and matches <code>LIBRARY</code>, and it matches none of <code>PROJECT</code>, <code>DEPENDENCY</code> or <code>TOPIC_REJECT</code>. This catches libraries described in their own words, like “Your library to write discord apps in C#”.</li>
                 <li><strong>Library by README</strong> if the description doesn't match <code>PROJECT</code> or <code>DEPENDENCY</code> but one of the first 8 lines of README text passes rule 3. README text here means prose lines from the first 10,000 characters: not headings, links, images, HTML, tables, list items, code or settings lines, which usually describe other things, like a dependency.</li>
@@ -70,7 +88,6 @@
             <p><code>PROJECT</code> catches descriptions that say the repository is something other than a library: one that starts with “Discord bot”, “template”, “list” and the like, or one that calls it a bot, template or game anywhere, such as “A multipurpose Discord bot built on discord.js” or “…, an advanced Discord payment bot”. “Bot framework”, “bot library”, “bot plugin” and plural “bots” don't count, so “A framework for building Discord.js bots” is still judged as a library. A README line can't overrule a description that calls the project a viewer, webhook tool, activity changer or the like.</p>
             <p>The rule that let a library in is kept and shown on its page as “Found through …”. The counts above under “How each was found” come from that. “Known repository” means one of the 20 well-known libraries the catalog was seeded with when it was empty.</p>
         </section>
-
         <section class="settings-card" id="about-addons">
             <h2>Add-ons and extensions</h2>
             <p>An add-on needs two things on the same line of its description (or one of the first 8 README lines):</p>
@@ -85,10 +102,11 @@
             <h3>Forks</h3>
             <p>A fork is a GitHub fork, as GitHub reports it. On the Forks tab, a fork is listed under the original repository at the root of its fork chain. If that original is an add-on, the fork is listed under the library the add-on extends instead, so forks of jishaku appear under discord.py.</p>
         </section>
-
+        {% elif tab == 'reading' %}
         <section class="settings-card" id="about-check">
             <h2>Reading a repository</h2>
-            <p>Every refresh reads each library with one GraphQL query (repository details, the README, recent commits, issues and pull requests, and the numbers behind <a href="#about-health">health</a>) plus a handful of REST requests: the root folder, package files, the latest release when GraphQL left it out, top forks and star history. That's usually 6 to 12 requests per library, at most 6 at a time, each with a 15-second limit. With the configured token, GitHub allows 5,000 REST requests and 5,000 GraphQL points an hour.</p>
+            <p>How much the catalog reads depends on the repo. Most libraries are stored in full. One GraphQL query brings in the repository details, the README, recent commits, issues and pull requests, and the numbers behind <a href="{{ page }}/about/health">health</a>. A handful of REST requests add the root folder, package files, the latest release, top forks and star history. That's usually 6 to 12 requests, at most 6 at a time, each with a 15-second limit. With the configured token, GitHub allows 5,000 REST requests and 5,000 GraphQL points an hour.</p>
+            <p>Add-ons, forks and the least-viewed libraries are stored slim: the catalog skips the commit, issue, pull request and fork lists and keeps only the summary health needs, which takes about 3 requests. A slim repo goes back to full once enough people look at it. <span class="about-live">{{ a.slim }} of {{ a.total }} stored slim</span></p>
             <table class="about-table"><tbody>
                 <tr><th>Repository</th><td>Stars, forks, open issues and PRs (one combined number from GitHub), licence, topics, homepage, default branch, created and last-push dates, archived and fork status, and the owner's avatar.</td></tr>
                 <tr><th>README</th><td>The first 96&nbsp;KB. Used for discovery, features, documentation and changelog links, maintainers, a banner image and version badges.</td></tr>
@@ -103,13 +121,12 @@
             <ul>
                 <li><strong>Documentation:</strong> the first link whose text is exactly “docs”, “documentation”, “reference”, “API docs” or “javadoc”. Failing that, the homepage if it contains <code>docs.</code>, <code>readthedocs.</code> or <code>/docs</code>, then a root <code>docs/</code> or <code>documentation/</code> folder. <span class="about-live">{{ a.with_docs }}</span></li>
                 <li><strong>Changelog:</strong> a link whose text is “changelog”, “release notes”, “version history” or “releases”. Failing that, a root file like <code>CHANGELOG.md</code>, <code>CHANGES</code>, <code>HISTORY</code> or <code>NEWS</code>, then the GitHub releases page if there are releases. <span class="about-live">{{ a.with_changelog }}</span></li>
-                <li><strong>Maintainers:</strong> GitHub usernames (links or @mentions) under a heading called “Maintainers” or “Core team”, up to 12. These are combined with the other sources under <a href="#about-people">People</a>. <span class="about-live">{{ a.with_maintainers }}</span></li>
+                <li><strong>Maintainers:</strong> GitHub usernames (links or @mentions) under a heading called “Maintainers” or “Core team”, up to 12. These are combined with the other sources under <a href="{{ page }}/about/reading#about-people">People</a>. <span class="about-live">{{ a.with_maintainers }}</span></li>
                 <li><strong>Banner:</strong> the first image in the first 18,000 characters whose alt text or path contains banner, hero, header, cover or logo, if it's hosted on GitHub. <span class="about-live">{{ a.with_banner }}</span></li>
                 <li><strong>Features:</strong> a feature is listed when its pattern appears anywhere in the README. These mean “mentioned”, not “supported”.</li>
             </ul>
             <table class="about-table"><tbody>{% for name, pattern in a.features %}<tr><th>{{ name }}</th><td><code>{{ pattern }}</code></td></tr>{% endfor %}</tbody></table>
         </section>
-
         <section class="settings-card" id="about-versions">
             <h2>Versions</h2>
             <p>The “latest version” comes from the first of these that gives a result, and the badge next to it says which:</p>
@@ -122,7 +139,6 @@
             <p>When there are several candidates, the highest version wins. Stable releases rank above pre-releases, and within the same number: post &gt; rc &gt; preview &gt; beta &gt; alpha. So <code>2.1.0</code> beats <code>2.1.0rc3</code>, which beats <code>2.0.9</code>. A version is 2–4 numbers, optionally prefixed with <code>v</code> and followed by a pre-release or <code>+build</code> suffix (<code>VERSION</code> below).</p>
             <p>Monorepo tags like <code>@discordjs/core@1.2.0</code> are shown as just <code>1.2.0</code>: the library's own name already says which package it is. Hovering a version shows the full tag.</p>
         </section>
-
         <section class="settings-card" id="about-packages">
             <h2>Packages</h2>
             <p>Package files are downloaded and read as data: TOML, JSON, YAML, XML, INI and plain text are parsed, and build scripts like <code>setup.py</code>, <code>build.gradle</code>, <code>mix.exs</code> or <code>CMakeLists.txt</code> are only searched for known patterns. Nothing from a repository is ever run. <span class="about-live">{{ a.with_packages }} with package data</span></p>
@@ -147,7 +163,6 @@
             <p>Every dependency keeps the section it came from, under the manifest's own name, and the line it's on: the Packages tab links each section and version back to that spot in the file, and each name to its page on the package registry. Sections are grouped by what they're for (runtime, optional, peer, development, test, build, indirect), and the bar at the top shows how a package splits across them. Toolchain needs such as a Python, Node.js, Rust, Go, Java or .NET version, and facts like ES modules or a Rust edition, appear under the package name.</p>
             <p>If GitHub doesn't know a repository's licence, the first licence found in a package file is used. The “Depends on” filter searches these lists.</p>
         </section>
-
         <section class="settings-card" id="about-people">
             <h2>People</h2>
             <p>A library's People section combines everyone the repository names, each listed once with every role and where it was found. None of it costs extra GitHub requests: the files come in the same query as the rest.</p>
@@ -161,7 +176,7 @@
             </tbody></table>
             <p>A GitHub username is used only when it's certain: a username, a github.com profile link, or a GitHub noreply email address. Otherwise the name is shown as written, and matched to an account when an organisation member or committer has that exact display name. A library's Maintainers are the people named as maintainers, code owners or sponsorable accounts, the owner of a personal repository, and organisation members who committed in the past year. They can be changed through “Suggest an edit”.</p>
         </section>
-
+        {% elif tab == 'health' %}
         <section class="settings-card" id="about-health">
             <h2>Health</h2>
             <p>Every library gets a status, a score from 0 to 100 and a verdict, worked out from data the catalog already keeps, so judging the whole catalog costs no extra GitHub requests. Open a library's Health tab to see each part.</p>
@@ -202,7 +217,6 @@
             </tbody></table>
             <p>The Health tab also lists pros and cons in plain words, such as a library untouched since Discord made message content a privileged intent (1 September 2022), a fork that keeps a dead original going, or an add-on built for a library that's been abandoned. Anything not recommended gets up to 3 healthier alternatives of the same kind: same language for libraries, same library for add-ons. A guess at the next release appears when releases come regularly. If something looks wrong, “Something wrong with this health check?” at the bottom of the Health tab sends a report to the same review queue as suggestions. Which parts show up can be changed in Settings → Health.</p>
         </section>
-
         <section class="settings-card" id="about-activity">
             <h2>Stars and activity</h2>
             <ul>
@@ -212,19 +226,8 @@
                 <li><strong>Changes</strong>: each library's Changes tab lists what every refresh noticed, such as a new release or commit, a changed description or licence, being archived, and changes in stars, forks and open issues.</li>
             </ul>
         </section>
-
-        <section class="settings-card" id="about-news">
-            <h2>Releases and activity</h2>
-            <ul>
-                <li><strong>On the home page</strong>, the release strip shows the 8 newest releases across the catalog, and counts how many came out in the last 7 days.</li>
-                <li><strong>Releases</strong> lists the newest version of each library by the day it was published.</li>
-                <li><strong>Activity</strong> shows what changed each time the catalog checked GitHub.</li>
-                <li><strong>New</strong> lists libraries the catalog found or removed.</li>
-                <li>Changes to the catalog itself are listed under Settings → What's new. The latest update opens once on the home page.</li>
-            </ul>
-        </section>
-
-        <section class="settings-card" id="about-updates">
+        {% elif tab == 'updates' %}
+        <section class="settings-card" id="about-updates"><span id="refreshing"></span>
             <h2>Updates</h2>
             <dl class="info-list">
                 {% macro hours(value) %}{{ (value | int) ~ ' hours' if value < 48 else ((value / 24) | round | int) ~ ' days' }}{% endmacro %}
@@ -236,30 +239,44 @@
                 <div class="info-row"><dt>Data last changed</dt><dd>{{ ago(catalog.updated) }}</dd></div>
             </dl>
             <p>The scheduler checks once a minute whether anything is due. Only one scan runs at a time; if one is already running, the next waits. A scan pauses when it approaches a GitHub rate limit and continues when the limit resets.</p>
+            <h3>How refreshing works</h3>
+            <p>Each repo has its own schedule. The more people look at a library, and the more recently it was pushed to, released or starred, the sooner it's refreshed again. Popular libraries come up every few hours and quiet ones every few days. Add-ons and forks are checked once a week or less, and archived repos only when someone asks. Stars and the last push date for every repo are updated once a day, so sorting and star charts stay current.</p>
+            {% if catalog.public_refresh == 'full' %}<p>Each library's overview shows its priority and what added to it.</p>{% endif %}
+            <p>If a page looks out of date, open its overview and choose “Request refresh”. You need to be signed in with Discord. Most requests go through straight away and the page updates within about 15 minutes. Some wait for a quick check first, for example when the repo was refreshed in the last few hours.</p>
+            <h3>Runs</h3>
             <ul>
-                <li><strong>Refresh</strong> re-reads repos when they’re due. Popular libraries come up every few hours, quiet ones every few days, add-ons and forks weekly or less. Stars and the last push for every repo are updated once a day. If GitHub no longer has a repository, it’s reported as “gone”. If a repo fails, it keeps its previous data and is tried again an hour later.</li>
-                <li><strong>Discovery</strong> runs the searches above and adds what passes.</li>
+                <li><strong>Refresh</strong> re-reads the repos that are due. If GitHub no longer has a repository, it’s reported as “gone”. If a repo fails, it keeps its previous data and is tried again an hour later.</li>
+                <li><strong>Discovery</strong> runs the searches on the <a href="{{ page }}/about/finding">Finding</a> tab and adds what passes.</li>
                 <li>The database is copied to the catalog's own GitHub repository after each scheduled run, but only when library data, edits or exclusions changed; run history, logs and status text don't count.</li>
                 <li>A refresh reuses what can't have changed: package files when nothing was pushed since the last check, star history when the star count is the same, and top forks when the fork count is. Other GitHub requests carry the previous answer's ETag, so unchanged ones come back as “not modified” without spending the hourly limit.</li>
                 <li>Every run keeps a log of what it did, what it skipped and why, and how many GitHub requests it made. The catalog owner can read the logs of the 30 most recent runs.</li>
             </ul>
             <p>{{ a.runs }} runs are in the history; the 30 most recent are kept.</p>
         </section>
-
-        {% if catalog.public_refresh == 'full' %}
-        <section class="settings-card" id="refreshing">
-            <h2>How refreshing works</h2>
-            <p>Every repo has its own refresh interval. The ones people look at most, and the ones with recent pushes, releases, stars and reviews, are refreshed more often: popular libraries every few hours, quiet ones every few days. Add-ons and forks are checked weekly or less, and archived repos only by hand.</p>
-            <p>Each library page shows its priority and what added to it. Stars and the last push for every repo are updated once a day. If a page looks out of date, you can ask for a refresh from its overview.</p>
+        <section class="settings-card" id="about-news">
+            <h2>Releases and activity</h2>
+            <ul>
+                <li><strong>On the home page</strong>, the release strip shows the 8 newest releases across the catalog, and counts how many came out in the last 7 days.</li>
+                <li><strong>Releases</strong> lists the newest version of each library by the day it was published.</li>
+                <li><strong>Activity</strong> shows what changed each time the catalog checked GitHub.</li>
+                <li><strong>New</strong> lists libraries the catalog found or removed.</li>
+                <li>Changes to the catalog itself are listed under Settings → What's new. The latest update opens once on the home page.</li>
+            </ul>
         </section>
-        {% endif %}
-
         <section class="settings-card" id="about-edits">
             <h2>Suggestions and edits</h2>
             <p>Anyone can suggest a new repository, or a change to a library's name, description, documentation or changelog link, maintainers, features or parent library. Suggestions wait for review and aren't shown until approved. Identical pending suggestions are merged, and the queue holds up to 500.</p>
             <p>An approved edit is stored separately from GitHub's data and shown instead of it, so refreshes don't undo it. <span class="about-live">{{ a.edited }} libraries have edits</span> Restoring GitHub values removes the edit. A library can also be hidden from the catalog without deleting its data. <span class="about-live">{{ a.excluded }} hidden</span></p>
         </section>
-
+        {% elif tab == 'privacy' %}
+        <section class="settings-card" id="about-privacy">
+            <h2>What the catalog keeps about you</h2>
+            <p>The catalog counts visits and stores the totals for each day: which pages were viewed, where people came from, their country, browser and device type, and what they searched for. Your IP address isn't stored. Unique visitors are counted with a code made from your connection that changes every day and is thrown away at midnight, so a visit today can't be linked to one tomorrow. A small cookie remembers the day of your first visit, which is how returning visitors are told apart from new ones.</p>
+            <p>If you turn off view counting in <a href="{{ page }}/settings/health">Settings → Health</a>, none of your visits are counted.</p>
+            <p>When you sign in with Discord to post a review, send a suggestion or request a refresh, your Discord username, display name and avatar are kept with it so the owner can see who sent it. Only the owner sees this.</p>
+            <p>A search term only appears in the owner's stats once at least two different people have searched for it.</p>
+        </section>
+        {% elif tab == 'patterns' %}
         <section class="settings-card" id="about-patterns">
             <h2>All patterns</h2>
             <p>The exact regular expressions, read from the scanner's code when this page loads. All are case-insensitive.</p>
@@ -270,18 +287,6 @@
             </details>
             {% endfor %}
         </section>
-
-        <section class="settings-card" id="about-limits">
-            <h2>Limits</h2>
-            <ul>
-                <li>Only public GitHub repositories are searched.</li>
-                <li>Discovery is based on wording, so some projects are miscategorised or missed, especially ones whose description doesn't say what they are. GitHub search also stops at 1,000 results per query.</li>
-                <li>Only the first 96&nbsp;KB of a README and the first 10,000 characters of README text are read.</li>
-                <li>Issues and PRs show the 15 most recent of each, not the full history; open issue counts from GitHub include pull requests.</li>
-                <li>Dependencies come from the package files listed under <a href="#about-packages">Packages</a>, so transitive ones, and ones a build script works out while it runs, are missing.</li>
-                <li>Everything is as fresh as the last refresh above.</li>
-            </ul>
-            <p>Spotted something wrong? <a href="{{ page }}/suggest">Suggest a library</a>, or open one and choose “Suggest an edit”.</p>
-        </section>
+        {% endif %}
     </div>
 {% endblock %}
