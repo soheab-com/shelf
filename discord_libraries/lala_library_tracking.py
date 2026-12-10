@@ -11,6 +11,7 @@ from urllib.parse import quote, urljoin
 
 import msgspec
 
+from . import packing
 from .database import database
 from .http import HTTPClient
 from .models import (
@@ -280,7 +281,8 @@ class LibraryTrackingCache:
                     )
                 )
         rows = [
-            (repo, msgspec.json.encode(features)) for repo, features in indexed.items()
+            (repo, packing.compress(msgspec.json.encode(features)))
+            for repo, features in indexed.items()
         ]
         async with database.catalog_transaction(immediate=True) as conn:
             cached = await conn.fetchall(
@@ -297,7 +299,8 @@ class LibraryTrackingCache:
                 for repo in sorted(previous.keys() | indexed.keys()):
                     old = (
                         msgspec.json.decode(
-                            previous[repo], type=list[LibraryFeatureStatus]
+                            packing.decompress(previous[repo]),
+                            type=list[LibraryFeatureStatus],
                         )
                         if repo in previous
                         else []
@@ -340,7 +343,11 @@ class LibraryTrackingCache:
             )
         assert row is not None
         raw, initialized = row
-        features = msgspec.json.decode(raw, type=list[LibraryFeatureStatus]) if raw else []
+        features = (
+            msgspec.json.decode(packing.decompress(raw), type=list[LibraryFeatureStatus])
+            if raw
+            else []
+        )
         return features, bool(initialized)
 
     async def change_days_for(self, repository: str) -> dict[str, list[str]]:

@@ -24,7 +24,15 @@ def git(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
 
 # Tables that only matter to the running catalog: cached GitHub responses, run logs and discovery's memory
 # of repositories it already left out. Published snapshots don't carry them.
-RUNTIME_TABLES = ("github_http_cache", "scan_logs", "discovery_seen", "site_settings")
+RUNTIME_TABLES = (
+    "github_http_cache",
+    "scan_logs",
+    "discovery_seen",
+    "site_settings",
+    "api_calls",
+    "rate_limits",
+    "refresh_state",
+)
 
 
 def publish() -> None:
