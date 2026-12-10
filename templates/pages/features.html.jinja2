@@ -1,0 +1,67 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import feature_progress_ring %}
+
+{% block title %}Discord features · Shelf{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/library.css') }}" data-page-style>
+{% endblock %}
+{% block header %}
+    <header class="site-header"><h1 class="site-header__title">Discord features</h1></header>
+{% endblock %}
+{% block content %}
+<div data-detail-content="features">
+{% if features %}
+<section class="feature-tracking" aria-labelledby="features-title">
+    <p class="feature-chart__sub" id="features-title">New Discord features and how many libraries support each one. Open a feature to see which libraries have it.</p>
+
+    {% if categories | length > 1 %}
+    <nav class="feature-detail__links" aria-label="Categories">
+        <a class="feature-detail__link" href="{{ route_url('catalog-features') }}"{% if not category %} aria-current="page"{% endif %}>All <b>{{ features | length }}</b></a>
+        {% for name in categories %}
+        <a class="feature-detail__link" href="{{ route_url('catalog-features') }}?category={{ name | urlencode }}"{% if category == name %} aria-current="page"{% endif %}>{{ name }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+
+    <section class="feature-list" aria-label="Tracked features">
+        <div class="feature-grid">
+            {% for item in shown_features %}
+            {% set adoption = item.adoption %}
+            <article class="feature-card">
+                <div class="feature-card__head">
+                    <div class="feature-card__heading">
+                        {% if item.category %}<span class="feature-status feature-status--muted">{{ item.category }}</span>{% endif %}
+                        <h4><a class="feature-card__title" href="{{ route_url('catalog-feature', feature_key=item.key) }}">{{ item.title }}</a></h4>
+                    </div>
+                    {% if adoption and adoption.total_libraries %}{{ feature_progress_ring(adoption.released_percent, adoption.released_percent | round | int, 'feature-adoption-ring') }}{% endif %}
+                </div>
+                {% if adoption and adoption.total_libraries %}
+                <div class="feature-bar feature-bar--thin" role="img" aria-label="{{ adoption.released_count }} of {{ adoption.total_libraries }} libraries released {{ item.title }}">
+                    {% for bucket in adoption.status_buckets if bucket.count %}
+                    <span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%" title="{{ bucket.status.label }}: {{ bucket.count }}"></span>
+                    {% endfor %}
+                </div>
+                <p class="feature-chart__sub">{{ adoption.released_count }} of {{ adoption.total_libraries }} libraries released{% if adoption.active_count > adoption.released_count %}, {{ adoption.active_count - adoption.released_count }} working on it{% endif %}</p>
+                {% endif %}
+                {% if item.discord_release_date %}
+                {% set release_date = item.discord_release_date | as_datetime %}
+                <p class="feature-card__fact">
+                    <span class="feature-card__fact-label"><span data-icon="calendar" aria-hidden="true"></span>On Discord since</span>
+                    <time datetime="{{ item.discord_release_date }}">{{ release_date.strftime('%b') }} {{ release_date.day }}, {{ release_date.year }}</time>
+                </p>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+</section>
+{% include "pages/features-source.html.jinja2" %}
+{% else %}
+<section class="empty-state">
+    <span class="empty-state__icon" data-icon="sparkles" aria-hidden="true"></span>
+    <h2>No feature data yet</h2>
+    <p>{% if tracking_initialized %}The tracker hasn't listed any features.{% else %}Features show up here after the first tracker refresh.{% endif %}</p>
+</section>
+{% endif %}
+</div>
+{% endblock %}

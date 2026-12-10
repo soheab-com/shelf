@@ -1,0 +1,22 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}{{ item.title }} · Discord features · Shelf{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/library.css') }}" data-page-style>
+{% endblock %}
+{% block header %}
+    <header class="site-header"><h1 class="site-header__title">{{ item.title }}</h1></header>
+{% endblock %}
+{% block content %}
+<div data-detail-content="feature">
+<section class="feature-tracking">
+    {% include "pages/library/feature_detail.html.jinja2" %}
+    <nav class="feature-detail__links" aria-label="{{ item.title }} links">
+        <a class="feature-detail__link" href="{{ route_url('catalog-features') }}"><span data-icon="chevron-left" aria-hidden="true"></span>All features</a>
+        {% if item.docs_pr %}<a class="feature-detail__link" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open" aria-hidden="true"></span>{{ item.docs_pr.label }}</a>{% endif %}
+        <a class="feature-detail__link" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Tracker</a>
+    </nav>
+</section>
+{% include "pages/features-source.html.jinja2" %}
+</div>
+{% endblock %}

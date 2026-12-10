@@ -22,6 +22,7 @@ from .models import (
     FeaturePeer,
     FeaturesResponse,
     FeatureStatusBucket,
+    GlobalFeature,
     LibraryFeatureStatus,
     StatsLanguageBreakdown,
     StatsResponse,
@@ -350,6 +351,35 @@ class LibraryTrackingCache:
         )
         return features, bool(initialized)
 
+    async def all_features(self) -> tuple[list[GlobalFeature], bool]:
+        """Every tracked feature, newest Discord release first, and whether an import has run."""
+        async with database.catalog_connection() as conn:
+            rows = await conn.fetchall("SELECT features FROM library_feature_tracking")
+            initialized = await conn.fetchone(
+                "SELECT 1 FROM scan_state WHERE key = 'feature_tracking_initialized'"
+            )
+        found: dict[str, GlobalFeature] = {}
+        for (raw,) in rows:
+            for item in msgspec.json.decode(
+                packing.decompress(raw), type=list[LibraryFeatureStatus]
+            ):
+                if item.key not in found:
+                    found[item.key] = GlobalFeature(
+                        key=item.key,
+                        title=item.title,
+                        tracker_url=item.tracker_url,
+                        description=item.description,
+                        description_markdown=item.description_markdown,
+                        category=item.category,
+                        discord_release_date=item.discord_release_date,
+                        adoption=item.adoption,
+                        references=item.references,
+                        media=item.media,
+                    )
+        features = sorted(found.values(), key=lambda item: item.title.casefold())
+        features.sort(key=lambda item: item.discord_release_date or "", reverse=True)
+        return features, initialized is not None
+
     async def change_days_for(self, repository: str) -> dict[str, list[str]]:
         async with database.catalog_connection() as conn:
             rows = await conn.fetchall(
@@ -379,6 +409,7 @@ __all__ = [
     "FeaturePeer",
     "FeatureStatusBucket",
     "FeaturesResponse",
+    "GlobalFeature",
     "LibraryFeatureStatus",
     "LibraryTrackingCache",
     "StatsLanguageBreakdown",

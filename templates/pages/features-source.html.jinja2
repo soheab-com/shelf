@@ -1,0 +1,12 @@
+<aside class="feature-source" aria-labelledby="feature-source-title">
+    <img class="feature-source__avatar" src="{{ tracking_source.avatar_url }}" alt="" width="56" height="56" loading="lazy" decoding="async">
+    <div class="feature-source__identity">
+        <h2 id="feature-source-title">{{ tracking_source.name }}</h2>
+        <p>Feature data by {{ tracking_source.credit }}</p>
+    </div>
+    <div class="feature-source__links">
+        {% if nav_section != "features" %}<a class="feature-detail__link" href="{{ route_url('catalog-features') }}"><span data-icon="sparkles" aria-hidden="true"></span>All Discord features</a>{% endif %}
+        <a class="feature-detail__link" href="{{ tracking_source.url }}/features" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Browse tracker</a>
+        <a class="feature-detail__link" href="{{ tracking_source.repo_url }}" rel="noopener"><span data-icon="github" aria-hidden="true"></span>GitHub repository</a>
+    </div>
+</aside>

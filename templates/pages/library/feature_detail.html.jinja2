@@ -90,7 +90,7 @@
     </section>
 
     {% if adoption.languages %}
-    <details class="feature-library-breakdown">
+    <details class="feature-library-breakdown"{% if not item.library_language %} open{% endif %}>
         <summary>
             <span>Library breakdown</span>
             <span data-icon="chevron-down" aria-hidden="true"></span>
@@ -163,9 +163,9 @@
 
             {% set other_langs = adoption.languages | rejectattr('language', 'equalto', item.library_language) | list if item.library_language else adoption.languages %}
             {% if other_langs %}
-            <details class="feature-panel feature-other-langs">
+            <details class="feature-panel feature-other-langs"{% if not item.library_language %} open{% endif %}>
                 <summary class="feature-other-langs__summary">
-                    <span>Other languages</span>
+                    <span>{{ "Other languages" if item.library_language else "Libraries by language" }}</span>
                     <span class="feature-other-langs__count">{{ other_langs | length }} languages</span>
                 </summary>
                 <div class="feature-other-langs__body">

@@ -237,3 +237,23 @@ class LibraryFeatureStatus(
             if ref.is_docs_pr:
                 return ref
         return None
+
+
+class GlobalFeature(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """One tracked Discord feature across every library, for the Shelf-wide features page."""
+
+    key: str
+    title: str
+    tracker_url: str
+    description: str | None = None
+    description_markdown: str | None = None
+    category: str | None = None
+    discord_release_date: str | None = None
+    adoption: FeatureAdoption | None = None
+    references: tuple[TrackerReference, ...] = ()
+    media: tuple[TrackerMedia, ...] = ()
+    library_language: None = None
+
+    @property
+    def docs_pr(self) -> TrackerReference | None:
+        return next((ref for ref in self.references if ref.is_docs_pr), None)
