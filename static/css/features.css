@@ -56,3 +56,4 @@ a.gf-row:active { background: var(--c-muted-tint); }
 .gf-group__chevron { margin-inline-start: auto; color: var(--c-secondary); transition: transform .2s ease; }
 .gf-group[open] .gf-group__chevron { transform: rotate(90deg); }
 .gf-group:not([open]) { gap: 0; }
+.gf-list { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }

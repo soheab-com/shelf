@@ -102,12 +102,12 @@
         {% endif %}
 
         {% if on_catalog or nav_section in ('news', 'suggest', 'review', 'repository-reviews', 'features') %}
-        <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links"{% if on_catalog %} data-navbar-row="2" data-navbar-max-visible="0"{% endif %}>
+        <div data-navbar-section data-navbar-key="catalog-links" aria-label="Site links"{% if on_catalog %} data-navbar-row="2" data-navbar-max-visible="0"{% elif nav_section == 'features' %} data-navbar-max-visible="0"{% endif %}>
             {% if nav_section != 'news' %}<a href="{{ page }}/news" data-navbar-overflow="auto" data-catalog-destination="library-news"><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>{% endif %}
             <a href="{{ page }}/suggest" data-navbar-overflow="auto" data-catalog-destination="suggest" aria-label="Suggest a library"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="circle-plus"></span><span data-navbar-label>Suggest</span></a>
             <a href="{{ page }}/about" data-navbar-overflow="auto" data-catalog-destination="about" aria-label="About"{% if nav_section == 'about' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="info"></span><span data-navbar-label>About</span></a>
             <a href="{{ page }}/review" data-navbar-overflow="auto" data-catalog-destination="site-review"{% if nav_section == "review" %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Review the site</span></a>
-            <a href="{{ page }}/settings/look" data-navbar-overflow="never" data-catalog-destination="settings"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
+            <a href="{{ page }}/settings/look" data-navbar-overflow="{{ 'auto' if nav_section == 'features' else 'never' }}" data-catalog-destination="settings"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
         </div>
         {% endif %}
     </nav>
