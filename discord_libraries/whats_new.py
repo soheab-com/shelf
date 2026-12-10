@@ -15,6 +15,11 @@ FEATURES: list[dict[str, object]] = [
                 "description": "Sign in with Discord, then tap the star on any library, add-on or fork to save it. The star updates in place and a short confirmation appears. Open Favorites from the home page to see your private list on any device. Tap the star again to remove a repository. Don’t need favorites? Turn them off in Settings → Discord.",
             },
             {
+                "title": "Every Discord feature in one place",
+                "mockup": "discord-features",
+                "description": "Discord features now has its own page. See each new Discord feature, how many libraries have released it, and which ones are still working on it. Open More on the home page to find it.",
+            },
+            {
                 "title": "Meet Shelf",
                 "mockup": "shelf-brand",
                 "description": "Shelf now lives at shelf.soheab.com, with a new name, icon and sharing banner. Links from the old address redirect to the same pages.",

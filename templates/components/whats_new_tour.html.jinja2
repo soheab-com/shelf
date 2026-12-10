@@ -26,6 +26,12 @@
         <div class="wn-feature-preview__header"><strong><span data-icon="star"></span> Favorites</strong></div>
         {{ tour_row('star', 'Repository saved', 'Find it in your Favorites tab') }}
     </div>
+    {% elif kind == 'discord-features' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header"><strong><span data-icon="sparkles"></span> Discord features</strong></div>
+        {{ tour_row('sparkles', 'Components V2', '34 of 42 libraries released') }}
+        {{ tour_row('sparkles', 'File Type Filtering', '18 of 42 libraries released') }}
+    </div>
     {% elif kind == 'shelf-brand' %}
     <img class="wn-shelf-banner" src="{{ static_url('/shelf-banner.png') }}" alt="" width="1200" height="630">
     {% elif kind == 'about-tabs' %}
@@ -270,6 +276,8 @@
 {% macro featured_link(kind, repo, dismiss=false) %}
     {% if kind == 'favorites' %}
         {% set href, label = route_url('catalog-favorites'), 'Open Favorites' %}
+    {% elif kind == 'discord-features' %}
+        {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
     {% elif kind == 'shelf-brand' %}
         {% set href, label = route_url('catalog-home'), 'Browse Shelf' %}
     {% elif kind == 'about-tabs' %}
