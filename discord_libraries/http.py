@@ -16,6 +16,7 @@ from typing import Any
 import aiohttp
 import msgspec
 
+from . import ratelimits
 from .database import Database, database
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ class HTTPClient:
         timeout: float = 15.0,
         concurrency: int = 10,
         on_wait: OnWait | None = None,
+        caller: str = "manual",
     ) -> None:
         self.db = db
         self.base_url = base_url.rstrip("/")
@@ -68,6 +70,11 @@ class HTTPClient:
         self.rate_wait_budget: float | None = None
         self.rate_wait_until: float | None = None
         self.rate_wait_exceeded = False
+        # Who these calls are for, in the admin's API stats. Counts and limits are buffered here
+        # and written by flush_usage() (also on close).
+        self.caller = caller
+        self.usage: Counter[tuple[str, str]] = Counter()
+        self.limits: dict[str, ratelimits.Limit] = {}
 
     def stop_rate_wait(self) -> None:
         self.rate_wait_exceeded = True
@@ -86,7 +93,25 @@ class HTTPClient:
     async def open(self) -> None:
         _ = self.session
 
+    @property
+    def calls(self) -> int:
+        """GitHub requests made so far (not counting cache hits answered locally)."""
+        return sum(self.usage.values())
+
+    def track_limit(self, bucket: str, limit: int, remaining: int, reset: int) -> None:
+        if bucket in ratelimits.BUCKETS:
+            self.limits[bucket] = ratelimits.Limit(
+                limit, remaining, reset, datetime.now(UTC).isoformat()
+            )
+
+    async def flush_usage(self) -> None:
+        try:
+            await ratelimits.flush(self.db, self.usage, self.limits)
+        except Exception:
+            log.exception("Could not save GitHub API usage")
+
     async def close(self) -> None:
+        await self.flush_usage()
         if (
             self._owns_session
             and self._session is not None
@@ -130,6 +155,9 @@ class HTTPClient:
                 resources = (await response.json())["resources"]
                 for resource in ("core", "search", "graphql"):
                     if limit := resources.get(resource):
+                        self.track_limit(
+                            resource, limit["limit"], limit["remaining"], limit["reset"]
+                        )
                         self.remember_limit(
                             (resource, bool(self.authorization)),
                             limit["remaining"],
@@ -174,6 +202,8 @@ class HTTPClient:
                     async with self.session.request(
                         method, url, headers=req_headers, **kwargs
                     ) as response:
+                        if path != "/rate_limit" and url.startswith(DEFAULT_BASE_URL):
+                            self.usage[resource, self.caller] += 1
                         remaining = response.headers.get("X-RateLimit-Remaining", "")
                         reset = response.headers.get("X-RateLimit-Reset", "")
                         limit = response.headers.get("X-RateLimit-Limit", "")
@@ -190,6 +220,13 @@ class HTTPClient:
                             self.remember_limit(
                                 bucket, int(remaining), int(reset), ceiling
                             )
+                            if authenticated:
+                                self.track_limit(
+                                    response.headers.get("X-RateLimit-Resource", resource),
+                                    ceiling,
+                                    int(remaining),
+                                    int(reset),
+                                )
                         retry_after = response.headers.get("Retry-After", "")
                         errors: list[str] = []
                         if response.status == 403 or (
