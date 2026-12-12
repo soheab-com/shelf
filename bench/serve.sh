@@ -7,9 +7,9 @@ data="$1"; port="$2"
 cd "$here"
 env -i HOME="$HOME" PATH="$PATH" \
   PYTHONPATH="$here/bench/netguard" \
-  CATALOG_DATABASE="$data/catalog.sqlite3" SHELF_DATABASE="$data/catalog.sqlite3" \
-  CATALOG_DEV_MODE=1 CATALOG_REVIEWS_PRODUCTION=1 SHELF_DEV_MODE=1 SHELF_REVIEWS=1 \
-  CATALOG_PATH= CATALOG_ORIGIN=https://shelf.soheab.com SHELF_PATH= SHELF_ORIGIN=https://shelf.soheab.com \
+  SHELF_DATABASE="$data/catalog.sqlite3" SHELF_SITE_DIR="$data/site" SHELF_ACCESS_LOG="$data/access.log" SHELF_PORT="$port" \
+  SHELF_DEV_MODE=1 SHELF_REVIEWS=1 \
+  SHELF_PATH= SHELF_ORIGIN=https://shelf.soheab.com \
   ${BENCH_EXTRA_ENV:-} \
   setsid "$here/.venv/bin/uvicorn" ${BENCH_APP:-shelf.web.app:application} \
     --host 127.0.0.1 --port "$port" --no-access-log --log-level warning \

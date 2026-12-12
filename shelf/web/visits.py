@@ -1,13 +1,11 @@
 """Visitor stats: daily totals only, no IPs.
 
-soheab.com sends an X-Catalog-Visit header on page requests with the visitor's country, user
-agent, referrer host, an unsalted key (a hash of IP and user agent), the day of their first visit
-and whether they opted out. Here the key is hashed again with a random salt that changes every
-day and is never written down, so the same person can't be followed from one day to the next.
-Counts are buffered in memory and written once a minute.
-
-The header is trusted as-is: the catalog only listens on 127.0.0.1, so only soheab.com's proxy
-(which leaves it off for the owner) or another local process can send it.
+Caddy serves most of Shelf's pages as files, so visits are read from Caddy's access log rather
+than seen by this process. Each minute, the lines written since the last read are parsed (only
+those for Shelf's host), and each page view is counted with its country, browser, device,
+referrer host and search term. The visitor key (client IP and user agent) is hashed with a random
+salt that changes every day and is never stored, so nobody can be followed from one day to the
+next. The read position is saved with the counts, so a restart neither loses nor repeats lines.
 """
 
 from __future__ import annotations
@@ -15,45 +13,63 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 import re
 import secrets
 from collections import Counter
-from datetime import UTC, datetime, timedelta
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Any
-from urllib.parse import parse_qs
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import msgspec
 from litestar import Litestar
-from litestar.enums import ScopeType
-from litestar.middleware import ASGIMiddleware
-from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
 from shelf import config
+from shelf.catalog.store import versioned_snapshot
 from shelf.db.database import database
 
 log = logging.getLogger(__name__)
 
-HEADER = b"x-catalog-visit"
 KEEP_DAYS = 400
+# scan_state key holding "inode:offset" of the next unread access-log byte.
+POSITION_KEY = "visits_log_position"
+# Read at most this much new log per pass, so a backlog after downtime is spread over passes.
+READ_LIMIT = 8 * 1024 * 1024
 BOT = re.compile(
     r"bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|headless|python|curl|wget|"
     r"httpclient|monitor|uptime|lighthouse|scrapy|go-http|java/|axios|node-fetch",
     re.I,
 )
+# Paths that are never page views.
+SKIP = re.compile(
+    r"^/(?:admin|manage|assets|banner|feedback|scan|request-refresh|share-image|whats-new/tour)(?:/|$)"
+    r"|/community-card$"
+)
 
 
-class VisitHeader(msgspec.Struct, forbid_unknown_fields=False):
-    """What soheab.com's proxy sends in X-Catalog-Visit."""
+class LogRequest(msgspec.Struct, gc=False):
+    method: str = ""
+    host: str = ""
+    uri: str = ""
+    client_ip: str = ""
+    headers: dict[str, list[str]] = {}
 
-    agent: str = ""
-    country: str = ""
-    referrer: str = ""
-    referrer_query: str = ""
-    key: str = ""
-    first: str = ""
-    opt_out: bool = False
+
+class LogLine(msgspec.Struct, gc=False):
+    """One line of Caddy's JSON access log, plus the cookie values the Shelf site appends."""
+
+    request: LogRequest
+    status: int = 0
+    ts: float = 0.0
+    resp_headers: dict[str, list[str]] = {}
+    shelf_visited: str = ""
+    shelf_opt_out: str = ""
+    shelf_owner: str = ""
+
+
+_LINE = msgspec.json.Decoder(LogLine)
 
 
 class Visit(msgspec.Struct):
@@ -131,7 +147,8 @@ class Counter_:
         self.term_hashes: set[tuple[str, str, str]] = set()
         self.clicks: Counter[tuple[str, str]] = Counter()
         self.repositories: dict[str, int] = {}
-        self.repositories_at = datetime.min.replace(tzinfo=UTC)
+        self.repositories_revision = ""
+        self.saved_position = ""
 
     def salted(self, day: str, key: str) -> str:
         if day != self.day:
@@ -160,45 +177,133 @@ def record(visit: Visit) -> None:
 
 
 async def library_ids() -> dict[str, int]:
-    now = datetime.now(UTC)
-    if now - state.repositories_at > timedelta(minutes=10):
-        async with database.catalog_transaction() as conn:
-            rows = await conn.fetchall("SELECT id, full_name FROM repositories")
-        state.repositories = {name.casefold(): key for key, name in rows}
-        state.repositories_at = now
+    revision, catalog = await versioned_snapshot()
+    if state.repositories_revision != revision:
+        state.repositories = {library.repository.casefold(): key for key, library in catalog.libraries.items()}
+        state.repositories_revision = revision
     return state.repositories
 
 
-def parse(raw: bytes | None, path: str, query: str, root: str, now: datetime) -> Visit | None:
-    """A visit from the proxy's header, or None when it shouldn't be counted."""
-    if not raw:
+def _first(headers: dict[str, list[str]], name: str) -> str:
+    values = headers.get(name)
+    return values[0] if values else ""
+
+
+def first_day(value: str) -> str:
+    """The first-visit cookie: a date from Shelf, or Unix seconds from Caddy's static pages."""
+    if value.isdecimal():
+        return datetime.fromtimestamp(int(value), UTC).date().isoformat()
+    return value if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else ""
+
+
+def from_log(line: LogLine, root: str) -> Visit | None:
+    """A visit from one access-log line, or None when it isn't a page view to count."""
+    request = line.request
+    if line.status != 200 or request.method != "GET" or line.shelf_owner or line.shelf_opt_out == "off":
         return None
-    try:
-        data = msgspec.json.decode(raw, type=VisitHeader)
-    except (msgspec.ValidationError, msgspec.DecodeError):
+    if not _first(line.resp_headers, "Content-Type").startswith("text/html"):
         return None
-    if data.opt_out:
+    if _first(request.headers, "X-Catalog-Background") == "scan-poll":
         return None
-    day = now.date().isoformat()
-    referrer = data.referrer.lower().removeprefix("www.")
-    page = page_of(path, root)
+    target = urlsplit(request.uri)
+    path = target.path.removeprefix(root) or "/"
+    if SKIP.search(path):
+        return None
+    agent = " ".join(_first(request.headers, "User-Agent")[:512].split())
+    referrer_url = urlsplit(_first(request.headers, "Referer"))
+    referrer = (referrer_url.hostname or "").lower().removeprefix("www.")
+    if referrer == request.host.lower():
+        referrer = ""
+    own_search = referrer_url.hostname == request.host and referrer_url.path.rstrip("/") in ("", root)
+    day = datetime.fromtimestamp(line.ts, UTC).date().isoformat() if line.ts else datetime.now(UTC).date().isoformat()
+    first = first_day(line.shelf_visited)
+    client = _first(request.headers, "Cf-Connecting-Ip") or request.client_ip
+    page = page_of(path, "")
     return Visit(
         day=day,
         page=page,
         referrer="Direct" if not referrer else referrer[:100],
-        country=data.country[:2].upper() or "??",
-        browser=browser_of(data.agent),
-        device=device_of(data.agent),
-        returning=bool(data.first) and data.first < day,
-        bot=bool(BOT.search(data.agent)) or not data.agent,
-        hash=state.salted(day, data.key + data.agent),
-        term=search_term(query) if page == "Catalog" else "",
-        clicked_term=search_term(data.referrer_query) if page.startswith("Library") else "",
+        country=_first(request.headers, "Cf-Ipcountry")[:2].upper() or "??",
+        browser=browser_of(agent),
+        device=device_of(agent),
+        returning=bool(first) and first < day,
+        bot=bool(BOT.search(agent)) or not agent,
+        hash=state.salted(day, f"{client}|{agent}"),
+        term=search_term(target.query) if page == "Catalog" else "",
+        clicked_term=search_term(referrer_url.query) if own_search and page.startswith("Library") else "",
+        library=_library_of(path),
     )
+
+
+def _library_of(path: str) -> int:
+    parts = path.strip("/").split("/")
+    if len(parts) >= 3 and parts[0] == "library":
+        return state.repositories.get(unquote(f"{parts[1]}/{parts[2]}").casefold(), 0)
+    return 0
+
+
+class Reader:
+    """Follows Caddy's access log across rotations, from the position saved with the counts."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.inode = 0
+        self.offset = 0
+
+    def restore(self, saved: str) -> None:
+        inode, _, offset = saved.partition(":")
+        if inode.isdecimal() and offset.isdecimal():
+            self.inode, self.offset = int(inode), int(offset)
+
+    def position(self) -> str:
+        return f"{self.inode}:{self.offset}"
+
+    def read(self) -> list[bytes]:
+        """New complete lines since the last read."""
+        try:
+            stat = self.path.stat()
+        except FileNotFoundError:
+            return []
+        if stat.st_ino != self.inode or stat.st_size < self.offset:
+            # Rotated or truncated (lines left in the rotated file are given up), or first run.
+            first_run = self.inode == 0
+            self.inode, self.offset = stat.st_ino, (stat.st_size if first_run else 0)
+        with self.path.open("rb") as handle:
+            handle.seek(self.offset)
+            data = handle.read(READ_LIMIT)
+        end = data.rfind(b"\n") + 1
+        self.offset += end
+        return data[:end].splitlines()
+
+
+reader = Reader(Path(os.path.expanduser(config.get("ACCESS_LOG", "~/.local/state/caddy/access.log"))))
+
+
+async def ingest() -> None:
+    """Count the page views Caddy logged since the last pass."""
+    host = config.get("HOST", "shelf.soheab.com").encode()
+    marker = b'"host":"' + host + b'"'
+    lines = await asyncio.to_thread(reader.read)
+    if not lines:
+        return
+    await library_ids()
+    root = config.url_prefix()
+    for raw in lines:
+        if marker not in raw:
+            continue
+        try:
+            visit = from_log(_LINE.decode(raw), root)
+        except (msgspec.ValidationError, msgspec.DecodeError):
+            continue
+        if visit is not None:
+            record(visit)
 
 
 async def flush() -> None:
     if not (state.views or state.terms or state.clicks or state.hashes):
+        if reader.position() != state.saved_position:
+            await database.save_discovery_state(reader.position(), POSITION_KEY)
+            state.saved_position = reader.position()
         return
     views, first, hashes = state.views, state.first, state.hashes
     terms, term_hashes, clicks = state.terms, state.term_hashes, state.clicks
@@ -238,6 +343,8 @@ async def flush() -> None:
             cutoff = (datetime.now(UTC).date() - timedelta(days=KEEP_DAYS)).isoformat()
             await conn.execute("DELETE FROM visits_daily WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM visit_terms WHERE day < ?", (cutoff,))
+            await conn.execute("INSERT OR REPLACE INTO scan_state VALUES (?, ?)", (POSITION_KEY, reader.position()))
+        state.saved_position = reader.position()
     except Exception:
         # Put the counts back so the next flush tries again.
         state.views.update(views)
@@ -249,70 +356,32 @@ async def flush() -> None:
         raise
 
 
+async def _pass() -> None:
+    try:
+        await ingest()
+        await flush()
+    except Exception:
+        log.exception("Could not save visitor stats")
+
+
 @asynccontextmanager
 async def lifespan(_: Litestar) -> AsyncGenerator[None]:
-    """Write buffered counts every minute, and once more on shutdown."""
+    """Read Caddy's log and write the counts every minute, and once more on shutdown."""
+    if saved := await database.load_discovery_state(POSITION_KEY):
+        reader.restore(saved)
+        state.saved_position = saved
 
     async def loop() -> None:
         while True:
             await asyncio.sleep(60)
-            try:
-                await flush()
-            except Exception:
-                log.exception("Could not save visitor stats")
+            await _pass()
 
     task = asyncio.create_task(loop())
     try:
         yield
     finally:
         task.cancel()
-        try:
-            await flush()
-        except Exception:
-            log.exception("Could not save visitor stats")
-
-
-class VisitMiddleware(ASGIMiddleware):
-    """Counts GET requests that return an HTML page with status 200, outside admin and forms."""
-
-    scopes = (ScopeType.HTTP,)
-    # Matched against handler paths, which include the router prefix (CATALOG_PATH, maybe empty).
-    exclude_path_pattern = (
-        rf"^{re.escape(config.url_prefix())}"
-        r"/(admin|manage|assets|banner|feedback|scan|request-refresh)(/|$)",
-    )
-
-    def should_bypass_for_scope(self, scope: Scope) -> bool:
-        return scope["method"] != "GET" or not any(
-            name == HEADER for name, _ in scope.get("headers") or []
-        )
-
-    async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
-        from shelf.web.feedback import PAGE
-
-        result: dict[str, Any] = {}
-
-        async def watch(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                headers = dict(message.get("headers") or [])
-                result["status"] = message["status"]
-                result["html"] = headers.get(b"content-type", b"").startswith(b"text/html")
-                result["repository"] = headers.get(b"x-catalog-repository", b"").decode()
-            await send(message)
-
-        await next_app(scope, receive, watch)
-        if result.get("status") != 200 or not result.get("html"):
-            return
-        try:
-            raw = dict(scope["headers"]).get(HEADER)
-            visit = parse(raw, scope["path"], scope.get("query_string", b"").decode(), PAGE, datetime.now(UTC))
-            if visit is None:
-                return
-            if result["repository"]:
-                visit.library = (await library_ids()).get(result["repository"].casefold(), 0)
-            record(visit)
-        except Exception:
-            log.exception("Could not count a visit")
+        await _pass()
 
 
 class TermRow(msgspec.Struct):

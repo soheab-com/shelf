@@ -81,29 +81,53 @@ async def test_browser_pages_rows():
     assert page.total == 60 and len(page.rows) == 50 and page.next == 50 and page.previous is None
 
 
-def header(**values):
+def line(uri="/", *, status=200, method="GET", agent="Mozilla/5.0 Chrome/120", referer="", content_type="text/html; charset=utf-8",
+         ts=None, headers=None, **appended):
     import msgspec
 
-    data = {"agent": "Mozilla/5.0 Chrome/120", "key": "k", "country": "nl"} | values
-    return msgspec.json.encode(data)
+    request_headers = {"User-Agent": [agent], "Cf-Ipcountry": ["nl"], "Cf-Connecting-Ip": ["203.0.113.9"]}
+    if referer:
+        request_headers["Referer"] = [referer]
+    request_headers |= headers or {}
+    return msgspec.json.encode({
+        "ts": (ts or NOW).timestamp(), "status": status,
+        "request": {"method": method, "host": "shelf.soheab.com", "uri": uri, "client_ip": "10.0.0.1", "headers": request_headers},
+        "resp_headers": {"Content-Type": [content_type]}, **appended,
+    })
 
 
-def test_opt_out_not_counted():
-    assert visits.parse(header(opt_out=True), "/discord/libraries", "", "/discord/libraries", NOW) is None
-    assert visits.parse(None, "/discord/libraries", "", "/discord/libraries", NOW) is None
-    assert visits.parse(b"not json", "/discord/libraries", "", "/discord/libraries", NOW) is None
+def visit(raw):
+    return visits.from_log(visits._LINE.decode(raw), "")
+
+
+def test_only_counted_page_views():
+    assert visit(line()) is not None
+    assert visit(line(shelf_opt_out="off")) is None
+    assert visit(line(shelf_owner="1")) is None
+    assert visit(line(content_type="application/json")) is None
+    assert visit(line(status=404)) is None
+    assert visit(line(method="POST")) is None
+    assert visit(line("/admin/stats")) is None
+    assert visit(line("/library/a/b/community-card")) is None
+    assert visit(line(headers={"X-Catalog-Background": ["scan-poll"]})) is None
 
 
 def test_bot_counted_separately():
-    visit = visits.parse(header(agent="Googlebot/2.1"), "/discord/libraries", "", "/discord/libraries", NOW)
-    assert visit.bot and visit.country == "NL" and visit.page == "Catalog"
+    found = visit(line(agent="Googlebot/2.1"))
+    assert found.bot and found.country == "NL" and found.page == "Catalog"
 
 
 def test_unique_hash_changes_each_day():
-    one = visits.parse(header(), "/discord/libraries", "", "/discord/libraries", NOW)
-    same = visits.parse(header(), "/discord/libraries", "", "/discord/libraries", NOW)
-    other = visits.parse(header(), "/discord/libraries", "", "/discord/libraries", NOW + timedelta(days=1))
+    one, same = visit(line()), visit(line())
+    other = visit(line(ts=NOW + timedelta(days=1)))
     assert one.hash == same.hash != other.hash
+
+
+def test_returning_visitors_from_either_cookie_format():
+    yesterday = (NOW - timedelta(days=1))
+    assert visit(line(shelf_visited=yesterday.date().isoformat())).returning
+    assert visit(line(shelf_visited=str(int(yesterday.timestamp())))).returning
+    assert not visit(line(shelf_visited=str(int(NOW.timestamp())))).returning
 
 
 async def test_search_click_counted(monkeypatch):
@@ -113,35 +137,30 @@ async def test_search_click_counted(monkeypatch):
             return NOW.astimezone(tz)
 
     monkeypatch.setattr(visits, "datetime", FixedClock)
-    root = "/discord/libraries"
-    visits.record(visits.parse(header(), root, "q=Python", root, NOW))
-    visits.record(visits.parse(header(referrer_query="q=python"), root + "/library/a/b", "", root, NOW))
+    visits.record(visit(line("/?q=Python")))
+    visits.record(visit(line("/library/a/b", referer="https://shelf.soheab.com/?q=python")))
     await visits.flush()
     report = await visits.report(1)
     assert report.views == 2 and report.visitors == 1
 
 
-async def test_only_html_pages_counted():
-    from litestar import Litestar, get
-    from litestar.testing import AsyncTestClient
-
-    @get("/discord/libraries/", media_type="text/html")
-    async def page() -> str:
-        return "<p>hi</p>"
-
-    @get("/discord/libraries/data", media_type="application/json")
-    async def data() -> dict:
-        return {}
-
-    app = Litestar([page, data], middleware=[visits.VisitMiddleware()])
-    visits.state.views.clear()
-    async with AsyncTestClient(app) as client:
-        await client.get("/discord/libraries/data", headers={"x-catalog-visit": header().decode()})
-        await client.post("/discord/libraries/", headers={"x-catalog-visit": header().decode()})
-        await client.get("/discord/libraries/missing", headers={"x-catalog-visit": header().decode()})
-        assert not visits.state.views
-        await client.get("/discord/libraries/", headers={"x-catalog-visit": header().decode()})
-    assert sum(visits.state.views.values()) == 1
+def test_reader_follows_appends_and_rotation(tmp_path):
+    log = tmp_path / "access.log"
+    log.write_bytes(b"old\n")
+    reader = visits.Reader(log)
+    assert reader.read() == []  # starts at the end the first time
+    with log.open("ab") as handle:
+        handle.write(b"one\ntwo\npart")
+    assert reader.read() == [b"one", b"two"]
+    with log.open("ab") as handle:
+        handle.write(b"ial\n")
+    assert reader.read() == [b"partial"]
+    saved = reader.position()
+    log.rename(tmp_path / "access-1.log")
+    log.write_bytes(b"fresh\n")
+    resumed = visits.Reader(log)
+    resumed.restore(saved)
+    assert resumed.read() == [b"fresh"]
 
 
 def test_public_full_hides_pin_details():

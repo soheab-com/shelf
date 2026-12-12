@@ -8,7 +8,10 @@ from pathlib import Path
 
 _DIR = Path(tempfile.mkdtemp(prefix="shelf-tests-"))
 os.environ["SHELF_DATABASE"] = str(_DIR / "catalog.sqlite3")
-for _name in ("SHELF_REVIEWS", "CATALOG_REVIEWS_PRODUCTION", "SHELF_GITHUB_TOKEN", "GITHUB_TOKEN", "CATALOG_DATABASE"):
+os.environ["SHELF_SITE_DIR"] = str(_DIR / "site")
+os.environ["SHELF_ORIGIN"] = "http://testserver.local"
+os.environ["SHELF_ACCESS_LOG"] = str(_DIR / "access.log")
+for _name in ("SHELF_REVIEWS", "SHELF_GITHUB_TOKEN", "SHELF_PATH"):
     os.environ.pop(_name, None)
 
 from typing import Any  # noqa: E402
@@ -45,6 +48,7 @@ async def empty_tables():
     from shelf.web import assessment
 
     refresher._last_rescore = None
+    database.forget_revision()
     # Each test has its own catalog, so nothing cached from an earlier test may be served.
     store._snapshot = None
     store._known.clear()

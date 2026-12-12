@@ -87,6 +87,7 @@ async def shrink(dry_run: bool = False) -> dict[str, tuple[int, int]]:
             f"DELETE FROM scan_logs WHERE started NOT IN ({','.join('?' * len(kept)) or "''"})",
             tuple(kept),
         )
+    database.forget_revision()
     async with database.catalog_connection() as conn:
         await conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         await conn.execute("VACUUM")

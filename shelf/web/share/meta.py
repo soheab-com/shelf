@@ -13,7 +13,7 @@ from shelf import config
 from shelf.web.share.components import FORMATS, button, make_embed, text
 
 PNG = "/share-image"
-BANNER_PATH = "/assets/shelf-banner"
+BANNER_PATH = "/assets/shelf-banner.png"
 HOME_TITLE = "Shelf · Discord libraries, tracked properly"
 
 # Previews for Shelf's other pages: (path, title, description), most specific first. An empty

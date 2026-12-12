@@ -6,6 +6,7 @@ import asyncio
 import json
 import re
 import sqlite3
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, closing
 from hashlib import blake2b
@@ -31,6 +32,7 @@ from shelf.paths import SNAPSHOT
 CATALOG = Path(config.get("DATABASE") or SNAPSHOT)
 SUGGESTIONS_DATABASE = CATALOG.with_name("suggestions.sqlite3")
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
+REVISION_TTL = 2.0
 
 _SECTION_RE = re.compile(r"^--\s*@section\s+(\w+)\s*$", re.MULTILINE)
 
@@ -107,6 +109,7 @@ class Database:
         self._catalog_loop: asyncio.AbstractEventLoop | None = None
         self._suggestions_loop: asyncio.AbstractEventLoop | None = None
         self._locks: dict[int, asyncio.Lock] = {}
+        self._revision: tuple[str, float] = ("", -REVISION_TTL)
 
     def _lock(self) -> asyncio.Lock:
         loop_id = id(asyncio.get_running_loop())
@@ -254,10 +257,20 @@ class Database:
             return await conn.fetchone("SELECT 1 FROM repositories LIMIT 1") is not None
 
     async def catalog_cache_key(self) -> str:
-        """Ignore writes to request logs, analytics and the HTTP cache."""
+        """The catalog's revision, changed by writes that affect what pages show (not request
+        logs, analytics or the HTTP cache). Every request asks, so the answer is kept for two
+        seconds; this process's own writes clear it at once, other processes' within two seconds."""
+        value, read_at = self._revision
+        now = time.monotonic()
+        if now - read_at < REVISION_TTL:
+            return value
         async with self.catalog_connection() as conn:
             row = await conn.fetchone("SELECT value FROM scan_state WHERE key = 'catalog_revision'")
-        return row[0] if row else ""
+        self._revision = (row[0] if row else "", now)
+        return self._revision[0]
+
+    def forget_revision(self) -> None:
+        self._revision = ("", -REVISION_TTL)
 
     @staticmethod
     async def mark_catalog_changed(conn: asqlite.ProxiedConnection) -> None:
@@ -334,6 +347,8 @@ class Database:
             )
             if not defer_revision:
                 await self.mark_catalog_changed(conn)
+        if not defer_revision:
+            self.forget_revision()
 
     async def save_catalog(self, catalog: Catalog) -> None:
         from shelf.catalog.store import HISTORY_LIMIT
@@ -391,6 +406,7 @@ class Database:
                 "INSERT OR REPLACE INTO scan_state VALUES (?, ?)", state_rows
             )
             await self.mark_catalog_changed(conn)
+        self.forget_revision()
 
     async def star_history(self, days: int = 400) -> dict[int, list[tuple[str, int]]]:
         """Daily star counts per library, oldest first, as the catalog recorded them."""
@@ -454,6 +470,7 @@ class Database:
                 "INSERT OR REPLACE INTO scan_state VALUES ('message', ?)", (message,)
             )
             await self.mark_catalog_changed(conn)
+        self.forget_revision()
 
     async def append_scan_log(
         self, started: str, line: int, at: str, level: str, text: str

@@ -226,7 +226,7 @@ def is_owner(connection: ASGIConnection[Any, Any, Any, Any]) -> bool:
     return bool(
         connection.client
         and connection.client.host in ("127.0.0.1", "::1")
-        and connection.headers.get("X-Catalog-Owner") == "1"
+        and connection.headers.get("X-Shelf-Owner") == "1"
     )
 
 

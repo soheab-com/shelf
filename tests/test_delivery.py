@@ -8,25 +8,22 @@ from shelf.db.database import database
 from shelf.refresh.support_server import support_servers
 
 
-async def test_compressed_assets_support_revalidation_and_head(monkeypatch):
-    monkeypatch.setenv("SHELF_DEV_MODE", "1")
-    url = application.route_reverse("catalog-asset", asset="base-style")
-    async with AsyncTestClient(application) as client:
-        brotli = await client.get(url, headers={"Accept-Encoding": "br, gzip"})
-        gzip = await client.get(url, headers={"Accept-Encoding": "br;q=0, gzip"})
-        plain = await client.get(url, headers={"Accept-Encoding": "identity"})
-        assert brotli.headers["Content-Encoding"] == "br"
-        assert gzip.headers["Content-Encoding"] == "gzip"
-        assert "Content-Encoding" not in plain.headers
-        assert brotli.content == gzip.content == plain.content
-        assert brotli.headers["ETag"] != gzip.headers["ETag"]
-        assert plain.headers["Vary"] == "Accept-Encoding"
+async def test_assets_get_hashed_names_and_brotli_copies(monkeypatch):
+    import brotli
 
-        headers = {"Accept-Encoding": "br", "If-None-Match": f'W/{brotli.headers["ETag"]}'}
-        assert (await client.get(url, headers=headers)).status_code == 304
-        head = await client.head(url, headers={"Accept-Encoding": "br"})
-        assert head.status_code == 200 and not head.content
-        assert head.headers["Content-Length"] == brotli.headers["Content-Length"]
+    from shelf.web import assets
+
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
+    url = assets.url("/css/base.css")
+    name = url.rsplit("/", 1)[1]
+    assert name.startswith("base.") and name.endswith(".css") and len(name.split(".")) == 3
+    plain = (assets.FOLDER / name).read_bytes()
+    assert brotli.decompress((assets.FOLDER / (name + ".br")).read_bytes()) == plain
+    assert (assets.FOLDER / "shelf-banner.png").exists()  # link previews use the stable name
+    async with AsyncTestClient(application) as client:
+        response = await client.get(url)
+        assert response.status_code == 200 and response.content == plain
+        assert url in (await client.get("/")).text
 
 
 async def test_unrelated_writes_keep_catalog_revision():
