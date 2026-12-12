@@ -75,14 +75,18 @@ class FakeResponse:
 
 
 class FakeSession:
+    """A transport that answers each request with the next queued response."""
+
     closed = False
 
     def __init__(self, responses: list[FakeResponse]):
         self.responses = responses
 
-    @asynccontextmanager
-    async def request(self, method: str, url: str, **kwargs: Any):
-        yield self.responses.pop(0)
+    async def send(self, method: str, url: str, **kwargs: Any) -> Any:
+        from shelf.refresh.http import Response
+
+        fake = self.responses.pop(0)
+        return Response(fake.status, fake.headers, msgspec.json.encode(fake.payload), url)
 
     async def close(self) -> None:
         self.closed = True

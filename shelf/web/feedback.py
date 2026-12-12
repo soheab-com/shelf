@@ -21,8 +21,8 @@ from html import escape
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-import aiohttp
 import msgspec
+from async_utils.task_cache import lrutaskcache
 from litestar import Request, get, post
 from litestar.connection import ASGIConnection
 from litestar.datastructures import Cookie
@@ -39,6 +39,7 @@ from litestar.response import Redirect, Response
 from shelf.db.database import CATALOG
 from shelf.db.database import database as catalog_database
 from shelf.paths import TEMPLATES
+from shelf.refresh.http import HTTPError, transport
 from shelf.web.addresses import library_path
 
 PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
@@ -335,17 +336,25 @@ def view(request: Request, library: int, kind: str) -> dict[str, Any]:
 
 
 async def main_site_identity(session: str) -> tuple[str, str, str, str] | None:
+    """The Discord account behind a soheab.com sign-in session, or None when signed out."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{15,128}", session):
         return None
+    return await _identity(session)
+
+
+# Pages, favorites and forms often ask about the same session at once or a moment apart; one
+# lookup answers them all for 30 seconds. A sign-out on soheab.com shows here within that time.
+@lrutaskcache(ttl=30, maxsize=512, evict_on_exception=True)
+async def _identity(session: str) -> tuple[str, str, str, str] | None:
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as client:
-            async with client.get(
-                "http://127.0.0.1:8000/discord/oauth2/auth-status", allow_redirects=False,
-                headers={"Host": "soheab.com", "X-Forwarded-Proto": "https", "Cookie": f"session_id={session}"},
-            ) as response:
-                response.raise_for_status()
-                profile = await response.json()
-    except (aiohttp.ClientError, TimeoutError, ValueError):
+        response = await transport().send(
+            "GET", "http://127.0.0.1:8000/discord/oauth2/auth-status",
+            headers={"Host": "soheab.com", "X-Forwarded-Proto": "https", "Cookie": f"session_id={session}"},
+            redirects=False, timeout=8,
+        )
+        response.raise_for_status()
+        profile = msgspec.json.decode(response.body)
+    except (HTTPError, msgspec.DecodeError):
         raise HTTPException(status_code=503, detail="The main-site sign-in check is unavailable.") from None
     current = profile.get("current")
     if not profile.get("authenticated") or not isinstance(current, dict):

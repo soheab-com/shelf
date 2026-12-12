@@ -13,7 +13,6 @@ from urllib.parse import urlencode, urlsplit
 import msgspec
 from litestar import Controller, Litestar, Request, Response, get
 from litestar.enums import MediaType
-import aiohttp
 from litestar.exceptions import NotFoundException, PermissionDeniedException
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
@@ -25,6 +24,7 @@ from shelf.refresh.feature_tracking import tracking
 from shelf.models import Library
 from shelf.catalog.search import normalize
 from shelf.db.database import database
+from shelf.refresh.http import DEFAULT_HEADERS, HTTPError, transport
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.web.controllers.common import (
     HEADERS,
@@ -174,16 +174,16 @@ class CatalogController(Controller):
         if parsed.scheme != "https" or parsed.hostname not in BANNER_HOSTS:
             raise NotFoundException()
         try:
-            async with aiohttp.ClientSession(
-                timeout=aiohttp.ClientTimeout(total=15),
-                headers={"User-Agent": "discord-library-catalog", "Accept": "image/*"},
-            ) as session, session.get(url) as upstream:
-                media = upstream.headers.get("Content-Type", "").split(";")[0].strip()
-                if upstream.status != 200 or not media.startswith("image/"):
-                    raise NotFoundException()
-                body = await upstream.content.read(BANNER_LIMIT + 1)
-        except (aiohttp.ClientError, TimeoutError) as exc:
+            upstream = await transport().send(
+                "GET", url, headers={"User-Agent": DEFAULT_HEADERS["User-Agent"], "Accept": "image/*"},
+                timeout=15, limit=BANNER_LIMIT + 1,
+            )
+        except HTTPError as exc:
             raise NotFoundException() from exc
+        media = upstream.headers.get("Content-Type", "").split(";")[0].strip()
+        if upstream.status != 200 or not media.startswith("image/"):
+            raise NotFoundException()
+        body = upstream.body
         if len(body) > BANNER_LIMIT:
             raise NotFoundException()
         return Response(
