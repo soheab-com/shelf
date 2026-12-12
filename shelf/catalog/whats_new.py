@@ -69,7 +69,7 @@ FEATURES: list[dict[str, object]] = [
             {
                 "title": "Choose how many cards you see",
                 "mockup": "catalog-preview-size",
-                "description": "The overview starts with up to 10 cards each for libraries, add-ons, and forks. Use Cards per section beside the results count to choose a limit from 3 to 30. Each section shows how many cards it contains.",
+                "description": "The overview starts with up to 10 cards each for libraries, add-ons, and forks. Use Cards per section under Layout in Filters to choose a limit from 3 to 30. Each section shows how many cards it contains.",
             },
         ],
     },
@@ -113,11 +113,6 @@ FEATURES: list[dict[str, object]] = [
                 "title": "Pick a style",
                 "mockup": "styles",
                 "description": "Settings → Appearance now has Styles: Default, Matte, Discord, Nord, Solarized, Rosé Pine and Midnight. Each has a light and a dark version and follows your theme. Matte is flat and low-glare with a red accent, and an accent colour you pick still replaces a style’s own.",
-            },
-            {
-                "title": "Banners that don’t glare",
-                "mockup": "dimmed",
-                "description": "In dark mode, bright repository banners are toned down and marked Dimmed. Dark banners are left as they are. Tap the badge to jump to Adapt banners to theme in Settings → Cards, where you can turn it off.",
             },
         ],
         "items": [

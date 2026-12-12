@@ -580,7 +580,6 @@ main .library-heading .stat-strip { padding-top: var(--card-pad); }
     -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 
-:root main .site-header.library-heading .site-header__title { font-size: clamp(1.6rem, 4.5vw, 2.1rem); }
 
 :root main .library-heading .stat-strip { border-top: 0; padding-top: 0; }
 

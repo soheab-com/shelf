@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 import msgspec
 from litestar import Controller, Request, get, post
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import NotFoundException
+from litestar.exceptions import HTTPException, NotFoundException
 from litestar.params import Body, FromPath
 from litestar.response import Redirect, Response, Template
 
@@ -47,7 +47,14 @@ class FavoritesController(Controller):
 
     @get("/", name="catalog-favorites")
     async def page(self, request: Request) -> Template:
-        identity = await main_site_identity(request.cookies.get("session_id", ""))
+        sign_in_unavailable = False
+        try:
+            identity = await main_site_identity(request.cookies.get("session_id", ""))
+        except HTTPException as error:
+            if error.status_code != 503:
+                raise
+            sign_in_unavailable = True
+            identity = None
         saved = await saved_repositories(identity[0]) if identity else []
         catalog = await snapshot()
         rows = []
@@ -64,6 +71,7 @@ class FavoritesController(Controller):
                     owner=is_owner(request), busy=False,
                 ),
                 "favorites_signed_in": identity is not None,
+                "favorites_sign_in_unavailable": sign_in_unavailable,
                 "favorites_rows": [by_id[repo] for repo in saved if repo in by_id],
                 "favorite_ids": set(saved),
                 "by_repository": {row["repository"].casefold(): row for row in by_id.values()},

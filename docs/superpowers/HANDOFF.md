@@ -21,7 +21,12 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 
 ## Done
 
-- Admin tabs use the Liquid Glass navbar. Shelf uses native blur and skips the navbar’s refraction sampling at build time. Check `frontend/build.mjs` when updating the navbar dependency.
+- Performance pass & UI refresh (see [REPORT.md](../performance/REPORT.md)):
+  - Replaced `@soheab-com/liquid-glass-navbar` with a custom lightweight Shelf-native navbar (`frontend/ts/shelf-navbar.ts`), switched UI icons to Phosphor (`@phosphor-icons/core`) + latest `simple-icons`, added Tailwind CSS v4.3.5 (`frontend/css/tailwind.css` → `static/css/ui.css`), and locked npm + Python deps to latest.
+  - Cut main JS bundle from 268 KB to 143 KB, desktop home CLS from `0.3` to `0.000`, slow-phone home TBT from `3,680 ms` to `994 ms` (-73%), and Library Features tab HTML from `622 KB` to `43 KB` raw (`5.3 KB` Brotli) with on-demand feature sheets + Jinja block trimming.
+  - Tightened desktop page width to `72rem`, upgraded bannered & bannerless library cards, redesigned search/filters and Appearance settings, and turned feature/bottom sheets into right-side panels on desktop (`>= 900px`).
+  - Verified FK-safe conditional upserts and zero-write unchanged saves in `shelf/db/database.py`, moved `shelf/web/feedback.py` reviews DB onto an `asqlite` pool initialized once and closed on shutdown, removed avoidable read-only transaction round trips, and switched remaining stdlib `json` uses to `msgspec.json`.
+  - Fixed static site publication after scheduled refreshes by hooking `scheduler` → `pages.epochs.ensure()`, adding a 30 s epoch watcher, locking `Epochs.ensure()`, and caching feature deep-link paths in `PAGE_PATHS`.
 
 - Part 1: scheduler, rate-limit tracking, slim refreshes, daily stars pass. Live.
 - Part 1b: compression and the shrink command. Live database went from 69 MB to 20.3 MB.

@@ -541,11 +541,6 @@ html[data-tour-showing] { overflow: hidden; }
 .wn-style__swatch i { display: grid; place-items: center; }
 .wn-style__swatch i::after { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--dot); }
 
-/* Dimmed mockup: a banner with its badge */
-.wn-dimmed__frame { position: relative; display: block; }
-.wn-dimmed__frame .wn-repo-banner { filter: brightness(.68) contrast(1.06); }
-.wn-dimmed__badge { position: absolute; right: .5rem; bottom: .5rem; display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .45rem .1rem .35rem; border-radius: 99rem; font-size: .62rem; font-weight: 650; color: #e8eaf2; background: rgb(14 16 24 / .72); }
-.wn-dimmed__badge svg { width: .7rem; height: .7rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 .wn-feature-preview {
     display: grid;

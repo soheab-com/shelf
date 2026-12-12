@@ -1,12 +1,14 @@
 {% extends "base.html.jinja2" %}
 {% block title %}Repository reviews · Shelf{% endblock %}
+{% block header %}
+    <header class="site-header"><h1 class="site-header__title">Repository reviews</h1></header>
+{% endblock %}
 {% block content %}
 <div class="site-review-page site-review" data-design="card">
     <div class="site-review-page-nav"><a href="{{ route_url('catalog-home') }}">← Browse libraries</a></div>
     <section class="site-review-panel">
         <header class="site-review-intro">
             <span class="site-review-mark" aria-hidden="true">★</span>
-            <h1>Repository reviews</h1>
             {% if feedback_preview %}
             <p>Used a Discord library, add-on or fork? Share what was easy to get started with, what worked in your project and where you ran into trouble.</p>
             {% else %}

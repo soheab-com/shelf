@@ -15,7 +15,12 @@
             <p>Favorites are turned off on this device.</p>
             <a class="button" href="{{ route_url('settings-account') }}#favorites-setting">Turn them back on</a>
         </section>
-    {% if not favorites_signed_in %}
+    {% if favorites_sign_in_unavailable %}
+        <section class="surface" data-favorites-sign-in-unavailable>
+            <p>Favorites are temporarily unavailable because Shelf couldn’t verify your Discord session.</p>
+            <a class="button" href="{{ route_url('catalog-favorites') }}">Try again</a>
+        </section>
+    {% elif not favorites_signed_in %}
         <section class="surface">
             <p>Sign in to save repositories and see your favorites from any device.</p>
             <a class="button primary" href="{{ sign_in_url(route_url('catalog-favorites')) }}">Sign in with Discord</a>

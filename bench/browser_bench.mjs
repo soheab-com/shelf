@@ -61,9 +61,12 @@ function stats(values) {
   return { n: sorted.length, p50: +pick(0.5).toFixed(1), p95: +pick(0.95).toFixed(1), mean: +mean.toFixed(1) };
 }
 
+let contextSeq = 0;
+
 async function measure(browser, profile, path, withInteraction) {
   const context = await browser.newContext({
     viewport: profile.viewport, deviceScaleFactor: profile.dpr, isMobile: profile.mobile, hasTouch: profile.mobile,
+    extraHTTPHeaders: { 'X-Real-IP': `198.51.100.${(++contextSeq % 250) + 1}-${Math.floor(contextSeq / 250)}` },
   });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);

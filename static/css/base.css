@@ -271,6 +271,8 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 
 .catalog-floating-navigation nav { display: flex; align-items: center; pointer-events: auto; max-width: 100%; }
 
+.catalog-nav-brand { display: none; }
+
 [data-catalog-navbar]:not(.shelf-nav--ready) {
     display: flex; align-items: center; gap: .25rem;
 }
@@ -1275,18 +1277,8 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 
 :root:root .catalog-floating-navigation .tab-count { font-weight: 400; }
 
-/* Filters panel */
-:root[data-catalog-filters-open] { overflow: hidden; }
 
-:root[data-catalog-filters-open] body {
-    position: fixed; inset: var(--catalog-filters-scroll-top, 0) 0 auto; width: 100%;
-}
 
-#close-catalog-filters {
-    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%;
-}
-
-#close-catalog-filters svg { width: 1rem; height: 1rem; }
 
 /* Phones: counts stay out of the bottom bar (a second label line clips while the bar resizes); the results line has them */
 @media (max-width: 899px) {
@@ -1296,6 +1288,15 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 :root:root main { font-family: var(--catalog-font, var(--font-system)); }
 
 :root:root main .site-header__title { font-size: var(--size-title); font-weight: 700; letter-spacing: -.02em; }
+
+:root:root main :is(h1.site-header__title, .site-review-intro h1) {
+    font-size: clamp(2.65rem, 1.7rem + 3vw, 5rem);
+    font-weight: 760;
+    letter-spacing: -.055em;
+    line-height: 1.04;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
 
 .settings-group { display: grid; gap: var(--space-2); }
 
@@ -1664,12 +1665,12 @@ body { padding-top: var(--catalog-navbar-top); padding-bottom: var(--catalog-nav
 .style-preview__card span, .style-preview__card i { height: .18rem; border-radius: 999px; background: var(--muted); }
 .style-preview__card i { width: 64%; opacity: .65; }
 
-/* Full-width containers across catalog, library detail, news, about, suggest, settings, and admin pages */
+:root { --page-width: min(110rem, calc(100% - 2 * var(--page-gutter))); }
 html, body {
     overflow-x: clip;
 }
 :root:root main {
-    width: calc(100% - 2 * var(--page-gutter));
+    width: var(--page-width);
     max-width: none;
     margin-inline: auto;
     padding-bottom: 1.5rem;
@@ -1841,41 +1842,10 @@ html, body {
     }
 }
 
-/* Banners sit in a frame so a small badge can say when they were dimmed for dark mode. */
 .banner-frame { position: relative; display: block; width: fit-content; max-width: 100%; margin-inline: auto; }
 .banner-frame > img { display: block; }
 .banner-frame--page { margin-bottom: var(--space-3, .75rem); }
 .banner-frame--page > .library-banner { margin-bottom: 0; }
-.banner-frame--page .banner-adapted { right: 1.1rem; bottom: 1.1rem; }
-[data-banner-size="small"] .banner-frame:not(.banner-frame--page) .banner-adapted { right: .6rem; bottom: .6rem; }
-/* :root:root outranks the site's general "main button" rule, which would otherwise always show the badge. */
-:root:root .banner-frame > .banner-adapted {
-    position: absolute; z-index: 3; right: .85rem; bottom: .85rem; display: none; align-items: center; gap: .25rem;
-    padding: .12rem .45rem .12rem .35rem; border-radius: 99rem; font-size: .68rem; font-weight: 650; line-height: 1.4;
-    color: #e8eaf2; background: rgb(14 16 24 / .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0; min-height: 24px; width: auto; cursor: pointer; font-family: inherit;
-}
-.banner-adapted svg { width: .75rem; height: .75rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-
-/* Dark mode: tone bright banners down so white artwork doesn't glare against the dark page. The page measures
-   each banner and marks dark ones data-tone="dark"; until then a banner is treated as bright. */
-:root[data-theme="dark"]:not([data-card-banner-theme="off"]) :is(.banner-frame:not([data-tone="dark"]) > :is(.card-banner, .library-banner), .wn-repo-banner, .wn-comm-card__banner img) { filter: brightness(.68) contrast(1.06); transition: filter .25s ease; }
-:root[data-theme="dark"]:not([data-card-banner-theme="off"]) .banner-frame:not([data-tone="dark"]) > .banner-adapted { display: inline-flex; }
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme]):not([data-card-banner-theme="off"]) :is(.banner-frame:not([data-tone="dark"]) > :is(.card-banner, .library-banner), .wn-repo-banner, .wn-comm-card__banner img) { filter: brightness(.68) contrast(1.06); transition: filter .25s ease; }
-    :root:not([data-theme]):not([data-card-banner-theme="off"]) .banner-frame:not([data-tone="dark"]) > .banner-adapted { display: inline-flex; }
-}
-@media (hover: hover) {
-    :is(.library-card:hover .card-banner, .banner-frame:hover .library-banner) { filter: none !important; }
-    :is(.library-card:hover, .banner-frame:hover) .banner-adapted { opacity: 0; }
-}
-
-.banner-adapted:hover { background: rgb(14 16 24 / .9); }
-.banner-adapted:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* The setting a "Dimmed" badge leads to glows briefly so it's easy to spot. */
-@keyframes setting-highlight { 0%, 40% { background: var(--c-accent-soft); box-shadow: 0 0 0 .5rem var(--c-accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 .5rem transparent; } }
-.setting-row--highlight { border-radius: .5rem; animation: setting-highlight 2.4s ease-out; }
-@media (prefers-reduced-motion: reduce) { .setting-row--highlight { animation-duration: .01s; outline: 2px solid var(--accent); outline-offset: .3rem; } }
-
 /* Shared in-place image lightbox (feature media, banners, avatars, icons) */
 [data-media-view] {
     cursor: zoom-in;
@@ -2118,4 +2088,40 @@ body:has(.media-lightbox[open]) {
     background: #373ba0;
     background: oklch(from var(--accent) min(l, .46) c h);
     color: #fff;
+}
+
+@media (min-width: 1100px) {
+    :root[data-navbar-position="top"] .catalog-floating-navigation {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        justify-items: start;
+        gap: .75rem 1rem;
+        width: var(--page-width);
+        margin-inline: auto;
+        padding-inline: 0;
+    }
+
+    :root[data-navbar-position="top"] .catalog-nav-brand {
+        display: inline-flex;
+        grid-area: 1 / 1;
+        align-items: center;
+        gap: .5rem;
+        pointer-events: auto;
+        color: var(--c-text);
+        text-decoration: none;
+        font-size: 1.25rem;
+        font-weight: 720;
+    }
+
+    :root[data-navbar-position="top"] .site-navbar {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        margin-inline: 0;
+    }
+
+    :root[data-navbar-position="top"] [data-filter-strip] {
+        grid-column: 1 / -1;
+    }
 }

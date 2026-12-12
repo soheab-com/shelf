@@ -7,7 +7,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
-from litestar import Litestar, Request, Response, Router
+from litestar import Litestar, Request, Response, Router, get
+from litestar.response import Redirect
 from litestar.static_files import create_static_files_router
 from litestar.plugins.jinja import JinjaTemplateEngine
 from litestar.template.config import TemplateConfig
@@ -34,10 +35,17 @@ def card_avatar(url: str) -> str:
 
 assets.publish()
 
+
+@get("/favicon.ico", opt={"asset": True})
+async def favicon() -> Redirect:
+    return Redirect(assets.url("/favicon.svg"))
+
+
 catalog_router = Router(
     path=config.url_prefix() or "/",
     route_handlers=[
         *CONTROLLERS,
+        favicon,
         # Caddy serves these in production; this is for running Shelf on its own.
         create_static_files_router(path="/assets", directories=[assets.FOLDER], name="catalog-asset"),
     ],

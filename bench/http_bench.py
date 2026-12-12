@@ -72,10 +72,16 @@ def percentile(values: list[float], q: float) -> float:
     return ordered[index]
 
 
+_CLIENT_SEQ = 0
+
+
 async def fetch(session: aiohttp.ClientSession, url: str) -> tuple[float, int, bool]:
+    global _CLIENT_SEQ
+    _CLIENT_SEQ += 1
     start = time.perf_counter()
     try:
-        async with session.get(url, headers={"Accept-Encoding": "br, gzip"}, allow_redirects=False) as response:
+        headers = {"Accept-Encoding": "br, gzip", "X-Real-IP": f"198.51.100.{(_CLIENT_SEQ % 250) + 1}-{_CLIENT_SEQ // 250}"}
+        async with session.get(url, headers=headers, allow_redirects=False) as response:
             body = await response.read()
             ok = response.status < 400
     except (aiohttp.ClientError, TimeoutError):

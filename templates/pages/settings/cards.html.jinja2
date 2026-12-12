@@ -52,9 +52,13 @@
                         <option value="large">Large</option>
                     </select>
                 </div>
-                <div class="setting-row" id="banner-theme-setting">
-                    <label for="catalog-card-banner-theme"><strong>Adapt banners to theme</strong><span>Tone down bright banners in dark mode so they don’t glare.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-card-banner-theme" role="switch" data-card-setting="banner-theme" checked>
+                <div class="setting-row">
+                    <label for="catalog-banner-placement"><strong>Banner placement</strong><span>Choose where artwork appears on library cards.</span></label>
+                    <select id="catalog-banner-placement">
+                        <option value="top-right">Top-right overlay</option>
+                        <option value="above">Above the avatar</option>
+                        <option value="background">Behind the header</option>
+                    </select>
                 </div>
                 {% for key, label in card_preferences %}
                 <div class="setting-row">

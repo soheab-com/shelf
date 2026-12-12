@@ -8,11 +8,11 @@ from heapq import nlargest
 from math import log10
 from random import choice
 from typing import Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 from litestar import Controller, Request, Response, get
 from litestar.enums import MediaType
-from litestar.exceptions import NotFoundException, PermissionDeniedException
+from litestar.exceptions import PermissionDeniedException
 from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
@@ -20,7 +20,6 @@ from shelf.catalog import health as health_checks
 from shelf.catalog.store import first_catalog_days
 from shelf.catalog.detection import safe_url
 from shelf.catalog.search import normalize
-from shelf.refresh.http import DEFAULT_HEADERS, HTTPError, transport
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.web import summary
 from shelf.web.controllers.common import (
@@ -54,54 +53,17 @@ PUSH_WINDOWS = {
 }
 
 
-BANNER_LIMIT = 6_000_000
-BANNER_HOSTS = (
-    "raw.githubusercontent.com",
-    "repository-images.githubusercontent.com",
-    "user-images.githubusercontent.com",
-    "images.githubusercontent.com",
-    "github.com",
-)
-
+RESOURCE_FILTERS = {
+    "documentation": "Documentation",
+    "homepage": "Project website",
+    "changelog": "Changelog",
+    "release": "GitHub release",
+    "packages": "Package manifest",
+}
 
 
 class CatalogController(Controller):
     path = "/"
-
-    @get("/banner/{library_id:int}", name="catalog-banner", cache=False, opt={"asset": True})
-    async def banner(self, library_id: int) -> Response[bytes]:
-        """A library's banner from this origin, so the page can measure how bright it is and only dim
-        bright ones in dark mode. It serves catalog banners only, never an arbitrary address."""
-        catalog, _ = await assessed_catalog()
-        library = catalog.libraries.get(library_id)
-        url = safe_url((library.banner or "") if library else "")
-        if not url or library_id in set(catalog.excluded):
-            raise NotFoundException()
-        parsed = urlsplit(url)
-        if parsed.scheme != "https" or parsed.hostname not in BANNER_HOSTS:
-            raise NotFoundException()
-        try:
-            upstream = await transport().send(
-                "GET", url, headers={"User-Agent": DEFAULT_HEADERS["User-Agent"], "Accept": "image/*"},
-                timeout=15, limit=BANNER_LIMIT + 1,
-            )
-        except HTTPError as exc:
-            raise NotFoundException() from exc
-        media = upstream.headers.get("Content-Type", "").split(";")[0].strip()
-        if upstream.status != 200 or not media.startswith("image/"):
-            raise NotFoundException()
-        body = upstream.body
-        if len(body) > BANNER_LIMIT:
-            raise NotFoundException()
-        return Response(
-            body,
-            media_type=media,
-            headers={
-                "Cache-Control": "public, max-age=86400",
-                "X-Content-Type-Options": "nosniff",
-                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-            },
-        )
 
     @get("/summary.json", name="catalog-summary", cache=False)
     async def summary(self, request: Request) -> Response[bytes]:
@@ -163,6 +125,8 @@ class CatalogController(Controller):
             view = "catalog"
         else:
             upstream = request.query_params.get("upstream", "")
+        kind = kind if kind in ("wrapper", "addon") else ""
+        fork = fork if fork in ("original", "fork") else ""
 
         query = normalize(q)
         terms = query.split()
@@ -234,6 +198,7 @@ class CatalogController(Controller):
             else ""
         )
         health_threshold = int(min_health or 0)
+        resources = resources if resources in RESOURCE_FILTERS else ""
         filters = dict(
             q=q,
             language=language,
@@ -298,10 +263,7 @@ class CatalogController(Controller):
                 )
                 and (not license or row["license"] == license)
                 and (not feature or feature in row["features"])
-                and (
-                    resources not in ("documentation", "changelog", "release")
-                    or bool(row[resources])
-                )
+                and (not resources or bool(row.get(resources)))
                 and (not cutoff or row["pushed"][:10] >= cutoff)
                 and row["stars"] >= filters["min_stars"]
                 and row["health"]["score"] >= health_threshold
@@ -576,6 +538,9 @@ class CatalogController(Controller):
         reset_query = urlencode(
             {k: value for k, value in reset_filters.items() if value}
         )
+        clear_query = urlencode(
+            {"health": "any", "status": "any", "activity": 0}
+        )
 
         return Template(
             template_name="pages/catalog.html.jinja2",
@@ -590,8 +555,9 @@ class CatalogController(Controller):
                 ),
                 "url": url,
                 "favorite_ids": await favorite_ids(request) if not excluded else set(),
-                "health_score_params": url_params(min_health="", p=0),
-                "custom_activity_params": url_params(activity="", p=0),
+                "search_params": url_params(q="", p=0),
+                "sort_params": url_params(sort="", direction="", p=0),
+                "resource_filters": RESOURCE_FILTERS,
                 "push_windows": PUSH_WINDOWS,
                 "rows": wrappers,
                 "matches": len(visible),
@@ -599,7 +565,6 @@ class CatalogController(Controller):
                 "preview": preview,
                 "preview_sizes": sorted(PREVIEW_SIZES),
                 "default_preview_size": PREVIEW_SIZES[0],
-                "preview_params": url_params(preview=0, p=0),
                 "surprise_count": len(visible),
                 "total": len(rows),
                 "result_start": start + 1 if visible else 0,
@@ -641,6 +606,7 @@ class CatalogController(Controller):
                 "filter_reset_url": f"{home_path}?{reset_query}"
                 if reset_query
                 else home_path,
+                "filter_clear_url": f"{home_path}?{clear_query}",
                 "zip_licenses": [(value, value) for value in licenses],
                 "zip_features": [(value, value) for value in features],
                 "wrapper_count": kind_counts["wrapper"],

@@ -4,61 +4,28 @@
         {% for value, title in options %}<option value="{{ value }}"{% if (filters.get(key) if selected is none else selected) == value %} selected{% endif %}>{{ title }}</option>{% endfor %}
     </select></label>
 {% endmacro %}
-<div class="filter-backdrop" aria-hidden="true"></div>
 <section class="surface filter-panel" id="catalog-filters" aria-labelledby="catalog-filter-title">
-    <div class="filter-panel__handle" data-filter-swipe-handle aria-hidden="true"></div>
-    <header class="filter-panel__header">
-        <div><h2 id="catalog-filter-title" tabindex="-1">Filters</h2><p>{{ tab_name | capitalize if tab_name else 'All repositories' }}</p></div>
-        <button type="button" id="close-catalog-filters" aria-label="Close filters"><span data-icon="x" aria-hidden="true"></span></button>
-    </header>
+    <h2 class="sr-only" id="catalog-filter-title">Filters</h2>
     <form id="catalog-query" class="filter-form" action="{{ route_url('catalog-home') }}" method="get">
-        {% if preview != default_preview_size %}<input type="hidden" name="preview" value="{{ preview }}">{% endif %}
+        {% if sort_choice %}<input type="hidden" name="sort" value="{{ sort_choice }}">{% endif %}
+        {% if direction %}<input type="hidden" name="direction" value="{{ direction }}">{% endif %}
+        {% if filters.q %}<input type="hidden" name="q" value="{{ filters.q }}">{% endif %}
+        {% if not mixed_sections and preview != default_preview_size %}<input type="hidden" name="preview" value="{{ preview }}">{% endif %}
         {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
-        {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
-        {% if forks_tab %}<input type="hidden" name="fork" value="fork">{% endif %}
         {% if filters.parent and strip_kind != 'addon' %}<input type="hidden" name="parent" value="{{ filters.parent }}">{% endif %}
         {% if filters.upstream and strip_kind != 'fork' %}<input type="hidden" name="upstream" value="{{ filters.upstream }}">{% endif %}
         {% if group and strip_kind != 'language' %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
         {% if group or strip_kind == 'language' %}<input type="hidden" name="group_view" value="{{ view }}">{% endif %}
+        <div class="filter-panel__actions">
+            <button class="primary" type="submit">Apply filters</button>
+            <div class="filter-panel__links"><a class="text-button" href="{{ filter_reset_url }}">Reset</a><a class="text-button" href="{{ filter_clear_url }}">Clear all</a></div>
+        </div>
         <div class="filter-panel__body">
-            {% if active_filter_chips | trim %}
-            <section class="filter-active" aria-labelledby="active-filters-title">
-                <h3 id="active-filters-title">Active filters</h3>
-                <div class="filter-active__chips">{{ active_filter_chips }}</div>
-            </section>
-            {% endif %}
             <fieldset class="filter-section">
-                <legend>Sort</legend>
-                <div class="filter-grid filter-sort-grid">
-                    {{ choices('sort', 'Sort by', sorts.items(), 'Automatic', sort_choice) }}
-                    <fieldset class="filter-direction">
-                        <legend>Direction</legend>
-                        <div class="filter-direction__options">
-                            {% for value, title, label in [('', 'Default', 'Default'), ('asc', sort_directions.asc, 'Asc'), ('desc', sort_directions.desc, 'Desc')] %}
-                            <label><input type="radio" name="direction" value="{{ value }}" aria-label="{{ title }}"{% if direction == value %} checked{% endif %}><span>{{ label }}</span></label>
-                            {% endfor %}
-                        </div>
-                    </fieldset>
-                </div>
-            </fieldset>
-            <fieldset class="filter-section">
-                <legend>Repository health &amp; activity</legend>
+                <legend>Repository</legend>
                 <div class="filter-grid">
-                    {% set health_options = [('any', 'Any health')] + (health_filters.items() | list) %}
-                    <span class="health-filter">{{ choices('health', 'Health & maintenance', health_options, 'Default (' ~ health_filters[filter_defaults.health] ~ ')' if filter_defaults.health else 'Default (any health)', filter_choices.health) }}</span>
-                    <label>Minimum health score<input name="min_health" type="number" min="0" max="100" step="1" value="{{ filters.min_health }}" placeholder="Any"></label>
-                    {{ choices('status', 'Archive status', [('any','Any status'),('active','Not archived'),('archived','Archived')], 'Default (not archived)' if filter_defaults.status else 'Default (any status)', filter_choices.status) }}
-                    <label>Last push<select name="activity">
-                        <option value="-1">Default ({{ push_windows[filter_defaults.activity] | lower }})</option>
-                        {% for days, label in push_windows.items() %}<option value="{{ days }}"{% if days == filter_choices.activity %} selected{% endif %}>{{ label }}</option>{% endfor %}
-                        {% if filter_choices.activity > 0 and filter_choices.activity not in push_windows %}<option value="{{ filter_choices.activity }}" selected>Last {{ filter_choices.activity }} days</option>{% endif %}
-                    </select></label>
-                    <label>Custom push window (days)<input name="custom_activity" type="number" min="1" step="1" placeholder="Overrides Last push"></label>
-                </div>
-            </fieldset>
-            <fieldset class="filter-section">
-                <legend>Show</legend>
-                <div class="filter-grid">
+                    {{ choices('kind', 'Project type', [('wrapper', 'Libraries'), ('addon', 'Add-ons')], 'All types') }}
+                    {{ choices('fork', 'Repository origin', [('original','Originals only'),('fork','Forks only')], 'Default originals' if filters.kind else 'Any origin') }}
                     {% if strip_kind in ('fork', 'addon') %}
                     {% set key = 'upstream' if strip_kind == 'fork' else 'parent' %}
                     <label>{{ 'Forks of' if key == 'upstream' else 'Add-ons for' }}<select name="{{ key }}">
@@ -70,8 +37,6 @@
                         {% if filters[key] and current not in (strip_options | map(attribute=0) | map('lower') | list) %}<option value="{{ filters[key] }}" selected>{{ filters[key] }}</option>{% endif %}
                     </select></label>
                     {% endif %}
-                    {% if not forks_tab and filters.kind in ('wrapper', 'addon') %}{{ choices('fork', 'Repository type', [('fork','Forks only')], 'Originals only') }}
-                    {% elif not forks_tab %}{{ choices('fork', 'Repository type', [('original','Originals only'),('fork','Forks only')], 'Originals and forks') }}{% endif %}
                     {% if strip_kind == 'language' %}
                     <label>Language group<select name="group">
                         <option value="">All language groups</option>
@@ -84,24 +49,48 @@
                     </select></label>
                     {% endif %}
                     {% if strip_kind == 'language' and filters.language %}<input type="hidden" name="language" value="{{ filters.language }}">{% endif %}
-                    <label>Group by<select name="view">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
                 </div>
             </fieldset>
-            <details class="advanced-filters"{% if filters.license or filters.feature or filters.resources or filters.dependency or filters.min_stars or size != page_sizes[0] %} open{% endif %}>
-            <summary>More filters</summary>
-            <div class="filter-grid">
-                {{ choices('license', 'License', zip_licenses, 'Any license') }}
-                {{ choices('feature', 'Feature', zip_features, 'Any feature') }}
-                {{ choices('resources', 'Has resource', [('documentation','Documentation'),('changelog','Changelog'),('release','Release')], 'Any resource') }}
-                <label>Dependency<input name="dependency" value="{{ filters.dependency }}" placeholder="Package name"></label>
-                <label>Minimum stars<input name="min_stars" type="number" min="0" value="{{ filters.min_stars or '' }}" placeholder="Any"></label>
-                {% if not mixed_sections %}<label>Per page<select name="size">{% for option in page_sizes %}<option{% if option == size %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>{% endif %}
-            </div>
-            </details>
+            <fieldset class="filter-section">
+                <legend>Activity &amp; popularity</legend>
+                <div class="filter-grid">
+                    {% set health_options = [('any', 'Any health')] + (health_filters.items() | list) %}
+                    <span class="health-filter">{{ choices('health', 'Maintenance', health_options, health_filters[filter_defaults.health] ~ ' (default)' if filter_defaults.health else 'Any health (default)', filter_choices.health) }}</span>
+                    <div class="filter-score">
+                        <label for="catalog-min-health">Minimum health score</label>
+                        <div class="filter-score__row">
+                            <input id="catalog-min-health-range" type="range" min="0" max="100" step="1" value="{{ filters.min_health or 0 }}" aria-label="Minimum health score slider" hidden>
+                            <input id="catalog-min-health" name="min_health" type="number" min="0" max="100" step="1" value="{{ filters.min_health }}" placeholder="Any">
+                        </div>
+                    </div>
+                    {{ choices('status', 'Archive status', [('any','Any status'),('active','Not archived'),('archived','Archived')], 'Not archived' if filter_defaults.status else 'Any status (default)', filter_choices.status) }}
+                    {% set custom_window = filter_choices.activity > 0 and filter_choices.activity not in push_windows %}
+                    <label>Last push<select name="activity">
+                        <option value="-1">{{ push_windows[filter_defaults.activity] }} (default)</option>
+                        {% for days, label in push_windows.items() %}<option value="{{ days }}"{% if days == filter_choices.activity %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                        <option value="-2"{% if custom_window %} selected{% endif %}>Custom number of days</option>
+                    </select></label>
+                    <label data-custom-push-window>Days since last push<input name="custom_activity" type="number" min="1" step="1" value="{{ filter_choices.activity if custom_window else '' }}" placeholder="Enter days"></label>
+                    <label>Minimum stars<input name="min_stars" type="number" min="0" max="999999999" value="{{ filters.min_stars or '' }}" placeholder="Any"></label>
+                </div>
+            </fieldset>
+            <fieldset class="filter-section">
+                <legend>Features &amp; resources</legend>
+                <div class="filter-grid">
+                    {{ choices('feature', 'Feature', zip_features, 'Any feature') }}
+                    {{ choices('resources', 'Includes', resource_filters.items(), 'Any') }}
+                    {{ choices('license', 'License', zip_licenses, 'Any license') }}
+                    <label>Depends on<input name="dependency" value="{{ filters.dependency }}" placeholder="Package name"></label>
+                </div>
+            </fieldset>
+            <fieldset class="filter-section">
+                <legend>Layout</legend>
+                <div class="filter-grid">
+                    <label>Group by<select name="view">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+                    {% if mixed_sections %}<label>Cards per section<select name="preview">{% for option in preview_sizes %}<option value="{{ option }}"{% if option == preview %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+                    {% else %}<label>Results per page<select name="size">{% for option in page_sizes %}<option{% if option == size %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>{% endif %}
+                </div>
+            </fieldset>
         </div>
-        <footer class="actions filter-panel__footer">
-            <a class="button" href="{{ filter_reset_url }}">Reset filters</a>
-            <button class="primary" type="submit">Apply filters</button>
-        </footer>
     </form>
 </section>

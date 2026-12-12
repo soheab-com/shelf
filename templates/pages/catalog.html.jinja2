@@ -12,9 +12,11 @@
     {% set auto_tour = not (preview_tools and request.query_params.get('review-preview') in ('card', 'split', 'repository')) %}
     {% include "components/tour-source.html.jinja2" %}
     <header class="site-header catalog-title">
-        <h1 class="site-header__title site-brand"><img class="site-brand__icon" src="{{ static_url('/favicon.svg') }}" alt="" width="40" height="40">Shelf</h1>
-        <p class="site-brand__slogan">Discord libraries, tracked properly.</p>
-        {% if catalog.updated %}<p class="site-header__fresh">Updated <time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:10] }}</time> from GitHub</p>{% endif %}
+        <div class="catalog-title__intro">
+            <h1 class="site-header__title">{{ 'Search results' if filters.q else 'Libraries' if filters.kind == 'wrapper' else 'Add-ons' if filters.kind == 'addon' else 'Forks' if filters.fork == 'fork' else 'Languages' if view == 'language' else 'Overview' }}</h1>
+            <p class="site-brand__slogan">Discord libraries, tracked properly.</p>
+            {% if catalog.updated %}<p class="site-header__fresh">Updated <time datetime="{{ catalog.updated }}" data-relative-time>{{ catalog.updated[:10] }}</time> from GitHub</p>{% endif %}
+        </div>
         {% if recent_releases and recent_releases.rows %}
         {% set week = recent_releases.week %}
         <section class="news-teaser" aria-labelledby="news-teaser-title">
@@ -45,88 +47,46 @@
 
 {% block content %}
     {% set surprise_pool = 'fork' if filters.fork == 'fork' else 'add-on' if filters.kind == 'addon' else 'library' if filters.kind == 'wrapper' else 'result' %}
-    {% set tab_name = 'add-ons' if filters.kind == 'addon' else 'libraries' if filters.kind == 'wrapper' else 'forks' if filters.fork == 'fork' else 'languages' if view == 'language' else '' %}
-    <div class="catalog-controls" data-catalog-controls>
+    <div class="catalog-workspace">
+    <div class="catalog-controls" id="catalog-controls">
         <div class="catalog-controls__row">
-            <div class="catalog-search glass glass--field" role="search">
-                <span data-icon="search"></span>
-                <label class="sr-only" for="catalog-search-input">Search</label>
-                <input id="catalog-search-input" form="catalog-query" name="q" type="search" value="{{ filters.q }}" placeholder="Search Discord libraries, languages, features…" autocomplete="off">
-                <button form="catalog-query" class="glass--primary" type="submit">Search</button>
-                {% if tab_name %}<input type="hidden" form="catalog-query" name="tabsearch" value="1"><input type="hidden" form="catalog-query" name="within" value="tab">{% endif %}
+            <form class="catalog-search glass glass--field" role="search" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
+                {% for key, value in search_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+                <span data-icon="search" aria-hidden="true"></span>
+                <label class="sr-only" for="catalog-search-input">Search repositories</label>
+                <input id="catalog-search-input" name="q" type="search" value="{{ filters.q }}" placeholder="Search names, languages, features…" autocomplete="off">
+                <button class="glass--primary" type="submit">Search</button>
                 <ul id="catalog-suggestions" class="suggestions" role="listbox" aria-label="Library suggestions" hidden></ul>
-            </div>
-            <div class="catalog-controls__actions">
-                <a class="glass glass--button catalog-filter-link" href="#catalog-filters">Filters</a>
-                <button type="button" class="glass glass--button catalog-sort-btn" data-open-filters aria-controls="catalog-filters" aria-expanded="false" aria-label="Sort: {{ sort_label }}"><span data-icon="list-filter"></span><span class="glass__label"><span class="chip__key">Sort</span> {{ sort_label }}</span></button>
-                <button type="button" class="glass glass--button catalog-filter-btn" id="open-catalog-filters" aria-controls="catalog-filters" aria-expanded="false" aria-label="Filters"><span data-icon="sliders-horizontal"></span><span class="glass__label">Filters</span><span class="filter-count" data-filter-count hidden></span></button>
+            </form>
+            <div class="catalog-controls__actions catalog-search-actions">
                 {% if surprise_count %}<a class="glass glass--button catalog-random-btn" href="{{ url(surprise='true') }}" target="_self" aria-label="Random {{ 'repository' if surprise_pool == 'result' else surprise_pool }}"><span data-icon="shuffle"></span><span class="glass__label">Random</span></a>{% endif %}
             </div>
         </div>
-        {% macro chip(key, label, remove=none, edit=false, field='', options=(), current=none) %}
-        <div class="glass glass--chip">
-            {% if edit and (options or field == 'min_health') %}
-            <button type="button" class="chip__edit" popovertarget="chip-filter-{{ field }}"><span class="chip__key">{{ key }}</span> <span class="chip__value">{{ label }}</span><span data-icon="chevron-down" aria-hidden="true"></span></button>
-            <div class="surface chip-options" id="chip-filter-{{ field }}" popover role="group" aria-label="{{ key }}">
-                {% for value, title in options %}
-                {% if value == current %}<span aria-current="true">{{ title }}</span>
-                {% else %}<a href="{{ url(p=0, **{field: value}) }}">{{ title }}</a>{% endif %}
-                {% endfor %}
-                {% if field in ('health', 'min_health') %}
-                <form class="chip-option-form" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
-                    {% for name, value in health_score_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-                    <label>Minimum health score <input name="min_health" type="number" min="0" max="100" step="1" value="{{ filters.min_health }}" placeholder="Any"></label>
-                    <button class="button" type="submit">Apply</button>
-                </form>
-                {% endif %}
-                {% if field == 'activity' %}
-                <form class="chip-option-form" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
-                    {% for name, value in custom_activity_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-                    <label>Custom days <input name="activity" type="number" min="1" step="1" value="{{ current if current not in push_windows else '' }}" required></label>
-                    <button class="button" type="submit">Apply</button>
-                </form>
-                {% endif %}
-            </div>
-            {% else %}<span class="chip__key">{{ key }}</span><span class="chip__value">{{ label }}</span>{% endif %}
-            {% if remove %}<a class="chip__remove" href="{{ remove }}" aria-label="Remove {{ key }}: {{ label }}"><span data-icon="x"></span></a>{% endif %}
-        </div>
-        {% endmacro %}
-        {% macro filter_chips(edit=false) %}
-            {% if filters.kind == 'addon' %}{{ chip('Type', 'Add-ons', url(kind='', p=0)) }}{% elif filters.kind == 'wrapper' %}{{ chip('Type', 'Libraries', url(kind='', p=0)) }}{% endif %}
-            {% if filters.fork == 'fork' %}{{ chip('Type', 'Forks', url(fork='', upstream='', p=0)) }}{% elif filters.fork == 'original' %}{{ chip('Repository', 'Originals only', url(fork='', p=0)) }}{% endif %}
-            {% if view != 'catalog' %}{{ chip('Grouped by', views[view] | lower, url(view='', group='', p=0)) }}{% endif %}
-            {% if group %}{{ chip('Language' if view == 'language' else 'Group', group, url(group='', p=0)) }}{% endif %}
-            {% if filters.q %}{{ chip('Search', '“' ~ filters.q ~ '”', url(q='', p=0)) }}{% endif %}
-            {% if filters.language %}{{ chip('Language', filters.language, url(language='', p=0)) }}{% endif %}
-            {% if filters.parent %}{{ chip('Add-ons for', filters.parent.split('/')[-1], url(parent='', p=0)) }}{% endif %}
-            {% if filters.upstream %}{{ chip('Forks of', filters.upstream.split('/')[-1], url(upstream='', p=0)) }}{% endif %}
-            {% if filters.health %}{{ chip('Health', health_filters[filters.health], url(health='any', p=0), edit, 'health', [('any', 'Any health')] + (health_filters.items() | list), filters.health) }}{% endif %}
-            {% if filters.min_health %}{{ chip('Health score', filters.min_health ~ '+', url(min_health='', p=0), edit, 'min_health') }}{% endif %}
-            {% if filters.status %}{{ chip('Status', 'Archived' if filters.status == 'archived' else 'Not archived', url(status='any', p=0), edit, 'status', [('any', 'Any status'), ('active', 'Not archived'), ('archived', 'Archived')], filters.status) }}{% endif %}
-            {% if filters.license %}{{ chip('License', filters.license, url(license='', p=0)) }}{% endif %}
-            {% if filters.feature %}{{ chip('Feature', filters.feature, url(feature='', p=0)) }}{% endif %}
-            {% if filters.resources %}{{ chip('Has', filters.resources, url(resources='', p=0)) }}{% endif %}
-            {% if filters.activity %}
-            {% set days = filters.activity %}
-            {% set window = '1 day' if days == 1 else 'a year' if days == 365 else days ~ ' days' %}
-            {% set windows = push_windows.items() | list %}
-            {% if days not in push_windows %}{% set windows = windows + [(days, 'Last ' ~ window)] %}{% endif %}
-            {{ chip('Pushed in', window, url(activity=0, p=0), edit, 'activity', windows, days) }}
-            {% endif %}
-            {% if filters.dependency %}{{ chip('Depends on', filters.dependency, url(dependency='', p=0)) }}{% endif %}
-            {% if filters.min_stars %}{{ chip('Stars', filters.min_stars ~ '+', url(min_stars='', p=0)) }}{% endif %}
-            {% if not mixed_sections and size != page_sizes[0] %}{{ chip('Per page', size, url(size=0, p=0)) }}{% endif %}
-            {% if excluded %}{{ chip('Showing', 'excluded', url(excluded='', p=0)) }}{% endif %}
-        {% endmacro %}
-        {% set active_filter_chips = filter_chips() %}
-        {% if active_filter_chips | trim %}
-        <div class="catalog-controls__chips" aria-label="Active filters">
-            {{ filter_chips(true) }}
-            <a class="catalog-controls__clear" href="{{ filter_reset_url }}">Clear all</a>
-        </div>
-        {% endif %}
     </div>
-    {% include "components/catalog-filters.html.jinja2" %}
+    {% set active_filters = [filters.kind, filters.fork, filters.language, filters.parent, filters.upstream, filters.health, filters.min_health, filters.status, filters.activity, filters.license, filters.feature, filters.resources, filters.dependency, filters.min_stars, group, view != 'catalog'] | select | list | length %}
+    <aside class="catalog-refine" aria-label="Filter and sort results">
+            <div class="catalog-controls__actions">
+                <a class="glass glass--button catalog-filter-btn" id="open-catalog-filters" href="#catalog-filters" aria-controls="catalog-filters"{% if active_filters %} data-has-filters aria-label="Filters, {{ active_filters }} active"{% endif %}><span data-icon="sliders-horizontal" aria-hidden="true"></span><span class="glass__label">Filters</span>{% if active_filters %}<span class="filter-count" aria-hidden="true">{{ active_filters }}</span>{% endif %}</a>
+                <a class="glass glass--button catalog-filter-fallback" href="#catalog-controls" aria-controls="catalog-filters" aria-expanded="true">Filters</a>
+                <details class="catalog-sort" id="catalog-sort">
+                    <summary class="glass glass--button catalog-sort-btn"><span data-icon="list-filter" aria-hidden="true"></span><span>Sort<span class="catalog-sort__current"> · {{ sort_label }}</span></span></summary>
+                    <form class="surface catalog-sort__menu" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
+                        {% for key, value in sort_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+                        <label>Sort by<select name="sort">
+                            <option value="">Automatic</option>
+                            {% for key, label in sorts.items() %}<option value="{{ key }}"{% if sort_choice == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select></label>
+                        <label>Order<select name="direction">
+                            <option value="">Default for sort</option>
+                            {% for key, label in sort_directions.items() %}<option value="{{ key }}"{% if direction == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select></label>
+                        <button class="primary" type="submit">Apply sort</button>
+                    </form>
+                </details>
+            </div>
+        {% include "components/catalog-filters.html.jinja2" %}
+    </aside>
+    <div class="catalog-listing">
     <div class="catalog-toolbar">
         {% if excluded %}<a class="button" href="{{ url(excluded='',p=0) }}">Show included libraries</a>
         {% elif owner and catalog.excluded %}<a class="button" href="{{ url(excluded='true',p=0) }}">Show excluded libraries</a>{% endif %}
@@ -144,17 +104,7 @@
     {% endif %}
     <div class="results" id="results">
         <p>{% if mixed_sections %}{{ matches }}{% elif matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent, by_repository, library_url) }}{% endif %}</p>
-        {% if mixed_sections %}
-        <form class="preview-size" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
-            {% for name, value in preview_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-            <label>Cards per section
-                <select name="preview" data-submit-on-change>
-                    {% for option in preview_sizes %}<option value="{{ option }}"{% if option == preview %} selected{% endif %}>{{ option }}</option>{% endfor %}
-                </select>
-            </label>
-            <noscript><button class="button" type="submit">Apply</button></noscript>
-        </form>
-        {% elif group %}
+        {% if group %}
         <div class="links">
             <a class="text-button" href="{{ url(group='', p=0) }}">Show all groups</a>
         </div>
@@ -208,4 +158,6 @@
     {% endif %}
     {% if not mixed_sections %}{{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}{% endif %}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}/suggest">Suggest one</a> · <a class="text-button" href="{{ page }}/review">Review the site</a></p>
+    </div>
+    </div>
 {% endblock %}

@@ -254,33 +254,6 @@ function toggleCatalogLinks(): void {
   syncStripToCollapse(collapsed);
   updateScrollJump(true);
 }
-function listenForVerticalSwipe(
-  element: Document | HTMLElement,
-  swipe: (direction: -1 | 1) => void,
-  { signal, selector }: { signal?: AbortSignal; selector?: string } = {},
-): void {
-  const phoneLayout = matchMedia('(max-width: 899px)');
-  let start: { id: number; x: number; y: number } | undefined;
-  element.addEventListener('pointerdown', (event) => {
-    if (!(event instanceof PointerEvent)) return;
-    if (!phoneLayout.matches || event.pointerType !== 'touch' || !event.isPrimary) return;
-    if (selector && (!(event.target instanceof Element) || !event.target.closest(selector))) return;
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  }, { signal });
-  element.addEventListener('pointerup', (event) => {
-    if (!(event instanceof PointerEvent)) return;
-    if (!start || start.id !== event.pointerId) return;
-    const x = event.clientX - start.x;
-    const y = event.clientY - start.y;
-    start = undefined;
-    if (Math.abs(y) >= 44 && Math.abs(y) > Math.abs(x) * 1.5) swipe(y < 0 ? -1 : 1);
-  }, { signal });
-  element.addEventListener('pointercancel', (event) => {
-    if (!(event instanceof PointerEvent)) return;
-    if (start?.id === event.pointerId) start = undefined;
-  }, { signal });
-}
-
 function scrollToPageEdge(down: boolean): void {
   scrollTo({ top: down ? document.documentElement.scrollHeight : 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
@@ -396,8 +369,11 @@ document.addEventListener('click', event => {
     input?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
     input?.focus({ preventScroll: true });
   } else if (action === 'filters') {
-    const opener = document.querySelector<HTMLButtonElement>('#open-catalog-filters');
-    if (opener && !opener.hidden) opener.click();
+    const opener = document.querySelector<HTMLAnchorElement>('#open-catalog-filters');
+    if (opener && !opener.hidden) {
+      opener.click();
+      if (opener.getAttribute('aria-expanded') === 'true') opener.scrollIntoView({ block: 'center' });
+    }
     else document.querySelector('#catalog-filters')?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 }, { capture: true });
@@ -737,112 +713,6 @@ function scheduleSwipeTip(signal: AbortSignal): void {
 }
 
 let disposePage: (() => void) | undefined;
-let unlockFiltersForNavigation: (() => void) | undefined;
-// Dark mode dims bright repository banners. Each banner is measured once through the catalog's own copy
-// (GitHub's social preview host doesn't allow reading pixels across origins) and the result is remembered.
-const BANNER_TONES_KEY = 'catalog-banner-tones';
-let bannerTones: Record<string, 'light' | 'dark'> | null = null;
-const bannerQueue: HTMLElement[] = [];
-const pendingBannerTones = new Set<string>();
-let bannerObserver: IntersectionObserver | undefined;
-let bannerWorkers = 0;
-
-function readBannerTones(): Record<string, 'light' | 'dark'> {
-  if (bannerTones) return bannerTones;
-  try { bannerTones = JSON.parse(localStorage.getItem(BANNER_TONES_KEY) || '{}') || {}; } catch { bannerTones = {}; }
-  return bannerTones!;
-}
-
-function saveBannerTone(source: string, tone: 'light' | 'dark'): void {
-  const tones = readBannerTones();
-  tones[source] = tone;
-  const keys = Object.keys(tones);
-  for (const key of keys.slice(0, Math.max(0, keys.length - 600))) delete tones[key];
-  try { localStorage.setItem(BANNER_TONES_KEY, JSON.stringify(tones)); } catch { /* The tone still applies to this page. */ }
-}
-
-async function bannerTone(id: string): Promise<'light' | 'dark' | null> {
-  const response = await fetch(`${catalogBase}/banner/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
-  if (!response.ok) return null;
-  const url = URL.createObjectURL(await response.blob());
-  try {
-    const image = new Image();
-    image.decoding = 'async';
-    image.src = url;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 40;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return null;
-    context.drawImage(image, 0, 0, 40, 40);
-    const pixels = context.getImageData(0, 0, 40, 40).data;
-    let light = 0;
-    let cover = 0;
-    for (let index = 0; index < pixels.length; index += 4) {
-      const alpha = pixels[index + 3] / 255;
-      light += alpha * (0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2]) / 255;
-      cover += alpha;
-    }
-    // Mostly transparent artwork sits on the page's dark tint, so only its opaque parts count.
-    if (cover < pixels.length / 4 * 0.15) return 'dark';
-    return light / cover > 0.5 ? 'light' : 'dark';
-  } catch {
-    return null;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-async function bannerWorker(): Promise<void> {
-  bannerWorkers += 1;
-  try {
-    for (let frame = bannerQueue.shift(); frame; frame = bannerQueue.shift()) {
-      const id = frame.dataset.bannerId;
-      const source = frame.dataset.bannerSrc;
-      if (!source) continue;
-      const tone = id && frame.isConnected ? await bannerTone(id).catch(() => null) : null;
-      pendingBannerTones.delete(source);
-      if (!tone) continue;
-      saveBannerTone(source, tone);
-      for (const match of document.querySelectorAll<HTMLElement>('.banner-frame[data-banner-src]')) {
-        if (match.dataset.bannerSrc === source) match.dataset.tone = tone;
-      }
-    }
-  } finally {
-    bannerWorkers -= 1;
-  }
-}
-
-function queueBannerTone(frame: HTMLElement): void {
-  const source = frame.dataset.bannerSrc;
-  if (!source || pendingBannerTones.has(source) || readBannerTones()[source]) return;
-  pendingBannerTones.add(source);
-  bannerQueue.push(frame);
-  while (bannerWorkers < 3 && bannerQueue.length) void bannerWorker();
-}
-
-function measureBanners(root: HTMLElement): void {
-  const dark = root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-  const tones = readBannerTones();
-  bannerObserver?.disconnect();
-  if (dark && root.dataset.cardBannerTheme !== 'off' && 'IntersectionObserver' in window) {
-    bannerObserver ??= new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting || !entry.target.isConnected) continue;
-        bannerObserver?.unobserve(entry.target);
-        queueBannerTone(entry.target as HTMLElement);
-      }
-    }, { rootMargin: '100px 0px' });
-  }
-  for (const frame of document.querySelectorAll<HTMLElement>('.banner-frame[data-banner-src]')) {
-    const source = frame.dataset.bannerSrc!;
-    if (tones[source]) { frame.dataset.tone = tones[source]; continue; }
-    if (!dark || root.dataset.cardBannerTheme === 'off') continue;
-    if (bannerObserver) bannerObserver.observe(frame);
-    else queueBannerTone(frame);
-  }
-}
-
 async function featureSheets(): Promise<typeof import('./feature-sheet.js')> {
   const url = document.querySelector<HTMLElement>('[data-feature-sheet]')?.dataset.featureSheet;
   if (!url) throw new Error('Feature sheet module unavailable');
@@ -868,6 +738,8 @@ function loadSupportCard(root: ParentNode): void {
     }
   }).catch(() => undefined);
 }
+
+let filtersExpanded: boolean | undefined;
 
 function initializePage(): void {
   disposePage?.();
@@ -1102,119 +974,80 @@ function initializePage(): void {
   springSegmented();
   const panel = document.getElementById('catalog-filters');
   const opener = document.getElementById('open-catalog-filters');
-  const close = document.getElementById('close-catalog-filters');
-  const header = document.querySelector<HTMLElement>('[data-catalog-controls]');
 
-  if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-modal', 'true');
-    if (!('filterDialog' in document.documentElement.dataset)) document.documentElement.dataset.filterDialog = '';
-    // The desktop panel follows the header. On phones, CSS anchors it above the bottom bar.
-    const place = (): void => panel.style.setProperty('--filters-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
-    const triggers = [opener, ...document.querySelectorAll<HTMLElement>('[data-open-filters]')];
-    const setExpanded = (): void => {
-      for (const trigger of triggers) trigger.setAttribute('aria-expanded', String(!panel.hidden));
+  if (panel && opener) {
+    const options = { signal: listeners.signal };
+    const sidebar = matchMedia('(min-width: 1100px)');
+    const setOpen = (open: boolean): void => {
+      panel.hidden = !open;
+      opener.setAttribute('aria-expanded', String(open));
     };
-    const background: HTMLElement[] = [];
-    let returnFocus: HTMLElement = opener;
-    const root = document.documentElement;
-    let pageScroll = 0;
-    const openFilters = (trigger: HTMLElement): void => {
-      returnFocus = trigger;
-      for (let node: HTMLElement = panel; node.parentElement && node !== document.body; node = node.parentElement) {
-        for (const sibling of node.parentElement.children) {
-          if (!(sibling instanceof HTMLElement) || sibling === node || sibling.inert || sibling.matches('.filter-backdrop, script')) continue;
-          sibling.inert = true;
-          background.push(sibling);
-        }
-      }
-      pageScroll = window.scrollY;
-      root.style.setProperty('--catalog-filters-scroll-top', `-${pageScroll}px`);
-      root.setAttribute('data-catalog-filters-open', '');
-      place();
-      panel.hidden = false;
-      setExpanded();
-      // Focus the heading so iOS leaves the native select picker closed.
-      const heading = panel.querySelector<HTMLElement>('#catalog-filter-title');
-      if (heading) {
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
-      }
+    panel.dataset.filterEnhanced = '';
+    setOpen(location.hash === '#catalog-filters' || (filtersExpanded ?? sidebar.matches));
+    opener.addEventListener('click', event => {
+      event.preventDefault();
+      filtersExpanded = panel.hidden === true;
+      setOpen(filtersExpanded);
+    }, options);
+    const dismiss = (restoreFocus = false): void => {
+      filtersExpanded = false;
+      setOpen(false);
+      if (restoreFocus) opener.focus();
     };
-    const closeFilters = (restoreFocus = true): void => {
-      if (panel.hidden) return;
-      panel.hidden = true;
-      root.removeAttribute('data-catalog-filters-open');
-      root.style.removeProperty('--catalog-filters-scroll-top');
-      window.scrollTo({ top: pageScroll, behavior: 'instant' });
-      setExpanded();
-      for (const element of background.splice(0)) element.inert = false;
-      if (restoreFocus) returnFocus.focus({ preventScroll: true });
-    };
-    unlockFiltersForNavigation = () => closeFilters(false);
-    listeners.signal.addEventListener('abort', () => {
-      closeFilters(false);
-      unlockFiltersForNavigation = undefined;
-    }, { once: true });
-    const toggle = (trigger: HTMLElement): void => (panel.hidden ? openFilters(trigger) : closeFilters());
-    panel.hidden = true;
-    setExpanded();
-    let lastOpenerSwipe = -Infinity;
-    listenForVerticalSwipe(opener, (direction) => {
-      if (direction !== -1 || !panel.hidden) return;
-      lastOpenerSwipe = performance.now();
-      openFilters(opener);
-    }, { signal: listeners.signal });
-    const swipeHandle = panel.querySelector<HTMLElement>('[data-filter-swipe-handle]');
-    if (swipeHandle) listenForVerticalSwipe(swipeHandle, (direction) => {
-      if (direction === 1) closeFilters();
-    }, { signal: listeners.signal });
-    opener.addEventListener('click', (event) => {
-      // Touch swipes can produce a trailing click. Keyboard clicks still toggle the panel.
-      if (event.detail === 0 || performance.now() - lastOpenerSwipe > 400) toggle(opener);
-    }, { signal: listeners.signal });
-    for (const trigger of triggers.slice(1)) {
-      trigger.addEventListener('click', () => toggle(trigger), { signal: listeners.signal });
+    document.addEventListener('click', event => {
+      if (sidebar.matches || panel.hidden || !(event.target instanceof Node)) return;
+      if (!panel.contains(event.target) && !opener.contains(event.target)) dismiss();
+    }, options);
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || panel.hidden) return;
+      if (!panel.contains(document.activeElement) && document.activeElement !== opener) return;
+      event.preventDefault();
+      dismiss(true);
+    }, options);
+    panel.querySelector('form')?.addEventListener('submit', () => {
+      if (!sidebar.matches) filtersExpanded = false;
+    }, options);
+    sidebar.addEventListener('change', () => {
+      if (filtersExpanded === undefined) setOpen(sidebar.matches);
+    }, options);
+
+    const activity = panel.querySelector<HTMLSelectElement>('select[name="activity"]');
+    const customWindow = panel.querySelector<HTMLElement>('[data-custom-push-window]');
+    const days = customWindow?.querySelector('input');
+    if (activity && customWindow && days) {
+      const syncWindow = (): void => {
+        const custom = activity.value === '-2';
+        customWindow.hidden = !custom;
+        days.disabled = !custom;
+        days.required = custom;
+      };
+      activity.addEventListener('change', syncWindow, options);
+      syncWindow();
     }
-    close.addEventListener('click', () => closeFilters(), { signal: listeners.signal });
-    document.addEventListener('keydown', (event) => {
-      if (panel.hidden) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeFilters();
-      } else if (event.key === 'Tab') {
-        const focusable = [...panel.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary')]
-          .filter(field => field.getClientRects().length && (!(field instanceof HTMLInputElement) || field.type !== 'radio' || field.checked));
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const focused = document.activeElement;
-        if (first && last && ((event.shiftKey && (focused === first || !(focused instanceof HTMLElement && focusable.includes(focused)))) || (!event.shiftKey && focused === last))) {
-          event.preventDefault();
-          (event.shiftKey ? last : first).focus();
-        }
-      }
-    }, { signal: listeners.signal });
-    document.addEventListener('pointerdown', (event) => {
-      if (panel.hidden || !(event.target instanceof Element)) return;
-      if (!event.target.closest('#catalog-filters, #open-catalog-filters, [data-open-filters]')) closeFilters();
-    }, { signal: listeners.signal });
-    // Keep the desktop dropdown attached to the header while it is open.
-    const follow = (): void => { if (!panel.hidden) requestAnimationFrame(place); };
-    addEventListener('scroll', follow, { passive: true, signal: listeners.signal });
-    addEventListener('resize', follow, { signal: listeners.signal });
-    const observer = new ResizeObserver(follow);
-    observer.observe(header);
-    listeners.signal.addEventListener('abort', () => observer.disconnect());
+
+    const score = panel.querySelector<HTMLInputElement>('#catalog-min-health');
+    const slider = panel.querySelector<HTMLInputElement>('#catalog-min-health-range');
+    if (score && slider) {
+      slider.hidden = false;
+      slider.addEventListener('input', () => {
+        score.value = slider.valueAsNumber === 0 ? '' : slider.value;
+      }, options);
+      score.addEventListener('input', () => { slider.value = score.value || '0'; }, options);
+    }
   }
 
-  // Show an active filter count badge on the Filters button.
-  const count = header?.querySelector<HTMLElement>('[data-filter-count]');
-  if (header && count) {
-    const active = header.querySelectorAll('.catalog-controls__chips > .glass--chip:not([data-open-filters])').length;
-    count.textContent = String(active);
-    count.hidden = active === 0;
-    opener?.toggleAttribute('data-has-filters', active > 0);
-    opener?.setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
+  const sort = document.querySelector<HTMLDetailsElement>('#catalog-sort');
+  if (sort) {
+    const options = { signal: listeners.signal };
+    document.addEventListener('click', event => {
+      if (event.target instanceof Node && !sort.contains(event.target)) sort.open = false;
+    }, options);
+    sort.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !sort.open) return;
+      event.preventDefault();
+      sort.open = false;
+      sort.querySelector('summary')?.focus();
+    }, options);
   }
 
   interface CatalogSuggestion {
@@ -1418,8 +1251,7 @@ function initializePage(): void {
       saveChoice(key, value, defaultValue);
       if (value === defaultValue) document.documentElement.removeAttribute(attribute);
       else document.documentElement.setAttribute(attribute, value);
-      if (setting === 'card-banner') { showBanners(); measureBanners(root); }
-      if (setting === 'card-banner-theme') measureBanners(root);
+      if (setting === 'card-banner') showBanners();
     }, { signal: listeners.signal });
   }
   const root = document.documentElement;
@@ -1492,6 +1324,16 @@ function initializePage(): void {
       else root.dataset.bannerSize = value;
     }, { signal: listeners.signal });
   }
+  const bannerPlacement = document.querySelector<HTMLSelectElement>('#catalog-banner-placement');
+  if (bannerPlacement) {
+    bannerPlacement.value = root.dataset.cardBannerPlacement ?? 'top-right';
+    bannerPlacement.addEventListener('change', () => {
+      const value = bannerPlacement.value;
+      saveChoice('catalog-card-banner-placement', value, 'top-right');
+      if (value === 'background' || value === 'above') root.dataset.cardBannerPlacement = value;
+      else delete root.dataset.cardBannerPlacement;
+    }, { signal: listeners.signal });
+  }
   const previewToggle = document.querySelector<HTMLButtonElement>('[data-card-preview-toggle]');
   if (previewToggle) {
     const sync = (): void => previewToggle.setAttribute('aria-expanded', String(root.dataset.cardPreview !== 'collapsed'));
@@ -1504,33 +1346,6 @@ function initializePage(): void {
       sync();
     }, { signal: listeners.signal });
   }
-  // The "Dimmed" badge on a banner leads to the setting that controls it, and highlights it.
-  const highlightBannerTheme = (): boolean => {
-    const row = document.getElementById('banner-theme-setting');
-    if (!row) return false;
-    // On phones the card preview is pinned at the top, so centre the row in the space below it.
-    const preview = document.querySelector<HTMLElement>('.card-preview');
-    const covered = preview && getComputedStyle(preview).position === 'sticky' ? preview.getBoundingClientRect().height : 0;
-    const visible = innerHeight - covered;
-    const box = row.getBoundingClientRect();
-    scrollTo({
-      top: scrollY + box.top - covered - Math.max(16, (visible - box.height) / 2),
-      behavior: reducedMotion() ? 'auto' : 'smooth',
-    });
-    row.classList.remove('setting-row--highlight');
-    void row.offsetWidth;
-    row.classList.add('setting-row--highlight');
-    row.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
-    return true;
-  };
-  if (location.hash === '#banner-theme-setting') setTimeout(() => highlightBannerTheme(), 60);
-  document.addEventListener('click', event => {
-    const badge = event.target instanceof Element ? event.target.closest('.banner-adapted') : null;
-    if (!badge) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!highlightBannerTheme()) location.assign(`${catalogBase}/settings/cards#banner-theme-setting`);
-  }, { capture: true, signal: listeners.signal });
   const showBanners = (): void => {
     if (root.dataset.cardBanner === 'off' || 'saveData' in root.dataset) return;
     for (const template of document.querySelectorAll<HTMLTemplateElement>('template[data-card-banner]')) {
@@ -1543,7 +1358,6 @@ function initializePage(): void {
   };
 
   showBanners();
-  measureBanners(root);
 
   for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
     const useFallback = (): void => {
@@ -1849,7 +1663,6 @@ function revealAnchor(hash: string): boolean {
 }
 
 async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Promise<void> {
-  unlockFiltersForNavigation?.();
   const outgoingScroll = scrollY;
   rememberPagePosition(renderedUrl, outgoingScroll);
   pendingVisit?.abort();

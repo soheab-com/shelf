@@ -247,15 +247,6 @@
         <span class="wn-style{% if loop.index == 2 %} wn-style--on{% endif %}"><span class="wn-style__swatch"><i style="background: {{ light[0] }}; --dot: {{ light[1] }}"></i><i style="background: {{ dark[0] }}; --dot: {{ dark[1] }}"></i></span>{{ name }}</span>
         {% endfor %}
     </div>
-    {% elif kind == 'dimmed' %}
-    <div class="wn-artwork-card wn-dimmed">
-        <span class="wn-dimmed__frame">
-            {% if repo and repo.banner %}<img class="wn-repo-banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="wn-repo-banner wn-repo-banner--sample"></span>{% endif %}
-            <span class="wn-dimmed__badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Dimmed</span>
-        </span>
-        {% if repo %}{{ tour_repo(repo) }}{% endif %}
-    </div>
-    <div class="wn-control-list">{{ tour_switch('Adapt banners to theme', true) }}</div>
     {% elif kind == 'favicon' %}
     <div class="wn-fav-stage">
         <div class="wn-browser-bar">
@@ -321,8 +312,6 @@
                 <a class="wn-slide__link" href="{{ page }}/settings/cards" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup in ('styles', 'style-refresh') %}
                 <a class="wn-slide__link" href="{{ page }}/settings/look" data-tour-done>Open Appearance settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
-                {% elif entry.mockup == 'dimmed' %}
-                <a class="wn-slide__link" href="{{ page }}/settings/cards#banner-theme-setting" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'embeds' %}
                 <a class="wn-slide__link" href="{{ page }}/settings/embeds" data-tour-done>Open Embeds settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'catalog-preview-size' %}

@@ -127,6 +127,8 @@ epochs = Epochs()
 
 def _write(root: Path, path: str, body: bytes) -> int:
     folder = root / path.strip("/") if path.strip("/") else root
+    if (folder / "index.html").is_file() and (folder / "index.html.br").is_file():
+        return 0
     folder.mkdir(parents=True, exist_ok=True)
     compressed = brotli.compress(body, mode=brotli.MODE_TEXT, quality=11)
     for name, data in (("index.html.br", compressed), ("index.html", body)):

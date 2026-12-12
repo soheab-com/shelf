@@ -20,7 +20,7 @@
 }
 .site-review a { color: var(--review-accent); text-decoration: underline; text-underline-offset: .2em; }
 .site-review button { font: inherit; cursor: pointer; }
-.site-review-page { width: min(58rem, calc(100% - 2rem)); margin: clamp(2rem, 6vw, 5rem) auto; }
+.site-review-page { width: min(58rem, 100%); margin: 0; }
 .site-review-page[data-design="card"] { max-width: 39rem; }
 .site-review-page-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-block-end: 1rem; }
 .site-review-page-nav nav { display: flex; flex-wrap: wrap; gap: .25rem; }

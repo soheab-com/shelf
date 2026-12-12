@@ -1,6 +1,9 @@
 {% extends "base.html.jinja2" %}
 {% import "components/site-review-form.html.jinja2" as review %}
 {% block title %}{{ "Review sent" if review_sent else "Review the site" }} · Shelf{% endblock %}
+{% block header %}
+    <header class="site-header"><h1 class="site-header__title">{{ "Thanks for your review!" if review_sent else ("You’ve already reviewed the site" if already_reviewed else "How’s the site working for you?") }}</h1></header>
+{% endblock %}
 {% block content %}
 <div class="site-review-page site-review" data-design="{{ review_design }}">
     <div class="site-review-page-nav">
@@ -15,7 +18,6 @@
     <section class="site-review-panel">
         <header class="site-review-intro">
             <span class="site-review-mark" aria-hidden="true">★</span>
-            <h1>{{ "Thanks for your review!" if review_sent else ("You’ve already reviewed the site" if already_reviewed else "How’s the site working for you?") }}</h1>
             {% if already_reviewed %}<p>Thanks for sending it. Each visitor can send one review.</p>
             {% elif not review_sent %}<p>Your feedback helps improve how people find and compare Discord libraries.</p>{% endif %}
         </header>
