@@ -755,7 +755,8 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 :where([data-detail-content="settings-admin"]) .two-col {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 18rem),1fr));gap:1rem}
 :where([data-detail-content="settings-admin"]) .request {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.8rem;align-items:center;padding:.8rem 0;border-bottom:1px solid var(--c-separator,#8882)}
 :where([data-detail-content="settings-admin"]) .request img, :where([data-detail-content="settings-admin"]) .avatar {width:2.2rem;height:2.2rem;border-radius:50%;background:var(--c-accent-soft,#5865f233);display:grid;place-items:center;font-weight:600;font-size:.85rem}
-:where([data-detail-content="settings-admin"]) .request p {margin:0;font-size:.9rem}.request small{color:var(--muted)}
+:where([data-detail-content="settings-admin"]) .request p {margin:0;font-size:.9rem}
+:where([data-detail-content="settings-admin"]) .request small {color:var(--muted)}
 :where([data-detail-content="settings-admin"]) .sheet {max-width:28rem;margin:1rem auto;background:var(--surface);border-radius:1.2rem;padding:1.2rem;box-shadow:0 10px 40px #0003}
 :where([data-detail-content="settings-admin"]) .sheet h3 {margin:.1rem 0 .4rem}
 :where([data-detail-content="settings-admin"]) .code {font-family:ui-monospace,monospace;font-size:.82rem}
@@ -772,7 +773,7 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 :where([data-detail-content="settings-admin"]) .settings-group, :where([data-detail-content="settings-admin"]) .site-review-inbox { grid-template-columns: minmax(0, 1fr); }
 :where([data-detail-content="settings-admin"]) .settings-group > *, :where([data-detail-content="settings-admin"]) .two-col > *, :where([data-detail-content="settings-admin"]) .filters > * { min-width: 0; }
 :where([data-detail-content="settings-admin"]) .mock-table th[aria-sort=ascending]::after { content: " ↑"; }
-:where([data-detail-content="settings-admin"]) .mock-table :is(th, :where([data-detail-content="settings-admin"]) td) { white-space: nowrap; }
+:where([data-detail-content="settings-admin"]) .mock-table :is(th, td) { white-space: nowrap; }
 :where([data-detail-content="settings-admin"]) .mock-table td.code { max-width: 32rem; white-space: normal; overflow-wrap: anywhere; }
 :where([data-detail-content="settings-admin"]) .request, :where([data-detail-content="settings-admin"]) .breakdown, :where([data-detail-content="settings-admin"]) .site-review-inbox { overflow-wrap: anywhere; }
 :where([data-detail-content="settings-admin"]) .filters > * { width: auto; max-width: 100%; }
