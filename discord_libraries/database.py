@@ -292,14 +292,15 @@ class Database:
             requests_per_day=int(values.get("requests_per_day") or 50),
         )
 
-    async def save_library(self, lib: Library) -> None:
+    async def save_library(self, lib: Library, *, defer_revision: bool = False) -> None:
         """Store one refreshed library right away, so a run that stops halfway keeps what it did."""
         async with self.catalog_transaction(immediate=True) as conn:
             await conn.execute(
                 "INSERT OR REPLACE INTO repositories VALUES (?, ?, ?)",
                 (lib.id, lib.repository, msgspec.json.encode(lib)),
             )
-            await self.mark_catalog_changed(conn)
+            if not defer_revision:
+                await self.mark_catalog_changed(conn)
 
     async def save_catalog(self, catalog: Catalog) -> None:
         from .catalog import HISTORY_LIMIT

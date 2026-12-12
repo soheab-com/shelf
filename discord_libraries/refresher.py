@@ -305,7 +305,9 @@ async def run_due(github, catalog: Catalog, kind: str, budget: int, runlog, run,
         compare(library, result, run)
         health_before[result.id] = library.health_snapshot
         catalog.libraries[result.id] = result
-        await database.save_library(result)
+        # Checkpoint progress for crash recovery. The scan's final save_catalog
+        # publishes one revision so readers need only rescore once per batch.
+        await database.save_library(result, defer_revision=True)
         run.refreshed += 1
         await mark_refreshed(state.repository_id, datetime.now(UTC), calls)
         if hasattr(http, "flush_usage"):

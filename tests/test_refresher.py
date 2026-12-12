@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from discord_libraries import priority, ratelimits, refresher
 from discord_libraries.catalog import GitHub
+from discord_libraries.database import database
 from discord_libraries.http import RateLimitBudgetExceeded
 from discord_libraries.models import ScanRun
 from conftest import FakeResponse, make_catalog, make_library
@@ -85,6 +86,24 @@ async def test_run_stops_at_budget_and_keeps_rest_due():
     assert run.refreshed == 2
     still = await refresher.due("library", datetime.now(UTC), 10, longest=72)
     assert len(still) == 3
+
+
+async def test_refresh_checkpoints_persist_without_invalidating_scores_until_final_save():
+    catalog = make_catalog([make_library(1), make_library(2)])
+    await database.save_catalog(catalog)
+    revision = await database.catalog_cache_key()
+    await make_all_due(catalog, [1, 2])
+    for library in catalog.libraries.values():
+        library.stars += 10
+    run = ScanRun(action="refresh-due:library", trigger="auto", started="")
+    await refresher.run_due(FakeGitHub(), catalog, "library", 8, Log(), run, {})
+
+    assert run.refreshed == 2
+    stored = await database.load_catalog()
+    assert all(stored.libraries[k].stars == lib.stars for k, lib in catalog.libraries.items())
+    assert await database.catalog_cache_key() == revision
+    await database.save_catalog(catalog)
+    assert await database.catalog_cache_key() != revision
 
 
 async def test_rate_limit_mid_run_marks_nothing_extra():
