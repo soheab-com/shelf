@@ -40,7 +40,7 @@ from shelf.catalog.store import (
     DISCOVER_INTERVALS,
     REFRESH_INTERVALS,
     acquire,
-    load,
+    snapshot,
     now,
     star_history,
 )
@@ -286,7 +286,7 @@ async def assessed_catalog(request: Request | None = None, *, card_reviews: bool
         async with _assessment_lock:
             key = (await database.catalog_cache_key(), int(time.monotonic() // 600))
             if _assessed is None or _assessed[0] != key:
-                catalog, stars = await asyncio.gather(load(), star_history())
+                catalog, stars = await asyncio.gather(snapshot(), star_history())
 
                 def build() -> list[dict[str, Any]]:
                     rows = [

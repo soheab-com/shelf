@@ -11,9 +11,9 @@ from litestar.params import Body
 from litestar.response import Redirect, Response, Template
 
 from shelf.web import feedback
-from shelf.catalog.store import load
+from shelf.catalog.store import snapshot
 from shelf.db.database import database
-from shelf.web.controllers.common import HEADERS, base_context, is_owner, library_url
+from shelf.web.controllers.common import HEADERS, base_context, is_owner
 
 
 def repository_reviews(discord_id: str) -> list[dict]:
@@ -63,7 +63,7 @@ class AccountController(Controller):
     @get("/", name="settings-account")
     async def page(self, request: Request) -> Template:
         identity = await feedback.main_site_identity(request.cookies.get("session_id", ""))
-        catalog = await load()
+        catalog = await snapshot()
         activity = await account_activity(identity[0]) if identity else {}
         return Template(
             "pages/settings/account.html.jinja2",

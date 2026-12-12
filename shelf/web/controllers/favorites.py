@@ -9,7 +9,7 @@ from litestar.exceptions import NotFoundException
 from litestar.params import Body, FromPath
 from litestar.response import Redirect, Response, Template
 
-from shelf.catalog.store import load
+from shelf.catalog.store import snapshot
 from shelf.db.database import database
 from shelf.web.feedback import main_site_identity, sign_in_url
 from shelf.web.visitors import signed_in
@@ -49,7 +49,7 @@ class FavoritesController(Controller):
     async def page(self, request: Request) -> Template:
         identity = await main_site_identity(request.cookies.get("session_id", ""))
         saved = await saved_repositories(identity[0]) if identity else []
-        catalog = await load()
+        catalog = await snapshot()
         rows = []
         if saved:
             catalog, rows = await assessed_catalog()
@@ -75,7 +75,7 @@ class FavoritesController(Controller):
         self, request: Request, repository: FromPath[int],
         data: Annotated[FavoriteForm, Body(media_type=RequestEncodingType.URL_ENCODED)],
     ) -> Response:
-        catalog = await load()
+        catalog = await snapshot()
         if not 0 < repository <= 2**63 - 1 or (
             data.action == "save" and (repository not in catalog.libraries or repository in catalog.excluded)
         ):

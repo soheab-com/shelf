@@ -21,7 +21,7 @@ from litestar.params import Body
 from litestar.response import Redirect, Template
 
 from shelf.catalog import suggestions
-from shelf.catalog.store import acquire, load, now, run_log, running_scan, save
+from shelf.catalog.store import acquire, load, now, run_log, running_scan, save, snapshot
 from shelf.catalog.detection import display
 from shelf.refresh.scan import is_dev_mode, run_scan
 from shelf.db.database import database
@@ -80,7 +80,7 @@ class AdminController(Controller):
 
     @staticmethod
     async def page(request: Request, tab: str, template: str, **context: Any) -> Template:
-        catalog = context.pop("catalog", None) or await load()
+        catalog = context.pop("catalog", None) or await snapshot()
         return Template(
             template_name=f"pages/admin/{template}.html.jinja2",
             headers=HEADERS,
@@ -101,7 +101,7 @@ class AdminController(Controller):
     async def overview(self, request: Request) -> Template:
         from shelf.web import admin_data
 
-        catalog = await load()
+        catalog = await snapshot()
         return await self.page(
             request,
             "overview",
@@ -127,7 +127,7 @@ class AdminController(Controller):
         from shelf.web import admin_data
         from shelf.catalog.priority import KINDS, kind_of
 
-        catalog = await load()
+        catalog = await snapshot()
         state = state_filter
         page_number = p
         rows, total = await admin_data.refresh_rows(
@@ -153,7 +153,7 @@ class AdminController(Controller):
     async def stats(self, request: Request) -> Template:
         from shelf.web import admin_data
 
-        catalog = await load()
+        catalog = await snapshot()
         return await self.page(
             request, "stats", "stats", catalog=catalog, data=await admin_data.stats(catalog)
         )
@@ -236,7 +236,7 @@ class AdminController(Controller):
         from shelf.refresh import user_requests as refresh_requests
 
         busy = scan_busy(True)
-        catalog = await load()
+        catalog = await snapshot()
         pending = await suggestions.pending()
         waiting, decided = await refresh_requests.listing()
         return Template(
@@ -269,7 +269,7 @@ class AdminController(Controller):
         busy = lock is None
         if lock:
             lock.close()
-        catalog = await load()
+        catalog = await snapshot()
         current_scan = await running_scan() if (busy or log) else None
         log_lines = await run_log(log) if log else []
         discovery_cursors = await describe_state()
@@ -311,7 +311,7 @@ class AdminController(Controller):
     @get("/tools", name="admin-tools")
     async def tools(self, request: Request, check: str = "") -> Template:
         busy = scan_busy(True)
-        catalog = await load()
+        catalog = await snapshot()
         check_query = check[:200]
         excluded_rows = [
             display(catalog.libraries[key], catalog.edits.get(key, {}))

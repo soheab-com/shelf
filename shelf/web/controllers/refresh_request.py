@@ -8,7 +8,7 @@ from litestar import Controller, Request, post
 from litestar.response import Redirect
 
 from shelf.refresh import user_requests as refresh_requests
-from shelf.catalog.store import load
+from shelf.catalog.store import snapshot
 from shelf.web.visitors import review_context, signed_in
 from shelf.web.controllers.common import HEADERS, library_url
 
@@ -18,7 +18,7 @@ class RefreshRequestController(Controller):
 
     @post("/{library:int}", name="request-refresh", status_code=303)
     async def request_refresh(self, request: Request, library: int) -> Redirect:
-        catalog = await load()
+        catalog = await snapshot()
         try:
             status = await refresh_requests.submit(
                 catalog, library, await signed_in(request), review_context(request)

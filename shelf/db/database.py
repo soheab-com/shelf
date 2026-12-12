@@ -52,6 +52,14 @@ def load_schema_sections(path: Path = SCHEMA_FILE) -> dict[str, str]:
     return sections
 
 
+_LIBRARY = msgspec.json.Decoder(Library)
+_EDITS = msgspec.json.Decoder(dict[str, str])
+
+
+def _decode_libraries(rows: list[sqlite3.Row]) -> dict[int, Library]:
+    return {row[0]: _LIBRARY.decode(row[1]) for row in rows}
+
+
 def _init_connection(connection: sqlite3.Connection) -> None:
     connection.execute("PRAGMA busy_timeout = 5000")
 
@@ -226,6 +234,10 @@ class Database:
                 ("1" if enabled else "0",),
             )
 
+    async def has_libraries(self) -> bool:
+        async with self.catalog_connection() as conn:
+            return await conn.fetchone("SELECT 1 FROM repositories LIMIT 1") is not None
+
     async def catalog_cache_key(self) -> str:
         """Ignore writes to request logs, analytics and the HTTP cache."""
         async with self.catalog_connection() as conn:
@@ -241,23 +253,24 @@ class Database:
 
     # -- Catalog & scan state ------------------------------------------------------------------------
 
-    async def load_catalog(self) -> Catalog:
+    async def load_catalog(self, *, libraries: bool = True) -> Catalog:
+        """The whole catalog, read in one transaction. Decoding ~10 MB of library JSON takes
+        100+ ms, so it runs in a worker thread instead of on the event loop. With
+        `libraries=False` only settings, edits and exclusions are read (the scheduler's check)."""
         if not self.catalog_path.is_file() and self._catalog_pool is None:
             return Catalog()
         async with self.catalog_transaction() as conn:
             state_rows = await conn.fetchall("SELECT key, value FROM scan_state")
             values = {row[0]: row[1] for row in state_rows}
-            repo_rows = await conn.fetchall("SELECT id, metadata FROM repositories")
+            repo_rows = (
+                await conn.fetchall("SELECT id, metadata FROM repositories") if libraries else []
+            )
             edit_rows = await conn.fetchall("SELECT repository_id, metadata FROM edits")
             exclusion_rows = await conn.fetchall("SELECT repository_id FROM exclusions")
+        decoded = await asyncio.to_thread(_decode_libraries, repo_rows) if repo_rows else {}
         return Catalog(
-            libraries={
-                row[0]: msgspec.json.decode(row[1], type=Library) for row in repo_rows
-            },
-            edits={
-                row[0]: msgspec.json.decode(row[1], type=dict[str, str])
-                for row in edit_rows
-            },
+            libraries=decoded,
+            edits={row[0]: _EDITS.decode(row[1]) for row in edit_rows},
             discovery_page=int(values.get("discovery_page", "1")),
             message=values.get("message") or None,
             updated=values.get("updated") or None,

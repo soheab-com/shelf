@@ -7,6 +7,7 @@ try:
 except ModuleNotFoundError:
     fcntl = None  # type: ignore[assignment]
     import msvcrt
+import asyncio
 import logging
 from datetime import UTC, datetime
 from typing import TextIO
@@ -43,7 +44,31 @@ def now() -> str:
 
 
 async def load() -> Catalog:
+    """A fresh catalog that the caller may change and save."""
     return await database.load_catalog()
+
+
+async def load_settings() -> Catalog:
+    """Settings, schedule state and history without the libraries themselves."""
+    return await database.load_catalog(libraries=False)
+
+
+_snapshot: tuple[str, Catalog] | None = None
+_snapshot_lock = asyncio.Lock()
+
+
+async def snapshot() -> Catalog:
+    """The current catalog, shared and read-only. Reloaded only when the catalog revision
+    changes; concurrent callers wait for one load instead of each decoding the catalog."""
+    global _snapshot
+    revision = await database.catalog_cache_key()
+    if _snapshot is not None and _snapshot[0] == revision:
+        return _snapshot[1]
+    async with _snapshot_lock:
+        revision = await database.catalog_cache_key()
+        if _snapshot is None or _snapshot[0] != revision:
+            _snapshot = (revision, await database.load_catalog())
+        return _snapshot[1]
 
 
 async def star_history(days: int = 400) -> dict[int, list[tuple[str, int]]]:

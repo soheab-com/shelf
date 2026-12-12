@@ -11,7 +11,7 @@ from conftest import make_catalog, make_library
 async def test_favorite_writes_are_account_scoped_and_idempotent(monkeypatch):
     repo = make_library(101, "owner/original")
     catalog = make_catalog([repo, make_library(102)])
-    monkeypatch.setattr(favorites, "load", AsyncMock(return_value=catalog))
+    monkeypatch.setattr(favorites, "snapshot", AsyncMock(return_value=catalog))
 
     async def identity(session):
         return (session, "member", "", "") if session else None

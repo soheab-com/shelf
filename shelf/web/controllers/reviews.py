@@ -11,12 +11,12 @@ from typing import Annotated, Literal
 import msgspec
 from litestar import Controller, Request, get, post
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import HTTPException, PermissionDeniedException, ValidationException
+from litestar.exceptions import PermissionDeniedException, ValidationException
 from litestar.params import Body
 from litestar.datastructures import Cookie
 from litestar.response import Redirect, Response, Template
 
-from shelf.catalog.store import load
+from shelf.catalog.store import snapshot
 from shelf.db.database import database
 from shelf.web.visitors import review_context, signed_in
 from shelf.web.controllers.common import HEADERS, base_context, is_owner, require_owner
@@ -271,7 +271,7 @@ class ReviewsController(Controller):
                 **await base_context(
                     request,
                     nav_section="admin",
-                    catalog=await load(),
+                    catalog=await snapshot(),
                     owner=True,
                     busy=False,
                     admin="site-reviews",

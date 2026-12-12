@@ -8,7 +8,7 @@ from litestar.response import Redirect, Template
 
 from shelf.web.visitors import signed_in, visitor_record
 from shelf.catalog import suggestions
-from shelf.catalog.store import load
+from shelf.catalog.store import snapshot
 from shelf.web.controllers.common import (
     EDITABLE,
     HEADERS,
@@ -60,7 +60,7 @@ class SuggestController(Controller):
         library_id = 0
         kind = form.get("kind")
         try:
-            catalog = await load()
+            catalog = await snapshot()
             note = str(form.get("note", "")).strip()
             if len(note) > 1000:
                 raise ValidationException("The note must be 1,000 characters or fewer.")

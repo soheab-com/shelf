@@ -7,7 +7,8 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
-from shelf.catalog.store import acquire, load, now
+from shelf.catalog.store import acquire, load_settings, now
+from shelf.db.database import database
 from shelf.models import Catalog
 from shelf.refresh.scan import is_dev_mode, publish_snapshot, run_scan
 
@@ -81,12 +82,12 @@ async def scheduler(token: str) -> None:
     while True:
         await asyncio.sleep(60)
         try:
-            catalog = await load()
+            catalog = await load_settings()
             if catalog.paused:
                 continue
             current = now()
             for action, when in next_runs(catalog).items():
-                if action != "refresh-features" and not catalog.libraries:
+                if action != "refresh-features" and not await database.has_libraries():
                     continue
                 if when and when > current:
                     continue

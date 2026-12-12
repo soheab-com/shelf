@@ -17,7 +17,7 @@ from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
 from shelf.catalog import health as health_checks
-from shelf.catalog.store import first_catalog_days, load
+from shelf.catalog.store import first_catalog_days, snapshot
 from shelf.catalog.detection import safe_url
 from shelf.refresh.feature_tracking import tracking
 from shelf.models import Library
@@ -193,7 +193,7 @@ class CatalogController(Controller):
     @get("/summary.json", name="catalog-summary", cache=False)
     async def summary(self, request: Request) -> dict[str, Any]:
         """A small public summary for the site's home page spotlight."""
-        catalog = await load()
+        catalog = await snapshot()
         excluded = set(catalog.excluded)
         active = [lib for key, lib in catalog.libraries.items() if key not in excluded]
         wrappers = [lib for lib in active if not lib.parents]
