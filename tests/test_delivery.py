@@ -58,3 +58,48 @@ async def test_library_pages_defer_support_requests(monkeypatch):
 
         assert (await client.get(f"{overview}/community-card")).status_code == 204
         lookup.assert_awaited_once()
+
+
+async def test_concurrent_cards_and_search_share_scores(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from discord_libraries.controllers import common
+
+    await database.save_catalog(make_catalog([make_library(42)]))
+    monkeypatch.setattr(common, "_adjusted", {})
+    monkeypatch.setattr(common, "_adjustment_lock", asyncio.Lock())
+    monkeypatch.setattr(common.feedback, "enabled", lambda: True)
+    monkeypatch.setattr(common.feedback, "reviews_enabled", AsyncMock(return_value=True))
+    monkeypatch.setattr(common.feedback, "health_inputs", lambda *_: ({}, {42: (3, 4.5)}))
+    request = SimpleNamespace(cookies={"catalog-health-views": "off"})
+    await common.assessed_catalog()
+    score = Mock()
+    monkeypatch.setattr(common.health_checks, "assess_catalog", score)
+
+    (_, cards), (_, search) = await asyncio.gather(
+        common.assessed_catalog(request, card_reviews=True), common.assessed_catalog(request)
+    )
+    score.assert_called_once()
+    assert score.call_args.kwargs["reviews"] == {42: (3, 4.5)}
+    assert cards[0]["card_reviews"] == (3, 4.5)
+    assert "card_reviews" not in search[0]
+
+    request.cookies["catalog-health-reviews"] = "off"
+    _, cards = await common.assessed_catalog(request, card_reviews=True)
+    assert cards[0]["card_reviews"] == (3, 4.5)
+    score.assert_called_once()
+
+
+def test_snapshot_git_uses_checkout_credentials(monkeypatch):
+    from unittest.mock import Mock
+    from discord_libraries import publish
+
+    run = Mock()
+    monkeypatch.setattr(publish.subprocess, "run", run)
+    monkeypatch.setenv("GITHUB_TOKEN", "scheduler-token")
+    publish.git("push", "origin", "HEAD:main")
+    env = run.call_args.kwargs["env"]
+    assert "GITHUB_TOKEN" not in env
+    assert env["GIT_TERMINAL_PROMPT"] == "0"

@@ -1,6 +1,6 @@
 {% set on_activity = selected and detail_tab in ('issues', 'pulls', 'commits', 'stars', 'changes') %}
 {% set on_catalog = nav_section == 'catalog' %}
-{% set on_settings = nav_section in ('settings', 'admin') %}
+{% set on_settings = nav_section == 'settings' %}
 {% set owner_row = owner and on_settings %}
 <div class="catalog-floating-navigation">
     <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if owner_row or on_catalog %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Shelf' }}">
@@ -20,6 +20,8 @@
             <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) }}" data-catalog-destination="forks-tab" data-navbar-overflow="never"{% if filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks <span class="tab-count">{{ "{:,}".format(fork_count) }}</span></span></a>
             <a href="{{ url(view='language', kind='', fork='', parent='', group='', upstream='', p=0) }}" aria-label="Languages" data-catalog-destination="languages" data-navbar-overflow="never"{% if view == 'language' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="code"></span><span data-navbar-label>Languages</span></a>
         </div>
+        {% elif nav_section == 'admin' %}
+        {% include "components/admin-tabs.html.jinja2" %}
         {% elif on_settings %}
         <div role="group" data-navbar-section {% if owner_row %}data-navbar-row="2" {% endif %}data-navbar-key="library-home" aria-label="Home">
             <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>

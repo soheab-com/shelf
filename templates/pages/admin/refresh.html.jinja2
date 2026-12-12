@@ -6,7 +6,6 @@
 {% macro hrs(h) %}{{ (h | int) ~ ' h' if h < 48 else ((h / 24) | round | int) ~ ' days' }}{% endmacro %}
 {% macro qs(changes) %}{% set f = dict(filters, **changes) %}?{% for k, v in f.items() if v not in ('', 0, None) and not (k == 'sort' and v == 'score') %}{{ k }}={{ v | urlencode }}{% if not loop.last %}&amp;{% endif %}{% endfor %}{% endmacro %}
 <div class="settings-stack" data-detail-content="settings">
-    {% include "components/admin-tabs.html.jinja2" %}
     <form method="post" action="{{ page }}/manage/refresh-settings" class="settings-stack">
         <section class="settings-group">
             <h2 class="settings-group__title">Mode</h2>
@@ -64,7 +63,7 @@
                 <input type="hidden" name="sort" value="{{ filters.sort }}">
                 <button>Show</button>
             </form>
-            <div class="table-wrap">
+            <div class="table-wrap" role="region" aria-label="Repository refresh schedule" tabindex="0">
                 <table class="mock-table">
                     <thead><tr>
                         <th><a href="{{ qs({'sort': 'name', 'p': 0}) }}#repos">Repo</a></th><th>Kind</th>

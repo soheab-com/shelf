@@ -5,7 +5,6 @@
 {% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
 {% block content %}
 <div class="settings-stack" data-detail-content="settings">
-    {% include "components/admin-tabs.html.jinja2" %}
     {% for g in data.gauges if g.low %}<p class="notice">GitHub’s {{ g.label }} limit is below the reserve. Scheduled runs and automatic approval wait until it resets at {{ g.reset_clock }} UTC.</p>{% endfor %}
     <div class="tiles">
         <div class="tile"><span>Scheduler</span><b><span class="badge {{ 'badge-warn' if catalog.paused else 'badge-mint' }}">{{ 'Paused' if catalog.paused else ('Running' if busy else 'Active') }}</span></b><small>Mode: {{ {'score': 'priority score', 'groups': 'groups', 'on_demand': 'on demand'}[catalog.refresh_mode] }}</small></div>

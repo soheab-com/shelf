@@ -105,7 +105,13 @@ def test_unique_hash_changes_each_day():
     assert one.hash == same.hash != other.hash
 
 
-async def test_search_click_counted():
+async def test_search_click_counted(monkeypatch):
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW.astimezone(tz)
+
+    monkeypatch.setattr(visits, "datetime", FixedClock)
     root = "/discord/libraries"
     visits.record(visits.parse(header(), root, "q=Python", root, NOW))
     visits.record(visits.parse(header(referrer_query="q=python"), root + "/library/a/b", "", root, NOW))

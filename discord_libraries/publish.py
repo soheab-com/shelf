@@ -15,10 +15,14 @@ SNAPSHOT = ROOT / "data" / "catalog.sqlite3"
 
 
 def git(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
+    # The scheduler's read-only API token overrides the checkout's Git
+    # credential helper when gh is installed. Publish with Git's credentials.
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    env.pop("GITHUB_TOKEN", None)
     return subprocess.run(
         ["git", "-C", str(ROOT), *arguments],
         check=check,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        env=env,
     )
 
 

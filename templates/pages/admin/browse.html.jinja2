@@ -4,7 +4,6 @@
 {% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
 {% block content %}
 <div class="settings-stack" data-detail-content="settings">
-    {% include "components/admin-tabs.html.jinja2" %}
     <section class="settings-group">
         <h2 class="settings-group__title"><span class="code">{{ name }}</span> · {{ '{:,}'.format(data.total) }} rows</h2>
         <div class="settings-card">
@@ -14,7 +13,7 @@
                 <button>Show</button>
                 <a class="button" href="{{ page }}/admin/stats">Back to stats</a>
             </form>
-            <div class="table-wrap"><table class="mock-table">
+            <div class="table-wrap" role="region" aria-label="Database rows" tabindex="0"><table class="mock-table">
                 <thead><tr>{% for c in data.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
                 <tbody>{% for row in data.rows %}<tr>{% for value in row %}<td class="code">{{ value }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ data.columns | length }}">No rows.</td></tr>{% endfor %}</tbody>
             </table></div>

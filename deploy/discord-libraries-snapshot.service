@@ -4,6 +4,6 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/projects/discord-libraries
+WorkingDirectory=%h/projects/shelf
 Environment=CATALOG_DATABASE=%h/.local/share/discord-libraries/catalog.sqlite3
 ExecStart=%h/.local/bin/uv run --locked python -m discord_libraries.publish

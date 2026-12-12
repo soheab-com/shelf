@@ -765,25 +765,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root main.catalog-home :is(.glass--button, .glass--chip, .chip__remove, .chip__edit, .chip-options a, .glass--primary):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
-/* Compact on scroll: one row, search becomes a round button until tapped */
-:root:root main.catalog-home .catalog-controls[data-compact] { flex-wrap: nowrap; }
-
-:root:root main.catalog-home .catalog-controls[data-compact] .catalog-controls__row { flex: 0 0 auto; }
-
-:root:root main.catalog-home .catalog-controls[data-compact] .catalog-controls__chips { flex: 1 1 0; }
-
-:root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-search { flex: 0 0 var(--control-height); padding: 0; justify-content: center; cursor: pointer; }
-
-:root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-search :is(input, .glass--primary) { display: none; }
-
-:root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .glass--button { padding: 0; width: var(--control-height); justify-content: center; }
-
-:root:root main.catalog-home .catalog-controls[data-compact] .glass__label { display: none; }
-
-:root:root main.catalog-home .catalog-controls[data-compact][data-search-open] .catalog-controls__chips { display: none; }
-
-:root:root main.catalog-home .catalog-controls[data-compact][data-search-open] .catalog-controls__row { flex: 1 1 auto; }
-
 @media (prefers-reduced-motion: reduce) { :root:root main.catalog-home .catalog-search { transition: none; } }
 
 /* Search suggestions and the filter panel are menus/sheets: solid for legibility */
@@ -971,12 +952,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     :root:root main.catalog-home .catalog-controls { order: -1; margin-bottom: var(--space-2); }
     :root:root main.catalog-home .catalog-controls__row { min-height: 60px; }
     :root:root main.catalog-home .catalog-search { max-width: 520px; }
-    :root:root main.catalog-home .catalog-controls[data-compact] .catalog-controls__chips { display: none; }
-    :root:root main.catalog-home .catalog-controls[data-compact] .catalog-controls__row { flex: 1 1 100%; }
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-search { flex: 1 1 auto; padding: 0 var(--space-1) 0 var(--space-4); justify-content: flex-start; cursor: auto; }
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-search :is(input, .glass--primary) { display: revert; }
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .glass--button { width: auto; padding: 0 var(--space-4); }
-    :root:root main.catalog-home .catalog-controls[data-compact] .glass__label { display: inline; }
     :root:root main.catalog-home .catalog-title { padding-top: var(--space-6); }
 }
 
@@ -1167,32 +1142,10 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     :root:root main.catalog-home #catalog-filters .filter-panel__footer > * { flex: 1 1 0; justify-content: center; }
 }
 
-/* Compact header: explicit sizes so Safari can't under-measure the group (it did, and the chips overlapped) */
-:root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-controls__row {
-    flex: 0 0 calc(2 * var(--control-height) + var(--space-2));
-    width: calc(2 * var(--control-height) + var(--space-2));
-}
-
-:root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) :is(.catalog-search, .glass--button) {
-    flex: 0 0 var(--control-height); width: var(--control-height); min-width: var(--control-height);
-}
-
 /* No width animation: a springy resize overshoots into its neighbours mid-way */
 :root:root main.catalog-home .catalog-search { transition: none; }
 
-@media (min-width: 900px) {
-    /* Desktop keeps the full search field and labelled Filters button while compact */
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-controls__row { flex: 1 1 100%; width: auto; }
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-search { flex: 1 1 auto; width: auto; max-width: 520px; }
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .glass--button { flex: none; width: auto; }
-}
-
-/* Controls sit at the top of the header's reserved space; compact chips centre on the 44px buttons */
 :root:root main.catalog-home .catalog-controls { align-items: flex-start; }
-
-:root:root main.catalog-home .catalog-controls[data-compact] .catalog-controls__chips {
-    margin-top: calc(-1 * var(--space-1) + (var(--control-height) - var(--chip-height)) / 2);
-}
 
 :root:root main .suggest-actions .primary, :root:root main #catalog-filters .actions .primary {
     min-height: var(--control-height); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-capsule);
@@ -1220,11 +1173,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     :root:root main.catalog-home #catalog-filters:not([hidden]), :root:root main .suggestions:not([hidden]), :root:root main .suggest-done { animation: none; }
 }
 
-/* Expanded header: every chip is visible (rows wrap). Compact header: one scrolling row. */
-:root:root main.catalog-home .catalog-controls:not([data-compact]) .catalog-controls__chips { flex-wrap: wrap; overflow: visible; }
-
-/* Collapsed header: chips step aside; the Filters button shows how many are active */
-:root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-controls__chips { display: none; }
+:root:root main.catalog-home .catalog-controls .catalog-controls__chips { flex-wrap: wrap; overflow: visible; }
 
 :root:root main.catalog-home #open-catalog-filters { position: relative; }
 
@@ -1237,12 +1186,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     box-shadow: 0 0 0 2px var(--c-bg);
 }
 
-:root:root main.catalog-home .catalog-controls[data-compact] .filter-count:not([hidden]) { display: grid; }
-
-@media (min-width: 900px) {
-    :root:root main.catalog-home .catalog-controls[data-compact] .filter-count:not([hidden]) { position: static; margin-inline-start: var(--space-1); box-shadow: none; }
-}
-
 /* ---------- Switching tabs: header and title hold still, the content slides the way you moved ---------- */
 :root[data-nav-direction] main.catalog-home .catalog-title,
 :root[data-nav-direction] main .settings-header { view-transition-name: page-title; }
@@ -1252,20 +1195,11 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 /* Keep the compact search and filter controls together. */
 :root:root main.catalog-home .glass--button [data-icon] { margin: 0; }
 
-:root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-controls__row {
-    flex: 0 0 calc(2 * var(--control-height) + var(--space-2));
-    width: calc(2 * var(--control-height) + var(--space-2));
-}
-
 @media (max-width: 899px) {
     /* Phones: Filters is a round icon button so the search field keeps its room */
     :root:root main.catalog-home #open-catalog-filters { width: var(--control-height); padding: 0; justify-content: center; }
         :root:root main.catalog-home #open-catalog-filters .glass__label { display: none; }
         :root:root main.catalog-home .filter-count:not([hidden]) { display: grid; }
-}
-
-@media (min-width: 900px) {
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-controls__row { flex: 1 1 100%; width: auto; }
 }
 
 :root:root main.catalog-home .site-header__fresh a { color: var(--c-accent-text); font-weight: 600; text-decoration: none; }
@@ -1625,8 +1559,7 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     :root:root main.catalog-home .results {
         margin: .35rem 0 .45rem;
     }
-    :root:root main.catalog-home .catalog-search,
-    :root:root main.catalog-home .catalog-controls[data-compact]:not([data-search-open]) .catalog-search {
+    :root:root main.catalog-home .catalog-search {
         max-width: none;
     }
     :root:root main.catalog-home #catalog-filters {

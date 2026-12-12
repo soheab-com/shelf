@@ -5,7 +5,6 @@
 {% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
 {% block content %}
 <div class="settings-stack" data-detail-content="settings">
-    {% include "components/admin-tabs.html.jinja2" %}
     <div class="tiles">
         <div class="tile"><span>Database</span><b>{{ mb(data.size) }}</b><small>{% if data.size_week_ago %}was {{ mb(data.size_week_ago) }} a week ago{% else %}size history starts today{% endif %}</small></div>
         <div class="tile"><span>Stored slim</span><b>{{ data.slim }}</b><small>of {{ data.total }} repos</small></div>
@@ -26,7 +25,7 @@
     </div>
     <section class="settings-group">
         <h2 class="settings-group__title">Calls by caller · last 7 days</h2>
-        <div class="settings-card"><div class="table-wrap"><table class="mock-table">
+        <div class="settings-card"><div class="table-wrap" role="region" aria-label="GitHub calls by caller" tabindex="0"><table class="mock-table">
             <thead><tr><th>Caller</th><th class="num">Calls</th><th class="num">Share</th><th class="num">Per repo</th></tr></thead>
             <tbody>{% for row in data.callers %}<tr><td>{{ row.caller }}</td><td class="num">{{ '{:,}'.format(row.calls) }}</td><td class="num">{{ row.share }}%</td><td class="num">{{ row.per_repo }}</td></tr>{% else %}<tr><td colspan="4">No calls recorded yet.</td></tr>{% endfor %}</tbody>
         </table></div></div>
@@ -34,7 +33,7 @@
     <section class="settings-group">
         <h2 class="settings-group__title">Tables</h2>
         <div class="settings-card">
-            <div class="table-wrap"><table class="mock-table">
+            <div class="table-wrap" role="region" aria-label="Database tables" tabindex="0"><table class="mock-table">
                 <thead><tr><th>Table</th><th class="num">Rows</th><th class="num">Size</th><th class="num">Last 7 days</th><th></th></tr></thead>
                 <tbody>{% for t in data.tables %}<tr><td class="code">{{ t.name }}</td><td class="num">{{ '{:,}'.format(t.rows) }}</td><td class="num">{{ mb(t.size) }}</td><td class="num">{% if t.growth is none %}—{% else %}{{ '%+.2f' | format(t.growth / 1000000) }} MB{% endif %}</td><td><a href="{{ page }}/admin/stats/table/{{ t.name }}">Browse</a></td></tr>{% endfor %}</tbody>
             </table></div>

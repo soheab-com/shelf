@@ -4,10 +4,9 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 
 ## Where things are
 
-- Work happens in the worktree `~/projects/discord-libraries-refresh` on branch `feat/dynamic-refresh` (pushed to origin).
-- [Shelf](https://shelf.soheab.com/) runs from `~/projects/discord-libraries-production` (branch `review/discord-libraries-production`). Caddy routes Shelf through the soheab.com gateway to the user service `discord-libraries.service` on port 8096.
+- [Shelf](https://shelf.soheab.com/) and its snapshot service run from `~/projects/shelf` on `main`. Keep the checkout clean because the scheduler commits and pushes catalog snapshots. Caddy routes Shelf through the soheab.com gateway to the user service `discord-libraries.service` on port 8096.
 - The live database is `~/.local/share/discord-libraries/catalog.sqlite3`. Never point tests at it.
-- Spec: `~/projects/discord-libraries-production/docs/superpowers/specs/2026-12-10-dynamic-refresh-design.md`
+- Spec: `docs/superpowers/specs/2026-12-10-dynamic-refresh-design.md`
 - Plans: `docs/superpowers/plans/2026-12-10-dynamic-refresh-scheduler.md` and `docs/superpowers/plans/2026-12-10-admin-panel-stats-visitors.md`.
 - Mockups: `~/.local/share/dl-refresh-spec/mockups/` (served on the tailnet at :8481/mockups/).
 
@@ -21,6 +20,8 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 - Never `pkill -f` generic patterns on this machine.
 
 ## Done
+
+- Admin tabs use the Liquid Glass navbar. Shelf uses native blur and skips the navbar’s refraction sampling at build time. Check `frontend/build.mjs` when updating the navbar dependency.
 
 - Part 1: scheduler, rate-limit tracking, slim refreshes, daily stars pass. Live.
 - Part 1b: compression and the shrink command. Live database went from 69 MB to 20.3 MB.

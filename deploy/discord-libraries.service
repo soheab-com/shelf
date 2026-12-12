@@ -3,7 +3,7 @@ Description=Discord libraries catalog
 After=network-online.target
 
 [Service]
-WorkingDirectory=%h/projects/discord-libraries
+WorkingDirectory=%h/projects/shelf
 Environment=CATALOG_PATH=
 Environment=CATALOG_ORIGIN=https://shelf.soheab.com
 Environment=CATALOG_DATABASE=%h/.local/share/discord-libraries/catalog.sqlite3

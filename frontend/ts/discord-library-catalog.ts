@@ -1,7 +1,7 @@
 import { containsProfanity } from './feedback-profanity.js';
 import { initializeReviewControls } from './review-controls.js';
 import { initializeReviewInvitation } from './review-invitation.js';
-import { mountLiquidGlassNavbar, watchScrollDirection, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
+import { mountLiquidGlassNavbar, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
 import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css' with { type: 'text' };
 import { languageColor, renderIcons } from "./catalog-icons.js";
 import { createSpring, createVelocityTracker, reducedMotion, type Spring } from './motion.js';
@@ -183,6 +183,7 @@ function syncThemeControl(): void {
 }
 
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const timestamp = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 function renderRelativeTimes(root: ParentNode = document): void {
   // Day headings: "Today" and "Yesterday" read better than a date for the last two days.
   const today = new Date();
@@ -201,7 +202,7 @@ function renderRelativeTimes(root: ParentNode = document): void {
     const seconds = (date.getTime() - Date.now()) / 1000;
     const [unit, size] = steps.find(([, size]) => Math.abs(seconds) >= size) ?? ['second', 1];
     time.textContent = relative.format(Math.round(seconds / size), unit);
-    time.title = date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    time.title = timestamp.format(date);
   }
 }
 
@@ -744,7 +745,7 @@ if (floatingNav) {
     const h = floatingNav.offsetHeight;
     if (h <= 0) return;
     const isCompacting = Boolean(floatingNav.querySelector('.lg-navbar--compact, .lg-navbar--compacting'));
-    if (!isCompacting || stableNavHeight === 0) {
+    if (h !== stableNavHeight && (!isCompacting || stableNavHeight === 0)) {
       stableNavHeight = h;
       document.documentElement.style.setProperty('--catalog-navigation-space', `${h + 20}px`);
     }
@@ -1374,8 +1375,11 @@ function initializePage(): void {
     }, 9000);
     listeners.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
   }
-  renderIcons();
-  loadSupportCard(document);
+  // On a swap the outgoing floating navbar is still connected. Its replacement
+  // is hydrated by updateBar, so leave the existing icons and lens alone.
+  const content = navbars.size ? document.querySelector('main') ?? document : document;
+  renderIcons(content);
+  loadSupportCard(content);
   initializeFeatureSheet(listeners.signal);
   mountNavbars(document);
   scheduleSwipeTip(listeners.signal);
@@ -1482,118 +1486,22 @@ function initializePage(): void {
       if (panel.hidden || !(event.target instanceof Element)) return;
       if (!event.target.closest('#catalog-filters, #open-catalog-filters, [data-open-filters]')) closeFilters();
     }, { signal: listeners.signal });
-    // The header compacts and expands while scrolling; keep the dropdown attached to it.
+    // Keep the desktop dropdown attached to the header while it is open.
     const follow = (): void => { if (!panel.hidden) requestAnimationFrame(place); };
     addEventListener('scroll', follow, { passive: true, signal: listeners.signal });
     addEventListener('resize', follow, { signal: listeners.signal });
-    new ResizeObserver(follow).observe(header);
+    const observer = new ResizeObserver(follow);
+    observer.observe(header);
+    listeners.signal.addEventListener('abort', () => observer.disconnect());
   }
 
-  // The catalog's control header compacts while scrolling down and expands on the way back up.
-  const controls = document.querySelector<HTMLElement>('[data-catalog-controls]');
-  if (controls) {
-    // The header keeps its expanded height in the page while compact (however many chip rows it has),
-    // so compacting never shifts the content; a shift would read as scrolling and flip the state back.
-    const reserve = (): void => {
-      if (controls.hasAttribute('data-compact')) return;
-      controls.style.minHeight = '';
-      controls.style.minHeight = `${Math.ceil(controls.getBoundingClientRect().height)}px`;
-    };
-    reserve();
-    // The collapsed header hides the chips; the Filters button carries their count instead.
-    const count = controls.querySelector<HTMLElement>('[data-filter-count]');
-    const active = controls.querySelectorAll('.catalog-controls__chips > .glass--chip:not([data-open-filters])').length;
-    if (count) {
-      count.textContent = String(active);
-      count.hidden = active === 0;
-      document.getElementById('open-catalog-filters')?.setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
-    }
-    const chipsRow = controls.querySelector<HTMLElement>('.catalog-controls__chips');
-    const sizes = new ResizeObserver(reserve);
-    if (chipsRow) sizes.observe(chipsRow);
-    listeners.signal.addEventListener('abort', () => sizes.disconnect());
-    // Collapsing and expanding glide: measure each piece, switch the state, then animate from the old box
-    // to the new one (no overshoot, so neighbours never collide mid-way). Reduce Motion just switches.
-    const pieces = (): HTMLElement[] => [...controls.querySelectorAll<HTMLElement>('.catalog-controls__row, .catalog-search, #open-catalog-filters, .catalog-controls__chips')];
-    const morph = (change: () => void, reveal: boolean): void => {
-      const before = reducedMotion() ? undefined : new Map(pieces().map((piece) => [piece, piece.getBoundingClientRect()]));
-      change();
-      if (!before) return;
-      const timing = { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' };
-      for (const [piece, from] of before) {
-        const to = piece.getBoundingClientRect();
-        if (piece.classList.contains('catalog-controls__chips')) {
-          // The chip row changes line, so it eases into its new place rather than sliding across the buttons.
-          if (to.width) piece.animate([{ opacity: 0, transform: `translateY(${reveal ? -6 : 6}px)` }, { opacity: 1, transform: 'none' }], timing);
-          continue;
-        }
-        // Search and Filters only change width; the layout carries everything beside them along.
-        if (from.width && to.width && Math.abs(from.width - to.width) > 1) {
-          piece.animate([
-            // Grow and shrink are held at 0 so the flex layout can't jump straight to the end size.
-            { width: `${from.width}px`, flexBasis: `${from.width}px`, flexGrow: 0, flexShrink: 0, minWidth: 0 },
-            { width: `${to.width}px`, flexBasis: `${to.width}px`, flexGrow: 0, flexShrink: 0, minWidth: 0 },
-          ], timing);
-        }
-      }
-      if (reveal) {
-        // What reappears inside the search field and Filters button fades in rather than popping.
-        for (const element of controls.querySelectorAll<HTMLElement>('.catalog-search input, .catalog-search .glass--primary, .glass__label')) {
-          element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 90, easing: 'ease-out', fill: 'backwards' });
-        }
-      }
-    };
-    const setCompact = (compact: boolean): void => {
-      if (compact === controls.hasAttribute('data-compact')) return;
-      morph(() => {
-        controls.toggleAttribute('data-compact', compact);
-        if (!compact) controls.removeAttribute('data-search-open');
-      }, !compact);
-    };
-    // A collapsed header opens just its search field, in place: the round button grows into the field.
-    const setSearchOpen = (open: boolean): void => {
-      if (open === controls.hasAttribute('data-search-open')) return;
-      morph(() => controls.toggleAttribute('data-search-open', open), open);
-    };
-    const field = controls.querySelector<HTMLElement>('.catalog-search');
-    const input = field?.querySelector<HTMLInputElement>('input[type="search"]');
-    // Only compact once the header is stuck at the top with the list scrolling under it, and never while
-    // someone is typing: the keyboard opening on iOS scrolls the page, which would otherwise fold the
-    // search field away from under their finger.
-    let wantCompact = false;
-    const stuck = (): boolean => {
-      const style = getComputedStyle(controls);
-      if (style.position !== 'sticky') return false;
-      const top = parseFloat(style.top) || 0;
-      return controls.getBoundingClientRect().top <= top + 1;
-    };
-    // The filter sheet pins the page at the top while it's open; that isn't the reader scrolling back up.
-    const apply = (): void => {
-      if (input && (document.activeElement === input || input.getAttribute('aria-expanded') === 'true')) return;
-      if (document.documentElement.hasAttribute('data-catalog-filters-open')) return;
-      const compact = wantCompact && stuck();
-      if (compact) reserve();
-      setCompact(compact);
-    };
-    const stopWatching = watchScrollDirection({ threshold: 24 }, (compact) => {
-      wantCompact = compact;
-      apply();
-    });
-    let pending = 0;
-    addEventListener('scroll', () => {
-      if (pending) return;
-      pending = requestAnimationFrame(() => { pending = 0; if (controls.hasAttribute('data-compact') !== (wantCompact && stuck())) apply(); });
-    }, { passive: true, signal: listeners.signal });
-    listeners.signal.addEventListener('abort', stopWatching);
-    field?.addEventListener('click', () => {
-      if (!controls.hasAttribute('data-compact') || controls.hasAttribute('data-search-open')) return;
-      setSearchOpen(true);
-      input?.focus({ preventScroll: true });
-    }, { signal: listeners.signal });
-    input?.addEventListener('blur', () => {
-      if (!input.value) setSearchOpen(false);
-      requestAnimationFrame(apply);
-    }, { signal: listeners.signal });
+  // The phone layout shows a count on the Filters button.
+  const count = header?.querySelector<HTMLElement>('[data-filter-count]');
+  if (header && count) {
+    const active = header.querySelectorAll('.catalog-controls__chips > .glass--chip:not([data-open-filters])').length;
+    count.textContent = String(active);
+    count.hidden = active === 0;
+    opener?.setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
   }
 
   interface CatalogSuggestion {
@@ -1980,7 +1888,9 @@ function updateNavbars(next: Document): void {
 
 let pendingVisit: AbortController | undefined;
 let pollId: number | undefined;
-const scrollHistory = new Map<string, number>();
+type PagePosition = { top: number; card?: { href: string; offset: number } };
+const scrollHistory = new Map<string, PagePosition>();
+let renderedUrl = new URL(location.href);
 const catalogBase = (document.body.dataset.catalogBase ?? '/discord/libraries').replace(/\/+$/, '');
 const isCatalogRoute = (pathname: string): boolean => {
   const clean = pathname.replace(/\/+$/, '') || '/';
@@ -2024,6 +1934,40 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('submit', event => {
   if (event.target instanceof HTMLFormElement && event.target.method === 'post') listingSnapshots.clear();
 }, { capture: true });
+
+function rememberPagePosition(url: URL, top: number): void {
+  const listingKey = listingSnapshotKey(url);
+  const position: PagePosition = { top };
+  if (listingKey && top > 0) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('.library-card .card-title')) {
+      const bounds = link.getBoundingClientRect();
+      if (bounds.bottom > 0 && bounds.top < innerHeight) {
+        position.card = { href: link.href, offset: bounds.top };
+        break;
+      }
+    }
+  }
+  scrollHistory.set(listingKey ?? url.href, position);
+}
+
+function restorePagePosition(position: PagePosition): void {
+  const card = position.card;
+  const link = card && Array.from(document.querySelectorAll<HTMLAnchorElement>('.library-card .card-title'))
+    .find(item => item.href === card.href);
+  if (!card || !link) {
+    scrollTo({ top: position.top, behavior: 'instant' });
+    return;
+  }
+  const align = (): void => {
+    const delta = link.getBoundingClientRect().top - card.offset;
+    if (Math.abs(delta) >= 1) scrollTo({ top: scrollY + delta, behavior: 'instant' });
+  };
+  align();
+  // The compact mobile controls and banners may finish laying out on the first frame.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (link.isConnected) align();
+  }));
+}
 
 function readPage(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
@@ -2130,12 +2074,15 @@ function replacePage(next: Document): boolean {
     currentMain.querySelector('[data-scan-status]')?.remove();
     const status = nextMain.querySelector('[data-scan-status]');
     if (status) nextDetail.before(status);
-    renderIcons(nextDetail);
-    loadSupportCard(nextDetail);
-    renderRelativeTimes(nextDetail);
-    mountNavbars(nextDetail);
     // Settings tabs carry form controls whose listeners live in initializePage.
-    if (nextDetail.dataset.detailContent?.startsWith('settings') || nextDetail.querySelector('#review-list, [data-review-prompt]')) initializePage();
+    if (nextDetail.dataset.detailContent?.startsWith('settings') || nextDetail.querySelector('#review-list, [data-review-prompt]')) {
+      initializePage();
+    } else {
+      renderIcons(nextDetail);
+      loadSupportCard(nextDetail);
+      renderRelativeTimes(nextDetail);
+      mountNavbars(nextDetail);
+    }
   } else {
     disposePage?.();
     disposePage = undefined;
@@ -2190,6 +2137,8 @@ function revealAnchor(hash: string): boolean {
 
 async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Promise<void> {
   unlockFiltersForNavigation?.();
+  const outgoingScroll = scrollY;
+  rememberPagePosition(renderedUrl, outgoingScroll);
   pendingVisit?.abort();
   const controller = new AbortController();
   pendingVisit = controller;
@@ -2221,9 +2170,8 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     const cleanupStyles = await loadPageStyles(next);
     if (controller.signal.aborted) return;
     // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
-    const keepPosition = keepsPosition() && listingPath(new URL(location.href)) && listingPath(url) ? scrollY : null;
+    const keepPosition = keepsPosition() && listingPath(renderedUrl) && listingPath(url) ? outgoingScroll : null;
     if (mode === 'push') {
-      scrollHistory.set(location.href, scrollY);
       target = new URL(target);
       target.hash = url.hash;
       if (target.href !== location.href) history.pushState({ catalogVisit: true }, '', target);
@@ -2231,18 +2179,27 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
     const swap = (): void => {
       const sameDetail = replacePage(next);
       cleanupStyles();
-      if (mode === 'pop') scrollTo(0, scrollHistory.get(location.href) ?? 0);
-      else if (!revealAnchor(location.hash) && !body) {
+      renderedUrl = new URL(location.href);
+      const listingKey = listingSnapshotKey(renderedUrl);
+      const savedPosition = scrollHistory.get(listingKey ?? renderedUrl.href);
+      if (mode === 'pop') {
+        if (savedPosition) restorePagePosition(savedPosition);
+        else if (!revealAnchor(location.hash)) scrollTo({ top: 0, behavior: 'instant' });
+      } else if (!revealAnchor(location.hash) && !body) {
         if (keepPosition !== null) {
-          scrollTo(0, keepPosition);
+          scrollTo({ top: keepPosition, behavior: 'instant' });
           const announcement = document.querySelector<HTMLElement>('[data-catalog-announcement]');
           const summary = document.querySelector('#results > p')?.textContent?.trim();
           if (announcement && summary) announcement.textContent = summary;
         } else if (!sameDetail) {
-          scrollTo(0, 0);
-          const heading = document.querySelector<HTMLElement>('main h1');
-          heading?.setAttribute('tabindex', '-1');
-          heading?.focus({ preventScroll: true });
+          if (listingKey && savedPosition?.top) {
+            restorePagePosition(savedPosition);
+          } else {
+            scrollTo({ top: 0, behavior: 'instant' });
+            const heading = document.querySelector<HTMLElement>('main h1');
+            heading?.setAttribute('tabindex', '-1');
+            heading?.focus({ preventScroll: true });
+          }
         } else {
           const detail = document.querySelector<HTMLElement>('[data-detail-content]');
           if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start' });
@@ -2664,6 +2621,7 @@ document.addEventListener('submit', event => {
   void visit(url, 'push', scan ? fields : undefined);
 });
 
+history.scrollRestoration = 'manual';
 window.addEventListener('popstate', () => void visit(new URL(location.href), 'pop'));
 const initialPage = new URL(location.href);
 if (listingSnapshotKey(initialPage)) rememberListing(initialPage, document, document.documentElement.outerHTML);

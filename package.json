@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "build": "tsc --noEmit --strict --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable frontend/ts/catalog-svg.d.ts frontend/ts/discord-library-catalog.ts && esbuild frontend/ts/discord-library-catalog.ts --bundle --minify --loader:.svg=text --loader:.css=text --format=esm --target=es2020 --outfile=static/js/discord-library-catalog.js"
+    "build": "tsc --noEmit --strict --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable frontend/ts/catalog-svg.d.ts frontend/ts/discord-library-catalog.ts && node frontend/build.mjs"
   },
   "devDependencies": {
     "@primer/octicons": "^19.43.0",
