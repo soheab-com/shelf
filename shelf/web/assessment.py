@@ -192,7 +192,7 @@ async def _recent_views() -> tuple[int, dict[int, int]]:
     global _views
     bucket = int(time.time() // SCORE_PERIOD)
     if _views is None or _views[0] != bucket:
-        views, _ = await asyncio.to_thread(feedback.health_inputs, True, False)
+        views, _ = await feedback.health_inputs(True, False)
         _views = (bucket, views)
     return _views
 
@@ -201,7 +201,7 @@ async def _review_scores() -> tuple[int, dict[int, tuple[int, float]]]:
     global _reviews
     revision = feedback.reviews_revision()
     if _reviews is None or _reviews[0] != revision:
-        _, reviews = await asyncio.to_thread(feedback.health_inputs, False, True)
+        _, reviews = await feedback.health_inputs(False, True)
         _reviews = (revision, reviews)
     return _reviews
 

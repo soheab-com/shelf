@@ -867,14 +867,19 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root :is(main.catalog-home, .card-preview) .library-card::before, :root:root :is(main.catalog-home, .card-preview) .library-card::after { content: none; }
 
-[data-banner-size="small"] .card-banner { max-height: 4rem; padding: 0.35rem; }
-[data-banner-size="large"] .card-banner { max-height: 9.5rem; }
+:root:root main.catalog-home .library-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
+}
+
+[data-banner-size="small"] .card-banner { height: 4rem; max-height: 4rem; padding: 0.35rem; }
+[data-banner-size="large"] .card-banner { height: 9.5rem; max-height: 9.5rem; }
 
 /* Most banners are 1.5:1 to 3:1 artwork, so they take the card's width at their own ratio instead of a short strip. */
 .card-banner {
     width: auto;
     max-width: 100%;
-    height: auto;
+    height: 6rem;
     margin-inline: auto;
     max-height: 6rem;
     object-fit: contain;
@@ -886,6 +891,15 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 }
 
 .library-card > .banner-frame { display: block; }
+
+:root:not([data-card-banner="off"]):not([data-save-data]) .library-card > template[data-card-banner] {
+    display: block;
+    height: 6rem;
+    border-radius: var(--radius-inner);
+    background: color-mix(in srgb, var(--c-text) 6%, transparent);
+}
+:root[data-banner-size="small"]:not([data-card-banner="off"]):not([data-save-data]) .library-card > template[data-card-banner] { height: 4rem; }
+:root[data-banner-size="large"]:not([data-card-banner="off"]):not([data-save-data]) .library-card > template[data-card-banner] { height: 9.5rem; }
 
 .card-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
 

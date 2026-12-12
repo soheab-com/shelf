@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import hashlib
-import json
 import uuid
 from typing import Annotated, Literal
 
@@ -81,10 +80,10 @@ async def has_reviewed(keys: list[str]) -> bool:
     if not keys:
         return False
     marks = ", ".join("?" * len(keys))
-    async with database.suggestions_transaction() as conn:
-        row = await (await conn.execute(
+    async with database.suggestions_connection() as conn:
+        row = await conn.fetchone(
             f"SELECT 1 FROM site_review_visitors WHERE visitor IN ({marks})", tuple(keys)
-        )).fetchone()
+        )
     return row is not None
 
 
@@ -176,7 +175,7 @@ class ReviewsController(Controller):
                 "INSERT INTO site_review_details (review_id, source, visitor, discord_id, discord_username, "
                 "discord_name, discord_avatar, context) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (review[0], data.source, visitor or "", discord_id, username, name, avatar,
-                 json.dumps(review_context(request))),
+                 msgspec.json.encode(review_context(request)).decode()),
             )
             for key in keys:
                 await conn.execute(
@@ -273,7 +272,7 @@ class ReviewsController(Controller):
                     admin="site-reviews",
                 ),
                 "reviews": [
-                    {**dict(row), "context": json.loads(row["context"] or "{}")} for row in rows[:25]
+                    {**dict(row), "context": msgspec.json.decode(row["context"] or "{}")} for row in rows[:25]
                 ],
                 "stats": stats,
                 "recent": recent,

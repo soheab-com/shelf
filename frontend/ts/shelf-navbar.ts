@@ -1,0 +1,433 @@
+import { renderIcons } from './catalog-icons.js';
+
+export interface ShelfNavbarOptions {
+  overflow?: boolean;
+  moreLabel?: boolean;
+  scrollCompact?: boolean;
+}
+
+export interface ShelfNavbar {
+  sync(): void;
+  update(next: HTMLElement): void;
+  setScrollCompact(enabled: boolean): void;
+  setOverflow(enabled: boolean): void;
+  setItemHidden(item: HTMLElement, hidden: boolean): void;
+  destroy(): void;
+}
+
+interface ManagedItem {
+  el: HTMLElement;
+  section: HTMLElement;
+  placeholder: Comment;
+  sectionMaxZero: boolean;
+  neverOverflow: boolean;
+  alwaysOverflow: boolean;
+  lowPriority: boolean;
+}
+
+const isSidePosition = (): boolean => {
+  const pos = document.documentElement.dataset.navbarPosition;
+  return pos === 'left' || pos === 'right';
+};
+
+export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOptions = {}): ShelfNavbar {
+  let overflowEnabled = initialOptions.overflow ?? true;
+  const showMoreLabel = initialOptions.moreLabel ?? true;
+  let scrollCompactEnabled = initialOptions.scrollCompact ?? false;
+
+  const controller = new AbortController();
+  const { signal } = controller;
+
+  const hiddenItems = new WeakSet<HTMLElement>();
+  let managed: ManagedItem[] = [];
+  let overflowed: HTMLElement[] = [];
+  let menuOpen = false;
+  let firstLayout = true;
+
+  // Sliding active indicator pill
+  const indicator = document.createElement('span');
+  indicator.className = 'shelf-nav__indicator';
+  indicator.setAttribute('aria-hidden', 'true');
+  indicator.hidden = true;
+
+  // Overflow "More" trigger + floating menu
+  const moreWrap = document.createElement('div');
+  moreWrap.className = 'shelf-nav__more-wrap';
+  moreWrap.hidden = true;
+
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'shelf-nav__more';
+  moreBtn.setAttribute('aria-haspopup', 'menu');
+  moreBtn.setAttribute('aria-expanded', 'false');
+  moreBtn.setAttribute('aria-label', 'More navigation links');
+  moreBtn.dataset.navbarGenerated = '1';
+  moreBtn.innerHTML = showMoreLabel
+    ? '<span data-navbar-icon data-icon="ellipsis"></span><span data-navbar-label>More</span>'
+    : '<span data-navbar-icon data-icon="ellipsis"></span><span class="sr-only">More</span>';
+  moreWrap.append(moreBtn);
+
+  const menu = document.createElement('div');
+  menu.className = 'shelf-nav__menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'More navigation');
+  menu.hidden = true;
+
+  nav.classList.add('shelf-nav--ready');
+  nav.prepend(indicator);
+  nav.append(moreWrap);
+  document.body.append(menu);
+  renderIcons(moreBtn);
+
+  function collectItems(): void {
+    // Restore any overflowed items back to their sections first
+    restoreAll();
+    managed = [];
+    for (const section of nav.querySelectorAll<HTMLElement>(':scope > [data-navbar-section]')) {
+      const sectionMaxZero = section.dataset.navbarMaxVisible === '0';
+      for (const el of section.querySelectorAll<HTMLElement>(':scope > a, :scope > button')) {
+        if (el.hasAttribute('data-navbar-generated')) continue;
+        const placeholder = document.createComment('nav-slot');
+        const ov = el.dataset.navbarOverflow;
+        managed.push({
+          el,
+          section,
+          placeholder,
+          sectionMaxZero,
+          neverOverflow: ov === 'never' || el.getAttribute('aria-current') === 'page',
+          alwaysOverflow: ov === 'always',
+          lowPriority: el.dataset.navbarPriority === 'low',
+        });
+      }
+    }
+  }
+
+  function restoreAll(): void {
+    for (const item of managed) {
+      if (item.placeholder.parentNode) {
+        item.placeholder.replaceWith(item.el);
+      }
+      item.el.removeAttribute('role');
+      item.el.classList.remove('shelf-nav__menu-item');
+    }
+    overflowed = [];
+    menu.replaceChildren();
+  }
+
+  function moveToMenu(item: ManagedItem): void {
+    if (item.el.parentElement === menu) return;
+    item.el.replaceWith(item.placeholder);
+    item.el.setAttribute('role', 'menuitem');
+    item.el.classList.add('shelf-nav__menu-item');
+    menu.append(item.el);
+    overflowed.push(item.el);
+  }
+
+  function refreshEmptySections(): void {
+    for (const section of nav.querySelectorAll<HTMLElement>(':scope > [data-navbar-section]')) {
+      const hasVisible = [...section.children].some(
+        child => child instanceof HTMLElement && !child.hidden && !hiddenItems.has(child),
+      );
+      section.hidden = !hasVisible;
+    }
+  }
+
+  function positionMenu(): void {
+    const rect = moreBtn.getBoundingClientRect();
+    const pos = document.documentElement.dataset.navbarPosition ?? (matchMedia('(min-width: 900px)').matches ? 'top' : 'bottom');
+    menu.style.visibility = 'hidden';
+    menu.hidden = false;
+    const menuW = menu.offsetWidth || 220;
+    const menuH = menu.offsetHeight || 200;
+    const pad = 12;
+    let left = rect.right - menuW;
+    left = Math.max(pad, Math.min(left, innerWidth - menuW - pad));
+    let top: number;
+    if (pos === 'top') {
+      top = Math.min(rect.bottom + 8, innerHeight - menuH - pad);
+    } else {
+      top = Math.max(pad, rect.top - menuH - 8);
+    }
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.visibility = '';
+  }
+
+  function closeMenu(restoreFocus = false): void {
+    if (!menuOpen) return;
+    menuOpen = false;
+    menu.hidden = true;
+    moreBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && moreBtn.isConnected) moreBtn.focus();
+  }
+
+  function openMenu(): void {
+    if (!overflowed.length) return;
+    menuOpen = true;
+    moreBtn.setAttribute('aria-expanded', 'true');
+    positionMenu();
+    const active = menu.querySelector<HTMLElement>('[aria-current="page"]') ?? menu.querySelector<HTMLElement>('a, button');
+    active?.focus({ preventScroll: true });
+  }
+
+  function placeIndicator(animate: boolean): void {
+    const active = nav.querySelector<HTMLElement>('[data-navbar-section] > [aria-current="page"]');
+    if (!active || active.hidden || active.parentElement?.hidden || !active.offsetWidth) {
+      indicator.hidden = true;
+      return;
+    }
+    const navRect = nav.getBoundingClientRect();
+    const itemRect = active.getBoundingClientRect();
+    if (!navRect.width || !itemRect.width) {
+      indicator.hidden = true;
+      return;
+    }
+    const x = itemRect.left - navRect.left;
+    const y = itemRect.top - navRect.top;
+    if (!animate) indicator.style.transition = 'none';
+    indicator.style.width = `${itemRect.width}px`;
+    indicator.style.height = `${itemRect.height}px`;
+    indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    indicator.hidden = false;
+    if (!animate) {
+      // Force commit before re-enabling transitions on future updates
+      void indicator.offsetWidth;
+      indicator.style.removeProperty('transition');
+    }
+  }
+
+  function layout(): void {
+    closeMenu();
+    restoreAll();
+
+    // Respect explicitly hidden items
+    for (const item of managed) {
+      item.el.hidden = hiddenItems.has(item.el);
+      item.neverOverflow = item.el.dataset.navbarOverflow === 'never' || item.el.getAttribute('aria-current') === 'page';
+    }
+
+    const side = isSidePosition();
+    const useOverflow = overflowEnabled && !side;
+
+    if (useOverflow) {
+      // Pass 1: items explicitly meant for More (max-visible=0 sections unless never-overflow, or always-overflow)
+      const deferred: ManagedItem[] = [];
+      for (const item of managed) {
+        if (hiddenItems.has(item.el)) continue;
+        if (item.alwaysOverflow || (item.sectionMaxZero && !item.neverOverflow)) {
+          deferred.push(item);
+        }
+      }
+      for (const item of deferred) moveToMenu(item);
+
+      // Show more button temporarily if we already have items in menu
+      moreWrap.hidden = overflowed.length === 0;
+      refreshEmptySections();
+
+      // Pass 2: check if bar exceeds available horizontal width and spill overflowable items cleanly
+      const maxBarWidth = Math.min(innerWidth - 20, 1140);
+      const spillable = (): ManagedItem[] => {
+        const candidates = managed.filter(
+          item => !hiddenItems.has(item.el) && item.el.parentElement !== menu && !item.neverOverflow,
+        );
+        // Prefer spilling low-priority items first, from right to left
+        const low = candidates.filter(i => i.lowPriority).reverse();
+        const rest = candidates.filter(i => !i.lowPriority).reverse();
+        return [...low, ...rest];
+      };
+
+      // Reserve space for More button once we spill anything
+      const candidates = spillable();
+      if (nav.scrollWidth > maxBarWidth && candidates.length) {
+        moreWrap.hidden = false;
+        const spilled: ManagedItem[] = [];
+        for (const item of candidates) {
+          if (nav.scrollWidth <= maxBarWidth) break;
+          moveToMenu(item);
+          spilled.push(item);
+          refreshEmptySections();
+        }
+        // Keep spilled items in natural reading order before deferred site links
+        if (spilled.length && deferred.length) {
+          spilled.reverse();
+          const firstDeferred = deferred[0].el;
+          for (const item of spilled) menu.insertBefore(item.el, firstDeferred);
+        }
+      }
+
+      // Check phone-cap on sections with data-phone-cap when narrow (< 640px)
+      if (innerWidth < 640) {
+        for (const section of nav.querySelectorAll<HTMLElement>(':scope > [data-navbar-section][data-phone-cap]')) {
+          const cap = Number(section.dataset.phoneCap);
+          if (!Number.isFinite(cap)) continue;
+          const visible = managed.filter(
+            i => i.section === section && !hiddenItems.has(i.el) && i.el.parentElement !== menu && !i.neverOverflow,
+          );
+          while (visible.length > cap) {
+            const item = visible.pop()!;
+            moveToMenu(item);
+          }
+        }
+      }
+
+      moreWrap.hidden = overflowed.length === 0;
+      moreBtn.toggleAttribute('data-navbar-overflow-current', Boolean(menu.querySelector('[aria-current="page"]')));
+      refreshEmptySections();
+    } else {
+      moreWrap.hidden = true;
+      refreshEmptySections();
+    }
+
+    placeIndicator(!firstLayout);
+    firstLayout = false;
+  }
+
+  // Click handlers for More menu
+  moreBtn.addEventListener('click', event => {
+    event.stopPropagation();
+    if (menuOpen) closeMenu(true);
+    else openMenu();
+  }, { signal });
+
+  document.addEventListener('click', event => {
+    if (!menuOpen) return;
+    const target = event.target as Node | null;
+    if (target && (menu.contains(target) || moreBtn.contains(target))) return;
+    closeMenu();
+  }, { signal });
+
+  menu.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('a, button')) {
+      closeMenu();
+    }
+  }, { signal });
+
+  // Keyboard navigation in bar & More menu
+  nav.addEventListener('keydown', event => {
+    const side = isSidePosition();
+    const prevKey = side ? 'ArrowUp' : 'ArrowLeft';
+    const nextKey = side ? 'ArrowDown' : 'ArrowRight';
+    if (![prevKey, nextKey, 'Home', 'End', 'Escape'].includes(event.key)) return;
+    if (event.key === 'Escape') { closeMenu(true); return; }
+
+    const focusables = [
+      ...nav.querySelectorAll<HTMLElement>(':scope > [data-navbar-section]:not([hidden]) > :is(a, button):not([hidden])'),
+      ...(!moreWrap.hidden ? [moreBtn] : []),
+    ];
+    const index = focusables.indexOf(document.activeElement as HTMLElement);
+    if (index < 0 || !focusables.length) return;
+    event.preventDefault();
+    if (event.key === 'Home') focusables[0].focus();
+    else if (event.key === 'End') focusables[focusables.length - 1].focus();
+    else {
+      const delta = event.key === nextKey ? 1 : -1;
+      focusables[(index + delta + focusables.length) % focusables.length].focus();
+    }
+  }, { signal });
+
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu(true);
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return;
+    const items = [...menu.querySelectorAll<HTMLElement>('a, button')];
+    if (!items.length) return;
+    event.preventDefault();
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === 'Home') items[0].focus();
+    else if (event.key === 'End') items[items.length - 1].focus();
+    else {
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      items[(index + delta + items.length) % items.length].focus();
+    }
+  }, { signal });
+
+  // Passive scroll-compact for mobile bottom bar
+  let lastY = scrollY;
+  let compact = false;
+  let scrollTicking = false;
+  const onScroll = (): void => {
+    if (!scrollCompactEnabled || scrollTicking) return;
+    scrollTicking = true;
+    requestAnimationFrame(() => {
+      scrollTicking = false;
+      const y = scrollY;
+      const delta = y - lastY;
+      if (y < 48) {
+        if (compact) { compact = false; nav.classList.remove('shelf-nav--compact'); }
+        lastY = y;
+      } else if (delta > 36) {
+        if (!compact) { compact = true; nav.classList.add('shelf-nav--compact'); closeMenu(); }
+        lastY = y;
+      } else if (delta < -24) {
+        if (compact) { compact = false; nav.classList.remove('shelf-nav--compact'); }
+        lastY = y;
+      }
+    });
+  };
+  addEventListener('scroll', onScroll, { passive: true, signal });
+
+  // Responsive relayout on viewport resize
+  let resizeFrame = 0;
+  addEventListener('resize', () => {
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      layout();
+    });
+  }, { passive: true, signal });
+
+  collectItems();
+  layout();
+
+  return {
+    sync() {
+      layout();
+    },
+    update(next: HTMLElement) {
+      closeMenu();
+      restoreAll();
+      // Swap section children cleanly while keeping indicator & moreWrap mounted
+      for (const existing of [...nav.querySelectorAll(':scope > [data-navbar-section]')]) {
+        existing.remove();
+      }
+      const sections = [...next.querySelectorAll<HTMLElement>(':scope > [data-navbar-section]')];
+      for (const section of sections) {
+        nav.insertBefore(section, moreWrap);
+      }
+      renderIcons(nav);
+      collectItems();
+      layout();
+    },
+    setScrollCompact(enabled: boolean) {
+      scrollCompactEnabled = enabled;
+      if (!enabled && compact) {
+        compact = false;
+        nav.classList.remove('shelf-nav--compact');
+      }
+    },
+    setOverflow(enabled: boolean) {
+      overflowEnabled = enabled;
+      layout();
+    },
+    setItemHidden(item: HTMLElement, hidden: boolean) {
+      if (hidden) hiddenItems.add(item);
+      else hiddenItems.delete(item);
+      item.hidden = hidden;
+      refreshEmptySections();
+      placeIndicator(false);
+    },
+    destroy() {
+      closeMenu();
+      restoreAll();
+      controller.abort();
+      if (resizeFrame) cancelAnimationFrame(resizeFrame);
+      indicator.remove();
+      moreWrap.remove();
+      menu.remove();
+      nav.classList.remove('shelf-nav--ready', 'shelf-nav--compact');
+    },
+  };
+}

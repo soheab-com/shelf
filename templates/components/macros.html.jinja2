@@ -38,7 +38,7 @@
 {% endmacro %}
 
 {% macro card(row, by_repository, library_url, now_iso, relation=true, sort='', added_dates={}, favorites_url='', favorite_ids=(), return_to='home') %}
-    <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
+    <article data-language="{{ row.language | lower }}" class="library-card{% if row.banner %} library-card--has-banner{% else %} library-card--no-banner{% endif %}{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
         {% if row.banner %}
         <template data-card-banner><span class="banner-frame" data-card-part="banner" data-banner-id="{{ row.id }}" data-banner-src="{{ row.banner }}"><img class="card-banner artwork" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"><button type="button" class="banner-adapted" title="Dimmed for dark mode. Open the setting." aria-label="Dimmed for dark mode. Open the Adapt banners to theme setting."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Dimmed</button></span></template>
         {% endif %}

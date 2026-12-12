@@ -59,7 +59,7 @@ async def flush(
 
 
 async def snapshot(db: Database) -> dict[str, Limit]:
-    async with db.catalog_transaction() as conn:
+    async with db.catalog_connection() as conn:
         rows = await conn.fetchall(
             "SELECT bucket, limit_total, remaining, reset_at, updated FROM rate_limits"
         )

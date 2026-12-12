@@ -1,17 +1,11 @@
 import { containsProfanity } from './feedback-profanity.js';
 import { initializeReviewControls } from './review-controls.js';
 import { initializeReviewInvitation } from './review-invitation.js';
-import { mountLiquidGlassNavbar, type LiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
-import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css' with { type: 'text' };
+import { mountShelfNavbar, type ShelfNavbar } from './shelf-navbar.js';
 import { languageColor, renderIcons } from "./catalog-icons.js";
-import { createSpring, createVelocityTracker, reducedMotion, type Spring } from './motion.js';
+import { createSpring, reducedMotion, type Spring } from './motion.js';
 
-const stylesheet = document.createElement('style');
-stylesheet.dataset.liquidGlassNavbar = '';
-stylesheet.textContent = navbarCss;
-document.head.append(stylesheet);
-
-const navbars = new Map<HTMLElement, LiquidGlassNavbar>();
+const navbars = new Map<HTMLElement, ShelfNavbar>();
 
 /** Page swaps and theme changes cross-fade through the View Transitions API where the browser has it. */
 const viewTransitions = (): boolean => 'startViewTransition' in document && !reducedMotion();
@@ -100,19 +94,15 @@ try {
 function applyTheme(): void {
   const mode = currentMode();
   const root = document.documentElement;
-  if (mode === 'device') delete root.dataset.theme;
-  else root.dataset.theme = mode;
-  delete root.dataset.palette;
-  delete root.dataset.corners;
-  root.dataset.catalogFont = 'system';
+  if (mode === 'device') {
+    if ('theme' in root.dataset) delete root.dataset.theme;
+  } else if (root.dataset.theme !== mode) {
+    root.dataset.theme = mode;
+  }
+  if ('palette' in root.dataset) delete root.dataset.palette;
+  if ('corners' in root.dataset) delete root.dataset.corners;
+  if (root.dataset.catalogFont !== 'system') root.dataset.catalogFont = 'system';
   applyAccent();
-  navbars.forEach(themeNavbar);
-}
-
-function themeNavbar(navbar: LiquidGlassNavbar): void {
-  // Every bar uses the one glass recipe from the stylesheet (--glass-* tokens), whatever the theme.
-  navbar.setBackground(undefined);
-  navbar.setColors({ selected: 'var(--c-glass-accent)', unselected: 'var(--c-text)' });
 }
 
 /** Styles Settings offers besides the default look; each has a light and a dark set in base.css. */
@@ -152,7 +142,6 @@ function setAccent(accent: string): void {
 
 function applyAccent(): void {
   setAccent(currentAccent());
-  navbars.forEach(navbar => navbar.refreshColors());
 }
 
 type NavbarEdge = 'top' | 'bottom' | 'left' | 'right';
@@ -218,17 +207,15 @@ colorScheme.addEventListener('change', applyTheme);
 const keepsPosition = (): boolean => true;
 
 // Only compact bottom bars on scroll; top and side bars stay steady so nothing shifts or uncompacts mid-scroll.
-const navbarScrollCompact = (): false | { threshold: number } =>
-  currentNavbarPosition() === 'bottom' ? { threshold: 40 } : false;
+const navbarScrollCompact = (): boolean => currentNavbarPosition() === 'bottom';
 
 let lastScrollCompactEnabled: boolean | null = null;
 function syncNavbarScrollCompact(): void {
-  const next = navbarScrollCompact();
-  const enabled = Boolean(next);
+  const enabled = navbarScrollCompact();
   if (lastScrollCompactEnabled === enabled) return;
   lastScrollCompactEnabled = enabled;
   for (const [element, navbar] of navbars) {
-    if (!element.hasAttribute('data-settings-nav')) navbar.setScrollCompact(next);
+    if (!element.hasAttribute('data-settings-nav')) navbar.setScrollCompact(enabled);
   }
 }
 
@@ -264,10 +251,6 @@ function updateScrollJump(force = false): void {
 function toggleCatalogLinks(): void {
   const collapsed = !barsCollapsed();
   saveChoice('catalog-bars', collapsed ? 'collapsed' : 'open', 'open');
-  for (const [element, navbar] of navbars) {
-    if (!element.querySelector('[data-scroll-jump]')) continue;
-    navbar.setCollapsed(collapsed);
-  }
   syncStripToCollapse(collapsed);
   updateScrollJump(true);
 }
@@ -371,7 +354,7 @@ document.addEventListener('change', event => {
     syncNavbarScrollCompact();
     for (const [element, navbar] of navbars) {
       applyPhoneCaps(element);
-      navbar.setOverflow(sideNavbar() ? false : {});
+      navbar.setOverflow(!sideNavbar());
       navbar.sync();
     }
     updateScrollJump(true);
@@ -513,7 +496,7 @@ function configureNavbarOrder(signal: AbortSignal): void {
         const replacement = source.cloneNode(true) as HTMLElement;
         applyNavbarOrder(replacement);
         applyPhoneCaps(replacement);
-        navbar.update(replacement, { key: navbarKey });
+        navbar.update(replacement);
       }
     };
     editor.addEventListener('navbar-save-draft', () => {
@@ -670,16 +653,6 @@ phone.addEventListener('change', () => {
   }
 });
 
-const navbarMotion = document.documentElement.dataset.motion !== 'off';
-const NAVBAR_LOOK = {
-  magnify: false,
-  animations: { reflow: navbarMotion, popovers: navbarMotion, tap: navbarMotion, badges: navbarMotion },
-  lens: { pressScale: navbarMotion ? 1.04 : 1, dragScale: navbarMotion ? 1.08 : 1 },
-  contrast: { halo: false, glow: false },
-  // Plain backdrop blur everywhere: no copied or SVG-displaced refraction.
-  refractionSources: false,
-} as const;
-
 function mountNavbars(root: ParentNode): void {
   for (const [element, navbar] of navbars) {
     if (!element.isConnected) {
@@ -691,50 +664,24 @@ function mountNavbars(root: ParentNode): void {
     if (navbars.has(element)) continue;
     navbarSources.set(element, element.cloneNode(true) as HTMLElement);
     applyNavbarOrder(element);
-    let navbar: LiquidGlassNavbar;
+    let navbar: ShelfNavbar;
     if (element.hasAttribute('data-settings-nav')) {
-      navbar = mountLiquidGlassNavbar(element, { layout: 'row', ...NAVBAR_LOOK });
+      navbar = mountShelfNavbar(element, { overflow: false });
     } else if (element.hasAttribute('data-filter-strip')) {
-      navbar = mountLiquidGlassNavbar(element, {
-        layout: 'row', ...NAVBAR_LOOK, scrollCompact: navbarScrollCompact(),
-        overflow: { maxVisible: { 0: 4, 900: 9 }, moreLabel: false },
+      navbar = mountShelfNavbar(element, {
+        scrollCompact: navbarScrollCompact(),
+        overflow: true,
+        moreLabel: false,
       });
       element.hidden = barsCollapsed();
     } else {
-      const rows = element.hasAttribute('data-navbar-rows');
-      const library = element.hasAttribute('data-library-nav');
-      // Phones show a fixed number of main-row items; the upper row's items are added on top while it's open,
-      // so collapsing it doesn't free up slots that would make the main row wrap.
-      const collapsed = rows && barsCollapsed();
       applyPhoneCaps(element);
-      navbar = mountLiquidGlassNavbar(element, {
-        layout: rows ? 'rows' : 'row', ...(rows ? { maxRows: 2 } : {}), ...NAVBAR_LOOK,
+      navbar = mountShelfNavbar(element, {
         scrollCompact: navbarScrollCompact(),
-        overflow: sideNavbar() ? false : {},
-        itemSwipe: { indicator: true },
-        onItemSwipe: (item, direction) => {
-          if (item.hasAttribute('data-scroll-jump')) {
-            lastItemSwipe = performance.now();
-            if (direction === 'up' || direction === 'down') scrollToPageEdge(direction === 'down');
-            else if (sideNavbar()) scrollToPageEdge(false);
-            else toggleCatalogLinks();
-          }
-        },
-        onAction: (item) => {
-          if (item.hasAttribute('data-scroll-jump')) (sideNavbar() || scrollY >= innerHeight * 0.5) ? scrollToPageEdge(false) : toggleCatalogLinks();
-        },
-        // Only bars marked collapsible get Hide; the owner bar sits above the main bar without it.
-        ...(rows && element.hasAttribute('data-navbar-collapsible') ? {
-          collapsible: { rows: [1], initial: collapsed ? 'collapsed' : 'open', toggle: false, anchor: '[data-scroll-jump]' },
-          onCollapse: (value: boolean) => {
-            saveChoice('catalog-bars', value ? 'collapsed' : 'open', 'open');
-            syncStripToCollapse(value);
-          },
-        } : {}),
+        overflow: !sideNavbar(),
       });
     }
     navbars.set(element, navbar);
-    themeNavbar(navbar);
   }
   updateTopButton(true);
 }
@@ -744,10 +691,15 @@ if (floatingNav) {
   new ResizeObserver(() => {
     const h = floatingNav.offsetHeight;
     if (h <= 0) return;
-    const isCompacting = Boolean(floatingNav.querySelector('.lg-navbar--compact, .lg-navbar--compacting'));
+    const isCompacting = Boolean(floatingNav.querySelector('.shelf-nav--compact'));
     if (h !== stableNavHeight && (!isCompacting || stableNavHeight === 0)) {
+      const first = stableNavHeight === 0;
       stableNavHeight = h;
-      document.documentElement.style.setProperty('--catalog-navigation-space', `${h + 20}px`);
+      const space = h + 18;
+      const defaultSpace = 76;
+      if (!first || Math.abs(space - defaultSpace) > 4) {
+        document.documentElement.style.setProperty('--catalog-navigation-space', `${space}px`);
+      }
     }
   }).observe(floatingNav);
 }
@@ -891,282 +843,10 @@ function measureBanners(root: HTMLElement): void {
   }
 }
 
-function showFeatureSheetContent(dialog: HTMLDialogElement, link: HTMLAnchorElement): HTMLElement | null {
-  const body = dialog.querySelector<HTMLElement>('[data-feature-sheet-body]');
-  const title = dialog.querySelector<HTMLElement>('#feature-sheet-title');
-  const template = document.getElementById(`feature-sheet-content-${link.dataset.featureSheetOpen}`);
-  if (!body || !title || !(template instanceof HTMLTemplateElement)) return null;
-
-  dialog.dataset.featureSheetCurrent = link.dataset.featureSheetOpen;
-  title.textContent = link.querySelector('.feature-adoption-chart__name')?.textContent ?? link.textContent?.trim() ?? '';
-  history.replaceState(history.state, '', link.href);
-  body.replaceChildren(template.content.cloneNode(true));
-  renderIcons(body);
-  return body;
-}
-
-function openFeatureSheet(link: HTMLAnchorElement): void {
-  const dialog = document.querySelector<HTMLDialogElement>('[data-feature-sheet]');
-  if (!dialog || dialog.open) return;
-  const body = showFeatureSheetContent(dialog, link);
-  if (!body) return;
-
-  dialog.showModal();
-  body.scrollTop = 0;
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
-    body.replaceChildren();
-    if (dialog.isConnected && dialog.dataset.featureSheetListUrl) {
-      history.replaceState(history.state, '', dialog.dataset.featureSheetListUrl);
-    }
-  }, { once: true });
-}
-
-function initializeFeatureSheet(signal: AbortSignal): void {
-  const dialog = document.querySelector<HTMLDialogElement>('[data-feature-sheet]');
-  const grabber = dialog?.querySelector<HTMLElement>('[data-feature-sheet-grabber]');
-  if (!dialog || !grabber) return;
-
-  const initialHeight = .56;
-  const minHeight = .29;
-  const maxHeight = .95;
-  const root = document.documentElement;
-  const clampHeight = (height: number) => Math.min(maxHeight, Math.max(minHeight, height));
-  const paint = (height: number) => {
-    dialog.style.setProperty('--feature-sheet-height', `${height * 100}dvh`);
-    dialog.toggleAttribute('data-feature-sheet-full', height >= maxHeight);
-    const percent = Math.round(height * 100);
-    grabber.setAttribute('aria-valuenow', String(percent));
-    grabber.setAttribute('aria-valuetext', `${percent}% of the screen`);
-    const lift = Math.max(0, (height - initialHeight) / (maxHeight - initialHeight));
-    root.style.setProperty('--feature-sheet-lift', lift.toFixed(4));
-  };
-  const heightSpring = createSpring(initialHeight, paint, { precision: .001 });
-  const velocity = createVelocityTracker();
-  let startY = 0;
-  let startHeight = initialHeight;
-  let viewportHeight = 1;
-  let dragged = false;
-  let closeAnimation: Animation | undefined;
-
-  const dismiss = () => {
-    if (closeAnimation) return;
-    if (reducedMotion()) {
-      dialog.close();
-      return;
-    }
-    heightSpring.stop();
-    dialog.dataset.closing = '';
-    root.style.setProperty('--feature-sheet-lift', '0');
-    closeAnimation = dialog.animate(
-      [{ transform: 'translateY(0)' }, { transform: 'translateY(100%)' }],
-      { duration: 240, easing: 'cubic-bezier(.4, 0, .8, .25)', fill: 'both' },
-    );
-    closeAnimation.onfinish = () => dialog.close();
-  };
-
-  dialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    dismiss();
-  }, { signal });
-  dialog.addEventListener('click', event => {
-    if (event.target !== dialog && !(event.target instanceof Element && event.target.closest('[data-dialog-close]'))) return;
-    event.stopPropagation();
-    dismiss();
-  }, { signal });
-
-
-  grabber.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || !event.isPrimary || closeAnimation) return;
-    heightSpring.stop();
-    startHeight = heightSpring.value;
-    viewportHeight = innerHeight;
-    startY = event.clientY;
-    dragged = false;
-    velocity.reset();
-    velocity.add(startY);
-    grabber.setPointerCapture(event.pointerId);
-  }, { signal });
-  grabber.addEventListener('pointermove', event => {
-    if (!grabber.hasPointerCapture(event.pointerId)) return;
-    const distance = event.clientY - startY;
-    if (Math.abs(distance) > 4) dragged = true;
-    velocity.add(event.clientY);
-    if (dragged) heightSpring.set(clampHeight(startHeight - distance / viewportHeight));
-  }, { signal });
-  grabber.addEventListener('pointerup', event => {
-    if (!grabber.hasPointerCapture(event.pointerId)) return;
-    const distance = event.clientY - startY;
-    velocity.add(event.clientY);
-    if (distance > 35 && velocity.velocity() > 750) dismiss();
-  }, { signal });
-  grabber.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    event.preventDefault();
-    const step = event.key === 'ArrowUp' ? .06 : -.06;
-    heightSpring.to(clampHeight(heightSpring.target + step));
-  }, { signal });
-  const featureLinks = [...document.querySelectorAll<HTMLAnchorElement>('.feature-card__title[data-feature-sheet-open]')];
-  const body = dialog.querySelector<HTMLElement>('[data-feature-sheet-body]');
-  const card = dialog.querySelector<HTMLElement>('[data-feature-sheet-page]');
-  const header = card?.querySelector('header');
-  const peek = dialog.querySelector<HTMLElement>('[data-feature-sheet-peek]');
-  if (!body || !card || !header || !peek) return;
-  let settling: Animation[] = [];
-  const canSwipe = () => !closeAnimation && !settling.length && dialog.hasAttribute('data-feature-sheet-full');
-  const adjacent = (direction: number) => {
-    const index = featureLinks.findIndex(link => link.dataset.featureSheetOpen === dialog.dataset.featureSheetCurrent);
-    return index < 0 ? undefined : featureLinks[index + direction];
-  };
-  const switchFeature = (direction: number): boolean => {
-    if (!canSwipe()) return false;
-    const next = adjacent(direction);
-    if (!next || !showFeatureSheetContent(dialog, next)) return false;
-    body.scrollTop = 0;
-    if (!reducedMotion()) {
-      body.firstElementChild?.animate(
-        [{ opacity: .35, transform: `translateX(${direction * 36}px)` }, { opacity: 1, transform: 'translateX(0)' }],
-        { duration: 200, easing: 'ease-out' },
-      );
-    }
-    return true;
-  };
-
-  let swipe: { id: number; x: number; y: number; horizontal: boolean } | undefined;
-  let neighbor: HTMLAnchorElement | undefined;
-  let displacement = 0;
-  let peekOffset = 0;
-  const resetSwipe = () => {
-    for (const animation of settling) animation.cancel();
-    settling = [];
-    swipe = undefined;
-    neighbor = undefined;
-    displacement = 0;
-    card.style.removeProperty('transform');
-    peek.style.removeProperty('transform');
-    peek.hidden = true;
-    peek.replaceChildren();
-  };
-  const moveX = (element: HTMLElement, x: number) => {
-    element.style.transform = `translateX(${x}px)`;
-  };
-  const finishSwipe = (commit: boolean) => {
-    swipe = undefined;
-    if (!displacement) {
-      resetSwipe();
-      return;
-    }
-    const next = commit ? neighbor : undefined;
-    const finish = () => {
-      if (next && dialog.open && !closeAnimation) {
-        showFeatureSheetContent(dialog, next);
-        body.scrollTop = 0;
-      }
-      resetSwipe();
-    };
-    if (reducedMotion()) {
-      finish();
-      return;
-    }
-    const end = next ? Math.sign(displacement) * card.clientWidth : 0;
-    const animate = (element: HTMLElement, from: number, to: number) => element.animate(
-      [{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
-      { duration: 210, easing: 'cubic-bezier(.2, .75, .3, 1)', fill: 'both' },
-    );
-    settling = [
-      animate(card, displacement, end),
-      animate(peek, displacement + peekOffset, end + peekOffset),
-    ];
-    settling[0].onfinish = finish;
-  };
-
-  const swipeExclusion = 'pre, table, video, [data-media-view], button, summary, [data-feature-sheet-grabber]';
-  dialog.addEventListener('touchstart', event => {
-    swipe = undefined;
-    if (!canSwipe() || event.touches.length !== 1 || !(event.target instanceof Element) || event.target.closest(swipeExclusion)) return;
-    const touch = event.touches[0];
-    swipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY, horizontal: false };
-  }, { signal, passive: true });
-  dialog.addEventListener('touchmove', event => {
-    if (!swipe || !canSwipe()) return;
-    const touch = [...event.touches].find(item => item.identifier === swipe?.id);
-    if (!touch || event.touches.length !== 1) {
-      resetSwipe();
-      return;
-    }
-    const dx = touch.clientX - swipe.x;
-    const dy = touch.clientY - swipe.y;
-    if (!swipe.horizontal) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
-      if (Math.abs(dx) <= Math.abs(dy) * 1.5) {
-        swipe = undefined;
-        return;
-      }
-      swipe.horizontal = true;
-    }
-    if (event.cancelable) event.preventDefault();
-    const direction = dx < 0 ? 1 : -1;
-    const next = adjacent(direction);
-    if (next !== neighbor) {
-      neighbor = next;
-      peek.hidden = true;
-      if (next) {
-        const template = document.getElementById(`feature-sheet-content-${next.dataset.featureSheetOpen}`);
-        if (template instanceof HTMLTemplateElement) {
-          const nextHeader = header.cloneNode(true) as HTMLElement;
-          const heading = nextHeader.querySelector('h2');
-          if (heading) {
-            heading.removeAttribute('id');
-            heading.removeAttribute('aria-live');
-            heading.textContent = next.textContent;
-          }
-          nextHeader.querySelector('[autofocus]')?.removeAttribute('autofocus');
-          const nextBody = document.createElement('div');
-          nextBody.className = 'feature-sheet__body';
-          nextBody.append(template.content.cloneNode(true));
-          peek.replaceChildren(nextHeader, nextBody);
-          renderIcons(peek);
-          peek.hidden = false;
-        }
-      }
-    }
-    const width = card.clientWidth;
-    displacement = next ? Math.sign(dx) * Math.min(Math.abs(dx), width) : dx * .18;
-    peekOffset = direction * width;
-    moveX(card, displacement);
-    moveX(peek, displacement + peekOffset);
-  }, { signal, passive: false });
-  dialog.addEventListener('touchend', event => {
-    if (!swipe || ![...event.changedTouches].some(touch => touch.identifier === swipe?.id)) return;
-    if (swipe.horizontal && event.cancelable) event.preventDefault();
-    finishSwipe(Boolean(neighbor) && Math.abs(displacement) >= 55);
-  }, { signal });
-  dialog.addEventListener('touchcancel', () => {
-    if (swipe) finishSwipe(false);
-  }, { signal, passive: true });
-  dialog.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    if (event.target instanceof Element && event.target.closest('video, pre, table')) return;
-    if (switchFeature(event.key === 'ArrowRight' ? 1 : -1)) event.preventDefault();
-  }, { signal });
-
-  dialog.addEventListener('close', () => {
-    resetSwipe();
-    closeAnimation?.cancel();
-    closeAnimation = undefined;
-    delete dialog.dataset.closing;
-    heightSpring.set(initialHeight);
-    root.style.removeProperty('--feature-sheet-lift');
-  }, { signal });
-  signal.addEventListener('abort', () => {
-    resetSwipe();
-    closeAnimation?.cancel();
-    heightSpring.stop();
-    root.style.removeProperty('--feature-sheet-lift');
-  }, { once: true });
-
-  const initial = document.querySelector<HTMLAnchorElement>('[data-feature-sheet-initial]');
-  if (initial) openFeatureSheet(initial);
+async function featureSheets(): Promise<typeof import('./feature-sheet.js')> {
+  const url = document.querySelector<HTMLElement>('[data-feature-sheet]')?.dataset.featureSheet;
+  if (!url) throw new Error('Feature sheet module unavailable');
+  return import(url);
 }
 
 function loadSupportCard(root: ParentNode): void {
@@ -1380,12 +1060,44 @@ function initializePage(): void {
   const content = navbars.size ? document.querySelector('main') ?? document : document;
   renderIcons(content);
   loadSupportCard(content);
-  initializeFeatureSheet(listeners.signal);
+  if (content.querySelector('[data-feature-sheet]')) {
+    const { signal } = listeners;
+    void featureSheets().then(module => {
+      if (!signal.aborted) module.initializeFeatureSheet(signal, renderIcons);
+    }).catch(console.error);
+  }
   mountNavbars(document);
   scheduleSwipeTip(listeners.signal);
   configureNavbarOrder(listeners.signal);
   syncThemeControl();
   renderRelativeTimes();
+  const resetAppearance = document.querySelector<HTMLButtonElement>('[data-appearance-reset]');
+  resetAppearance?.addEventListener('click', () => {
+    for (const key of [
+      'discord-libraries-mode',
+      'discord-libraries-accent',
+      'catalog-style',
+      'catalog-style-gradient',
+      'catalog-navbar-position',
+      'catalog-navbar-sticky',
+    ]) {
+      try { localStorage.removeItem(key); } catch { /* ignore */ }
+    }
+    const root = document.documentElement;
+    delete root.dataset.theme;
+    delete root.dataset.style;
+    root.removeAttribute('data-style-gradient');
+    delete root.dataset.navbarSticky;
+    applyNavbarPosition(defaultNavbarPosition());
+    applyTheme();
+    syncNavbarScrollCompact();
+    for (const [element, navbar] of navbars) {
+      applyPhoneCaps(element);
+      navbar.setOverflow(!sideNavbar());
+      navbar.sync();
+    }
+    syncThemeControl();
+  }, { signal: listeners.signal });
   springSwitches();
   springSegmented();
   const panel = document.getElementById('catalog-filters');
@@ -1396,7 +1108,7 @@ function initializePage(): void {
   if (panel && opener instanceof HTMLButtonElement && close instanceof HTMLButtonElement && header) {
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
-    document.documentElement.dataset.filterDialog = '';
+    if (!('filterDialog' in document.documentElement.dataset)) document.documentElement.dataset.filterDialog = '';
     // The desktop panel follows the header. On phones, CSS anchors it above the bottom bar.
     const place = (): void => panel.style.setProperty('--filters-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
     const triggers = [opener, ...document.querySelectorAll<HTMLElement>('[data-open-filters]')];
@@ -1495,12 +1207,13 @@ function initializePage(): void {
     listeners.signal.addEventListener('abort', () => observer.disconnect());
   }
 
-  // The phone layout shows a count on the Filters button.
+  // Show an active filter count badge on the Filters button.
   const count = header?.querySelector<HTMLElement>('[data-filter-count]');
   if (header && count) {
     const active = header.querySelectorAll('.catalog-controls__chips > .glass--chip:not([data-open-filters])').length;
     count.textContent = String(active);
     count.hidden = active === 0;
+    opener?.toggleAttribute('data-has-filters', active > 0);
     opener?.setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
   }
 
@@ -1865,7 +1578,7 @@ function updateBar(selector: string, next: Document, prepend = false): void {
     // briefly show it (which also pushes Filters into More and back).
     const top = replacement.querySelector<HTMLElement>('[data-scroll-top]');
     if (top) top.hidden = !topShown;
-    instance.update(replacement, { key: navbarKey });
+    instance.update(replacement);
     return;
   }
   if (current) {
@@ -2472,7 +2185,9 @@ document.addEventListener('click', event => {
   const featureLink = target.closest<HTMLAnchorElement>('[data-feature-sheet-open]');
   if (featureLink && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
     event.preventDefault();
-    openFeatureSheet(featureLink);
+    void featureSheets().then(module => module.openFeatureSheet(featureLink, renderIcons)).catch(() => {
+      if (featureLink.isConnected) location.assign(featureLink.href);
+    });
     return;
   }
   const opener = target.closest<HTMLElement>('[data-dialog-open]');
@@ -2748,11 +2463,11 @@ function showWhatsNewTour(root: ParentNode = document): void {
     if (tour.open || typeof tour.showModal !== 'function') return;
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     renderIcons(tour);
-    tour.showModal();
-    document.documentElement.setAttribute('data-tour-showing', '');
     index = 0;
-    slides.scrollTo({ left: 0 });
     sync();
+    document.documentElement.setAttribute('data-tour-showing', '');
+    tour.showModal();
+    if (slides.scrollLeft !== 0) slides.scrollTo({ left: 0 });
     tour.querySelector<HTMLButtonElement>('.wn-tour__x')?.focus({ preventScroll: true });
   };
   tour.addEventListener('tour:open', open);
@@ -2794,6 +2509,7 @@ async function openLatestTour(manual = false): Promise<void> {
         template.innerHTML = await response.text();
         const incoming = template.content.querySelector<HTMLElement>('[data-whats-new-tour]');
         if (!incoming || !source.isConnected) return;
+        renderIcons(incoming);
         tour?.remove();
         document.body.append(incoming);
         tour = incoming;

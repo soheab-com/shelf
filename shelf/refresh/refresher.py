@@ -79,7 +79,7 @@ def to_row(state: RefreshState) -> tuple:
 
 
 async def load_states() -> dict[int, RefreshState]:
-    async with database.catalog_transaction() as conn:
+    async with database.catalog_connection() as conn:
         rows = await conn.fetchall(f"SELECT {COLUMNS} FROM refresh_state")
     return {row[0]: from_row(row) for row in rows}
 
@@ -180,7 +180,7 @@ async def due(
 ) -> list[RefreshState]:
     """Repos of one kind that are due (or due within `ahead`). Repos not refreshed for longer than
     the kind's longest interval come first, then the rest by score."""
-    async with database.catalog_transaction() as conn:
+    async with database.catalog_connection() as conn:
         rows = await conn.fetchall(
             f"SELECT {COLUMNS} FROM refresh_state WHERE kind = ? AND interval_hours IS NOT NULL"
             " AND next_due IS NOT NULL AND next_due <= ?",
@@ -207,7 +207,7 @@ async def update(repository_id: int, **values: object) -> None:
 
 
 async def get(repository_id: int) -> RefreshState | None:
-    async with database.catalog_transaction() as conn:
+    async with database.catalog_connection() as conn:
         row = await conn.fetchone(
             f"SELECT {COLUMNS} FROM refresh_state WHERE repository_id = ?", (repository_id,)
         )

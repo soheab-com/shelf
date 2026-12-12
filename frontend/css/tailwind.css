@@ -1,0 +1,1211 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@source "../../templates/**/*.jinja2";
+@source "../ts/**/*.ts";
+
+@theme {
+  --color-surface: var(--c-surface);
+  --color-bg: var(--c-bg);
+  --color-text: var(--c-text);
+  --color-secondary: var(--c-secondary);
+  --color-accent: var(--c-accent);
+  --color-separator: var(--c-separator);
+  --radius-card: var(--radius-card);
+  --radius-inner: var(--radius-inner);
+}
+
+/* ============================================================================
+   1. Balanced desktop page width (no ultra-wide edge-to-edge sprawl)
+   ============================================================================ */
+:root:root main {
+  width: min(72rem, calc(100% - 2 * var(--page-gutter)));
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-bottom: 2.5rem;
+}
+
+:root:root main :is(.settings-page, .settings-stack, .settings-header) {
+  width: 100%;
+  max-width: 58rem;
+  margin-inline: auto;
+}
+
+:root:root main.catalog-home .site-header.catalog-title {
+  margin-bottom: 1.25rem;
+}
+
+/* ============================================================================
+   2. Brand-new lightweight Shelf-native navbar (top, bottom, left/right rail)
+   ============================================================================ */
+.catalog-floating-navigation {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: max(.65rem, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  padding-inline: .65rem;
+  pointer-events: none;
+}
+
+:root[data-navbar-position="top"] .catalog-floating-navigation {
+  top: max(.65rem, env(safe-area-inset-top));
+  bottom: auto;
+}
+
+:root[data-navbar-position="top"][data-navbar-sticky="off"] .catalog-floating-navigation {
+  position: absolute;
+}
+
+.shelf-nav {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(72rem, calc(100vw - 1.3rem));
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-rim, var(--c-separator));
+  background: var(--glass-bg, color-mix(in srgb, var(--c-surface) 82%, transparent));
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / .35)),
+    0 10px 28px -10px var(--glass-shadow, rgb(0 0 0 / .22));
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.shelf-nav__indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 26%, transparent);
+  pointer-events: none;
+  transition:
+    transform 240ms cubic-bezier(.22, 1, .36, 1),
+    width 240ms cubic-bezier(.22, 1, .36, 1),
+    height 240ms cubic-bezier(.22, 1, .36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-nav__indicator { transition: none; }
+}
+
+.shelf-nav > [data-navbar-section] {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shelf-nav > [data-navbar-section][hidden],
+.shelf-nav__more-wrap[hidden] {
+  display: none;
+}
+
+/* Crisp vertical hairline divider between visible sections on horizontal bars */
+:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav > [data-navbar-section]:not([hidden]) ~ [data-navbar-section]:not([hidden])::before,
+:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav > [data-navbar-section]:not([hidden]) ~ .shelf-nav__more-wrap:not([hidden])::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 20px;
+  margin-inline: 4px;
+  background: var(--c-separator);
+  opacity: .75;
+  flex: none;
+}
+
+.shelf-nav__more-wrap {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+}
+
+.shelf-nav > [data-navbar-section] > :is(a, button),
+.shelf-nav__more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-secondary);
+  font: 560 0.84rem/1 var(--catalog-font, var(--font-system));
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.shelf-nav > [data-navbar-section] > :is(a, button):hover,
+.shelf-nav__more:hover {
+  color: var(--c-text);
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+}
+
+.shelf-nav > [data-navbar-section] > :is(a, button)[aria-current="page"],
+.shelf-nav__more[aria-expanded="true"],
+.shelf-nav__more[data-navbar-overflow-current] {
+  color: var(--c-accent-text, var(--c-accent));
+  font-weight: 650;
+}
+
+.shelf-nav > [data-navbar-section] > :is(a, button):focus-visible,
+.shelf-nav__more:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.shelf-nav [data-navbar-icon] {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.shelf-nav [data-navbar-icon] svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.shelf-nav .tab-count {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+  color: var(--c-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.shelf-nav [aria-current="page"] .tab-count {
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  color: var(--c-accent-text, var(--c-accent));
+}
+
+/* Mobile bottom dock: stacked icon + tiny label, compactable on scroll */
+@media (max-width: 899px) {
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav {
+    border-radius: 22px;
+    padding: 4px 6px;
+    gap: 2px;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav > [data-navbar-section] > :is(a, button),
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav__more {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 46px;
+    min-width: 52px;
+    padding: 5px 8px;
+    border-radius: 16px;
+    font-size: 0.65rem;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav__indicator {
+    border-radius: 16px;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav .tab-count {
+    display: none;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.shelf-nav--compact > [data-navbar-section] > :is(a, button),
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.shelf-nav--compact .shelf-nav__more {
+    min-height: 36px;
+    min-width: 42px;
+    padding: 6px 10px;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.shelf-nav--compact [data-navbar-label] {
+    display: none;
+  }
+}
+
+/* Side rail layout (left / right) */
+:root:is([data-navbar-position="left"], [data-navbar-position="right"]) .shelf-nav {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: 20px;
+  padding: 6px 4px;
+  gap: 4px;
+}
+
+:root:is([data-navbar-position="left"], [data-navbar-position="right"]) .shelf-nav > [data-navbar-section] {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+
+:root:is([data-navbar-position="left"], [data-navbar-position="right"]) .shelf-nav > [data-navbar-section] > :is(a, button) {
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  font-size: 0.64rem;
+}
+
+:root:is([data-navbar-position="left"], [data-navbar-position="right"]) .shelf-nav__indicator {
+  border-radius: 14px;
+}
+
+:root:is([data-navbar-position="left"], [data-navbar-position="right"]) .shelf-nav .tab-count {
+  display: none;
+}
+
+/* Overflow "More" floating popover menu */
+.shelf-nav__menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 210px;
+  max-width: min(280px, calc(100vw - 24px));
+  max-height: min(68dvh, 420px);
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--c-separator);
+  background: var(--glass-solid, var(--c-surface));
+  box-shadow: 0 18px 44px -12px rgb(0 0 0 / .32), 0 0 0 1px color-mix(in srgb, var(--c-text) 5%, transparent);
+}
+
+.shelf-nav__menu[hidden] {
+  display: none;
+}
+
+.shelf-nav__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-text);
+  font: 520 0.875rem/1.2 var(--catalog-font, var(--font-system));
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.shelf-nav__menu-item:hover,
+.shelf-nav__menu-item:focus-visible {
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+  color: var(--c-accent-text, var(--c-accent));
+  outline: none;
+}
+
+.shelf-nav__menu-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  color: var(--c-accent-text, var(--c-accent));
+  font-weight: 650;
+}
+
+.shelf-nav__menu-item [data-navbar-icon] {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--c-secondary);
+  flex: none;
+}
+
+.shelf-nav__menu-item:hover [data-navbar-icon],
+.shelf-nav__menu-item[aria-current="page"] [data-navbar-icon] {
+  color: currentColor;
+}
+
+.shelf-nav__menu-item [data-navbar-icon] svg {
+  width: 18px;
+  height: 18px;
+}
+
+.shelf-nav__menu-item .tab-count {
+  margin-inline-start: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-secondary);
+}
+
+/* ============================================================================
+   3. Redesigned Search & Filters bar + active chips + subfilters
+   ============================================================================ */
+:root:root main.catalog-home .catalog-controls {
+  position: relative;
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.55rem;
+  margin-bottom: 1rem;
+  border-radius: 18px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-surface);
+  box-shadow: 0 2px 10px -4px rgb(0 0 0 / .06);
+}
+
+:root:root main.catalog-home .catalog-controls__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+:root:root main.catalog-home .catalog-search.glass--field {
+  position: relative;
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 42px;
+  padding: 0 0.4rem 0 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-bg);
+  box-shadow: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+:root:root main.catalog-home .catalog-search.glass--field:focus-within {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 18%, transparent);
+}
+
+:root:root main.catalog-home .catalog-search > [data-icon] {
+  width: 18px;
+  height: 18px;
+  color: var(--c-secondary);
+  flex: none;
+}
+
+:root:root main.catalog-home .catalog-search input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: 450 0.92rem/1.2 var(--catalog-font, var(--font-system));
+}
+
+:root:root main.catalog-home .catalog-search input[type="search"]:focus {
+  outline: none;
+}
+
+:root:root main.catalog-home .catalog-search .glass--primary {
+  height: 32px;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 9px;
+  background: var(--c-accent);
+  color: var(--c-on-accent, #fff);
+  font: 600 0.82rem/1 var(--catalog-font, var(--font-system));
+  cursor: pointer;
+  flex: none;
+  transition: filter 120ms ease;
+}
+
+:root:root main.catalog-home .catalog-search .glass--primary:hover {
+  filter: brightness(1.08);
+}
+
+:root:root main.catalog-home .catalog-controls__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+:root:root main.catalog-home .catalog-controls__actions .glass--button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 42px;
+  padding: 0 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: 560 0.85rem/1 var(--catalog-font, var(--font-system));
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: none;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+:root:root main.catalog-home .catalog-controls__actions .glass--button:hover {
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-separator));
+  background: color-mix(in srgb, var(--c-accent) 6%, var(--c-bg));
+}
+
+:root:root main.catalog-home .catalog-controls__actions .catalog-filter-btn[data-has-filters] {
+  border-color: color-mix(in srgb, var(--c-accent) 50%, var(--c-separator));
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--c-bg));
+  color: var(--c-accent-text, var(--c-accent));
+}
+
+:root:root main.catalog-home .catalog-controls__actions .glass--button [data-icon] {
+  width: 16px;
+  height: 16px;
+  color: var(--c-secondary);
+}
+
+:root:root main.catalog-home .catalog-controls__actions .catalog-filter-btn[data-has-filters] [data-icon] {
+  color: currentColor;
+}
+
+:root:root main.catalog-home .filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  color: var(--c-on-accent, #fff);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:root main.catalog-home .filter-count[hidden] {
+  display: none;
+}
+
+:root:root main.catalog-home .catalog-controls__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.2rem 0.1rem;
+  border-top: 1px solid color-mix(in srgb, var(--c-separator) 65%, transparent);
+}
+
+:root:root main.catalog-home .catalog-controls__chips .glass--chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 30px;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-bg);
+  font-size: 0.8rem;
+  box-shadow: none;
+}
+
+:root:root main.catalog-home .catalog-controls__clear {
+  margin-inline-start: auto;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  color: var(--c-secondary);
+  font-size: 0.8rem;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+:root:root main.catalog-home .catalog-controls__clear:hover {
+  color: var(--c-accent-text, var(--c-accent));
+  background: color-mix(in srgb, var(--c-accent) 8%, transparent);
+}
+
+@media (max-width: 639px) {
+  :root:root main.catalog-home .catalog-controls__actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :root:root main.catalog-home .catalog-controls__actions .glass--button {
+    justify-content: center;
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
+  }
+  :root:root main.catalog-home .catalog-controls__actions .catalog-sort-btn .chip__key {
+    display: none;
+  }
+}
+
+/* ============================================================================
+   4. Desktop Right-Side Panels for Filters & Feature Sheets (Mobile = Bottom Sheet)
+   ============================================================================ */
+@media (min-width: 900px) {
+  /* Filter panel -> sleek docked right-side drawer on desktop */
+  :root[data-catalog-filters-open] .filter-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    background: rgb(0 0 0 / .36);
+    backdrop-filter: blur(2px);
+  }
+
+  :root:root main.catalog-home #catalog-filters.filter-panel {
+    position: fixed !important;
+    inset: 0 0 0 auto !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: auto !important;
+    z-index: 50;
+    width: min(460px, 92vw);
+    max-width: 92vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    border-left: 1px solid var(--c-separator);
+    border-radius: 22px 0 0 22px;
+    background: var(--c-surface);
+    box-shadow: -16px 0 48px -12px rgb(0 0 0 / .32);
+    animation: shelf-panel-in 210ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  :root:root main.catalog-home #catalog-filters.filter-panel[hidden] {
+    display: none !important;
+  }
+
+  :root:root main.catalog-home #catalog-filters .filter-panel__handle {
+    display: none;
+  }
+
+  :root:root main.catalog-home #catalog-filters .filter-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.1rem 1.35rem;
+    border-bottom: 1px solid var(--c-separator);
+    flex: none;
+  }
+
+  :root:root main.catalog-home #catalog-filters .filter-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  :root:root main.catalog-home #catalog-filters .filter-panel__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.15rem 1.35rem;
+    display: grid;
+    align-content: start;
+    gap: 1.1rem;
+  }
+
+  :root:root main.catalog-home #catalog-filters .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  :root:root main.catalog-home #catalog-filters .filter-panel__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.95rem 1.35rem;
+    border-top: 1px solid var(--c-separator);
+    background: var(--c-surface);
+    flex: none;
+  }
+
+  /* Feature sheet -> sleek docked right-side panel on desktop */
+  dialog.feature-sheet {
+    position: fixed;
+    inset: 0 0 0 auto !important;
+    width: min(640px, 92vw) !important;
+    max-width: 92vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--c-separator);
+    border-radius: 22px 0 0 22px !important;
+    box-shadow: -18px 0 54px -14px rgb(0 0 0 / .36);
+  }
+
+  dialog.feature-sheet[open] {
+    animation: shelf-panel-in 220ms cubic-bezier(.22, 1, .36, 1) !important;
+  }
+
+  dialog.feature-sheet .feature-sheet__frame {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 22px 0 0 22px;
+  }
+
+  dialog.feature-sheet .feature-sheet__grabber,
+  dialog.feature-sheet .feature-sheet__swipe-hint {
+    display: none !important;
+  }
+
+  dialog.feature-sheet .feature-sheet__header {
+    padding: 1.05rem 1.35rem;
+    border-bottom: 1px solid var(--c-separator);
+  }
+
+  dialog.feature-sheet .feature-sheet__body {
+    padding: 1.25rem 1.35rem 2rem;
+  }
+
+  /* Keep main page steady behind desktop side panel (no mobile zoom-out shrink) */
+  html:has(.feature-sheet[open]) body > main {
+    translate: none !important;
+    scale: none !important;
+    filter: none !important;
+  }
+}
+
+@keyframes shelf-panel-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:root main.catalog-home #catalog-filters.filter-panel,
+  dialog.feature-sheet[open] {
+    animation: none !important;
+  }
+}
+
+.feature-sheet__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  margin-inline-end: 6px;
+}
+
+.feature-dialog__step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--c-separator);
+  border-radius: 999px;
+  background: var(--c-bg);
+  color: var(--c-text);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.feature-dialog__step:hover:not(:disabled) {
+  border-color: var(--c-accent);
+  color: var(--c-accent-text, var(--c-accent));
+}
+
+.feature-dialog__step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.feature-dialog__step [data-icon],
+.feature-dialog__step svg {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+@media (max-width: 899px) {
+  .feature-sheet__steps { display: none; }
+}
+
+/* ============================================================================
+   5. Improved Library Cards (Balanced Grid + Bannered & Bannerless Polish)
+   ============================================================================ */
+:root:root main.catalog-home .card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: stretch;
+}
+
+@media (min-width: 640px) {
+  :root:root main.catalog-home .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  :root:root main.catalog-home .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+:root:root :is(main.catalog-home, .card-preview) .library-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 1rem 1.1rem 0.9rem;
+  border-radius: 16px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-surface);
+  overflow: hidden;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+:root:root :is(main.catalog-home, .card-preview) .library-card:hover {
+  border-color: color-mix(in srgb, var(--c-accent) 44%, var(--c-separator));
+  box-shadow: 0 12px 28px -16px rgb(0 0 0 / .24);
+}
+
+/* Bannerless cards: refined top accent strip + soft header wash + richer description */
+:root:root :is(main.catalog-home, .card-preview) .library-card.library-card--no-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--c-accent), color-mix(in srgb, var(--c-accent) 30%, transparent));
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+:root:root :is(main.catalog-home, .card-preview) .library-card.library-card--no-banner {
+  background:
+    radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--c-accent) 6%, transparent), transparent 62%),
+    var(--c-surface);
+  padding-top: 1.15rem;
+}
+
+:root:root :is(main.catalog-home, .card-preview) .library-card.library-card--no-banner .description {
+  -webkit-line-clamp: 4;
+}
+
+/* Bannered cards: crisp full-width framed cover header */
+:root:root :is(main.catalog-home, .card-preview) .library-card > .banner-frame {
+  width: 100%;
+  margin: 0;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--c-separator) 70%, transparent);
+  background: color-mix(in srgb, var(--c-text) 4%, var(--c-bg));
+  overflow: hidden;
+}
+
+:root:root :is(main.catalog-home, .card-preview) .library-card .card-banner {
+  width: 100%;
+  height: 6rem;
+  max-height: 6rem;
+  object-fit: contain;
+  object-position: center;
+  padding: 0.45rem;
+  background: transparent;
+  border-radius: 0;
+}
+
+:root:root[data-banner-size="small"] :is(main.catalog-home, .card-preview) .library-card .card-banner {
+  height: 4rem;
+  max-height: 4rem;
+}
+
+:root:root[data-banner-size="large"] :is(main.catalog-home, .card-preview) .library-card .card-banner {
+  height: 9rem;
+  max-height: 9rem;
+}
+
+:root:root :is(main.catalog-home, .card-preview) .library-card .description {
+  margin: 0;
+  color: var(--c-secondary);
+  font-size: 0.875rem;
+  line-height: 1.48;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Pin card footer cleanly to the bottom of every card in a row */
+:root:root :is(main.catalog-home, .card-preview) .library-card .card-meta {
+  margin-top: auto;
+  padding-top: 0.7rem;
+  border-top: 1px solid color-mix(in srgb, var(--c-separator) 60%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.8rem;
+  color: var(--c-secondary);
+}
+
+:root:root :is(main.catalog-home, .card-preview) .library-card .card-meta .favorite-form {
+  margin-inline-start: auto;
+}
+
+:root:root :is(main.catalog-home, .card-preview) .favorite-toggle[data-favorited] {
+  color: #f59e0b;
+  border-color: color-mix(in srgb, #f59e0b 40%, var(--c-separator));
+}
+
+/* ============================================================================
+   6. Full Redesign of Appearance Settings (/settings/look)
+   ============================================================================ */
+.appearance-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.appearance-header__sub {
+  margin: 0.3rem 0 0;
+  color: var(--c-secondary);
+  font-size: 0.92rem;
+}
+
+.appearance-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  height: 36px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+}
+
+.appearance-reset-btn [data-icon] {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+}
+
+.appearance-page {
+  display: grid;
+  gap: 1.35rem;
+}
+
+/* Live interactive preview canvas */
+.appearance-preview {
+  padding: 1.15rem;
+  border-radius: 20px;
+  border: 1px solid var(--c-separator);
+  background:
+    radial-gradient(90% 100% at 15% 0%, color-mix(in srgb, var(--c-accent) 12%, transparent), transparent 65%),
+    var(--c-bg);
+}
+
+.appearance-preview__chrome {
+  display: grid;
+  gap: 0.95rem;
+}
+
+.appearance-preview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-rim, var(--c-separator));
+  background: var(--glass-bg, var(--c-surface));
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / .2);
+}
+
+.appearance-preview__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 560;
+  color: var(--c-secondary);
+}
+
+.appearance-preview__pill [data-icon] {
+  width: 14px;
+  height: 14px;
+}
+
+.appearance-preview__pill--active {
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  color: var(--c-accent-text, var(--c-accent));
+  font-weight: 650;
+}
+
+.appearance-preview__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.75rem;
+}
+
+.appearance-preview__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-surface);
+  overflow: hidden;
+}
+
+.appearance-preview__card--accent::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--c-accent);
+}
+
+.appearance-preview__card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.appearance-preview__avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+  color: var(--c-accent-text, var(--c-accent));
+  flex: none;
+}
+
+.appearance-preview__lines {
+  display: grid;
+  min-width: 0;
+}
+
+.appearance-preview__lines strong {
+  font-size: 0.88rem;
+  color: var(--c-text);
+  line-height: 1.2;
+}
+
+.appearance-preview__lines span {
+  font-size: 0.74rem;
+  color: var(--c-secondary);
+}
+
+.appearance-preview__badge {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--c-separator);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--c-secondary);
+}
+
+.appearance-preview__desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--c-secondary);
+}
+
+.appearance-preview__meta {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--c-separator) 60%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.74rem;
+  color: var(--c-secondary);
+}
+
+.appearance-preview__meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.appearance-preview__meta [data-icon] {
+  width: 13px;
+  height: 13px;
+}
+
+.appearance-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.1rem;
+}
+
+@media (min-width: 720px) {
+  .appearance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.appearance-card {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.appearance-accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+/* Visual Navbar Position Diagram Cards */
+.navbar-position-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+@media (min-width: 640px) {
+  .navbar-position-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.navbar-pos-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.8rem 0.65rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--c-separator);
+  background: var(--c-bg);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.navbar-pos-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.navbar-pos-card:hover {
+  border-color: color-mix(in srgb, var(--c-accent) 45%, var(--c-separator));
+}
+
+.navbar-pos-card:has(input:checked) {
+  border-color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 9%, var(--c-bg));
+}
+
+.navbar-pos-card:has(input:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.navbar-pos-card__diagram {
+  position: relative;
+  width: 64px;
+  height: 44px;
+  padding: 5px;
+  border-radius: 9px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-surface);
+  display: flex;
+  gap: 4px;
+}
+
+.navbar-pos-card__bar {
+  border-radius: 999px;
+  background: var(--c-accent);
+  flex: none;
+}
+
+.navbar-pos-card__body {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  align-content: center;
+}
+
+.navbar-pos-card__body i {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-secondary) 28%, transparent);
+}
+
+.navbar-pos-card__body i:last-child {
+  width: 65%;
+}
+
+.navbar-pos-card--top .navbar-pos-card__diagram { flex-direction: column; }
+.navbar-pos-card--top .navbar-pos-card__bar { width: 70%; height: 6px; margin-inline: auto; }
+
+.navbar-pos-card--bottom .navbar-pos-card__diagram { flex-direction: column-reverse; }
+.navbar-pos-card--bottom .navbar-pos-card__bar { width: 70%; height: 6px; margin-inline: auto; }
+
+.navbar-pos-card--left .navbar-pos-card__diagram { flex-direction: row; }
+.navbar-pos-card--left .navbar-pos-card__bar { width: 8px; height: 80%; margin-block: auto; }
+
+.navbar-pos-card--right .navbar-pos-card__diagram { flex-direction: row-reverse; }
+.navbar-pos-card--right .navbar-pos-card__bar { width: 8px; height: 80%; margin-block: auto; }
+
+.navbar-pos-card__title {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--c-text);
+}
+
+.navbar-pos-card__hint {
+  font-size: 0.72rem;
+  color: var(--c-secondary);
+}
+
+.navbar-sticky-row {
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--c-separator) 65%, transparent);
+}
+
+:root:not([data-navbar-position="top"]) .navbar-sticky-row {
+  opacity: 0.5;
+}
+
+.appearance-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.25rem;
+}

@@ -3,7 +3,7 @@
 {% set on_settings = nav_section == 'settings' %}
 {% set owner_row = owner and on_settings %}
 <div class="catalog-floating-navigation">
-    <nav class="site-navbar" data-catalog-navbar{% if selected %} data-library-nav{% endif %}{% if owner_row or on_catalog %} data-navbar-rows{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Shelf' }}">
+    <nav class="site-navbar shelf-nav" data-catalog-navbar{% if selected %} data-library-nav{% endif %} aria-label="{{ 'Repository activities' if on_activity else 'Library navigation' if selected else 'Shelf' }}">
         {% if owner_row %}
         <div role="group" data-navbar-section data-navbar-key="owner" data-navbar-row="1" aria-label="Owner">
             <a data-navbar-overflow="never" href="{{ page }}/admin" data-catalog-destination="admin"{% if admin %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="shield"></span><span data-navbar-label>Admin</span></a>

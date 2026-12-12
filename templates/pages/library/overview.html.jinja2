@@ -91,10 +91,7 @@
     <section class="info-group people-card" id="people">
         <h2 class="info-title"><span data-icon="users"></span>People</h2>
         {% if committers or leads | selectattr('commits') | list %}
-        <p class="people-card__scope">{% if people_commits_complete %}Commit counts cover the full history{% else %}Commit counts use up to 100 sampled commits{% endif %}
-            on the default branch{% if people_commit_branch %} <code>{{ people_commit_branch }}</code>{% endif %}
-            {% if people_commit_window %}from <time datetime="{{ people_commit_window[0].date() }}">{{ people_commit_window[0].date() }}</time> to <time datetime="{{ people_commit_window[1].date() }}">{{ people_commit_window[1].date() }}</time> (UTC{% if people_commit_window_estimated %}, estimated from Shelf’s last check{% endif %}){% else %}from the past year at the time of collection{% endif %}.
-        </p>
+        <p class="people-card__scope">{% if people_commits_complete %}Commit counts cover the full history{% else %}Commit counts use up to 100 sampled commits{% endif %} on the default branch{% if people_commit_branch %} <code>{{ people_commit_branch }}</code>{% endif %} {% if people_commit_window %}from <time datetime="{{ people_commit_window[0].date() }}">{{ people_commit_window[0].date() }}</time> to <time datetime="{{ people_commit_window[1].date() }}">{{ people_commit_window[1].date() }}</time> (UTC{% if people_commit_window_estimated %}, estimated from Shelf’s last check{% endif %}){% else %}from the past year at the time of collection{% endif %}.</p>
         {% endif %}
         {% if leads or selected.maintainers %}
         <h3 class="people-card__label">Maintainers</h3>

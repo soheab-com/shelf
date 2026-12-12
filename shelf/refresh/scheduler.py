@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 from shelf.catalog.store import acquire, load_settings, now
@@ -74,7 +74,11 @@ def next_runs(catalog: Catalog) -> dict[str, str]:
     }
 
 
-async def scheduler(token: str) -> None:
+async def scheduler(
+    token: str,
+    *,
+    on_change: Callable[[], Awaitable[object]] | None = None,
+) -> None:
     """Refresh every library and look for new ones on the owner's intervals."""
     if is_dev_mode():
         log.info("Dev mode (SHELF_DEV_MODE): the GitHub scheduler is off.")
@@ -95,6 +99,8 @@ async def scheduler(token: str) -> None:
                 if handle is None:
                     break
                 await run_scan(token, action, 0, handle, trigger="auto")
+                if on_change is not None:
+                    await on_change()
                 if action in ("stars", "discover", "refresh-due:addon", "refresh-due:fork"):
                     await asyncio.to_thread(publish_snapshot)
                 break

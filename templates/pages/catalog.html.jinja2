@@ -51,15 +51,17 @@
             <div class="catalog-search glass glass--field" role="search">
                 <span data-icon="search"></span>
                 <label class="sr-only" for="catalog-search-input">Search</label>
-                <input id="catalog-search-input" form="catalog-query" name="q" type="search" value="{{ filters.q }}" placeholder="Search" autocomplete="off">
+                <input id="catalog-search-input" form="catalog-query" name="q" type="search" value="{{ filters.q }}" placeholder="Search Discord libraries, languages, features…" autocomplete="off">
                 <button form="catalog-query" class="glass--primary" type="submit">Search</button>
                 {% if tab_name %}<input type="hidden" form="catalog-query" name="tabsearch" value="1"><input type="hidden" form="catalog-query" name="within" value="tab">{% endif %}
                 <ul id="catalog-suggestions" class="suggestions" role="listbox" aria-label="Library suggestions" hidden></ul>
             </div>
-            <a class="glass glass--button catalog-filter-link" href="#catalog-filters">Filters</a>
-            <button type="button" class="glass glass--button catalog-sort-btn" data-open-filters aria-controls="catalog-filters" aria-expanded="false" aria-label="Sort: {{ sort_label }}"><span data-icon="list-filter"></span><span class="glass__label"><span class="chip__key">Sort</span> {{ sort_label }}</span></button>
-            <button type="button" class="glass glass--button" id="open-catalog-filters" aria-controls="catalog-filters" aria-expanded="false" aria-label="Filters"><span data-icon="sliders-horizontal"></span><span class="glass__label">Filters</span><span class="filter-count" data-filter-count hidden></span></button>
-            {% if surprise_count %}<a class="glass glass--button catalog-random-btn" href="{{ url(surprise='true') }}" target="_self" aria-label="Random {{ 'repository' if surprise_pool == 'result' else surprise_pool }}"><span data-icon="shuffle"></span><span class="glass__label">Random</span></a>{% endif %}
+            <div class="catalog-controls__actions">
+                <a class="glass glass--button catalog-filter-link" href="#catalog-filters">Filters</a>
+                <button type="button" class="glass glass--button catalog-sort-btn" data-open-filters aria-controls="catalog-filters" aria-expanded="false" aria-label="Sort: {{ sort_label }}"><span data-icon="list-filter"></span><span class="glass__label"><span class="chip__key">Sort</span> {{ sort_label }}</span></button>
+                <button type="button" class="glass glass--button catalog-filter-btn" id="open-catalog-filters" aria-controls="catalog-filters" aria-expanded="false" aria-label="Filters"><span data-icon="sliders-horizontal"></span><span class="glass__label">Filters</span><span class="filter-count" data-filter-count hidden></span></button>
+                {% if surprise_count %}<a class="glass glass--button catalog-random-btn" href="{{ url(surprise='true') }}" target="_self" aria-label="Random {{ 'repository' if surprise_pool == 'result' else surprise_pool }}"><span data-icon="shuffle"></span><span class="glass__label">Random</span></a>{% endif %}
+            </div>
         </div>
         {% macro chip(key, label, remove=none, edit=false, field='', options=(), current=none) %}
         <div class="glass glass--chip">
@@ -120,6 +122,7 @@
         {% if active_filter_chips | trim %}
         <div class="catalog-controls__chips" aria-label="Active filters">
             {{ filter_chips(true) }}
+            <a class="catalog-controls__clear" href="{{ filter_reset_url }}">Clear all</a>
         </div>
         {% endif %}
     </div>

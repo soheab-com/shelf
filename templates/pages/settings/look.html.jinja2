@@ -8,90 +8,155 @@
 {% endblock %}
 
 {% block header %}
-    <header class="site-header settings-header">
+    <header class="site-header settings-header appearance-header">
         <div>
             <h1 class="site-header__title">Appearance</h1>
+            <p class="appearance-header__sub">Personalize how Shelf looks and where navigation sits on this browser.</p>
         </div>
+        <button type="button" class="button appearance-reset-btn" data-appearance-reset>
+            <span data-icon="rotate-ccw" aria-hidden="true"></span>Reset defaults
+        </button>
     </header>
 {% endblock %}
 
 {% block content %}
-    <div class="settings-stack settings-page" data-detail-content="settings">
-        <section class="settings-group" aria-labelledby="settings-appearance">
-            <h2 class="settings-group__title" id="settings-appearance">Theme</h2>
-            <div class="settings-card">
-                <div class="segmented" role="radiogroup" aria-label="Appearance">
-                    <label><input type="radio" name="catalog-mode" value="device"><span data-icon="monitor"></span>Device</label>
-                    <label><input type="radio" name="catalog-mode" value="light"><span data-icon="sun"></span>Light</label>
-                    <label><input type="radio" name="catalog-mode" value="dark"><span data-icon="moon"></span>Dark</label>
+    <div class="settings-stack settings-page appearance-page" data-detail-content="settings">
+        <section class="appearance-preview" aria-label="Live appearance preview">
+            <div class="appearance-preview__chrome" aria-hidden="true">
+                <div class="appearance-preview__bar">
+                    <span class="appearance-preview__pill appearance-preview__pill--active"><span data-icon="layout-grid"></span>Overview</span>
+                    <span class="appearance-preview__pill"><span data-icon="library"></span>Libraries</span>
+                    <span class="appearance-preview__pill"><span data-icon="blocks"></span>Add-ons</span>
+                    <span class="appearance-preview__pill"><span data-icon="star"></span>Favorites</span>
+                </div>
+                <div class="appearance-preview__cards">
+                    <div class="appearance-preview__card">
+                        <div class="appearance-preview__card-head">
+                            <span class="appearance-preview__avatar"><span data-icon="discord"></span></span>
+                            <div class="appearance-preview__lines">
+                                <strong>discord.py</strong>
+                                <span>Rapptz/discord.py</span>
+                            </div>
+                            <span class="appearance-preview__badge">Python</span>
+                        </div>
+                        <p class="appearance-preview__desc">An API wrapper for Discord written in Python.</p>
+                        <div class="appearance-preview__meta">
+                            <span><span data-icon="star"></span>16,400</span>
+                            <span><span data-icon="git-fork"></span>4,100</span>
+                            <span><span data-icon="history"></span>2d ago</span>
+                        </div>
+                    </div>
+                    <div class="appearance-preview__card appearance-preview__card--accent">
+                        <div class="appearance-preview__card-head">
+                            <span class="appearance-preview__avatar"><span data-icon="sparkles"></span></span>
+                            <div class="appearance-preview__lines">
+                                <strong>discord.js</strong>
+                                <span>discordjs/discord.js</span>
+                            </div>
+                            <span class="appearance-preview__badge">TypeScript</span>
+                        </div>
+                        <p class="appearance-preview__desc">A powerful JavaScript library for interacting with the Discord API.</p>
+                        <div class="appearance-preview__meta">
+                            <span><span data-icon="star"></span>26,800</span>
+                            <span><span data-icon="git-fork"></span>4,050</span>
+                            <span><span data-icon="history"></span>1d ago</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
+
+        <div class="appearance-grid">
+            <section class="settings-group" aria-labelledby="settings-appearance">
+                <h2 class="settings-group__title" id="settings-appearance">Color mode</h2>
+                <div class="settings-card appearance-card">
+                    <div class="segmented" role="radiogroup" aria-label="Color mode">
+                        <label><input type="radio" name="catalog-mode" value="device"><span data-icon="monitor"></span>Device</label>
+                        <label><input type="radio" name="catalog-mode" value="light"><span data-icon="sun"></span>Light</label>
+                        <label><input type="radio" name="catalog-mode" value="dark"><span data-icon="moon"></span>Dark</label>
+                    </div>
+                    <p class="settings-group__hint">Follows your system preference automatically when set to Device.</p>
+                </div>
+            </section>
+
+            <section class="settings-group" aria-labelledby="settings-accent">
+                <h2 class="settings-group__title" id="settings-accent">Accent color</h2>
+                <div class="settings-card appearance-card">
+                    <div class="accent-row appearance-accents" role="radiogroup" aria-labelledby="settings-accent">
+                        <label class="accent-swatch accent-swatch--theme" title="Style default"><input type="radio" name="catalog-accent" value=""><span class="sr-only">Default</span></label>
+                        <label class="accent-swatch" style="--swatch: #5865f2" title="Blurple"><input type="radio" name="catalog-accent" value="#5865f2"><span class="sr-only">Blurple</span></label>
+                        <label class="accent-swatch" style="--swatch: #3ba55d" title="Green"><input type="radio" name="catalog-accent" value="#3ba55d"><span class="sr-only">Green</span></label>
+                        <label class="accent-swatch" style="--swatch: #eb459e" title="Fuchsia"><input type="radio" name="catalog-accent" value="#eb459e"><span class="sr-only">Fuchsia</span></label>
+                        <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="catalog-accent" value="#ed4245"><span class="sr-only">Red</span></label>
+                        <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="catalog-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
+                        <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="catalog-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
+                    </div>
+                    <p class="settings-group__hint">Overrides the active visual style’s accent across buttons, links, and tabs.</p>
+                </div>
+            </section>
+        </div>
+
         <section class="settings-group" aria-labelledby="settings-style">
-            <h2 class="settings-group__title" id="settings-style">Style</h2>
-            <div class="settings-card">
-                <div class="style-picker" role="radiogroup" aria-labelledby="settings-style">
+            <h2 class="settings-group__title" id="settings-style">Visual style</h2>
+            <div class="settings-card appearance-card">
+                <div class="style-picker appearance-styles" role="radiogroup" aria-labelledby="settings-style">
                     {% for style, name in catalog_styles %}
                     <label class="style-option">
                         <input type="radio" name="catalog-style" value="{{ style }}">
                         {{ style_preview(style) }}
-                        <span>{{ name }}</span>
+                        <span class="style-option__name">{{ name }}</span>
                     </label>
                     {% endfor %}
                 </div>
-                <p class="settings-group__hint">Styles follow your theme above. Choose an accent colour below to override the style’s accent.</p>
                 <div class="setting-row style-gradient">
-                    <label for="catalog-style-gradient"><strong>Background gradient</strong><span>Add a colour gradient to the page background.</span></label>
+                    <label for="catalog-style-gradient"><strong>Ambient background gradient</strong><span>Add a soft color wash behind the page canvas.</span></label>
                     <input type="checkbox" class="switch" name="catalog-style-gradient" id="catalog-style-gradient">
                 </div>
             </div>
         </section>
-        <section class="settings-group" aria-labelledby="settings-accent">
-            <h2 class="settings-group__title" id="settings-accent">Accent colour</h2>
-            <div class="settings-card">
-                <div class="accent-row" role="radiogroup" aria-labelledby="settings-accent">
-                    <label class="accent-swatch accent-swatch--theme" title="Default"><input type="radio" name="catalog-accent" value=""><span class="sr-only">Default</span></label>
-                    <label class="accent-swatch" style="--swatch: #5865f2" title="Blurple"><input type="radio" name="catalog-accent" value="#5865f2"><span class="sr-only">Blurple</span></label>
-                    <label class="accent-swatch" style="--swatch: #3ba55d" title="Green"><input type="radio" name="catalog-accent" value="#3ba55d"><span class="sr-only">Green</span></label>
-                    <label class="accent-swatch" style="--swatch: #eb459e" title="Fuchsia"><input type="radio" name="catalog-accent" value="#eb459e"><span class="sr-only">Fuchsia</span></label>
-                    <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="catalog-accent" value="#ed4245"><span class="sr-only">Red</span></label>
-                    <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="catalog-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
-                    <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="catalog-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
-                </div>
-            </div>
-        </section>
+
         <section class="settings-group" aria-labelledby="settings-navbar-position">
-            <h2 class="settings-group__title" id="settings-navbar-position">Navbar position</h2>
-            <div class="settings-card">
-                <div class="segmented navbar-position-picker" role="radiogroup" aria-labelledby="settings-navbar-position">
-                    {% for position in ('bottom', 'top', 'left', 'right') %}
-                    <label><input type="radio" name="catalog-navbar-position" value="{{ position }}"{% if position == 'bottom' %} checked{% endif %}>{{ position | capitalize }}</label>
+            <h2 class="settings-group__title" id="settings-navbar-position">Navigation layout</h2>
+            <div class="settings-card appearance-card">
+                <div class="navbar-position-grid" role="radiogroup" aria-labelledby="settings-navbar-position">
+                    {% for position, hint in [('top', 'Floating top bar'), ('bottom', 'Floating bottom dock'), ('left', 'Left side rail'), ('right', 'Right side rail')] %}
+                    <label class="navbar-pos-card navbar-pos-card--{{ position }}">
+                        <input type="radio" name="catalog-navbar-position" value="{{ position }}"{% if position == 'bottom' %} checked{% endif %}>
+                        <span class="navbar-pos-card__diagram" aria-hidden="true">
+                            <span class="navbar-pos-card__bar"></span>
+                            <span class="navbar-pos-card__body"><i></i><i></i></span>
+                        </span>
+                        <strong class="navbar-pos-card__title">{{ position | capitalize }}</strong>
+                        <span class="navbar-pos-card__hint">{{ hint }}</span>
+                    </label>
                     {% endfor %}
                 </div>
-                <label class="navbar-sticky-setting"><input type="checkbox" name="catalog-navbar-sticky" checked> Keep navbar fixed at top</label>
+                <div class="setting-row navbar-sticky-row">
+                    <label for="catalog-navbar-sticky"><strong>Keep top navbar fixed</strong><span>Pin the navigation bar to the top of the screen while scrolling.</span></label>
+                    <input type="checkbox" class="switch" name="catalog-navbar-sticky" id="catalog-navbar-sticky" checked>
+                </div>
             </div>
         </section>
-        <section class="settings-group" aria-labelledby="settings-home">
-            <h2 class="settings-group__title" id="settings-home">Home page</h2>
-            <div class="settings-card">
+
+        <section class="settings-group" aria-labelledby="settings-display">
+            <h2 class="settings-group__title" id="settings-display">Display &amp; community</h2>
+            <div class="settings-card appearance-card">
                 <div class="setting-row">
                     <label for="catalog-news-teaser-show"><strong>Recent releases strip</strong><span>Show the collapsible weekly releases strip at the top of the home page.</span></label>
                     <input id="catalog-news-teaser-show" type="checkbox" class="switch" checked>
                 </div>
-            </div>
-        </section>
-        {% if feedback_preview %}
-        <section class="settings-group" aria-labelledby="settings-reviews">
-            <h2 class="settings-group__title" id="settings-reviews">Reviews</h2>
-            <div class="settings-card">
+                {% if feedback_preview %}
                 <div class="setting-row">
                     <label for="catalog-show-reviews"><strong>Show library reviews</strong><span>Show review previews and allow posting and voting on this browser.</span></label>
                     <input type="checkbox" class="switch" id="catalog-show-reviews" role="switch" data-review-setting checked>
                 </div>
+                {% endif %}
             </div>
         </section>
-        {% endif %}
-        <p class="settings-footnote">These choices are saved in this browser.</p>
-        <p class="settings-owner">{% if owner %}Signed in as the Shelf owner.{% else %}Maintain Shelf? <a href="{{ sign_in_url(route_url('settings-look')) }}">Owner sign-in</a>{% endif %}</p>
+
+        <footer class="appearance-footer">
+            <p class="settings-footnote">Preferences are saved locally in this browser.</p>
+            <p class="settings-owner">{% if owner %}Signed in as the Shelf owner.{% else %}Maintain Shelf? <a href="{{ sign_in_url(route_url('settings-look')) }}">Owner sign-in</a>{% endif %}</p>
+        </footer>
     </div>
 {% endblock %}

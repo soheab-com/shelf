@@ -164,7 +164,7 @@ async def listing(limit: int = 50) -> tuple[list[RefreshRequest], list[RefreshRe
 
 
 async def pending_count() -> int:
-    async with database.catalog_transaction() as conn:
+    async with database.catalog_connection() as conn:
         row = await conn.fetchone("SELECT count(*) FROM refresh_requests WHERE status = 'pending'")
     return row[0]
 
@@ -172,7 +172,7 @@ async def pending_count() -> int:
 async def for_library(library: int, days: int = 30) -> tuple[int, int]:
     """(requests, approved) for one repo over the last `days`."""
     since = (datetime.now(UTC) - timedelta(days=days)).isoformat()
-    async with database.catalog_transaction() as conn:
+    async with database.catalog_connection() as conn:
         row = await conn.fetchone(
             "SELECT count(*), sum(status IN ('auto', 'approved')) FROM refresh_requests"
             " WHERE library = ? AND created >= ?",

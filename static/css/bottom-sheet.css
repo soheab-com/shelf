@@ -45,4 +45,18 @@
 @media (hover: hover) {
   .bottom-sheet-active .bottom-sheet-handle:hover::after { opacity: 1; visibility: visible; transform: translateX(-50%); }
 }
+@media (min-width: 900px) {
+  .bottom-sheet.bottom-sheet-active {
+    inset: 0 0 0 auto;
+    width: min(460px, 92vw);
+    height: 100dvh;
+    margin: 0;
+    border-radius: 20px 0 0 20px;
+    border-right: 0;
+    border-top: 0;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .bottom-sheet-active .bottom-sheet-handle { display: none; }
+}
 .bottom-sheet-active .bottom-sheet-handle:active::after { opacity: 0; visibility: hidden; }

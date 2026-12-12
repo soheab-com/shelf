@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 import sqlite3
 import time
@@ -79,6 +78,9 @@ def _decode_libraries(rows: list[sqlite3.Row], known: Known | None) -> dict[int,
 
 def _init_connection(connection: sqlite3.Connection) -> None:
     connection.execute("PRAGMA busy_timeout = 5000")
+    connection.execute("PRAGMA synchronous = NORMAL")
+    connection.execute("PRAGMA temp_store = MEMORY")
+    connection.execute("PRAGMA cache_size = -8000")
 
 
 class Database:
@@ -164,19 +166,32 @@ class Database:
 
     async def close(self) -> None:
         """Gracefully close all open connection pools."""
-        catalog_pool, self._catalog_pool, self._catalog_loop = (
+        loop = asyncio.get_running_loop()
+        catalog_pool, catalog_loop, self._catalog_pool, self._catalog_loop = (
             self._catalog_pool,
+            self._catalog_loop,
             None,
             None,
         )
-        suggestions_pool, self._suggestions_pool, self._suggestions_loop = (
+        suggestions_pool, suggestions_loop, self._suggestions_pool, self._suggestions_loop = (
             self._suggestions_pool,
+            self._suggestions_loop,
             None,
             None,
         )
-        if catalog_pool is not None:
+        if catalog_pool is not None and catalog_loop is loop:
+            try:
+                async with catalog_pool.acquire() as conn:
+                    await conn.execute("PRAGMA optimize")
+            except Exception:
+                pass
             await catalog_pool.close()
-        if suggestions_pool is not None:
+        if suggestions_pool is not None and suggestions_loop is loop:
+            try:
+                async with suggestions_pool.acquire() as conn:
+                    await conn.execute("PRAGMA optimize")
+            except Exception:
+                pass
             await suggestions_pool.close()
 
     async def __aenter__(self) -> Database:
@@ -287,14 +302,17 @@ class Database:
         `libraries=False` only settings, edits and exclusions are read (the scheduler's check)."""
         if not self.catalog_path.is_file() and self._catalog_pool is None:
             return Catalog()
-        async with self.catalog_transaction() as conn:
-            state_rows = await conn.fetchall("SELECT key, value FROM scan_state")
-            values = {row[0]: row[1] for row in state_rows}
-            repo_rows = (
-                await conn.fetchall("SELECT id, metadata FROM repositories") if libraries else []
-            )
-            edit_rows = await conn.fetchall("SELECT repository_id, metadata FROM edits")
-            exclusion_rows = await conn.fetchall("SELECT repository_id FROM exclusions")
+        async with self.catalog_connection() as conn:
+            rows = await conn.fetchall("""
+                SELECT 0 AS kind, key, value FROM scan_state
+                UNION ALL SELECT 1, repository_id, metadata FROM edits
+                UNION ALL SELECT 2, repository_id, NULL FROM exclusions
+                UNION ALL SELECT 3, id, metadata FROM repositories WHERE ?
+            """, (libraries,))
+        values = {row[1]: row[2] for row in rows if row[0] == 0}
+        edit_rows = [(row[1], row[2]) for row in rows if row[0] == 1]
+        exclusion_rows = [(row[1],) for row in rows if row[0] == 2]
+        repo_rows = [(row[1], row[2]) for row in rows if row[0] == 3]
         decoded = await asyncio.to_thread(_decode_libraries, repo_rows, known) if repo_rows else {}
         return Catalog(
             libraries=decoded,
@@ -342,7 +360,12 @@ class Database:
         """Store one refreshed library right away, so a run that stops halfway keeps what it did."""
         async with self.catalog_transaction(immediate=True) as conn:
             await conn.execute(
-                "INSERT OR REPLACE INTO repositories VALUES (?, ?, ?)",
+                """
+                INSERT INTO repositories VALUES (?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET full_name = excluded.full_name, metadata = excluded.metadata
+                WHERE repositories.full_name IS NOT excluded.full_name
+                   OR repositories.metadata IS NOT excluded.metadata
+                """,
                 (lib.id, lib.repository, msgspec.json.encode(lib)),
             )
             if not defer_revision:
@@ -354,15 +377,19 @@ class Database:
         from shelf.catalog.store import HISTORY_LIMIT
 
         day = datetime.now(UTC).date().isoformat()
+        library_ids = set(catalog.libraries)
         repo_rows = [
             (lib.id, lib.repository, msgspec.json.encode(lib))
             for lib in catalog.libraries.values()
         ]
         star_rows = [(lib.id, day, lib.stars) for lib in catalog.libraries.values()]
+        # Edits and exclusions reference repositories(id); drop any stale ids absent from libraries.
         edit_rows = [
-            (key, msgspec.json.encode(value)) for key, value in catalog.edits.items()
+            (key, msgspec.json.encode(value))
+            for key, value in catalog.edits.items()
+            if key in library_ids
         ]
-        exclusion_rows = [(key,) for key in catalog.excluded]
+        exclusion_rows = [(key,) for key in catalog.excluded if key in library_ids]
         state_rows = [
             ("discovery_page", str(catalog.discovery_page)),
             ("message", catalog.message or ""),
@@ -390,23 +417,49 @@ class Database:
             ("requests_per_day", str(catalog.requests_per_day)),
         ]
         async with self.catalog_transaction(immediate=True) as conn:
-            await conn.execute("DELETE FROM edits")
-            await conn.execute("DELETE FROM exclusions")
-            await conn.execute("DELETE FROM repositories")
+            before_row = await conn.fetchone("SELECT total_changes()")
+            before_changes = before_row[0] if before_row else 0
+            for table, key, rows in (
+                ("edits", "repository_id", edit_rows),
+                ("exclusions", "repository_id", exclusion_rows),
+                ("repositories", "id", repo_rows),
+            ):
+                await conn.execute(
+                    f"DELETE FROM {table} WHERE {key} NOT IN (SELECT value FROM json_each(?))",
+                    (msgspec.json.encode([row[0] for row in rows]).decode(),),
+                )
+            await conn.executemany("""
+                INSERT INTO repositories VALUES (?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET full_name = excluded.full_name, metadata = excluded.metadata
+                WHERE repositories.full_name IS NOT excluded.full_name
+                   OR repositories.metadata IS NOT excluded.metadata
+            """, repo_rows)
+            # One star count per library per day (the day's last save wins).
+            await conn.executemany("""
+                INSERT INTO star_counts VALUES (?, ?, ?)
+                ON CONFLICT(repository_id, day) DO UPDATE SET stars = excluded.stars
+                WHERE star_counts.stars IS NOT excluded.stars
+            """, star_rows)
+            await conn.executemany("""
+                INSERT INTO edits VALUES (?, ?)
+                ON CONFLICT(repository_id) DO UPDATE SET metadata = excluded.metadata
+                WHERE edits.metadata IS NOT excluded.metadata
+            """, edit_rows)
             await conn.executemany(
-                "INSERT INTO repositories VALUES (?, ?, ?)", repo_rows
+                "INSERT INTO exclusions VALUES (?) ON CONFLICT(repository_id) DO NOTHING",
+                exclusion_rows,
             )
-            # One star count per library per day (the day's last save wins), for the health trend.
-            await conn.executemany(
-                "INSERT OR REPLACE INTO star_counts VALUES (?, ?, ?)", star_rows
-            )
-            await conn.executemany("INSERT INTO edits VALUES (?, ?)", edit_rows)
-            await conn.executemany("INSERT INTO exclusions VALUES (?)", exclusion_rows)
-            await conn.executemany(
-                "INSERT OR REPLACE INTO scan_state VALUES (?, ?)", state_rows
-            )
-            await self.mark_catalog_changed(conn)
-        self.forget_revision()
+            await conn.executemany("""
+                INSERT INTO scan_state VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                WHERE scan_state.value IS NOT excluded.value
+            """, state_rows)
+            after_row = await conn.fetchone("SELECT total_changes()")
+            after_changes = after_row[0] if after_row else 0
+            if after_changes > before_changes:
+                await self.mark_catalog_changed(conn)
+        if after_changes > before_changes:
+            self.forget_revision()
 
     async def star_history(self, days: int = 400) -> dict[int, list[tuple[str, int]]]:
         """Daily star counts per library, oldest first, as the catalog recorded them."""
@@ -430,16 +483,14 @@ class Database:
         """First recorded day for entries that appeared after star tracking began."""
         if not self.catalog_path.is_file() and self._catalog_pool is None:
             return {}
-        async with self.catalog_transaction() as conn:
-            exists = await conn.fetchone(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'star_counts'",
-            )
-            if not exists:
+        async with self.catalog_connection() as conn:
+            try:
+                rows = await conn.fetchall("""
+                    SELECT repository_id, MIN(day) FROM star_counts
+                    GROUP BY repository_id HAVING MIN(day) > (SELECT MIN(day) FROM star_counts)
+                """)
+            except sqlite3.OperationalError:
                 return {}
-            rows = await conn.fetchall("""
-                SELECT repository_id, MIN(day) FROM star_counts
-                GROUP BY repository_id HAVING MIN(day) > (SELECT MIN(day) FROM star_counts)
-            """)
         return {row[0]: row[1] for row in rows}
 
     async def set_running_scan(self, started: str, action: str) -> None:
@@ -495,13 +546,12 @@ class Database:
     async def prune_scan_logs(self, keep: list[str]) -> None:
         async with self.catalog_transaction(immediate=True) as conn:
             try:
-                rows = await conn.fetchall("SELECT DISTINCT started FROM scan_logs")
+                await conn.execute(
+                    "DELETE FROM scan_logs WHERE started NOT IN (SELECT value FROM json_each(?))",
+                    (msgspec.json.encode(keep).decode(),),
+                )
             except sqlite3.OperationalError:
                 return
-            known = {row[0] for row in rows}
-            stale = [(started,) for started in known - set(keep)]
-            if stale:
-                await conn.executemany("DELETE FROM scan_logs WHERE started = ?", stale)
 
     # -- GitHub HTTP cache ---------------------------------------------------------------------------
 
@@ -550,14 +600,11 @@ class Database:
         self, active_names: set[str], *, max_entries: int = 10_000
     ) -> None:
         async with self.catalog_transaction(immediate=True) as conn:
-            rows = await conn.fetchall(
-                "SELECT DISTINCT repository FROM github_http_cache WHERE repository != ''"
+            await conn.execute(
+                "DELETE FROM github_http_cache WHERE repository != '' "
+                "AND repository NOT IN (SELECT value FROM json_each(?))",
+                (msgspec.json.encode(list(active_names)).decode(),),
             )
-            stale = [(row[0],) for row in rows if row[0] not in active_names]
-            if stale:
-                await conn.executemany(
-                    "DELETE FROM github_http_cache WHERE repository = ?", stale
-                )
             await conn.execute(
                 "DELETE FROM github_http_cache WHERE accessed < julianday('now') - 30"
             )
@@ -664,7 +711,8 @@ class Database:
                 tuple(ids),
             )
         return {
-            row["suggestion_id"]: {**dict(row), "context": json.loads(row["context"] or "{}")} for row in rows
+            row["suggestion_id"]: {**dict(row), "context": msgspec.json.decode(row["context"] or "{}")}
+            for row in rows
         }
 
     async def list_pending_suggestions(

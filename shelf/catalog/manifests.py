@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ast
 import configparser
-import json
+import msgspec
 import re
 import tomllib
 import xml.etree.ElementTree as ET
@@ -656,7 +656,7 @@ class PackageJson(Manifest):
         return super().registry_url(name, version)
 
     def parse(self) -> None:
-        fields = json.loads(self.text)
+        fields = msgspec.json.decode(self.text)
         if not isinstance(fields, dict):
             return
         self.describe(fields)
@@ -741,7 +741,7 @@ class Deno(Manifest):
                 flags=re.S,
             )
             text = re.sub(r",(\s*[}\]])", r"\1", text)
-        fields = json.loads(text)
+        fields = msgspec.json.decode(text)
         if not isinstance(fields, dict):
             return
         self.describe(fields)
@@ -778,7 +778,7 @@ class Composer(Manifest):
         return super().registry_url(name, version) if "/" in name else ""
 
     def parse(self) -> None:
-        fields = json.loads(self.text)
+        fields = msgspec.json.decode(self.text)
         if not isinstance(fields, dict):
             return
         self.describe(fields)
@@ -1737,7 +1737,7 @@ class Dub(Manifest):
 
     def parse(self) -> None:
         if self.filename == "dub.json":
-            fields = json.loads(self.text)
+            fields = msgspec.json.decode(self.text)
             self.describe(fields)
             self.add_all(fields.get("dependencies") or {}, near='"dependencies"')
             if target := as_text(fields.get("targetType")):
@@ -1760,7 +1760,7 @@ class Haxelib(Manifest):
     registry = "haxelib"
 
     def parse(self) -> None:
-        fields = json.loads(self.text)
+        fields = msgspec.json.decode(self.text)
         self.describe(fields)
         self.add_all(fields.get("dependencies") or {}, near='"dependencies"')
 
@@ -1771,7 +1771,7 @@ class Vcpkg(Manifest):
     registry = "vcpkg"
 
     def parse(self) -> None:
-        fields = json.loads(self.text)
+        fields = msgspec.json.decode(self.text)
         self.describe(fields)
         self.package.version = as_text(
             fields.get("version")

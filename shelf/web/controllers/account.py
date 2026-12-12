@@ -16,12 +16,13 @@ from shelf.db.database import database
 from shelf.web.controllers.common import HEADERS, base_context, is_owner
 
 
-def repository_reviews(discord_id: str) -> list[dict]:
-    with feedback.database() as db:
-        return [dict(row) for row in db.execute(
+async def repository_reviews(discord_id: str) -> list[dict]:
+    async with feedback.reviews_connection() as db:
+        rows = await db.fetchall(
             "SELECT library, body, rating, posted FROM posts WHERE kind = 'review' AND author_id = ? ORDER BY posted DESC",
             (discord_id,),
-        )]
+        )
+    return [dict(row) for row in rows]
 
 
 async def account_activity(discord_id: str) -> dict:
@@ -48,7 +49,7 @@ async def account_activity(discord_id: str) -> dict:
         "favorites": [row["repository_id"] for row in favorites],
         "suggestions": [dict(row) for row in suggestions],
         "site_reviews": [dict(row) for row in site_reviews],
-        "repository_reviews": await asyncio.to_thread(repository_reviews, discord_id),
+        "repository_reviews": await repository_reviews(discord_id),
         "refresh_requests": [dict(row) for row in requests],
     }
 

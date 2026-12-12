@@ -17,7 +17,6 @@ inspection only runs for repositories that pass.
 from __future__ import annotations
 
 import asyncio
-import json
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -388,4 +387,4 @@ async def describe_state() -> list[dict[str, Any]]:
 
 
 async def state_json() -> str:
-    return json.dumps(msgspec.to_builtins(await load_state()))
+    return msgspec.json.encode(await load_state()).decode()

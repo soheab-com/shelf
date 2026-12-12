@@ -167,7 +167,7 @@ async def gather_signals(catalog: Catalog) -> dict[int, Signals]:
 
     health = await asyncio.to_thread(health_scores)
     try:
-        views, reviews = await asyncio.to_thread(feedback.health_inputs, True, True)
+        views, reviews = await feedback.health_inputs(True, True)
     except Exception:
         views, reviews = {}, {}
     open_items: dict[int, int] = {}

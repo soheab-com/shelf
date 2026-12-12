@@ -103,14 +103,18 @@
                     <a class="feature-detail__link" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Tracker</a>
                 </nav>
             </article>
-            <template id="feature-sheet-content-{{ item.key }}">
-                {% include "pages/library/feature_detail.html.jinja2" %}
-            </template>
             {% endfor %}
         </div>
     </section>
 
-    <dialog class="feature-dialog feature-sheet" data-feature-sheet data-feature-sheet-list-url="{{ library_url(selected.id, 'features') }}" aria-labelledby="feature-sheet-title">
+    {% if selected_feature %}
+    <template id="feature-sheet-content-{{ selected_feature.key }}">
+        {% set item = selected_feature %}
+        {% include "pages/library/feature_detail.html.jinja2" %}
+    </template>
+    {% endif %}
+
+    <dialog class="feature-dialog feature-sheet" data-feature-sheet="{{ static_url('/js/feature-sheet.js') }}" data-feature-sheet-list-url="{{ library_url(selected.id, 'features') }}" aria-labelledby="feature-sheet-title">
         <div class="feature-sheet__frame">
             <div class="feature-sheet__grabber" data-feature-sheet-grabber role="slider" tabindex="0" aria-label="Feature sheet height" aria-orientation="vertical" aria-valuemin="29" aria-valuemax="95" aria-valuenow="56" aria-valuetext="56% of the screen"></div>
             <div class="feature-sheet__stage">
@@ -118,6 +122,12 @@
                     <header class="feature-sheet__header">
                         <span class="feature-sheet__icon" aria-hidden="true"><span data-icon="sparkles"></span></span>
                         <h2 id="feature-sheet-title" aria-live="polite"></h2>
+                        {% if total_feats > 1 %}
+                        <div class="feature-sheet__steps" role="group" aria-label="Browse features">
+                            <button type="button" class="feature-dialog__step" data-feature-sheet-step="-1" aria-label="Previous feature" title="Previous feature (Left arrow)"><span data-icon="chevron-left" aria-hidden="true"></span></button>
+                            <button type="button" class="feature-dialog__step" data-feature-sheet-step="1" aria-label="Next feature" title="Next feature (Right arrow)"><span data-icon="chevron-right" aria-hidden="true"></span></button>
+                        </div>
+                        {% endif %}
                         <button type="button" class="feature-dialog__close" data-dialog-close aria-label="Close feature details" autofocus><span data-icon="x" aria-hidden="true"></span></button>
                     </header>
                     <div class="feature-sheet__body" data-feature-sheet-body></div>

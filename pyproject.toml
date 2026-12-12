@@ -16,7 +16,7 @@ dependencies = [
     "pygments>=2.21,<3",
     "pyqwest==0.15.0",
     "uvicorn>=0.56,<1",
-    "uvloop>=0.24",
+    "uvloop>=0.24; sys_platform != 'win32'",
 ]
 
 [tool.uv]

@@ -653,7 +653,7 @@ class LibraryController(Controller):
                 "refresh_sign_in": feedback.sign_in_url(library_url(request.app, library_id) + "#refresh")
                 if request.query_params.get("refresh_error") == "sign-in"
                 else "",
-                "feedback": await asyncio.to_thread(feedback.view, request, library_id, "review")
+                "feedback": await feedback.view(request, library_id, "review")
                 if tab in ("overview", "reviews") and await feedback.reviews_enabled(request) else None,
                 "surprise_pick": surprise and tab == "overview",
                 "surprise_count": surprise_count,

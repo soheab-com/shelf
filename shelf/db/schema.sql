@@ -243,3 +243,79 @@ CREATE TABLE IF NOT EXISTS site_review_visitors (
     visitor TEXT PRIMARY KEY,
     review_id INTEGER NOT NULL REFERENCES site_reviews (id)
 );
+
+-- @section reviews
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    csrf TEXT NOT NULL,
+    expires INTEGER NOT NULL,
+    author_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    global_name TEXT NOT NULL,
+    avatar TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS handoffs (
+    state TEXT PRIMARY KEY,
+    library INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    expires INTEGER NOT NULL,
+    author_id TEXT,
+    username TEXT,
+    global_name TEXT,
+    avatar TEXT,
+    ticket_hash TEXT
+);
+
+CREATE TABLE IF NOT EXISTS posts (
+    library INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    author_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    global_name TEXT NOT NULL,
+    avatar TEXT NOT NULL,
+    body TEXT NOT NULL,
+    rating REAL,
+    posted TEXT NOT NULL,
+    PRIMARY KEY (library, kind, author_id)
+);
+
+CREATE TABLE IF NOT EXISTS repository_review_daily_usage (
+    day TEXT NOT NULL,
+    library INTEGER NOT NULL,
+    author_id TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    PRIMARY KEY (day, library, author_id)
+);
+
+CREATE TABLE IF NOT EXISTS review_edits (
+    library INTEGER NOT NULL,
+    author_id TEXT NOT NULL,
+    PRIMARY KEY (library, author_id)
+);
+
+CREATE TABLE IF NOT EXISTS discussion_search (
+    library INTEGER PRIMARY KEY,
+    repository TEXT NOT NULL,
+    checked INTEGER NOT NULL,
+    links BLOB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS unavailable_discussions (
+    url TEXT PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS library_views (
+    day TEXT NOT NULL,
+    library INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    PRIMARY KEY (day, library)
+);
+
+CREATE TABLE IF NOT EXISTS review_votes (
+    library INTEGER NOT NULL,
+    author_id TEXT NOT NULL,
+    voter_id TEXT NOT NULL,
+    value INTEGER NOT NULL CHECK (value IN (-1, 1)),
+    PRIMARY KEY (library, author_id, voter_id)
+);

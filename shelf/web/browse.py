@@ -22,7 +22,7 @@ class Page(msgspec.Struct):
 
 
 async def tables() -> list[str]:
-    async with database.catalog_transaction() as conn:
+    async with database.catalog_connection() as conn:
         rows = await conn.fetchall(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
         )

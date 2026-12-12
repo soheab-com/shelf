@@ -7,7 +7,7 @@ visitor details its Discord logs show, as JSON in a header.
 
 from __future__ import annotations
 
-import json
+import msgspec
 
 from litestar import Request
 from litestar.exceptions import HTTPException
@@ -32,8 +32,8 @@ async def signed_in(request: Request) -> tuple[str, str, str, str] | None:
 
 def review_context(request: Request) -> dict[str, object]:
     try:
-        raw = json.loads(request.headers.get(CONTEXT_HEADER, "") or "{}")
-    except ValueError:
+        raw = msgspec.json.decode(request.headers.get(CONTEXT_HEADER, "") or "{}")
+    except msgspec.DecodeError:
         return {}
     if not isinstance(raw, dict):
         return {}
@@ -47,4 +47,4 @@ def review_context(request: Request) -> dict[str, object]:
 def visitor_record(identity: tuple[str, str, str, str] | None, request: Request) -> tuple[str, str, str, str, str]:
     """(discord_id, username, display name, avatar URL, context JSON) for storage."""
     discord_id, username, name, avatar = identity or ("", "", "", "")
-    return discord_id, username, name, avatar, json.dumps(review_context(request))
+    return discord_id, username, name, avatar, msgspec.json.encode(review_context(request)).decode()

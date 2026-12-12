@@ -454,7 +454,7 @@ async def stats(catalog: Catalog) -> Stats:
     sizes = await sizes_by_day(30, now)
     week_ago = next((size for day, size in sizes[:-6] if size), 0)
     try:
-        views, _ = feedback.health_inputs(True, False)
+        views, _ = await feedback.health_inputs(True, False)
     except Exception:
         views = {}
     top_views = sorted(views.items(), key=lambda item: -item[1])[:5]

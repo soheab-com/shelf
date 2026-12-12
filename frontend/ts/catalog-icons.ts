@@ -5,99 +5,112 @@ import {
   siPython, siRuby, siRust, siScala, siSwift, siTypescript, siZig,
 } from 'simple-icons';
 
-import search from 'lucide-static/icons/search.svg';
-import sliders from 'lucide-static/icons/sliders-horizontal.svg';
-import refresh from 'lucide-static/icons/refresh-cw.svg';
-import plus from 'lucide-static/icons/plus.svg';
-import close from 'lucide-static/icons/x.svg';
-import check from 'lucide-static/icons/check.svg';
-import minus from 'lucide-static/icons/minus.svg';
-import triangleAlert from 'lucide-static/icons/triangle-alert.svg';
-import filter from 'lucide-static/icons/list-filter.svg';
-import star from 'lucide-static/icons/star.svg';
-import fork from 'lucide-static/icons/git-fork.svg';
-import calendar from 'lucide-static/icons/calendar.svg';
-import boxes from 'lucide-static/icons/boxes.svg';
-import code from 'lucide-static/icons/code-xml.svg';
-
-import bookOpen from 'lucide-static/icons/book-open.svg';
-import packageIcon from 'lucide-static/icons/package.svg';
-import blocks from 'lucide-static/icons/blocks.svg';
-import circleDot from 'lucide-static/icons/circle-dot.svg';
-import pullRequest from 'lucide-static/icons/git-pull-request.svg';
-import pencil from 'lucide-static/icons/pencil.svg';
-import layoutGrid from 'lucide-static/icons/layout-grid.svg';
-import library from 'lucide-static/icons/library.svg';
-import monitor from 'lucide-static/icons/monitor.svg';
-import sun from 'lucide-static/icons/sun.svg';
-import moon from 'lucide-static/icons/moon.svg';
-import palette from 'lucide-static/icons/palette.svg';
-import user from 'lucide-static/icons/user.svg';
-import shield from 'lucide-static/icons/shield.svg';
-import inbox from 'lucide-static/icons/inbox.svg';
-import wrench from 'lucide-static/icons/wrench.svg';
-import chevronRight from 'lucide-static/icons/chevron-right.svg';
-import messagePlus from 'lucide-static/icons/message-square-plus.svg';
-import play from 'lucide-static/icons/play.svg';
-import pause from 'lucide-static/icons/pause.svg';
-import rotateCcw from 'lucide-static/icons/rotate-ccw.svg';
-import chevronsDown from 'lucide-static/icons/chevrons-down.svg';
-import chevronsUp from 'lucide-static/icons/chevrons-up.svg';
-import house from 'lucide-static/icons/house.svg';
-import tag from 'lucide-static/icons/tag.svg';
-import arrowUp from 'lucide-static/icons/arrow-up.svg';
-import arrowDown from 'lucide-static/icons/arrow-down.svg';
-import history from 'lucide-static/icons/history.svg';
-import ellipsis from 'lucide-static/icons/ellipsis.svg';
-import chevronLeft from 'lucide-static/icons/chevron-left.svg';
-import arrowRight from 'lucide-static/icons/arrow-right.svg';
-import arrowLeft from 'lucide-static/icons/arrow-left.svg';
-import externalLink from 'lucide-static/icons/external-link.svg';
-import github from '@primer/octicons/build/svg/mark-github-16.svg';
-import settings from 'lucide-static/icons/settings.svg';
-import commit from 'lucide-static/icons/git-commit-horizontal.svg';
-import sparkles from 'lucide-static/icons/sparkles.svg';
-import heartPulse from 'lucide-static/icons/heart-pulse.svg';
-import calendarClock from 'lucide-static/icons/calendar-clock.svg';
-import thumbsUp from 'lucide-static/icons/thumbs-up.svg';
-import thumbsDown from 'lucide-static/icons/thumbs-down.svg';
-import gauge from 'lucide-static/icons/gauge.svg';
-import trendingUp from 'lucide-static/icons/trending-up.svg';
-import users from 'lucide-static/icons/users.svg';
-import activity from 'lucide-static/icons/activity.svg';
-import shieldCheck from 'lucide-static/icons/shield-check.svg';
-import newspaper from 'lucide-static/icons/newspaper.svg';
-import info from 'lucide-static/icons/info.svg';
-import circlePlus from 'lucide-static/icons/circle-plus.svg';
-import layers from 'lucide-static/icons/layers.svg';
-import imageIcon from 'lucide-static/icons/image.svg';
-import shuffle from 'lucide-static/icons/shuffle.svg';
-import chartBar from 'lucide-static/icons/chart-bar.svg';
-import arrowUpRight from 'lucide-static/icons/arrow-up-right.svg';
-import volume2 from 'lucide-static/icons/volume-2.svg';
-import badgeCheck from 'lucide-static/icons/badge-check.svg';
-import zap from 'lucide-static/icons/zap.svg';
-import zoomIn from 'lucide-static/icons/zoom-in.svg';
-import zoomOut from 'lucide-static/icons/zoom-out.svg';
-
-import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg';
-import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg';
-import pullOpened from '@primer/octicons/build/svg/git-pull-request-16.svg';
-import pullClosed from '@primer/octicons/build/svg/git-pull-request-closed-16.svg';
-import pullMerged from '@primer/octicons/build/svg/git-merge-16.svg';
-import pullDraft from '@primer/octicons/build/svg/git-pull-request-draft-16.svg';
+import activity from '@phosphor-icons/core/assets/regular/pulse.svg';
+import arrowDown from '@phosphor-icons/core/assets/regular/arrow-down.svg';
+import arrowLeft from '@phosphor-icons/core/assets/regular/arrow-left.svg';
+import arrowRight from '@phosphor-icons/core/assets/regular/arrow-right.svg';
+import arrowUp from '@phosphor-icons/core/assets/regular/arrow-up.svg';
+import arrowUpRight from '@phosphor-icons/core/assets/regular/arrow-up-right.svg';
+import badgeCheck from '@phosphor-icons/core/assets/regular/seal-check.svg';
+import blocks from '@phosphor-icons/core/assets/regular/puzzle-piece.svg';
+import bookOpen from '@phosphor-icons/core/assets/regular/book-open.svg';
+import boxes from '@phosphor-icons/core/assets/regular/cube.svg';
+import calendar from '@phosphor-icons/core/assets/regular/calendar-blank.svg';
+import calendarClock from '@phosphor-icons/core/assets/regular/calendar.svg';
+import chartBar from '@phosphor-icons/core/assets/regular/chart-bar.svg';
+import check from '@phosphor-icons/core/assets/regular/check.svg';
+import chevronDown from '@phosphor-icons/core/assets/regular/caret-down.svg';
+import chevronLeft from '@phosphor-icons/core/assets/regular/caret-left.svg';
+import chevronRight from '@phosphor-icons/core/assets/regular/caret-right.svg';
+import chevronsDown from '@phosphor-icons/core/assets/regular/caret-double-down.svg';
+import chevronsUp from '@phosphor-icons/core/assets/regular/caret-double-up.svg';
+import circleDot from '@phosphor-icons/core/assets/regular/circle.svg';
+import circlePlus from '@phosphor-icons/core/assets/regular/plus-circle.svg';
+import close from '@phosphor-icons/core/assets/regular/x.svg';
+import code from '@phosphor-icons/core/assets/regular/code.svg';
+import commit from '@phosphor-icons/core/assets/regular/git-commit.svg';
+import ellipsis from '@phosphor-icons/core/assets/regular/dots-three.svg';
+import externalLink from '@phosphor-icons/core/assets/regular/arrow-square-out.svg';
+import filter from '@phosphor-icons/core/assets/regular/funnel.svg';
+import fork from '@phosphor-icons/core/assets/regular/git-fork.svg';
+import gauge from '@phosphor-icons/core/assets/regular/gauge.svg';
+import gitBranch from '@phosphor-icons/core/assets/regular/git-branch.svg';
+import github from '@phosphor-icons/core/assets/regular/github-logo.svg';
+import heartPulse from '@phosphor-icons/core/assets/regular/heartbeat.svg';
+import history from '@phosphor-icons/core/assets/regular/clock-counter-clockwise.svg';
+import house from '@phosphor-icons/core/assets/regular/house.svg';
+import imageIcon from '@phosphor-icons/core/assets/regular/image.svg';
+import inbox from '@phosphor-icons/core/assets/regular/tray.svg';
+import info from '@phosphor-icons/core/assets/regular/info.svg';
+import issueClosed from '@phosphor-icons/core/assets/regular/check-circle.svg';
+import layers from '@phosphor-icons/core/assets/regular/stack.svg';
+import layoutGrid from '@phosphor-icons/core/assets/regular/squares-four.svg';
+import library from '@phosphor-icons/core/assets/regular/books.svg';
+import messagePlus from '@phosphor-icons/core/assets/regular/chat-centered-text.svg';
+import minus from '@phosphor-icons/core/assets/regular/minus.svg';
+import monitor from '@phosphor-icons/core/assets/regular/monitor.svg';
+import moon from '@phosphor-icons/core/assets/regular/moon.svg';
+import newspaper from '@phosphor-icons/core/assets/regular/newspaper.svg';
+import packageIcon from '@phosphor-icons/core/assets/regular/package.svg';
+import palette from '@phosphor-icons/core/assets/regular/palette.svg';
+import pause from '@phosphor-icons/core/assets/regular/pause.svg';
+import pencil from '@phosphor-icons/core/assets/regular/pencil-simple.svg';
+import play from '@phosphor-icons/core/assets/regular/play.svg';
+import plus from '@phosphor-icons/core/assets/regular/plus.svg';
+import pullClosed from '@phosphor-icons/core/assets/regular/x-circle.svg';
+import pullMerged from '@phosphor-icons/core/assets/regular/git-merge.svg';
+import pullRequest from '@phosphor-icons/core/assets/regular/git-pull-request.svg';
+import refresh from '@phosphor-icons/core/assets/regular/arrows-clockwise.svg';
+import rotateCcw from '@phosphor-icons/core/assets/regular/arrows-counter-clockwise.svg';
+import search from '@phosphor-icons/core/assets/regular/magnifying-glass.svg';
+import settings from '@phosphor-icons/core/assets/regular/gear-six.svg';
+import shield from '@phosphor-icons/core/assets/regular/shield.svg';
+import shieldCheck from '@phosphor-icons/core/assets/regular/shield-check.svg';
+import shuffle from '@phosphor-icons/core/assets/regular/shuffle.svg';
+import sliders from '@phosphor-icons/core/assets/regular/faders-horizontal.svg';
+import sparkles from '@phosphor-icons/core/assets/regular/sparkle.svg';
+import star from '@phosphor-icons/core/assets/regular/star.svg';
+import starFill from '@phosphor-icons/core/assets/fill/star-fill.svg';
+import sun from '@phosphor-icons/core/assets/regular/sun.svg';
+import tag from '@phosphor-icons/core/assets/regular/tag.svg';
+import thumbsDown from '@phosphor-icons/core/assets/regular/thumbs-down.svg';
+import thumbsUp from '@phosphor-icons/core/assets/regular/thumbs-up.svg';
+import trendingUp from '@phosphor-icons/core/assets/regular/trend-up.svg';
+import triangleAlert from '@phosphor-icons/core/assets/regular/warning.svg';
+import user from '@phosphor-icons/core/assets/regular/users.svg';
+import volume2 from '@phosphor-icons/core/assets/regular/speaker-high.svg';
+import wrench from '@phosphor-icons/core/assets/regular/wrench.svg';
+import zap from '@phosphor-icons/core/assets/regular/lightning.svg';
+import zoomIn from '@phosphor-icons/core/assets/regular/magnifying-glass-plus.svg';
+import zoomOut from '@phosphor-icons/core/assets/regular/magnifying-glass-minus.svg';
 
 const icons: Record<string, string> = {
-  'issue-open': issueOpened, 'issue-closed': issueClosed,
-  'pull-open': pullOpened, 'pull-closed': pullClosed,
-  'pull-merged': pullMerged, 'pull-draft': pullDraft,
+  'issue-open': circleDot, 'issue-closed': issueClosed,
+  'pull-open': pullRequest, 'pull-closed': pullClosed,
+  'pull-merged': pullMerged, 'pull-draft': gitBranch,
   'book-open': bookOpen, package: packageIcon, blocks, 'circle-dot': circleDot,
-  'git-pull-request': pullRequest, pencil, settings, 'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon, palette, user, shield, inbox, wrench, 'chevron-right': chevronRight, 'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw, 'arrow-right': arrowRight, 'arrow-up': arrowUp, 'arrow-down': arrowDown, history, ellipsis, 'chevron-left': chevronLeft, tag, house, 'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github, 'external-link': externalLink, 'git-commit': commit,
-  'heart-pulse': heartPulse, sparkles, 'calendar-clock': calendarClock, 'thumbs-up': thumbsUp, 'thumbs-down': thumbsDown, gauge, 'trending-up': trendingUp, users, activity, 'shield-check': shieldCheck,
-  newspaper, info, 'circle-plus': circlePlus, layers, image: imageIcon, shuffle, 'chart-bar': chartBar, 'arrow-up-right': arrowUpRight,
-  discord: siDiscord.svg, 'volume-2': volume2, 'badge-check': badgeCheck, zap, 'zoom-in': zoomIn, 'zoom-out': zoomOut,
-  search, star, calendar, boxes, 'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh, plus, x: close, check, minus, 'alert-triangle': triangleAlert, 'list-filter': filter,
+  'git-pull-request': pullRequest, 'git-branch': gitBranch, pencil, settings,
+  'arrow-left': arrowLeft, 'layout-grid': layoutGrid, library, monitor, sun, moon,
+  palette, user, shield, inbox, wrench, 'chevron-right': chevronRight,
+  'chevron-down': chevronDown, 'chevron-left': chevronLeft,
+  'message-square-plus': messagePlus, play, pause, 'rotate-ccw': rotateCcw,
+  'arrow-right': arrowRight, 'arrow-up': arrowUp, 'arrow-down': arrowDown,
+  history, ellipsis, tag, house, home: house,
+  'chevrons-down': chevronsDown, 'chevrons-up': chevronsUp, code, github,
+  'external-link': externalLink, 'git-commit': commit,
+  'heart-pulse': heartPulse, sparkles, 'calendar-clock': calendarClock,
+  'thumbs-up': thumbsUp, 'thumbs-down': thumbsDown, gauge,
+  'trending-up': trendingUp, users: user, activity, 'shield-check': shieldCheck,
+  newspaper, info, 'circle-plus': circlePlus, 'plus-circle': circlePlus,
+  layers, image: imageIcon, shuffle, 'chart-bar': chartBar, 'bar-chart-3': chartBar,
+  'arrow-up-right': arrowUpRight, discord: siDiscord.svg,
+  'volume-2': volume2, 'badge-check': badgeCheck, zap,
+  'zoom-in': zoomIn, 'zoom-out': zoomOut,
+  search, star, 'star-fill': starFill, calendar, boxes,
+  'git-fork': fork, 'sliders-horizontal': sliders, 'refresh-cw': refresh,
+  plus, x: close, check, minus, 'alert-triangle': triangleAlert, 'list-filter': filter,
 };
+
 const languages: Record<string, SimpleIcon> = {
   c: siC, 'c++': siCplusplus, 'c#': siDotnet, 'f#': siFsharp, crystal: siCrystal, dart: siDart,
   elixir: siElixir, go: siGo, haxe: siHaxe, java: siOpenjdk, javascript: siJavascript,
@@ -115,14 +128,39 @@ export function languageColor(language: string): string | undefined {
   return hex ? `#${hex}` : undefined;
 }
 
+const parsedIcons = new Map<string, Element | null>();
+let svgParser: HTMLTemplateElement | undefined;
+
+function iconNode(key: string, markup: string): Node | null {
+  let node = parsedIcons.get(key);
+  if (node === undefined) {
+    svgParser ??= document.createElement('template');
+    svgParser.innerHTML = markup;
+    node = svgParser.content.firstElementChild;
+    parsedIcons.set(key, node);
+  }
+  return node ? node.cloneNode(true) : null;
+}
+
 export function renderIcons(root: ParentNode = document): void {
   for (const slot of root.querySelectorAll<HTMLElement>('[data-icon], [data-language-icon]')) {
     const language = slot.dataset.languageIcon;
-    const brand = language && languages[language.toLowerCase()];
-    slot.innerHTML = language ? (brand ? brand.svg : code) : icons[slot.dataset.icon ?? ''] ?? '';
-    slot.setAttribute('aria-hidden', 'true');
+    let iconName = slot.dataset.icon ?? '';
+    if (!language && iconName === 'star' && slot.closest('.favorite-toggle[data-favorited]')) {
+      iconName = 'star-fill';
+    }
+    const key = language ? `lang:${language.toLowerCase()}` : `icon:${iconName}`;
+    if (slot.dataset.renderedIcon !== key || !slot.firstElementChild) {
+      const brand = language && languages[language.toLowerCase()];
+      const markup = language ? (brand ? brand.svg : code) : icons[iconName] ?? '';
+      const node = markup ? iconNode(key, markup) : null;
+      if (node) slot.replaceChildren(node);
+      else slot.replaceChildren();
+      slot.dataset.renderedIcon = key;
+      slot.setAttribute('aria-hidden', 'true');
+    }
     // Language labels take the colour of their logo (the stylesheet keeps it readable on the theme).
     const color = language && languageColor(language);
-    if (color) slot.closest<HTMLElement>('.language-pill, .info-language')?.style.setProperty('--language-color', color);
+    if (color) slot.closest<HTMLElement>('.language-pill, .info-language, .subfilter')?.style.setProperty('--language-color', color);
   }
 }

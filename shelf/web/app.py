@@ -45,6 +45,8 @@ catalog_router = Router(
 
 
 def configure_templates(engine: JinjaTemplateEngine) -> None:
+    engine.engine.trim_blocks = True
+    engine.engine.lstrip_blocks = True
     engine.engine.globals["static_url"] = assets.url
     engine.engine.filters["card_avatar"] = card_avatar
     engine.engine.filters["as_datetime"] = datetime.fromisoformat
@@ -77,10 +79,20 @@ def start_scheduler() -> None:
         )
         return
     task = asyncio.get_running_loop().create_task(
-        scheduler(config.github_token())
+        scheduler(config.github_token(), on_change=pages.epochs.ensure)
     )
     tasks.add(task)
     task.add_done_callback(tasks.discard)
+
+
+async def watch_epochs() -> None:
+    """Keep the static page tree aligned with catalog edits, reviews, and the scoring hour."""
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await pages.epochs.ensure()
+        except Exception:
+            log.exception("Could not refresh the static site epoch")
 
 
 async def warm_catalog() -> None:
@@ -97,9 +109,14 @@ async def lifespan(_: Litestar) -> AsyncGenerator[None]:
     """Open the database and start the scheduler; stop both on shutdown. Listed first, so it is
     exited last and later lifespans (visitor counts) can still write on the way out."""
     await database.open()
+    if feedback.enabled():
+        await feedback.open_pool()
     task = asyncio.create_task(warm_catalog())
     tasks.add(task)
     task.add_done_callback(tasks.discard)
+    watcher = asyncio.create_task(watch_epochs())
+    tasks.add(watcher)
+    watcher.add_done_callback(tasks.discard)
     if not feedback.enabled() or feedback.PRODUCTION:
         start_scheduler()
     try:
@@ -109,6 +126,8 @@ async def lifespan(_: Litestar) -> AsyncGenerator[None]:
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
+        await pages.epochs.close()
+        await feedback.close_pool()
         await database.close()
 
 

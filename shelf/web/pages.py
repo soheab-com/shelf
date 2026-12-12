@@ -53,7 +53,7 @@ PERSONAL_COOKIES = re.compile(
 PAGE_PATHS = re.compile(
     r"^/(?:|about(?:/[a-z]+)?|news|features(?:/[^/]+)?|favorites|suggest|whats-new/tour"
     r"|settings/(?:look|cards|health|features|navbar)"
-    r"|library/[\w.-]+/[\w.-]+(?:/[a-z-]+)?)$"
+    r"|library/[\w.-]+/[\w.-]+(?:/features/[^/]+|/[a-z-]+)?)$"
 )
 PREWARM = ("/", "/about", "/news", "/features", "/favorites", "/whats-new/tour")
 PREWARM_LIBRARIES = 40
@@ -76,6 +76,7 @@ class Epochs:
         self.current = ""
         self.written = 0
         self._prewarm: asyncio.Task[None] | None = None
+        self._lock: asyncio.Lock | None = None
 
     async def key(self) -> str:
         revision = await database.catalog_cache_key()
@@ -85,12 +86,25 @@ class Epochs:
 
     async def ensure(self) -> Path:
         key = await self.key()
-        if key != self.current:
-            await asyncio.to_thread(self._flip, key)
-            self.current, self.written = key, 0
-            if self._prewarm is None or self._prewarm.done():
-                self._prewarm = asyncio.create_task(prewarm())
+        if key == self.current:
+            return SITE / "epochs" / key
+        if self._lock is None:
+            self._lock = asyncio.Lock()
+        async with self._lock:
+            key = await self.key()
+            if key != self.current:
+                await asyncio.to_thread(self._flip, key)
+                self.current, self.written = key, 0
+                log.info("Published static site epoch %s", key)
+                if self._prewarm is None or self._prewarm.done():
+                    self._prewarm = asyncio.create_task(prewarm(key))
         return SITE / "epochs" / key
+
+    async def close(self) -> None:
+        task, self._prewarm = self._prewarm, None
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     @staticmethod
     def _flip(key: str) -> None:
@@ -99,7 +113,10 @@ class Epochs:
         link = SITE / f".current-{key}"
         link.unlink(missing_ok=True)
         link.symlink_to(Path("epochs") / key)
-        os.replace(link, SITE / "current")
+        current = SITE / "current"
+        if os.name == "nt" and (current.exists() or current.is_symlink()):
+            current.unlink()
+        os.replace(link, current)
         for old in epochs.iterdir():
             if old.name != key:
                 shutil.rmtree(old, ignore_errors=True)
@@ -153,25 +170,30 @@ class PageMiddleware(ASGIMiddleware):
             log.warning("Could not write %s to the page cache: %s", path, exc)
 
 
-async def prewarm() -> None:
+async def prewarm(key: str = "") -> None:
     """Render the most visited pages into a fresh epoch, two at a time, from this process."""
     port = config.get("PORT", "8096")
     _, rows = await assessed_catalog()
     popular = sorted(rows, key=lambda row: -row["stars"])[:PREWARM_LIBRARIES]
     paths = [*PREWARM, *(f"/library/{row['repository']}" for row in popular)]
     gate = asyncio.Semaphore(2)
+    warmed = 0
 
     async def one(path: str) -> None:
+        nonlocal warmed
         async with gate:
             try:
                 await transport().send(
                     "GET", f"http://127.0.0.1:{port}{config.url_prefix()}{path}",
                     headers={"User-Agent": "Shelf prewarm", "X-Real-IP": "prewarm"}, timeout=30,
                 )
+                warmed += 1
             except HTTPError:
                 pass
 
     await asyncio.gather(*(one(path) for path in paths))
+    if warmed:
+        log.info("Prewarmed %d of %d static pages for epoch %s", warmed, len(paths), key or epochs.current)
 
 
 async def preview_shell(scope: Scope) -> bytes | None:

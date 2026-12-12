@@ -71,7 +71,7 @@ async def test_concurrent_cards_and_search_share_scores(monkeypatch):
     monkeypatch.setattr(common, "_score_lock", asyncio.Lock())
     monkeypatch.setattr(common.feedback, "enabled", lambda: True)
     monkeypatch.setattr(common.feedback, "reviews_enabled", AsyncMock(return_value=True))
-    monkeypatch.setattr(common.feedback, "health_inputs", lambda *_: ({}, {42: (3, 4.5)}))
+    monkeypatch.setattr(common.feedback, "health_inputs", AsyncMock(return_value=({}, {42: (3, 4.5)})))
     request = SimpleNamespace(cookies={"catalog-health-views": "off"})
     await common.assessed_catalog()
     score = Mock()

@@ -12,13 +12,15 @@ import secrets
 import sqlite3
 import time
 import unicodedata
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from html import escape
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
+import asqlite
 import msgspec
 from async_utils.task_cache import lrutaskcache
 from litestar import Request, get, post
@@ -35,7 +37,7 @@ from litestar.params import FromQuery
 from litestar.response import Redirect, Response
 
 from shelf import config
-from shelf.db.database import CATALOG
+from shelf.db.database import CATALOG, _init_connection, load_schema_sections
 from shelf.db.database import database as catalog_database
 from shelf.paths import TEMPLATES
 from shelf.refresh.http import HTTPError, transport
@@ -121,76 +123,137 @@ def preview_origin() -> str:
 
 # Bumped whenever posts, votes or edits change, so cached review scores know to reload.
 _reviews_revision = 0
+_REVIEWS_SCHEMA = load_schema_sections()["reviews"]
+_pool: asqlite.Pool | None = None
+_pool_loop: asyncio.AbstractEventLoop | None = None
+_pool_path: Path | None = None
+_pool_locks: dict[int, asyncio.Lock] = {}
 
 
 def reviews_revision() -> int:
     return _reviews_revision
 
 
-@contextmanager
-def database(*, reviews: bool = False) -> Iterator[sqlite3.Connection]:
-    """A reviews-database connection. Pass `reviews=True` where posts, votes or edits change."""
-    global _reviews_revision
-    with closing(sqlite3.connect(CATALOG.with_name("reviews.sqlite3" if PRODUCTION else "feedback-preview.sqlite3"))) as db, db:
-        db.row_factory = sqlite3.Row
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS sessions (
-                token TEXT PRIMARY KEY, csrf TEXT NOT NULL, expires INTEGER NOT NULL,
-                author_id TEXT NOT NULL, username TEXT NOT NULL, global_name TEXT NOT NULL,
-                avatar TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS handoffs (
-                state TEXT PRIMARY KEY, library INTEGER NOT NULL, kind TEXT NOT NULL,
-                expires INTEGER NOT NULL, author_id TEXT, username TEXT, global_name TEXT, avatar TEXT,
-                ticket_hash TEXT
-            );
-            CREATE TABLE IF NOT EXISTS posts (
-                library INTEGER NOT NULL, kind TEXT NOT NULL, author_id TEXT NOT NULL,
-                username TEXT NOT NULL, global_name TEXT NOT NULL, avatar TEXT NOT NULL,
-                body TEXT NOT NULL, rating REAL, posted TEXT NOT NULL,
-                PRIMARY KEY (library, kind, author_id)
-            );
-            CREATE TABLE IF NOT EXISTS repository_review_daily_usage (
-                day TEXT NOT NULL, library INTEGER NOT NULL, author_id TEXT NOT NULL, total INTEGER NOT NULL,
-                PRIMARY KEY (day, library, author_id)
-            );
-            CREATE TABLE IF NOT EXISTS review_edits (
-                library INTEGER NOT NULL, author_id TEXT NOT NULL,
-                PRIMARY KEY (library, author_id)
-            );
-            CREATE TABLE IF NOT EXISTS discussion_search (
-                library INTEGER PRIMARY KEY, repository TEXT NOT NULL, checked INTEGER NOT NULL, links BLOB NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS unavailable_discussions (url TEXT PRIMARY KEY);
-            CREATE TABLE IF NOT EXISTS library_views (
-                day TEXT NOT NULL, library INTEGER NOT NULL, total INTEGER NOT NULL,
-                PRIMARY KEY (day, library)
-            );
-            CREATE TABLE IF NOT EXISTS review_votes (
-                library INTEGER NOT NULL, author_id TEXT NOT NULL, voter_id TEXT NOT NULL,
-                value INTEGER NOT NULL CHECK(value IN (-1, 1)),
-                PRIMARY KEY (library, author_id, voter_id)
-            );
-        """)
-        before = db.total_changes
+def _reviews_path() -> Path:
+    return CATALOG.with_name("reviews.sqlite3" if PRODUCTION else "feedback-preview.sqlite3")
+
+
+def _pool_lock() -> asyncio.Lock:
+    loop_id = id(asyncio.get_running_loop())
+    lock = _pool_locks.get(loop_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _pool_locks[loop_id] = lock
+    return lock
+
+
+async def _ensure_pool() -> asqlite.Pool:
+    global _pool, _pool_loop, _pool_path
+    loop = asyncio.get_running_loop()
+    path = _reviews_path()
+    if _pool is not None and _pool_loop is loop and _pool_path == path:
+        return _pool
+    async with _pool_lock():
+        if _pool is not None and _pool_loop is loop and _pool_path == path:
+            return _pool
+        if _pool is not None and _pool_loop is loop:
+            await _pool.close()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pool = await asqlite.create_pool(str(path), size=2, init=_init_connection)
+        async with pool.acquire() as conn:
+            await conn.executescript(_REVIEWS_SCHEMA)
+        _pool = pool
+        _pool_loop = loop
+        _pool_path = path
+        return pool
+
+
+async def open_pool() -> None:
+    """Initialize the reviews connection pool and ensure its schema exists."""
+    await _ensure_pool()
+
+
+async def close_pool() -> None:
+    """Gracefully close the reviews connection pool on application shutdown."""
+    global _pool, _pool_loop, _pool_path
+    loop = asyncio.get_running_loop()
+    pool, pool_loop, _pool, _pool_loop, _pool_path = _pool, _pool_loop, None, None, None
+    if pool is not None and pool_loop is loop:
         try:
-            yield db
-        finally:
-            if reviews and db.total_changes > before:
+            async with pool.acquire() as conn:
+                await conn.execute("PRAGMA optimize")
+        except Exception:
+            pass
+        await pool.close()
+
+
+@asynccontextmanager
+async def reviews_connection() -> AsyncGenerator[asqlite.ProxiedConnection]:
+    pool = await _ensure_pool()
+    async with pool.acquire() as conn:
+        yield conn
+
+
+@asynccontextmanager
+async def reviews_transaction(
+    *, immediate: bool = False, reviews: bool = False
+) -> AsyncGenerator[asqlite.ProxiedConnection]:
+    """A reviews-database transaction. Pass `reviews=True` where posts, votes or edits change."""
+    global _reviews_revision
+    async with reviews_connection() as conn:
+        before = 0
+        if reviews:
+            row = await conn.fetchone("SELECT total_changes()")
+            before = row[0] if row else 0
+        if immediate:
+            await conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield conn
+            except BaseException:
+                await conn.rollback()
+                raise
+            else:
+                await conn.commit()
+        else:
+            async with conn.transaction():
+                yield conn
+        if reviews:
+            row = await conn.fetchone("SELECT total_changes()")
+            after = row[0] if row else 0
+            if after > before:
                 _reviews_revision += 1
 
 
-def health_inputs(include_views: bool, include_reviews: bool) -> tuple[dict[int, int], dict[int, tuple[int, float]]]:
+async def health_inputs(
+    include_views: bool, include_reviews: bool
+) -> tuple[dict[int, int], dict[int, tuple[int, float]]]:
     cutoff = (datetime.now(UTC).date() - timedelta(days=29)).isoformat()
-    with database() as db:
-        views = dict(db.execute("""
-            SELECT library, SUM(total) FROM library_views WHERE day >= ? GROUP BY library
-        """, (cutoff,))) if include_views else {}
-        reviews = {library: (count, average) for library, count, average in db.execute("""
-            SELECT library, COUNT(rating), AVG(rating) FROM posts
-            WHERE kind = 'review' AND author_id NOT GLOB 'sample-*' AND rating BETWEEN 0.5 AND 5
-            GROUP BY library
-        """)} if include_reviews else {}
+    async with reviews_connection() as db:
+        views = (
+            {
+                row[0]: row[1]
+                for row in await db.fetchall(
+                    "SELECT library, SUM(total) FROM library_views WHERE day >= ? GROUP BY library",
+                    (cutoff,),
+                )
+            }
+            if include_views
+            else {}
+        )
+        reviews = (
+            {
+                row[0]: (row[1], row[2])
+                for row in await db.fetchall(
+                    """
+                    SELECT library, COUNT(rating), AVG(rating) FROM posts
+                    WHERE kind = 'review' AND author_id NOT GLOB 'sample-*' AND rating BETWEEN 0.5 AND 5
+                    GROUP BY library
+                    """
+                )
+            }
+            if include_reviews
+            else {}
+        )
     return views, reviews
 
 
@@ -201,7 +264,7 @@ async def queue_if_on_demand(library: int) -> None:
     from shelf.refresh import refresher
 
     try:
-        async with catalog_db.catalog_transaction() as conn:
+        async with catalog_db.catalog_connection() as conn:
             rows = dict(
                 await conn.fetchall(
                     "SELECT key, value FROM scan_state WHERE key IN ('refresh_mode', 'intervals')"
@@ -221,11 +284,11 @@ async def queue_if_on_demand(library: int) -> None:
         log.exception("Could not queue an on-demand refresh")
 
 
-def increment_library_views(library: int) -> None:
+async def increment_library_views(library: int) -> None:
     today = datetime.now(UTC).date()
-    with database() as db:
-        db.execute("DELETE FROM library_views WHERE day < ?", ((today - timedelta(days=29)).isoformat(),))
-        db.execute("""
+    async with reviews_transaction(immediate=True) as db:
+        await db.execute("DELETE FROM library_views WHERE day < ?", ((today - timedelta(days=29)).isoformat(),))
+        await db.execute("""
             INSERT INTO library_views VALUES (?, ?, 1)
             ON CONFLICT(day, library) DO UPDATE SET total = total + 1
         """, (today.isoformat(), library))
@@ -238,18 +301,18 @@ async def record_view(request: Request, library: int) -> Response[None]:
         raise NotFoundException()
     if request.cookies.get("catalog-health-views") != "off":
         await checked_library(library, "review")
-        await asyncio.to_thread(increment_library_views, library)
+        await increment_library_views(library)
         await queue_if_on_demand(library)
     return Response(None, status_code=204, headers=HEADERS)
 
 
-def session_user(db: sqlite3.Connection, request: Request) -> sqlite3.Row | None:
+async def session_user(db: asqlite.ProxiedConnection, request: Request) -> sqlite3.Row | None:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None
-    return db.execute(
+    return await db.fetchone(
         "SELECT * FROM sessions WHERE token = ? AND expires > ?", (token, int(time.time())),
-    ).fetchone()
+    )
 
 
 def destination(library: int, kind: str, result: str = "") -> str:
@@ -286,24 +349,25 @@ def contains_profanity(text: str) -> bool:
     return bool(BLOCKED_WORDS.intersection(re.findall(r"[^\W_]+", normalized)))
 
 
-def reviews_used(db: sqlite3.Connection, library: int, author: str, day: str) -> int:
-    usage = db.execute(
+async def reviews_used(db: asqlite.ProxiedConnection, library: int, author: str, day: str) -> int:
+    usage = await db.fetchone(
         "SELECT total FROM repository_review_daily_usage WHERE day = ? AND library = ? AND author_id = ?",
         (day, library, author),
-    ).fetchone()
+    )
     if usage:
         return usage["total"]
-    return db.execute(
+    row = await db.fetchone(
         "SELECT COUNT(*) FROM posts WHERE library = ? AND kind = 'review' AND author_id = ? AND substr(posted, 1, 10) = ?",
         (library, author, day),
-    ).fetchone()[0]
+    )
+    return row[0] if row else 0
 
 
-def view(request: Request, library: int, kind: str) -> dict[str, Any]:
+async def view(request: Request, library: int, kind: str) -> dict[str, Any]:
     order = "popular" if request.query_params.get("review_sort") == "popular" else "latest"
-    with database() as db:
-        user = session_user(db, request)
-        posts = [dict(row) for row in db.execute("""
+    async with reviews_connection() as db:
+        user = await session_user(db, request)
+        post_rows = await db.fetchall("""
             SELECT posts.*, substr(posts.author_id, 1, 7) = 'sample-' AS sample,
                    EXISTS(SELECT 1 FROM review_edits e WHERE e.library = posts.library
                           AND e.author_id = posts.author_id) AS edited,
@@ -316,9 +380,14 @@ def view(request: Request, library: int, kind: str) -> dict[str, Any]:
             ) v USING (author_id)
             WHERE posts.library = ? AND kind = ?
             ORDER BY posted DESC, posts.author_id
-        """, (user["author_id"] if user else "", library, library, kind))]
+        """, (user["author_id"] if user else "", library, library, kind))
+        posts = [dict(row) for row in post_rows]
         own = next((post for post in posts if user and post["author_id"] == user["author_id"]), None)
-        at_limit = bool(user and reviews_used(db, library, user["author_id"], datetime.now(UTC).date().isoformat()) >= DAILY_REVIEW_LIMIT)
+        at_limit = bool(
+            user
+            and await reviews_used(db, library, user["author_id"], datetime.now(UTC).date().isoformat())
+            >= DAILY_REVIEW_LIMIT
+        )
     popular = sorted(posts, key=lambda item: (item["likes"], -item["dislikes"]), reverse=True)
     featured = posts[:1] + [item for item in popular if item["likes"] > item["dislikes"] and item not in posts[:1]][:1]
     origin = preview_origin()
@@ -447,9 +516,9 @@ async def start_login(request: Request, library: int, kind: str) -> Redirect:
         raise PermissionDeniedException()
     state = secrets.token_urlsafe(32)
     now = int(time.time())
-    with database() as db:
-        db.execute("DELETE FROM handoffs WHERE expires <= ?", (now,))
-        db.execute("INSERT INTO handoffs (state, library, kind, expires) VALUES (?, ?, ?, ?)", (state, library, kind, now + STATE_AGE))
+    async with reviews_transaction(immediate=True) as db:
+        await db.execute("DELETE FROM handoffs WHERE expires <= ?", (now,))
+        await db.execute("INSERT INTO handoffs (state, library, kind, expires) VALUES (?, ?, ?, ?)", (state, library, kind, now + STATE_AGE))
     cookie = Cookie(STATE_COOKIE, value=state, path=ROOT, secure=True, httponly=True, max_age=STATE_AGE)
     return Redirect(MAIN_ORIGIN + BRIDGE + "?" + urlencode({"state": state}), status_code=303, headers=HEADERS, cookies=[cookie])
 
@@ -460,10 +529,10 @@ async def bridge(request: Request) -> Response[str]:
     state = request.query_params.get("state", "")
     if not valid_state(state):
         return expired_bridge()
-    with database() as db:
-        pending = db.execute(
+    async with reviews_connection() as db:
+        pending = await db.fetchone(
             "SELECT library, kind FROM handoffs WHERE state = ? AND expires > ? AND author_id IS NULL", (state, int(time.time())),
-        ).fetchone()
+        )
     if not pending:
         return expired_bridge()
     identity = await main_site_identity(request.cookies.get("session_id", ""))
@@ -519,11 +588,11 @@ async def authorize_bridge(request: Request) -> Redirect:
     if not identity or identity[0] != form.get("account"):
         raise PermissionDeniedException()
     ticket = secrets.token_urlsafe(32)
-    with database() as db:
-        accepted = db.execute("""
+    async with reviews_transaction(immediate=True) as db:
+        accepted = await db.fetchone("""
             UPDATE handoffs SET author_id = ?, username = ?, global_name = ?, avatar = ?, ticket_hash = ?
             WHERE state = ? AND expires > ? AND author_id IS NULL RETURNING library
-        """, (*identity, hashlib.sha256(ticket.encode()).hexdigest(), state, int(time.time()))).fetchone()
+        """, (*identity, hashlib.sha256(ticket.encode()).hexdigest(), state, int(time.time())))
         if not accepted:
             raise NotFoundException()
     cookie = Cookie(BRIDGE_COOKIE, value="", path=BRIDGE, secure=True, httponly=True, samesite="strict", max_age=0)
@@ -539,15 +608,15 @@ async def callback(request: Request) -> Response[Any]:
     if not valid_state(state) or not valid_state(ticket) or not hmac.compare_digest(request.cookies.get(STATE_COOKIE, ""), state):
         return expired_bridge()
     token, now = secrets.token_urlsafe(32), int(time.time())
-    with database() as db:
-        grant = db.execute("""
+    async with reviews_transaction(immediate=True) as db:
+        grant = await db.fetchone("""
             DELETE FROM handoffs WHERE state = ? AND ticket_hash = ? AND expires > ? AND author_id IS NOT NULL
             RETURNING library, kind, author_id, username, global_name, avatar
-        """, (state, hashlib.sha256(ticket.encode()).hexdigest(), now)).fetchone()
+        """, (state, hashlib.sha256(ticket.encode()).hexdigest(), now))
         if not grant:
             return expired_bridge()
-        db.execute("DELETE FROM sessions WHERE expires <= ? OR token = ?", (now, request.cookies.get(SESSION_COOKIE, "")))
-        db.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)",
+        await db.execute("DELETE FROM sessions WHERE expires <= ? OR token = ?", (now, request.cookies.get(SESSION_COOKIE, "")))
+        await db.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)",
                    (token, secrets.token_urlsafe(32), now + SESSION_AGE, *tuple(grant)[2:]))
     cookies = [
         Cookie(STATE_COOKIE, value="", path=ROOT, secure=True, httponly=True, max_age=0),
@@ -571,11 +640,10 @@ async def submit(request: Request) -> Response[Any]:
     library = int(library_text)
     available = await checked_library(library, kind)
 
-    with database(reviews=True) as db:
-        user = session_user(db, request)
+    async with reviews_transaction(immediate=True, reviews=True) as db:
+        user = await session_user(db, request)
         action = form.get("action")
         if action == "read":
-            target = str(form.get("author", ""))
             headers = HEADERS
             return Response(None, status_code=204, headers=headers)
         response_headers = HEADERS
@@ -595,32 +663,31 @@ async def submit(request: Request) -> Response[Any]:
             allowed = ("1", "-1", "0") if json_vote else ("1", "-1")
             if target == user["author_id"] or vote not in allowed:
                 raise ValidationException("Invalid vote.")
-            db.execute("BEGIN IMMEDIATE")
-            if not db.execute("SELECT 1 FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
-                              (library, kind, target)).fetchone():
+            if not await db.fetchone("SELECT 1 FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
+                              (library, kind, target)):
                 raise NotFoundException("Review unavailable.")
             key = (library, target, user["author_id"])
             value = int(vote)
-            current = db.execute(
+            current = await db.fetchone(
                 "SELECT value FROM review_votes WHERE library = ? AND author_id = ? AND voter_id = ?", key,
-            ).fetchone()
+            )
             if not json_vote and current and current["value"] == value:
                 value = 0
             if value:
-                db.execute("""
+                await db.execute("""
                     INSERT INTO review_votes VALUES (?, ?, ?, ?)
                     ON CONFLICT(library, author_id, voter_id) DO UPDATE SET value = excluded.value
                 """, (*key, value))
             else:
-                db.execute("DELETE FROM review_votes WHERE library = ? AND author_id = ? AND voter_id = ?", key)
+                await db.execute("DELETE FROM review_votes WHERE library = ? AND author_id = ? AND voter_id = ?", key)
             response_headers = HEADERS
             if json_vote:
-                totals = db.execute("""
+                totals = await db.fetchone("""
                     SELECT COUNT(CASE WHEN value = 1 THEN 1 END) AS likes,
                            COUNT(CASE WHEN value = -1 THEN 1 END) AS dislikes
                     FROM review_votes WHERE library = ? AND author_id = ?
-                """, (library, target)).fetchone()
-                return Response({"likes": totals["likes"], "dislikes": totals["dislikes"], "value": value},
+                """, (library, target))
+                return Response({"likes": totals["likes"] if totals else 0, "dislikes": totals["dislikes"] if totals else 0, "value": value},
                                 status_code=200, headers=response_headers, media_type="application/json")
             order = "?review_sort=popular" if form.get("review_sort") == "popular" else ""
             anchor = "#review-" + urlencode({"id": target}).removeprefix("id=")
@@ -628,35 +695,35 @@ async def submit(request: Request) -> Response[Any]:
         elif action == "samples":
             for index, (name, rating, body, likes) in enumerate(SAMPLE_REVIEWS):
                 author = f"sample-{index}"
-                added = db.execute("""
+                cursor = await db.execute("""
                     INSERT INTO posts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(library, kind, author_id) DO NOTHING
                 """, (library, kind, author, name.lower(), name, "", body, rating,
-                      (datetime.now(UTC) - timedelta(days=index)).isoformat())).rowcount
-                if added:
-                    db.executemany("INSERT INTO review_votes VALUES (?, ?, ?, 1)",
-                                   ((library, author, f"sample-voter-{i}") for i in range(likes)))
+                      (datetime.now(UTC) - timedelta(days=index)).isoformat()))
+                if cursor.get_cursor().rowcount:
+                    await db.executemany("INSERT INTO review_votes VALUES (?, ?, ?, 1)",
+                                   [(library, author, f"sample-voter-{i}") for i in range(likes)])
             result = "samples"
         elif action == "clear-samples" and form.get("confirm") != "yes":
             result = "confirm-samples"
         elif action == "clear-samples":
-            db.execute("DELETE FROM review_votes WHERE library = ? AND author_id GLOB 'sample-*'", (library,))
-            db.execute("DELETE FROM posts WHERE library = ? AND kind = ? AND author_id GLOB 'sample-*'", (library, kind))
+            await db.execute("DELETE FROM review_votes WHERE library = ? AND author_id GLOB 'sample-*'", (library,))
+            await db.execute("DELETE FROM posts WHERE library = ? AND kind = ? AND author_id GLOB 'sample-*'", (library, kind))
             result = "samples-cleared"
         elif form.get("confirm") != "yes":
             result = "confirm-delete" if action == "delete" else "confirm"
         elif action == "delete":
-            db.execute("BEGIN IMMEDIATE")
             author = user["author_id"]
             day = datetime.now(UTC).date().isoformat()
-            used = reviews_used(db, library, author, day)
-            cursor = db.execute("DELETE FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
+            used = await reviews_used(db, library, author, day)
+            cursor = await db.execute("DELETE FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
                                 (library, kind, author))
-            if cursor.rowcount:
-                db.execute("INSERT OR IGNORE INTO repository_review_daily_usage VALUES (?, ?, ?, ?)", (day, library, author, used))
-                db.execute("DELETE FROM review_votes WHERE library = ? AND author_id = ?", (library, author))
-                db.execute("DELETE FROM review_edits WHERE library = ? AND author_id = ?", (library, author))
-            result = "deleted" if cursor.rowcount else "no-post"
+            deleted = cursor.get_cursor().rowcount
+            if deleted:
+                await db.execute("INSERT OR IGNORE INTO repository_review_daily_usage VALUES (?, ?, ?, ?)", (day, library, author, used))
+                await db.execute("DELETE FROM review_votes WHERE library = ? AND author_id = ?", (library, author))
+                await db.execute("DELETE FROM review_edits WHERE library = ? AND author_id = ?", (library, author))
+            result = "deleted" if deleted else "no-post"
         else:
             body = str(form.get("body", "")).strip()
             rating = None
@@ -668,23 +735,22 @@ async def submit(request: Request) -> Response[Any]:
             elif contains_profanity(body):
                 result = "profanity"
             else:
-                db.execute("BEGIN IMMEDIATE")
                 author = user["author_id"]
-                existing = db.execute(
+                existing = await db.fetchone(
                     "SELECT body, rating FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
                     (library, kind, author),
-                ).fetchone()
+                )
                 if action == "edit":
                     if not existing:
                         result = "no-post"
-                    elif db.execute("SELECT 1 FROM review_edits WHERE library = ? AND author_id = ?",
-                                    (library, author)).fetchone():
+                    elif await db.fetchone("SELECT 1 FROM review_edits WHERE library = ? AND author_id = ?",
+                                    (library, author)):
                         result = "edit-limit"
                     elif (body, rating) == (existing["body"], existing["rating"]):
                         result = "unchanged"
                     else:
-                        db.execute("INSERT INTO review_edits VALUES (?, ?)", (library, author))
-                        db.execute("UPDATE posts SET body = ?, rating = ? WHERE library = ? AND kind = ? AND author_id = ?",
+                        await db.execute("INSERT INTO review_edits VALUES (?, ?)", (library, author))
+                        await db.execute("UPDATE posts SET body = ?, rating = ? WHERE library = ? AND kind = ? AND author_id = ?",
                                    (body, rating, library, kind, author))
                         result = "edited"
                 elif existing:
@@ -692,12 +758,12 @@ async def submit(request: Request) -> Response[Any]:
                 else:
                     stamp = datetime.now(UTC)
                     day = stamp.date().isoformat()
-                    used = reviews_used(db, library, author, day)
+                    used = await reviews_used(db, library, author, day)
                     if used >= DAILY_REVIEW_LIMIT:
                         result = "daily-limit"
                     else:
-                        db.execute("INSERT OR REPLACE INTO repository_review_daily_usage VALUES (?, ?, ?, ?)", (day, library, author, used + 1))
-                        db.execute("INSERT INTO posts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        await db.execute("INSERT OR REPLACE INTO repository_review_daily_usage VALUES (?, ?, ?, ?)", (day, library, author, used + 1))
+                        await db.execute("INSERT INTO posts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                    (library, kind, author, user["username"], user["global_name"], user["avatar"],
                                     body, rating, stamp.isoformat()))
                         result = "posted"

@@ -1,14 +1,14 @@
 {
   "private": true,
   "scripts": {
-    "build": "tsc --noEmit --strict --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable frontend/ts/catalog-svg.d.ts frontend/ts/discord-library-catalog.ts && node frontend/build.mjs"
+    "build": "tsc --noEmit --strict --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable frontend/ts/catalog-svg.d.ts frontend/ts/discord-library-catalog.ts && node frontend/build.mjs && npx @tailwindcss/cli -i frontend/css/tailwind.css -o static/css/ui.css --minify"
   },
   "devDependencies": {
-    "@primer/octicons": "^19.43.0",
-    "@soheab-com/liquid-glass-navbar": "github:soheab-com/liquid-glass-navbar#8151d736f801d3b3ea2880a54657630884ff76ef",
-    "esbuild": "0.28.1",
-    "lucide-static": "^1.80.0",
-    "simple-icons": "^16.38.1",
-    "typescript": "5.9.3"
+    "@phosphor-icons/core": "2.1.1",
+    "@tailwindcss/cli": "4.3.5",
+    "esbuild": "0.28.2",
+    "simple-icons": "16.40.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2"
   }
 }
