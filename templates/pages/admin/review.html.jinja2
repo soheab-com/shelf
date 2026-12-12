@@ -17,7 +17,7 @@
 
 {% import "components/sender.html.jinja2" as sender %}
 {% block content %}
-    <div class="settings-stack" data-detail-content="settings">
+    <div class="settings-stack" data-detail-content="settings-admin">
         {% macro refresh_item(item, decided=false) %}
         <div class="request">
             {% if item.avatar %}<img class="avatar" src="{{ item.avatar }}" alt="" width="36" height="36" loading="lazy">{% else %}<span class="avatar">{{ (item.name or item.username or '?')[:2] | upper }}</span>{% endif %}

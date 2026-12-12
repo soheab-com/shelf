@@ -16,7 +16,7 @@
 {% endblock %}
 
 {% block content %}
-    <div class="settings-stack" data-detail-content="settings">
+    <div class="settings-stack" data-detail-content="settings-admin">
         {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh-features': 'Discord feature refresh', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery', 'refresh-due:library': 'Library refresh', 'refresh-due:addon': 'Add-on refresh', 'refresh-due:fork': 'Fork refresh', 'stars': 'Daily stars update'} %}
         {% if log_run %}
         <section class="settings-card run-log" id="run-log" aria-labelledby="run-log-title">

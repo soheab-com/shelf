@@ -4,7 +4,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>{% endblock %}
 {% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
 {% block content %}
-<div class="settings-stack" data-detail-content="settings">
+<div class="settings-stack" data-detail-content="settings-admin">
     <div class="tiles">
         <div class="tile"><span>Database</span><b>{{ mb(data.size) }}</b><small>{% if data.size_week_ago %}was {{ mb(data.size_week_ago) }} a week ago{% else %}size history starts today{% endif %}</small></div>
         <div class="tile"><span>Stored slim</span><b>{{ data.slim }}</b><small>of {{ data.total }} repos</small></div>

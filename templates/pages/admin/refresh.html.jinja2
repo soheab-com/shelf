@@ -5,7 +5,7 @@
 {% block content %}
 {% macro hrs(h) %}{{ (h | int) ~ ' h' if h < 48 else ((h / 24) | round | int) ~ ' days' }}{% endmacro %}
 {% macro qs(changes) %}{% set f = dict(filters, **changes) %}?{% for k, v in f.items() if v not in ('', 0, None) and not (k == 'sort' and v == 'score') %}{{ k }}={{ v | urlencode }}{% if not loop.last %}&amp;{% endif %}{% endfor %}{% endmacro %}
-<div class="settings-stack" data-detail-content="settings">
+<div class="settings-stack" data-detail-content="settings-admin">
     <form method="post" action="{{ page }}/manage/refresh-settings" class="settings-stack">
         <section class="settings-group">
             <h2 class="settings-group__title">Mode</h2>

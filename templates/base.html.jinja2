@@ -27,9 +27,6 @@
     <link rel="stylesheet" href="{{ static_url('/css/site-review.css') }}" data-page-style>
     {% endif %}
     {% block styles %}{% endblock %}
-    {% if nav_section == 'admin' %}
-    <link rel="stylesheet" href="{{ static_url('/css/admin.css') }}" data-page-style>
-    {% endif %}
     {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
     <script type="module" src="{{ catalog_script }}"></script>
     <noscript><style>

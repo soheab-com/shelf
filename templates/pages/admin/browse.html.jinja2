@@ -3,7 +3,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>{% endblock %}
 {% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
 {% block content %}
-<div class="settings-stack" data-detail-content="settings">
+<div class="settings-stack" data-detail-content="settings-admin">
     <section class="settings-group">
         <h2 class="settings-group__title"><span class="code">{{ name }}</span> · {{ '{:,}'.format(data.total) }} rows</h2>
         <div class="settings-card">

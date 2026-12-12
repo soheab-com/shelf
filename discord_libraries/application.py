@@ -40,7 +40,6 @@ def card_avatar(url: str) -> str:
 
 
 ASSET_ROUTES = {
-    "/css/admin.css": "admin-style",
     "/css/base.css": "base-style",
     "/css/site-review.css": "site-review-style",
     "/css/catalog.css": "catalog-style",

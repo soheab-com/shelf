@@ -717,3 +717,83 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 .review-status { padding: .1rem .55rem; border-radius: 99rem; font-size: .78rem; font-weight: 650; }
 .review-status--approved { background: light-dark(#d9f2e1, #173d26); color: light-dark(#1d6b38, #8fe0a9); }
 .review-status--rejected { background: var(--c-muted-tint, var(--border)); color: var(--muted); }
+
+/* Admin pages share the gateway’s settings stylesheet. */
+:where([data-detail-content="settings-admin"]) .tiles {display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.75rem}
+:where([data-detail-content="settings-admin"]) .tile {background:var(--surface);border-radius:var(--radius-card,1rem);padding:.9rem 1rem}
+:where([data-detail-content="settings-admin"]) .tile b {display:block;font-size:1.6rem;line-height:1.15;font-variant-numeric:tabular-nums}
+:where([data-detail-content="settings-admin"]) .tile span {color:var(--muted);font-size:.85rem}
+:where([data-detail-content="settings-admin"]) .tile small {display:block;color:var(--muted);font-size:.78rem;margin-top:.2rem}
+:where([data-detail-content="settings-admin"]) .gauge {display:grid;gap:.35rem;margin:.6rem 0}
+:where([data-detail-content="settings-admin"]) .gauge__head {display:flex;justify-content:space-between;font-size:.9rem}
+:where([data-detail-content="settings-admin"]) .gauge__head span:last-child {color:var(--muted);font-variant-numeric:tabular-nums}
+:where([data-detail-content="settings-admin"]) .gauge__track {height:.55rem;border-radius:99px;background:var(--c-separator,#8882);overflow:hidden;position:relative}
+:where([data-detail-content="settings-admin"]) .gauge__fill {height:100%;border-radius:99px;background:var(--accent)}
+:where([data-detail-content="settings-admin"]) .gauge__reserve {position:absolute;top:0;bottom:0;width:2px;background:var(--text);opacity:.5}
+:where([data-detail-content="settings-admin"]) .gauge--low .gauge__fill {background:var(--amber,#e0a100)}
+:where([data-detail-content="settings-admin"]) .notice {display:flex;gap:.6rem;align-items:flex-start;padding:.75rem .9rem;border-radius:.8rem;background:color-mix(in srgb,var(--amber,#e0a100) 16%,transparent);font-size:.92rem}
+:where([data-detail-content="settings-admin"]) .notice::before {content:"⚠";font-weight:700}
+:where([data-detail-content="settings-admin"]) .mock-table {width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+:where([data-detail-content="settings-admin"]) .mock-table th {text-align:left;font-weight:600;color:var(--muted);font-size:.8rem;padding:.5rem .6rem;border-bottom:1px solid var(--border);white-space:nowrap}
+:where([data-detail-content="settings-admin"]) .mock-table th[aria-sort=descending]::after {content:" ↓"}
+:where([data-detail-content="settings-admin"]) .mock-table td {padding:.55rem .6rem;border-bottom:1px solid var(--c-separator,#8882);vertical-align:middle}
+:where([data-detail-content="settings-admin"]) .mock-table tr:hover td {background:color-mix(in srgb,var(--accent) 6%,transparent)}
+:where([data-detail-content="settings-admin"]) .mock-table td.num, :where([data-detail-content="settings-admin"]) .mock-table th.num {text-align:right}
+:where([data-detail-content="settings-admin"]) .table-wrap {overflow-x:auto;max-width:100%;overscroll-behavior-inline:contain}
+:where([data-detail-content="settings-admin"]) .score {display:inline-flex;align-items:center;gap:.5rem;min-width:7rem}
+:where([data-detail-content="settings-admin"]) .score i {flex:1;height:.4rem;border-radius:99px;background:var(--c-separator,#8882);overflow:hidden;display:block}
+:where([data-detail-content="settings-admin"]) .score i::before {content:"";display:block;height:100%;width:var(--v);background:var(--accent);border-radius:99px}
+:where([data-detail-content="settings-admin"]) .kind {font-size:.75rem;padding:.1rem .5rem;border-radius:99px;border:1px solid var(--border);color:var(--muted)}
+:where([data-detail-content="settings-admin"]) .filters {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.8rem}
+:where([data-detail-content="settings-admin"]) .filters input[type=search] {flex:1;min-width:12rem}
+:where([data-detail-content="settings-admin"]) .bars {display:flex;align-items:flex-end;gap:2px;height:9rem;padding-top:.5rem;border-bottom:1px solid var(--border)}
+:where([data-detail-content="settings-admin"]) .bars span {flex:1;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+:where([data-detail-content="settings-admin"]) .bars span:hover {opacity:.75}
+:where([data-detail-content="settings-admin"]) .bars span:hover::after {content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--text);color:var(--background);font-size:.75rem;padding:.25rem .45rem;border-radius:.4rem;white-space:nowrap;z-index:2}
+:where([data-detail-content="settings-admin"]) .bars-axis {display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem;margin-top:.3rem}
+:where([data-detail-content="settings-admin"]) .limit-line {border-top:1px dashed var(--muted);position:relative;margin-top:-1px}
+:where([data-detail-content="settings-admin"]) .two-col {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 18rem),1fr));gap:1rem}
+:where([data-detail-content="settings-admin"]) .request {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.8rem;align-items:center;padding:.8rem 0;border-bottom:1px solid var(--c-separator,#8882)}
+:where([data-detail-content="settings-admin"]) .request img, :where([data-detail-content="settings-admin"]) .avatar {width:2.2rem;height:2.2rem;border-radius:50%;background:var(--c-accent-soft,#5865f233);display:grid;place-items:center;font-weight:600;font-size:.85rem}
+:where([data-detail-content="settings-admin"]) .request p {margin:0;font-size:.9rem}.request small{color:var(--muted)}
+:where([data-detail-content="settings-admin"]) .sheet {max-width:28rem;margin:1rem auto;background:var(--surface);border-radius:1.2rem;padding:1.2rem;box-shadow:0 10px 40px #0003}
+:where([data-detail-content="settings-admin"]) .sheet h3 {margin:.1rem 0 .4rem}
+:where([data-detail-content="settings-admin"]) .code {font-family:ui-monospace,monospace;font-size:.82rem}
+:where([data-detail-content="settings-admin"]) .mock-table a {color:var(--link)}
+:where([data-detail-content="settings-admin"]) .pager {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.6rem}
+:where([data-detail-content="settings-admin"]) .weights-form {display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.5rem .9rem}
+:where([data-detail-content="settings-admin"]) .weights-form label {display:grid;gap:.2rem;font-size:.85rem}
+
+:where([data-detail-content="settings-admin"]) .settings-card .info-row dd input:not([type=checkbox]), :where([data-detail-content="settings-admin"]) .settings-card .info-row dd select {width:auto;max-width:8rem;display:inline-block;min-height:0;padding:.3rem .5rem}
+:where([data-detail-content="settings-admin"]) .settings-card .info-row dd {display:flex;align-items:center;justify-content:flex-end;gap:.4rem;flex-wrap:wrap}
+:where([data-detail-content="settings-admin"]) .weights-form input {width:100%}
+
+/* Let the table scroll inside its card, even when a column has a long value. */
+:where([data-detail-content="settings-admin"]) .settings-group, :where([data-detail-content="settings-admin"]) .site-review-inbox { grid-template-columns: minmax(0, 1fr); }
+:where([data-detail-content="settings-admin"]) .settings-group > *, :where([data-detail-content="settings-admin"]) .two-col > *, :where([data-detail-content="settings-admin"]) .filters > * { min-width: 0; }
+:where([data-detail-content="settings-admin"]) .mock-table th[aria-sort=ascending]::after { content: " ↑"; }
+:where([data-detail-content="settings-admin"]) .mock-table :is(th, :where([data-detail-content="settings-admin"]) td) { white-space: nowrap; }
+:where([data-detail-content="settings-admin"]) .mock-table td.code { max-width: 32rem; white-space: normal; overflow-wrap: anywhere; }
+:where([data-detail-content="settings-admin"]) .request, :where([data-detail-content="settings-admin"]) .breakdown, :where([data-detail-content="settings-admin"]) .site-review-inbox { overflow-wrap: anywhere; }
+:where([data-detail-content="settings-admin"]) .filters > * { width: auto; max-width: 100%; }
+
+:where([data-detail-content="settings-admin"]) .fork-row { margin-inline: 0; }
+:where([data-detail-content="settings-admin"]) .segmented { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:where([data-detail-content="settings-admin"]) .segmented label { justify-content: center; text-align: center; min-width: 0; padding-inline: .15rem; font-size: .85rem; }
+:where([data-detail-content="settings-admin"]) .segmented input { inset: 0; width: 100%; height: 100%; margin: 0; }
+
+@media (max-width: 1100px) {
+    :where([data-detail-content="settings-admin"]) .two-col .info-list .info-row, :where([data-detail-content="settings-admin"]) .data-updates .info-list .info-row { display: grid; gap: .35rem; }
+    :where([data-detail-content="settings-admin"]) .settings-card .info-row dd { justify-content: start; text-align: start; }
+}
+@media (max-width: 640px) {
+    :where([data-detail-content="settings-admin"]) .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :where([data-detail-content="settings-admin"]) .tile { padding: .7rem; overflow-wrap: anywhere; }
+    :where([data-detail-content="settings-admin"]) .tile b { font-size: 1.25rem; }
+    :where([data-detail-content="settings-admin"]) .request { grid-template-columns: auto minmax(0, 1fr); }
+    :where([data-detail-content="settings-admin"]) .request > :last-child { grid-column: 2; justify-self: start; }
+    :where([data-detail-content="settings-admin"]) .filters input[type=search] { flex-basis: 100%; }
+    :where([data-detail-content="settings-admin"]) .filters select { flex: 1 1 7rem; }
+    :where([data-detail-content="settings-admin"]) .run-list summary { grid-template-columns: minmax(0, 1fr); }
+    :where([data-detail-content="settings-admin"]) .site-review-stats { font-size: .85rem; }
+}
