@@ -1,0 +1,49 @@
+"""Litestar route controllers split by page."""
+
+from __future__ import annotations
+
+from shelf.web.controllers.about import AboutController
+from shelf.web.controllers.account import AccountController
+from shelf.web.controllers.admin import AdminController, ManageController, RefreshManageController
+from shelf.web.controllers.catalog import CatalogController
+from shelf.web.controllers.common import library_url, route_url
+from shelf.web.controllers.favorites import FavoritesController
+from shelf.web.controllers.features import FeaturesController
+from shelf.web.controllers.library import LibraryController
+from shelf.web.controllers.news import NewsController
+from shelf.web.controllers.reviews import ReviewsController
+from shelf.web.controllers.settings import SettingsController
+from shelf.web.controllers.suggest import SuggestController
+
+from shelf.web.controllers.refresh_request import RefreshRequestController
+
+CONTROLLERS = [
+    CatalogController,
+    LibraryController,
+    FavoritesController,
+    FeaturesController,
+    NewsController,
+    ReviewsController,
+    SuggestController,
+    AboutController,
+    AccountController,
+    SettingsController,
+    AdminController,
+    ManageController,
+    RefreshRequestController,
+    RefreshManageController,
+]
+
+__all__ = [
+    "AboutController",
+    "AdminController",
+    "CONTROLLERS",
+    "CatalogController",
+    "LibraryController",
+    "ManageController",
+    "NewsController",
+    "SettingsController",
+    "SuggestController",
+    "library_url",
+    "route_url",
+]

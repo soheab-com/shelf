@@ -3,7 +3,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from discord_libraries import browse, feedback, refresh_requests, refresher, visits
+from shelf.web import browse, feedback, visits
+from shelf.refresh import user_requests as refresh_requests, refresher
 from conftest import make_catalog, make_library
 from test_refresher import NOW, signals
 
@@ -148,7 +149,7 @@ def test_public_full_hides_pin_details():
 
     from jinja2 import Environment, FileSystemLoader
 
-    from discord_libraries.admin_data import RepoBox, SignalPoints
+    from shelf.web.admin_data import RepoBox, SignalPoints
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
     box = RepoBox(

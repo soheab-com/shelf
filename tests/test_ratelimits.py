@@ -1,6 +1,6 @@
-from discord_libraries import ratelimits
-from discord_libraries.database import database
-from discord_libraries.http import HTTPClient
+from shelf.refresh import ratelimits
+from shelf.db.database import database
+from shelf.refresh.http import HTTPClient
 from conftest import FakeResponse, FakeSession
 
 NOW = 1_000_000.0

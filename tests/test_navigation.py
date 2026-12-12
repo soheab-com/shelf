@@ -5,7 +5,7 @@ import pytest
 from jinja2 import Environment, FileSystemLoader
 from litestar import Litestar, Router, get
 
-from discord_libraries.controllers.common import route_url
+from shelf.web.controllers.common import route_url
 
 
 @pytest.mark.parametrize("mount", ["/", "/discord/libraries"])

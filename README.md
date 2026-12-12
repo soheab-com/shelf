@@ -8,7 +8,7 @@ Shelf helps you browse Discord API wrappers, add-ons and GitHub forks. It has it
 uv sync --locked
 npm ci
 npm run build
-uv run --locked uvicorn discord_libraries.application:application --host 127.0.0.1 --port 8096
+uv run --locked uvicorn shelf.web.app:application --host 127.0.0.1 --port 8096
 ```
 
 Open `http://127.0.0.1:8096/discord/libraries`. Set `GITHUB_TOKEN` in the process environment for authenticated GitHub API requests. `CATALOG_PATH` changes the URL prefix, `CATALOG_DATABASE` points to the writable database, and `CATALOG_DEV_MODE=1` disables all GitHub refresh and discovery runs (useful when running with `--reload`). Without a database path, local runs use the included snapshot.
@@ -22,5 +22,5 @@ Discovery uses GitHub repository search and README evidence. Refreshes fetch rep
 The SQLite tables retain repository metadata, edits, exclusions, and scan state. The live database sits outside the checkout. `data/catalog.sqlite3` is the committed backup, produced with SQLite's online backup API. Shelf refreshes repositories when they’re due and searches for new ones on a separate schedule. After each scheduled run it publishes the snapshot with the checkout's Git credentials, when library data changes or a snapshot needs its runtime HTTP cache removed. Run history and status text do not count as changes. `deploy/discord-libraries-snapshot.service` runs the same publish step by hand.
 
 ```sh
-CATALOG_DATABASE=/absolute/path/to/live.sqlite3 uv run --locked python -m discord_libraries.publish
+CATALOG_DATABASE=/absolute/path/to/live.sqlite3 uv run --locked python -m shelf.ops.publish
 ```

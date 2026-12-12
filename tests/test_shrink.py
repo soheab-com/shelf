@@ -1,8 +1,10 @@
 import msgspec
 
-from discord_libraries import packing, refresher, shrink
-from discord_libraries.database import database
-from discord_libraries.models import Library
+from shelf.db import packing
+from shelf.refresh import refresher
+from shelf.ops import shrink
+from shelf.db.database import database
+from shelf.models import Library
 from conftest import make_catalog, make_library
 from test_refresher import NOW, signals
 

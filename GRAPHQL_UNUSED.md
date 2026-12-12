@@ -1,6 +1,6 @@
 # GitHub GraphQL: what the catalog doesn't use yet
 
-The catalog queries `Repository` in `discord_libraries/catalog.py` (`GRAPHQL_DETAILS`, `GRAPHQL_PULSE`
+The catalog queries `Repository` in `shelf/refresh/github.py` (`GRAPHQL_DETAILS`, `GRAPHQL_PULSE`
 and the query in `graphql_repository`). The fields below exist on `Repository` but nothing asks for them.
 Checked against GitHub's schema on 2026-12-03.
 

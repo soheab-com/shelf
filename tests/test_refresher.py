@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
-from discord_libraries import priority, ratelimits, refresher
-from discord_libraries.catalog import GitHub
-from discord_libraries.database import database
-from discord_libraries.http import RateLimitBudgetExceeded
-from discord_libraries.models import ScanRun
+from shelf.catalog import priority
+from shelf.refresh import ratelimits, refresher
+from shelf.refresh.github import GitHub
+from shelf.db.database import database
+from shelf.refresh.http import RateLimitBudgetExceeded
+from shelf.models import ScanRun
 from conftest import FakeResponse, make_catalog, make_library
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
@@ -211,7 +212,7 @@ async def test_rescore_is_atomic(monkeypatch):
 
 
 def test_refresh_runs_stop_instead_of_waiting_for_the_limit():
-    from discord_libraries.catalog import rate_wait_budget
+    from shelf.refresh.scan import rate_wait_budget
 
     assert rate_wait_budget("refresh-due:library") == 0
     assert rate_wait_budget("stars") == 0
@@ -220,8 +221,9 @@ def test_refresh_runs_stop_instead_of_waiting_for_the_limit():
 
 
 def test_paused_runs_are_not_kept_and_not_retried_every_minute():
-    from discord_libraries.catalog import keep_in_history, next_runs
-    from discord_libraries.models import ScanRun
+    from shelf.refresh.scan import keep_in_history
+    from shelf.refresh.scheduler import next_runs
+    from shelf.models import ScanRun
 
     paused = ScanRun(action="stars", trigger="auto", started="", message="Paused until GitHub's limit resets at 13:00 UTC.")
     assert not keep_in_history(paused)
@@ -232,7 +234,7 @@ def test_paused_runs_are_not_kept_and_not_retried_every_minute():
 
 
 async def test_each_refresh_is_saved_before_it_counts_as_done():
-    from discord_libraries.database import database
+    from shelf.db.database import database
 
     catalog = make_catalog([make_library(1), make_library(2)])
     await make_all_due(catalog, [1, 2])

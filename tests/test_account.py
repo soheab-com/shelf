@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock
 from litestar import Litestar
 from litestar.testing import AsyncTestClient
 
-from discord_libraries.controllers import account
-from discord_libraries.database import database
+from shelf.web.controllers import account
+from shelf.db.database import database
 
 
 async def test_account_export_and_clear_use_the_verified_session(monkeypatch):

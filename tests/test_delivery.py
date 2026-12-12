@@ -3,9 +3,9 @@ from unittest.mock import AsyncMock
 from litestar.testing import AsyncTestClient
 
 from conftest import make_catalog, make_library
-from discord_libraries.application import application
-from discord_libraries.database import database
-from discord_libraries.support_server import support_servers
+from shelf.web.app import application
+from shelf.db.database import database
+from shelf.refresh.support_server import support_servers
 
 
 async def test_compressed_assets_support_revalidation_and_head(monkeypatch):
@@ -65,7 +65,7 @@ async def test_concurrent_cards_and_search_share_scores(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import Mock
 
-    from discord_libraries.controllers import common
+    from shelf.web.controllers import common
 
     await database.save_catalog(make_catalog([make_library(42)]))
     monkeypatch.setattr(common, "_adjusted", {})
@@ -94,7 +94,7 @@ async def test_concurrent_cards_and_search_share_scores(monkeypatch):
 
 def test_snapshot_git_uses_checkout_credentials(monkeypatch):
     from unittest.mock import Mock
-    from discord_libraries import publish
+    from shelf.ops import publish
 
     run = Mock()
     monkeypatch.setattr(publish.subprocess, "run", run)

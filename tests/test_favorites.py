@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 from litestar import Litestar, get
 from litestar.testing import AsyncTestClient
 
-from discord_libraries.controllers import favorites
+from shelf.web.controllers import favorites
 
 from conftest import make_catalog, make_library
 

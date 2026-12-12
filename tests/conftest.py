@@ -17,8 +17,8 @@ from typing import Any  # noqa: E402
 import msgspec  # noqa: E402
 import pytest  # noqa: E402
 
-from discord_libraries.database import database  # noqa: E402
-from discord_libraries.models import Catalog, Library  # noqa: E402
+from shelf.db.database import database  # noqa: E402
+from shelf.models import Catalog, Library  # noqa: E402
 
 FIXTURE = (Path(__file__).parent / "fixtures" / "library.json").read_bytes()
 
@@ -41,7 +41,7 @@ def make_catalog(libraries: list[Library]) -> Catalog:
 
 @pytest.fixture(autouse=True)
 async def empty_tables():
-    from discord_libraries import refresher
+    from shelf.refresh import refresher
 
     refresher._last_rescore = None
     async with database.catalog_transaction(immediate=True) as conn:
