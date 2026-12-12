@@ -8,6 +8,7 @@ from litestar import Controller, Request, get
 from litestar.response import Template
 
 from shelf.web.controllers.common import (
+    alphabetical,
     HEADERS,
     about_context,
     assessed_catalog,
@@ -50,7 +51,7 @@ class AboutController(Controller):
         catalog, all_rows = await assessed_catalog()
         excluded_ids = set(catalog.excluded)
         rows = [row for row in all_rows if row["id"] not in excluded_ids]
-        languages = sorted({row["language"] for row in rows}, key=str.casefold)
+        languages = sorted({row["language"] for row in rows}, key=alphabetical)
         wrapper_count = sum(not row["parents"] for row in rows)
         return Template(
             template_name="pages/about.html.jinja2",

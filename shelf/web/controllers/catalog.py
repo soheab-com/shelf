@@ -27,6 +27,7 @@ from shelf.db.database import database
 from shelf.refresh.http import DEFAULT_HEADERS, HTTPError, transport
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.web.controllers.common import (
+    alphabetical,
     HEADERS,
     PAGE_SIZES,
     PREVIEW_SIZES,
@@ -485,7 +486,7 @@ class CatalogController(Controller):
                 return row["repository"].split("/", 1)[0]
             if view == "maintainer":
                 return (
-                    ", ".join(sorted(set(row["maintainers"]), key=str.casefold))
+                    ", ".join(sorted(set(row["maintainers"]), key=alphabetical))
                     or "No listed maintainers"
                 )
             return row["language"]
@@ -566,12 +567,12 @@ class CatalogController(Controller):
                 headers=HEADERS,
             )
 
-        languages = sorted({row["language"] for row in rows}, key=str.casefold)
+        languages = sorted({row["language"] for row in rows}, key=alphabetical)
         licenses = sorted(
-            {row["license"] for row in rows if row["license"]}, key=str.casefold
+            {row["license"] for row in rows if row["license"]}, key=alphabetical
         )
         features = sorted(
-            {item for row in rows for item in row["features"]}, key=str.casefold
+            {item for row in rows for item in row["features"]}, key=alphabetical
         )
         first_days = await first_catalog_days() if sort == "added" else {}
         added_dates = {}

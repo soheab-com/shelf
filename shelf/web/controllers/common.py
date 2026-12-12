@@ -158,6 +158,12 @@ GITHUB_REPOSITORY = re.compile(
 )
 
 
+def alphabetical(value: str) -> tuple[str, str]:
+    """Case-insensitive order with a fixed tie-break ("zlib" before "Zlib"), so a page renders
+    the same bytes every time."""
+    return value.casefold(), value
+
+
 def route_url(
     app: Litestar,
     name: str,
@@ -810,6 +816,7 @@ __all__ = [
     "TRACKING_SOURCE",
     "VIEWS",
     "about_context",
+    "alphabetical",
     "assessed_catalog",
     "base_context",
     "detection_check",
