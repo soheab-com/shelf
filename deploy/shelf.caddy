@@ -1,0 +1,111 @@
+# Shelf (shelf.soheab.com), its own app on 127.0.0.1:8096.
+#
+# Pages that are the same for every visitor are files that Shelf writes to
+# ~/.local/share/shelf/site/current/<path>/index.html (+ .br). Caddy serves those directly and asks
+# Shelf only when there's no file, or when the request could change the page: a query string,
+# a Discord or review sign-in, the owner, health opt-outs, Save-Data, or a chat app's preview bot.
+# Shelf's own rules (shelf/web/pages.py `cacheable`) match the @page matcher below.
+#
+# The owner is whoever passes soheab.com's private-access check (forward_auth to /private/nav).
+# That check runs for /admin and /manage, and for requests carrying the shelf-owner hint cookie,
+# which Shelf sets after a passed check and clears after a failed one.
+#
+# Args: {args[0]} site folder, {args[1]} Shelf's address.
+(shelf_owner) {
+	forward_auth 127.0.0.1:8000 127.0.0.1:8002 {
+		uri /private/nav
+		header_up Host soheab.com
+		header_up X-Real-IP {remote_host}
+		header_up Accept application/json
+		import app_upstream
+		@denied status 401 403 404
+		handle_response @denied {
+			reverse_proxy {args[0]} {
+				header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+			}
+		}
+	}
+	# Only reached when the check passed; `route` keeps this order.
+	request_header X-Shelf-Owner 1
+	reverse_proxy {args[0]} {
+		header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+	}
+}
+
+(shelf_site) {
+	import cdn_cgi
+	import sec_headers
+
+	# Read by Shelf's visitor stats (Caddy logs no cookies by default).
+	log_append shelf_visited {http.request.cookie.catalog-visited}
+	log_append shelf_opt_out {http.request.cookie.catalog-health-views}
+	log_append shelf_owner {http.request.cookie.shelf-owner}
+
+	# Only Caddy may say who the owner is.
+	request_header -X-Shelf-Owner
+
+	# Hashed build files never change; the banner keeps one name for link previews.
+	handle /assets/* {
+		root * {args[0]}
+		@stable path /assets/shelf-banner.png /assets/shelf-banner.webp
+		@hashed not path /assets/shelf-banner.png /assets/shelf-banner.webp
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		header @stable Cache-Control "public, max-age=86400"
+		file_server {
+			precompressed br
+		}
+	}
+
+	@owner_route path /admin /admin/* /manage /manage/*
+	handle @owner_route {
+		encode zstd gzip
+		route {
+			import shelf_owner {args[1]}
+		}
+	}
+	@owner_hint header_regexp Cookie (?:^|;\s*)shelf-owner=1
+	handle @owner_hint {
+		encode zstd gzip
+		route {
+			import shelf_owner {args[1]}
+		}
+	}
+
+	@page {
+		method GET HEAD
+		expression {query} == ""
+		not header_regexp personal Cookie (?:^|;\s*)(?:session_id|catalog-feedback-session|shelf-owner)=|(?:^|;\s*)catalog-health-(?:views|reviews)=off
+		not header Save-Data on
+		not header_regexp preview User-Agent (?i)twitterbot|slackbot|slack-imgproxy|telegrambot|whatsapp/|facebookexternalhit|facebot
+		file {
+			root {args[0]}/current
+			try_files {path}/index.html
+		}
+	}
+	handle @page {
+		rewrite * {file_match.relative}
+		root * {args[0]}/current
+		header Cache-Control "no-cache"
+		header Vary "Cookie, Save-Data, User-Agent"
+		header Referrer-Policy "same-origin"
+		@first not header_regexp first Cookie (?:^|;\s*)catalog-visited=
+		header @first +Set-Cookie "catalog-visited={time.now.unix}; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Lax"
+		file_server {
+			precompressed br
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy {args[1]} {
+			header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+		}
+	}
+}
+
+shelf.soheab.com {
+	import access_log
+	import cf_only
+	import err_page_local
+	import shelf_site /home/soheab/.local/share/shelf/site 127.0.0.1:8096
+}

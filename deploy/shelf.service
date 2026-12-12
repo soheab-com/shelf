@@ -6,7 +6,7 @@ After=network-online.target
 WorkingDirectory=%h/projects/shelf
 # SHELF_GITHUB_TOKEN (read-only API token for refreshes) and optional SHELF_DISCORD_BOT_TOKEN.
 EnvironmentFile=%h/.config/shelf/runtime.env
-Environment=SHELF_DATABASE=%h/.local/share/discord-libraries/catalog.sqlite3
+Environment=SHELF_DATABASE=%h/.local/share/shelf/catalog.sqlite3
 Environment=SHELF_PATH=
 Environment=SHELF_ORIGIN=https://shelf.soheab.com
 Environment=SHELF_REVIEWS=1
