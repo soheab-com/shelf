@@ -166,8 +166,7 @@ class ReviewsController(Controller):
                 await conn.execute(
                     "INSERT INTO site_review_events (event, kind, library) VALUES ('refused', 'site', ?)", (data.source,)
                 )
-                reviewer = {"X-Catalog-Reviewer": f"{identity[0]} {identity[1]}"} if identity else {}
-                return Redirect(path, status_code=303, headers={**NO_STORE, **reviewer}, cookies=visitor_cookies(request, True))
+                return Redirect(path, status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, True))
             review = await (await conn.execute(
                 "INSERT INTO site_reviews (rating, recommendation, message) VALUES (?, ?, ?) RETURNING id",
                 (data.rating, scores.get(data.recommendation), data.message.strip()),
@@ -194,10 +193,7 @@ class ReviewsController(Controller):
             bool(data.message.strip()),
             bool(data.recommendation),
         )
-        reviewer = {"X-Catalog-Reviewer": f"{identity[0]} {identity[1]}"} if identity else {}
-        return Redirect(
-            f"{path}?sent=1", status_code=303, headers={**NO_STORE, **reviewer}, cookies=visitor_cookies(request, True)
-        )
+        return Redirect(f"{path}?sent=1", status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, True))
 
     @post("/review/events", status_code=204, request_max_body_size=1024)
     async def event(
@@ -234,11 +230,6 @@ class ReviewsController(Controller):
                 busy=False,
             ),
         )
-
-    @get("/admin/site-reviews", name="admin-site-reviews-old", guards=[require_owner])
-    async def inbox_old(self, request: Request, offset: int = 0) -> Redirect:
-        target = request.app.route_reverse("admin-site-reviews")
-        return Redirect(target + (f"?offset={offset}" if offset else ""), status_code=301)
 
     @get("/admin/reviews", name="admin-site-reviews", guards=[require_owner])
     async def inbox(self, request: Request, offset: int = 0) -> Template:

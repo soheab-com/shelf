@@ -51,7 +51,7 @@ RUNTIME_TABLES = (
 def publish() -> None:
     if not CATALOG.is_file() or CATALOG == SNAPSHOT:
         raise SystemExit(
-            "Set CATALOG_DATABASE to the live database outside the Git checkout."
+            "Set SHELF_DATABASE to the live database outside the Git checkout."
         )
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=SNAPSHOT.parent) as temporary:

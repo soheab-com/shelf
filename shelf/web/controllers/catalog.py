@@ -10,7 +10,7 @@ from random import choice
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-from litestar import Controller, Litestar, Request, Response, get
+from litestar import Controller, Request, Response, get
 from litestar.enums import MediaType
 from litestar.exceptions import NotFoundException, PermissionDeniedException
 from litestar.params import FromQuery
@@ -37,7 +37,6 @@ from shelf.web.controllers.common import (
     is_owner,
     library_url,
     recent_releases,
-    route_url,
     scan_busy,
     tour_library_for,
     tour_people_library_for,
@@ -53,94 +52,6 @@ PUSH_WINDOWS = {
     180: "Last 180 days",
     365: "Last year",
 }
-
-
-def _legacy_redirect(
-    app: Litestar,
-    *,
-    library: int,
-    tab: str,
-    activity_state: str,
-    settings: str,
-    admin: str,
-    review: bool,
-    section: str,
-    check: str,
-    log: str,
-    submitted: bool,
-    suggestion_error: str,
-    surprise: bool,
-    share_library: str,
-    format: str,
-) -> Redirect | None:
-    """Redirect legacy single-page query URLs (?library=, ?settings=, ?admin=) to dedicated routes."""
-    if library:
-        extra: dict[str, str | int] = {}
-        if activity_state:
-            extra["activity_state"] = activity_state
-        if submitted:
-            extra["submitted"] = "true"
-        if suggestion_error:
-            extra["suggestion_error"] = suggestion_error
-        if surprise:
-            extra["surprise"] = "true"
-        return Redirect(
-            library_url(app, library, tab, **extra), status_code=302, headers=HEADERS
-        )
-    if review or admin:
-        target = "review" if review or admin == "true" else admin
-        if target in ("review", "updates", "tools"):
-            params = {k: v for k, v in (("check", check), ("log", log)) if v}
-            return Redirect(
-                route_url(app, f"admin-{target}", query=params),
-                status_code=302,
-                headers=HEADERS,
-            )
-    if settings:
-        if settings == "news":
-            query = {"section": section} if section else None
-            return Redirect(
-                route_url(app, "catalog-news", query=query),
-                status_code=302,
-                headers=HEADERS,
-            )
-        if settings == "suggest":
-            params = {
-                k: v
-                for k, v in (
-                    ("submitted", "true" if submitted else ""),
-                    ("suggestion_error", suggestion_error),
-                )
-                if v
-            }
-            return Redirect(
-                route_url(app, "catalog-suggest", query=params),
-                status_code=302,
-                headers=HEADERS,
-            )
-        if settings == "about":
-            return Redirect(
-                route_url(app, "catalog-about"), status_code=302, headers=HEADERS
-            )
-        normalized = "look" if settings in ("true", "account") else settings
-        if normalized in (
-            "look",
-            "cards",
-            "health",
-            "features",
-            "navbar",
-            "embeds",
-            "images",
-        ):
-            query = {"share_library": share_library} if share_library else {}
-            if normalized in ("embeds", "images") and format:
-                query["format"] = format
-            return Redirect(
-                route_url(app, f"settings-{normalized}", query=query),
-                status_code=302,
-                headers=HEADERS,
-            )
-    return None
 
 
 BANNER_LIMIT = 6_000_000
@@ -243,40 +154,7 @@ class CatalogController(Controller):
         surprise: FromQuery[bool] = False,
         tabsearch: FromQuery[str] = "",
         within: FromQuery[str] = "",
-        # Legacy single-page query parameters redirected cleanly to their new routes
-        library: FromQuery[int] = 0,
-        tab: FromQuery[str] = "",
-        activity_state: FromQuery[str] = "",
-        settings: FromQuery[str] = "",
-        admin: FromQuery[str] = "",
-        review: FromQuery[bool] = False,
-        section: FromQuery[str] = "",
-        check: FromQuery[str] = "",
-        log: FromQuery[str] = "",
-        submitted: FromQuery[bool] = False,
-        suggestion_error: FromQuery[str] = "",
-        share_library: FromQuery[str] = "",
-        format: FromQuery[str] = "",
     ) -> Template | Redirect | Response[list[dict[str, Any]]]:
-        if redirected := _legacy_redirect(
-            request.app,
-            library=library,
-            tab=tab,
-            activity_state=activity_state,
-            settings=settings,
-            admin=admin,
-            review=review,
-            section=section,
-            check=check,
-            log=log,
-            submitted=submitted,
-            suggestion_error=suggestion_error,
-            surprise=surprise,
-            share_library=share_library,
-            format=format,
-        ):
-            return redirected
-
         owner = is_owner(request)
         if not owner and excluded:
             raise PermissionDeniedException()

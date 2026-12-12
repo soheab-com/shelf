@@ -77,7 +77,7 @@ def next_runs(catalog: Catalog) -> dict[str, str]:
 async def scheduler(token: str) -> None:
     """Refresh every library and look for new ones on the owner's intervals."""
     if is_dev_mode():
-        log.info("Dev mode enabled (CATALOG_DEV_MODE): background GitHub scheduler disabled.")
+        log.info("Dev mode (SHELF_DEV_MODE): the GitHub scheduler is off.")
         return
     while True:
         await asyncio.sleep(60)

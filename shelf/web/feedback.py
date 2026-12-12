@@ -6,7 +6,6 @@ import asyncio
 import base64
 import hashlib
 import hmac
-import json
 import logging
 import re
 import secrets
@@ -401,10 +400,6 @@ BRIDGE_STYLE_HASH = base64.b64encode(hashlib.sha256(BRIDGE_CSS.encode()).digest(
 BRIDGE_THEME_HASH = base64.b64encode(hashlib.sha256(BRIDGE_THEME.encode()).digest()).decode("ascii")
 
 
-def review_library_header(library: int | None) -> dict[str, str]:
-    return {"X-Catalog-Review-Library": str(library)} if library is not None else {}
-
-
 def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_code: int = 200, library: int | None = None) -> Response[str]:
     return Response(
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -414,7 +409,6 @@ def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_cod
         status_code=status_code, media_type="text/html", cookies=cookies,
         headers={
             **HEADERS,
-            **review_library_header(library),
             "Referrer-Policy": "same-origin",
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": (
@@ -478,7 +472,7 @@ async def bridge(request: Request) -> Response[str]:
         return Redirect(
             sign_in_url(next_path),
             status_code=303,
-                        headers={**HEADERS, **review_library_header(pending["library"])})
+                        headers=HEADERS)
     if identity is None:
         return bridge_page('<h1>Sign in to Reviews</h1><p>Sign in on <a href="https://soheab.com/">soheab.com</a> first, then return to the preview and try again.</p>')
     author_id, username, name, _ = identity
@@ -534,7 +528,7 @@ async def authorize_bridge(request: Request) -> Redirect:
             raise NotFoundException()
     cookie = Cookie(BRIDGE_COOKIE, value="", path=BRIDGE, secure=True, httponly=True, samesite="strict", max_age=0)
     return Redirect(origin + ROOT + "/callback?" + urlencode({"state": state, "ticket": ticket}), status_code=303,
-                    headers={**HEADERS, **review_library_header(accepted["library"])}, cookies=[cookie])
+                    headers=HEADERS, cookies=[cookie])
 
 
 @get(ROOT + "/callback", guards=[require_reviews])
@@ -560,26 +554,7 @@ async def callback(request: Request) -> Response[Any]:
         Cookie(SESSION_COOKIE, value=token, path=PAGE, secure=True, httponly=True, max_age=SESSION_AGE),
     ]
     return Redirect(destination(grant["library"], grant["kind"]), status_code=303,
-                    headers={**HEADERS, **review_library_header(grant["library"])}, cookies=cookies)
-
-
-def review_audit(
-    db: sqlite3.Connection, library: int, author: str, action: str, actor: sqlite3.Row | None,
-) -> dict[str, str]:
-    if not PRODUCTION:
-        return HEADERS
-    review = db.execute("""
-        SELECT author_id, username, global_name, body, rating FROM posts
-        WHERE library = ? AND kind = 'review' AND author_id = ? AND author_id NOT GLOB 'sample-*'
-    """, (library, author)).fetchone()
-    if not review:
-        return HEADERS
-    event = {**dict(review), "library": library, "action": action}
-    if actor:
-        event["actor_id"] = actor["author_id"]
-        event["actor_username"] = actor["username"]
-    payload = base64.urlsafe_b64encode(json.dumps(event, ensure_ascii=False).encode()).decode("ascii")
-    return {**HEADERS, "X-Catalog-Review-Audit": payload}
+                    headers=HEADERS, cookies=cookies)
 
 
 @post(ROOT + "/post", request_max_body_size=24_576, guards=[require_reviews])
@@ -601,7 +576,7 @@ async def submit(request: Request) -> Response[Any]:
         action = form.get("action")
         if action == "read":
             target = str(form.get("author", ""))
-            headers = review_audit(db, library, target, "click", user)
+            headers = HEADERS
             return Response(None, status_code=204, headers=headers)
         response_headers = HEADERS
         csrf = str(form.get("csrf", ""))
@@ -638,8 +613,7 @@ async def submit(request: Request) -> Response[Any]:
                 """, (*key, value))
             else:
                 db.execute("DELETE FROM review_votes WHERE library = ? AND author_id = ? AND voter_id = ?", key)
-            audit_action = {1: "like", -1: "dislike", 0: "remove-vote"}[value]
-            response_headers = review_audit(db, library, target, audit_action, user)
+            response_headers = HEADERS
             if json_vote:
                 totals = db.execute("""
                     SELECT COUNT(CASE WHEN value = 1 THEN 1 END) AS likes,
@@ -676,7 +650,6 @@ async def submit(request: Request) -> Response[Any]:
             author = user["author_id"]
             day = datetime.now(UTC).date().isoformat()
             used = reviews_used(db, library, author, day)
-            response_headers = review_audit(db, library, author, "delete", user)
             cursor = db.execute("DELETE FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
                                 (library, kind, author))
             if cursor.rowcount:
@@ -728,10 +701,6 @@ async def submit(request: Request) -> Response[Any]:
                                    (library, kind, author, user["username"], user["global_name"], user["avatar"],
                                     body, rating, stamp.isoformat()))
                         result = "posted"
-        if result in ("posted", "edited"):
-            response_headers = review_audit(
-                db, library, user["author_id"], "create" if result == "posted" else "edit", user,
-            )
     if result in ("posted", "edited", "deleted"):
         events.log(f"Repository review {result}", repository=library_path(PAGE, library), by=user["username"] if user else None)
     return Redirect(destination(library, kind, result), status_code=303, headers=response_headers)

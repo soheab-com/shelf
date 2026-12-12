@@ -10,7 +10,6 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 import msgspec
-from urllib.parse import quote
 
 from litestar import Controller, Request, get, post
 from litestar.background_tasks import BackgroundTask
@@ -229,15 +228,6 @@ class AdminController(Controller):
         return await self.page(
             request, "visitors", "visitors", data=await visits.report(days), range=window
         )
-
-    @get("/review", name="admin-review-old")
-    async def review_old(self, request: Request) -> Redirect:
-        return Redirect(request.app.route_reverse("admin-review"), status_code=301, headers=HEADERS)
-
-    @get("/updates", name="admin-updates-old")
-    async def updates_old(self, request: Request, log: str = "") -> Redirect:
-        target = request.app.route_reverse("admin-updates")
-        return Redirect(target + (f"?log={quote(log)}" if log else ""), status_code=301, headers=HEADERS)
 
     @get("/requests", name="admin-review")
     async def review(self, request: Request) -> Template:

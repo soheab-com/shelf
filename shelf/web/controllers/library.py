@@ -619,13 +619,7 @@ class LibraryController(Controller):
             end = datetime.fromisoformat(people_checked).astimezone(UTC)
             people_commit_window = (end - timedelta(days=365), end)
 
-        headers = {
-            **HEADERS,
-            "X-Catalog-Library": quote(selected["name"][:120], safe=""),
-            "X-Catalog-Repository": selected["repository"],
-            "X-Catalog-Tab": tab,
-            "X-Catalog-Tab-Name": quote(DETAIL_TABS[tab][0], safe=""),
-        }
+        headers = HEADERS
 
         return Template(
             template_name="pages/library.html.jinja2",

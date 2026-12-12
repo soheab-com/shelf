@@ -207,7 +207,7 @@ def record_health_changes(
 
 
 def is_dev_mode() -> bool:
-    """Return True when CATALOG_DEV_MODE disables GitHub refresh and discovery."""
+    """Whether SHELF_DEV_MODE turns off GitHub refresh and discovery."""
     return config.flag("DEV_MODE")
 
 
@@ -222,7 +222,7 @@ async def run_scan(
 ) -> None:
     if is_dev_mode() and action != "refresh-features":
         handle.close()
-        log.info("Skipping GitHub %s scan in dev mode (CATALOG_DEV_MODE).", action)
+        log.info("Skipping GitHub %s scan in dev mode (SHELF_DEV_MODE).", action)
         return
 
     from shelf.refresh import (
