@@ -16,6 +16,7 @@ from shelf.web.controllers.settings import SettingsController
 from shelf.web.controllers.suggest import SuggestController
 
 from shelf.web.controllers.refresh_request import RefreshRequestController
+from shelf.web.controllers.share import ShareController
 
 CONTROLLERS = [
     CatalogController,
@@ -32,6 +33,7 @@ CONTROLLERS = [
     ManageController,
     RefreshRequestController,
     RefreshManageController,
+    ShareController,
 ]
 
 __all__ = [

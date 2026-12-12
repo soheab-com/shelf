@@ -4,6 +4,7 @@
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/sharing.css') }}" data-page-style>
 {% endblock %}
 
 {% block header %}
@@ -16,6 +17,6 @@
 
 {% block content %}
     <div class="settings-stack" data-detail-content="sharing-{{ settings }}">
-        <!-- catalog-sharing-panel -->
+        {% include "components/sharing-panel.html.jinja2" %}
     </div>
 {% endblock %}

@@ -5,6 +5,7 @@ from __future__ import annotations
 from litestar import Controller, Request, get
 from litestar.response import Redirect, Template
 
+from shelf.web.controllers import share
 from shelf.web.controllers.common import (
     HEADERS,
     assessed_catalog,
@@ -160,14 +161,9 @@ class SettingsController(Controller):
     async def _sharing(self, request: Request, kind: str) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
+        context = await base_context(request, nav_section="settings", owner=owner, busy=busy, settings=kind)
         return Template(
             template_name="pages/settings/sharing.html.jinja2",
             headers=HEADERS,
-            context=await base_context(
-                request,
-                nav_section="settings",
-                owner=owner,
-                busy=busy,
-                settings=kind,
-            ),
+            context=context | await share.panel(request, kind),
         )

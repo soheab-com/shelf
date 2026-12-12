@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from litestar import Litestar, Request
+from markupsafe import Markup
 from litestar.background_tasks import BackgroundTask
 from litestar.connection import ASGIConnection
 from litestar.exceptions import (
@@ -44,6 +45,9 @@ from shelf.refresh.github import GitHub
 from shelf.refresh.scheduler import next_runs
 from shelf.web.addresses import repository_slug
 from shelf.web.assessment import assessed_catalog
+from shelf.web import summary
+from shelf.web.share import meta as share_meta
+from shelf.web.share.rows import one as share_row
 from shelf.db.database import database
 from shelf.refresh.http import HTTPClient, HTTPError
 from shelf.refresh.feature_tracking import BASE_URL as TRACKING_BASE_URL
@@ -288,6 +292,24 @@ def tour_people_library_for(rows: list[dict[str, Any]]) -> dict[str, Any] | None
     return choice(candidates) if candidates else None
 
 
+# Pages whose link previews fall back to the home page's.
+_HOME_PREVIEW = ("/library/",)
+
+
+async def share_head(request: Request, selected: dict[str, Any] | None) -> Markup:
+    """Link-preview tags for this page: the library's own for library pages, else the page's."""
+    if selected is not None:
+        if row := await share_row(selected["id"]):
+            return share_meta.tags(*share_meta.library(row, request.query_params.get("format")))
+        return Markup("")
+    path = request.url.path.removeprefix(config.url_prefix()) or "/"
+    if path.startswith("/admin"):
+        return Markup("")
+    data = await summary.current(request.app)
+    found = share_meta.page(path, data) or (share_meta.page("/", data) if path.startswith(_HOME_PREVIEW) else None)
+    return share_meta.tags(*found) if found else Markup("")
+
+
 async def base_context(
     request: Request,
     *,
@@ -317,6 +339,7 @@ async def base_context(
             + len(await suggestion_queue.pending()),
         }
     return {
+        "share_head": await share_head(request, selected),
         "admin_counts": admin_counts,
         "page": app.route_reverse("catalog-home").rstrip("/"),
         "sign_in_url": feedback.sign_in_url,

@@ -20,6 +20,7 @@ from shelf.catalog.store import snapshot
 from shelf.db.database import database
 from shelf.web.visitors import review_context, signed_in
 from shelf.web.controllers.common import HEADERS, base_context, is_owner, require_owner
+from shelf.web import events
 
 NO_STORE = HEADERS
 log = logging.getLogger("uvicorn.error").getChild("site_reviews")
@@ -183,6 +184,10 @@ class ReviewsController(Controller):
                     "INSERT OR IGNORE INTO site_review_visitors (visitor, review_id) VALUES (?, ?)", (key, review[0])
                 )
         await record_event("submitted", "site", data.source)
+        events.log(
+            "Site review sent", rating=f"{data.rating}/5", recommendation=data.recommendation or None,
+            source=data.source, message="Yes" if data.message.strip() else "No",
+        )
         log.info(
             "review_event=submitted kind=site source=%s has_message=%s has_recommendation=%s",
             data.source,

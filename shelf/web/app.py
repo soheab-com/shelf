@@ -50,6 +50,7 @@ ASSET_ROUTES = {
     "/css/about.css": "about-style",
     "/css/tour.css": "tour-style",
     "/css/bottom-sheet.css": "sheet-style",
+    "/css/sharing.css": "sharing-style",
     "/js/discord-library-catalog.js": "script",
     "/favicon.svg": "favicon",
     "/shelf-banner.png": "shelf-banner",

@@ -11,6 +11,7 @@ from shelf.refresh import user_requests as refresh_requests
 from shelf.catalog.store import snapshot
 from shelf.web.visitors import review_context, signed_in
 from shelf.web.controllers.common import HEADERS, library_url
+from shelf.web import events
 
 
 class RefreshRequestController(Controller):
@@ -33,4 +34,6 @@ class RefreshRequestController(Controller):
             else request.app.route_reverse("catalog-home")
         )
         query = "?" + urlencode({"refresh": status, **({"refresh_error": message} if message else {})})
+        if library in catalog.libraries:
+            events.log("Refresh requested", repository=catalog.libraries[library].repository, outcome=status, reason=message or None)
         return Redirect(target + query, status_code=303, headers=HEADERS)

@@ -12,6 +12,7 @@ dependencies = [
     "markdown-it-py>=4.3,<5",
     "mikeshardmind-async-utils>=2026.9.20",
     "msgspec>=0.23,<1",
+    "pillow>=13,<14",
     "pygments>=2.21,<3",
     "pyqwest==0.15.0",
     "uvicorn>=0.56,<1",

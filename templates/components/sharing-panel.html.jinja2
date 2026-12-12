@@ -1,0 +1,53 @@
+<section class="settings-card catalog-sharing">
+    <header>
+        <h2>{{ 'Share images' if images else 'Discord component embeds' }}</h2>
+    </header>
+    <form method="get" action="{{ settings_url }}" class="catalog-sharing__fields">
+        <label for="share-library">Library
+            <select name="share_library" id="share-library" onchange="this.form.requestSubmit()">
+                {% for entry in rows %}
+                <option value="{{ entry.id }}"{% if entry.id == row.id %} selected{% endif %}>{{ entry.name }} · {{ entry.repo }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label for="share-format">{{ 'Image design' if images else 'Embed design' }}
+            <select name="format" id="share-format" onchange="this.form.requestSubmit()">
+                {% for key, label in formats.items() %}
+                <option value="{{ key }}"{% if key == format %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="primary">Update preview</button>
+    </form>
+    <div class="catalog-sharing__url">
+        <label for="share-url">{{ 'Image URL' if images else 'Share URL' }}
+            <textarea id="share-url" rows="3" readonly spellcheck="false">{{ image_url if images else share_url }}</textarea>
+        </label>
+        <button type="button" class="primary" onclick="const input = document.getElementById('share-url'); const status = document.getElementById('share-status'); const select = () => { input.focus(); input.select(); status.textContent = 'URL selected.'; }; if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(() => { status.textContent = 'URL copied.'; }, select); else select();">
+            {{ 'Copy image URL' if images else 'Copy share URL' }}
+        </button>
+        {% if images %}<a class="button" href="{{ image_url }}" target="_blank" rel="noopener">Open PNG</a>{% endif %}
+    </div>
+    <p id="share-status" role="status"></p>
+</section>
+<section class="settings-card catalog-sharing">
+    <header class="catalog-sharing__preview-header">
+        <h2>{{ 'Image preview' if images else 'Discord preview' }}</h2>
+        {% if component_count %}<span>{{ component_count }} / 40 components</span>{% endif %}
+    </header>
+    {% if images %}
+    <img class="catalog-sharing__image" src="{{ image_preview_url }}" width="1200" height="630" alt="{{ row.name }} · {{ formats[format] }}">
+    {% else %}
+    <div class="catalog-sharing__discord">
+        {{ preview | safe }}
+        <details>
+            <summary>Open Graph fallback</summary>
+            <article class="catalog-sharing__fallback">
+                <p>{{ metadata.site_name }}</p>
+                <a href="{{ share_url }}">{{ metadata.title }}</a>
+                <p>{{ metadata.description }}</p>
+            </article>
+        </details>
+    </div>
+    {% endif %}
+</section>

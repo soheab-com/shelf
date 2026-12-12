@@ -10,7 +10,6 @@ from random import choice
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-import msgspec
 from litestar import Controller, Litestar, Request, Response, get
 from litestar.enums import MediaType
 from litestar.exceptions import NotFoundException, PermissionDeniedException
@@ -18,14 +17,12 @@ from litestar.params import FromQuery
 from litestar.response import Redirect, Template
 
 from shelf.catalog import health as health_checks
-from shelf.catalog.store import first_catalog_days, snapshot
+from shelf.catalog.store import first_catalog_days
 from shelf.catalog.detection import safe_url
-from shelf.refresh.feature_tracking import tracking
-from shelf.models import Library
 from shelf.catalog.search import normalize
-from shelf.db.database import database
 from shelf.refresh.http import DEFAULT_HEADERS, HTTPError, transport
 from shelf.web.controllers.favorites import favorite_ids
+from shelf.web import summary
 from shelf.web.controllers.common import (
     alphabetical,
     HEADERS,
@@ -156,8 +153,6 @@ BANNER_HOSTS = (
 )
 
 
-# (catalog revision, encoded summary.json)
-_summary: tuple[str, bytes] | None = None
 
 class CatalogController(Controller):
     path = "/"
@@ -199,90 +194,8 @@ class CatalogController(Controller):
 
     @get("/summary.json", name="catalog-summary", cache=False)
     async def summary(self, request: Request) -> Response[bytes]:
-        """A small public summary for the site's home page spotlight, built once per catalog
-        revision (feature refreshes run inside scans, which change the revision)."""
-        global _summary
-        revision = await database.catalog_cache_key()
-        if _summary is None or _summary[0] != revision:
-            _summary = (revision, msgspec.json.encode(await self._summary(request)))
-        return Response(_summary[1], media_type=MediaType.JSON, headers={"Cache-Control": "no-cache"})
-
-    async def _summary(self, request: Request) -> dict[str, Any]:
-        catalog = await snapshot()
-        excluded = set(catalog.excluded)
-        active = [lib for key, lib in catalog.libraries.items() if key not in excluded]
-        wrappers = [lib for lib in active if not lib.parents]
-        originals = [lib for lib in wrappers if not lib.fork]
-        addons = [lib for lib in active if lib.parents and not lib.fork]
-
-        def card(lib: Library) -> dict[str, Any]:
-            return {
-                "id": lib.id,
-                "href": library_url(request.app, lib.id),
-                "name": lib.name,
-                "language": lib.language,
-                "stars": lib.stars,
-                "avatar": lib.avatar,
-                "pushed": lib.pushed,
-                "release": lib.release,
-                "parents": [parent.split("/")[-1] for parent in lib.parents][:2],
-            }
-
-        by_stars = lambda libs: sorted(libs, key=lambda lib: lib.stars, reverse=True)
-        languages: dict[str, int] = {}
-        for lib in originals:
-            languages[lib.language] = languages.get(lib.language, 0) + 1
-        popular = [
-            name
-            for name, count in sorted(languages.items(), key=lambda item: -item[1])
-            if count >= 4
-        ][:8]
-        features, _ = await tracking.all_features()
-        latest = max(
-            (lib for lib in wrappers if lib.release and lib.released),
-            key=lambda lib: lib.released,
-            default=None,
-        )
-        return {
-            "features": [
-                {
-                    "key": item.key,
-                    "title": item.title,
-                    "released": item.adoption.released_count,
-                    "total": item.adoption.total_libraries,
-                    "active": item.adoption.active_count - item.adoption.released_count,
-                }
-                for item in features
-                if item.adoption and item.adoption.total_libraries
-            ],
-            "latest_release": {"name": latest.name, "release": latest.release, "released": latest.released}
-            if latest
-            else None,
-            "wrappers": len(wrappers),
-            "addons": sum(1 for lib in active if lib.parents),
-            "forks": sum(1 for lib in active if lib.fork),
-            "languages": len({lib.language for lib in wrappers}),
-            "updated": catalog.updated,
-            "top": [card(lib) for lib in by_stars(originals)[:8]],
-            "active": [
-                card(lib)
-                for lib in sorted(
-                    (lib for lib in originals if lib.stars >= 20),
-                    key=lambda lib: lib.pushed,
-                    reverse=True,
-                )[:8]
-            ],
-            "addons_top": [card(lib) for lib in by_stars(addons)[:8]],
-            "by_language": {
-                name: [
-                    card(lib)
-                    for lib in by_stars(
-                        lib for lib in originals if lib.language == name
-                    )[:6]
-                ]
-                for name in popular
-            },
-        }
+        """A small public summary for soheab.com's home page spotlight."""
+        return Response(await summary.encoded(request.app), media_type=MediaType.JSON, headers={"Cache-Control": "no-cache"})
 
     @get("/whats-new/tour", name="catalog-whats-new-tour")
     async def whats_new_tour(self, request: Request) -> Template:

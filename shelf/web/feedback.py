@@ -41,6 +41,7 @@ from shelf.db.database import database as catalog_database
 from shelf.paths import TEMPLATES
 from shelf.refresh.http import HTTPError, transport
 from shelf.web.addresses import library_path
+from shelf.web import events
 
 PAGE = config.url_prefix()
 ROOT = PAGE + "/feedback"
@@ -731,4 +732,6 @@ async def submit(request: Request) -> Response[Any]:
             response_headers = review_audit(
                 db, library, user["author_id"], "create" if result == "posted" else "edit", user,
             )
+    if result in ("posted", "edited", "deleted"):
+        events.log(f"Repository review {result}", repository=library_path(PAGE, library), by=user["username"] if user else None)
     return Redirect(destination(library, kind, result), status_code=303, headers=response_headers)

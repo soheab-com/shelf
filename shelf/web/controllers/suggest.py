@@ -9,6 +9,7 @@ from litestar.response import Redirect, Template
 from shelf.web.visitors import signed_in, visitor_record
 from shelf.catalog import suggestions
 from shelf.catalog.store import snapshot
+from shelf.web import events
 from shelf.web.controllers.common import (
     EDITABLE,
     HEADERS,
@@ -141,6 +142,7 @@ class SuggestController(Controller):
                 headers=HEADERS,
             )
 
+        events.log("Suggestion sent", kind=kind, library=library_url(request.app, library_id) if library_id else None)
         back = "health" if kind == "health" else "edit"
         if library_id:
             return Redirect(
