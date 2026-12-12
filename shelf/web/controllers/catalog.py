@@ -10,7 +10,9 @@ from random import choice
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
+import msgspec
 from litestar import Controller, Litestar, Request, Response, get
+from litestar.enums import MediaType
 import aiohttp
 from litestar.exceptions import NotFoundException, PermissionDeniedException
 from litestar.params import FromQuery
@@ -22,6 +24,7 @@ from shelf.catalog.detection import safe_url
 from shelf.refresh.feature_tracking import tracking
 from shelf.models import Library
 from shelf.catalog.search import normalize
+from shelf.db.database import database
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.web.controllers.common import (
     HEADERS,
@@ -152,6 +155,9 @@ BANNER_HOSTS = (
 )
 
 
+# (catalog revision, encoded summary.json)
+_summary: tuple[str, bytes] | None = None
+
 class CatalogController(Controller):
     path = "/"
 
@@ -191,8 +197,16 @@ class CatalogController(Controller):
         )
 
     @get("/summary.json", name="catalog-summary", cache=False)
-    async def summary(self, request: Request) -> dict[str, Any]:
-        """A small public summary for the site's home page spotlight."""
+    async def summary(self, request: Request) -> Response[bytes]:
+        """A small public summary for the site's home page spotlight, built once per catalog
+        revision (feature refreshes run inside scans, which change the revision)."""
+        global _summary
+        revision = await database.catalog_cache_key()
+        if _summary is None or _summary[0] != revision:
+            _summary = (revision, msgspec.json.encode(await self._summary(request)))
+        return Response(_summary[1], media_type=MediaType.JSON, headers={"Cache-Control": "no-cache"})
+
+    async def _summary(self, request: Request) -> dict[str, Any]:
         catalog = await snapshot()
         excluded = set(catalog.excluded)
         active = [lib for key, lib in catalog.libraries.items() if key not in excluded]
