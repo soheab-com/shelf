@@ -5,12 +5,12 @@ from __future__ import annotations
 import asyncio
 
 import logging
-import os
 import time
 import traceback
 from datetime import UTC, datetime
 from typing import TextIO
 
+from shelf import config
 from shelf import memory
 from shelf.catalog.detection import display
 from shelf.catalog.store import HISTORY_LIMIT, load, now, prune_logs, save, star_history
@@ -206,12 +206,9 @@ def record_health_changes(
         change.health = entries
 
 
-_DEV_MODE_VALUES = frozenset({"1", "true", "yes", "on"})
-
-
 def is_dev_mode() -> bool:
     """Return True when CATALOG_DEV_MODE disables GitHub refresh and discovery."""
-    return os.environ.get("CATALOG_DEV_MODE", "").strip().lower() in _DEV_MODE_VALUES
+    return config.flag("DEV_MODE")
 
 
 async def run_scan(

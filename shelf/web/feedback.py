@@ -8,7 +8,6 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import re
 import secrets
 import sqlite3
@@ -36,24 +35,25 @@ from litestar.handlers import BaseRouteHandler
 from litestar.params import FromQuery
 from litestar.response import Redirect, Response
 
+from shelf import config
 from shelf.db.database import CATALOG
 from shelf.db.database import database as catalog_database
 from shelf.paths import TEMPLATES
 from shelf.refresh.http import HTTPError, transport
 from shelf.web.addresses import library_path
 
-PAGE = os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/")
+PAGE = config.url_prefix()
 ROOT = PAGE + "/feedback"
 SESSION_COOKIE = "catalog-feedback-session"
 STATE_COOKIE = "catalog-feedback-state"
 BRIDGE_COOKIE = "catalog-preview-handoff"
 # Where visitors see the catalog (shelf.soheab.com), and where soheab.com's Discord sign-in lives.
-MAIN_ORIGIN = os.environ.get("CATALOG_ORIGIN", "https://soheab.com").rstrip("/")
+MAIN_ORIGIN = config.get("ORIGIN", "https://soheab.com").rstrip("/")
 SIGN_IN_ORIGIN = "https://soheab.com"
 # soheab.com redirects its old catalog paths here, so a sign-in can come back through them.
 LEGACY_PREFIX = "/discord/libraries" if not PAGE else ""
 log = logging.getLogger(__name__)
-PRODUCTION = os.environ.get("CATALOG_REVIEWS_PRODUCTION") == "1"
+PRODUCTION = config.flag("REVIEWS")
 BRIDGE = ROOT + "/connect" if PRODUCTION else "/discord/oauth2/catalog-preview"
 STATE_AGE = 600
 STATE_PATTERN = r"[A-Za-z0-9_-]{43}"
@@ -91,7 +91,7 @@ BLOCKED_WORDS = frozenset({
 
 
 def enabled() -> bool:
-    return PRODUCTION or os.environ.get("CATALOG_FEEDBACK_PREVIEW") == "1"
+    return PRODUCTION or config.flag("FEEDBACK_PREVIEW")
 
 
 def sign_in_url(next_path: str) -> str:
@@ -112,7 +112,7 @@ async def require_reviews(connection: ASGIConnection, _: BaseRouteHandler) -> No
 
 
 def preview_origin() -> str:
-    origin = MAIN_ORIGIN if PRODUCTION else os.environ.get("CATALOG_FEEDBACK_ORIGIN", "").rstrip("/")
+    origin = MAIN_ORIGIN if PRODUCTION else config.get("FEEDBACK_ORIGIN").rstrip("/")
     parsed = urlsplit(origin)
     if parsed.scheme == "https" and parsed.hostname and not (parsed.path or parsed.query or parsed.fragment or parsed.username):
         return origin

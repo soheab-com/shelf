@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import sqlite3
 from collections.abc import AsyncGenerator
@@ -26,14 +25,10 @@ from shelf.models.catalog import (
     DEFAULT_POPULAR_MIN_STARS,
     DEFAULT_WEIGHTS,
 )
+from shelf import config
 from shelf.paths import SNAPSHOT
 
-CATALOG = Path(
-    os.environ.get(
-        "CATALOG_DATABASE",
-        SNAPSHOT,
-    )
-)
+CATALOG = Path(config.get("DATABASE") or SNAPSHOT)
 SUGGESTIONS_DATABASE = CATALOG.with_name("suggestions.sqlite3")
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
 

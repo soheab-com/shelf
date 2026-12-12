@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-import os
 import re
 import secrets
 from collections import Counter
@@ -31,6 +30,7 @@ from litestar.enums import ScopeType
 from litestar.middleware import ASGIMiddleware
 from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
+from shelf import config
 from shelf.db.database import database
 
 log = logging.getLogger(__name__)
@@ -278,7 +278,7 @@ class VisitMiddleware(ASGIMiddleware):
     scopes = (ScopeType.HTTP,)
     # Matched against handler paths, which include the router prefix (CATALOG_PATH, maybe empty).
     exclude_path_pattern = (
-        rf"^{re.escape(os.environ.get('CATALOG_PATH', '/discord/libraries').rstrip('/'))}"
+        rf"^{re.escape(config.url_prefix())}"
         r"/(admin|manage|assets|banner|feedback|scan|request-refresh)(/|$)",
     )
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import gzip
 import logging
-import os
 import re
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -20,6 +19,7 @@ from litestar.params import FromPath
 from litestar.plugins.jinja import JinjaTemplateEngine
 from litestar.template.config import TemplateConfig
 
+from shelf import config
 from shelf.db.database import database
 from shelf.paths import PROJECT
 from shelf.refresh.scan import is_dev_mode
@@ -143,7 +143,7 @@ def serve_asset(asset: FromPath[str], request: Request) -> Response[bytes]:
 
 
 catalog_router = Router(
-    path=os.environ.get("CATALOG_PATH", "/discord/libraries").rstrip("/") or "/",
+    path=config.url_prefix() or "/",
     route_handlers=[*CONTROLLERS, serve_asset],
 )
 
@@ -190,7 +190,7 @@ def start_scheduler() -> None:
         )
         return
     task = asyncio.get_running_loop().create_task(
-        scheduler(os.environ.get("GITHUB_TOKEN", ""))
+        scheduler(config.github_token())
     )
     tasks.add(task)
     task.add_done_callback(tasks.discard)

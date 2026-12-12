@@ -6,12 +6,11 @@ import os
 import tempfile
 from pathlib import Path
 
-_DIR = Path(tempfile.mkdtemp(prefix="dl-tests-"))
-os.environ["CATALOG_DATABASE"] = str(_DIR / "catalog.sqlite3")
-os.environ.pop("CATALOG_REVIEWS_PRODUCTION", None)
-os.environ.pop("GITHUB_TOKEN", None)
+_DIR = Path(tempfile.mkdtemp(prefix="shelf-tests-"))
+os.environ["SHELF_DATABASE"] = str(_DIR / "catalog.sqlite3")
+for _name in ("SHELF_REVIEWS", "CATALOG_REVIEWS_PRODUCTION", "SHELF_GITHUB_TOKEN", "GITHUB_TOKEN", "CATALOG_DATABASE"):
+    os.environ.pop(_name, None)
 
-from contextlib import asynccontextmanager  # noqa: E402
 from typing import Any  # noqa: E402
 
 import msgspec  # noqa: E402

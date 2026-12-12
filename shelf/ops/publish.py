@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from shelf import config
 from shelf.db.database import CATALOG, database
 from shelf.paths import PROJECT
 
@@ -19,7 +20,8 @@ def git(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
     # The scheduler's read-only API token overrides the checkout's Git
     # credential helper when gh is installed. Publish with Git's credentials.
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    env.pop("GITHUB_TOKEN", None)
+    for name in config.TOKEN_VARIABLES:
+        env.pop(name, None)
     return subprocess.run(
         ["git", "-C", str(ROOT), *arguments],
         check=check,

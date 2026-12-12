@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import re
 import time
 from calendar import Calendar
@@ -14,6 +13,7 @@ import logging
 from typing import Any
 from urllib.parse import quote, urlencode
 
+from shelf import config
 from shelf.web import feedback
 from shelf.models import Catalog, SupportServer
 
@@ -136,7 +136,7 @@ async def _renamed_id(name: str) -> int | None:
         return None
     try:
         async with (
-            HTTPClient(os.environ.get("GITHUB_TOKEN", ""), db=database, timeout=10.0) as http,
+            HTTPClient(config.github_token(), db=database, timeout=10.0) as http,
             asyncio.timeout(15),
         ):
             repo = await GitHub(http).get("/repos/" + name, optional=True)

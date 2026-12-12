@@ -20,6 +20,7 @@ from litestar.exceptions import ClientException, HTTPException, NotFoundExceptio
 from litestar.params import Body
 from litestar.response import Redirect, Template
 
+from shelf import config
 from shelf.catalog import suggestions
 from shelf.catalog.store import acquire, load, now, run_log, running_scan, save, snapshot
 from shelf.catalog.detection import display
@@ -705,7 +706,7 @@ class ManageController(Controller):
                     return page_redirect(app, library_id)
                 task = BackgroundTask(
                     run_scan,
-                    os.environ.get("GITHUB_TOKEN", ""),
+                    config.github_token(),
                     action,
                     library_id,
                     handle,

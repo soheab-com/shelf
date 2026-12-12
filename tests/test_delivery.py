@@ -9,7 +9,7 @@ from shelf.refresh.support_server import support_servers
 
 
 async def test_compressed_assets_support_revalidation_and_head(monkeypatch):
-    monkeypatch.setenv("CATALOG_DEV_MODE", "1")
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
     url = application.route_reverse("catalog-asset", asset="base-style")
     async with AsyncTestClient(application) as client:
         brotli = await client.get(url, headers={"Accept-Encoding": "br, gzip"})
@@ -40,7 +40,7 @@ async def test_unrelated_writes_keep_catalog_revision():
 
 
 async def test_library_pages_defer_support_requests(monkeypatch):
-    monkeypatch.setenv("CATALOG_DEV_MODE", "1")
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
     lookup = AsyncMock(return_value=None)
     monkeypatch.setattr(support_servers, "server_for", lookup)
     await database.save_catalog(make_catalog([make_library(52, "example/support")]))
@@ -101,7 +101,8 @@ def test_snapshot_git_uses_checkout_credentials(monkeypatch):
     run = Mock()
     monkeypatch.setattr(publish.subprocess, "run", run)
     monkeypatch.setenv("GITHUB_TOKEN", "scheduler-token")
+    monkeypatch.setenv("SHELF_GITHUB_TOKEN", "scheduler-token")
     publish.git("push", "origin", "HEAD:main")
     env = run.call_args.kwargs["env"]
-    assert "GITHUB_TOKEN" not in env
+    assert "GITHUB_TOKEN" not in env and "SHELF_GITHUB_TOKEN" not in env
     assert env["GIT_TERMINAL_PROMPT"] == "0"

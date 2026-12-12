@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import re
 import time
 from urllib.parse import quote
 
 import msgspec
 
+from shelf import config
 from shelf.refresh.http import HTTPClient
 from shelf.models import (
     FEATURE_LABELS,
@@ -116,7 +116,7 @@ def _discord_headers() -> dict[str, str]:
         "Accept": "application/json",
         "User-Agent": "discord-library-catalog",
     }
-    token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    token = config.get("DISCORD_BOT_TOKEN").strip()
     if token:
         headers["Authorization"] = f"Bot {token}"
     return headers

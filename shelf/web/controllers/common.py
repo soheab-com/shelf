@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import re
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -22,6 +21,7 @@ from litestar.exceptions import (
 from litestar.handlers import BaseRouteHandler
 from litestar.response import Redirect
 
+from shelf import config
 from shelf.web import feedback
 from shelf.catalog import health as health_checks
 from shelf.catalog.detection import (
@@ -336,7 +336,7 @@ async def base_context(
         "submitted": submitted,
         "suggestion_error": suggestion_error[:200],
         "now_iso": now(),
-        "preview_tools": os.environ.get("CATALOG_PREVIEW_TOOLS") == "1",
+        "preview_tools": config.flag("PREVIEW_TOOLS"),
         "feature_updates": updates,
         "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),
         "features_latest": f"{latest['date']}:{latest['title']}",
@@ -711,7 +711,7 @@ async def detection_check(text: str, catalog: Any) -> dict[str, Any]:
     try:
         async with (
             HTTPClient(
-                os.environ.get("GITHUB_TOKEN", ""), db=database, timeout=15.0
+                config.github_token(), db=database, timeout=15.0
             ) as http,
             asyncio.timeout(30),
         ):
@@ -759,7 +759,7 @@ async def fetch_library(
     try:
         async with (
             HTTPClient(
-                os.environ.get("GITHUB_TOKEN", ""), db=database, timeout=10.0
+                config.github_token(), db=database, timeout=10.0
             ) as http,
             asyncio.timeout(20),
         ):
