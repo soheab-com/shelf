@@ -4,11 +4,11 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 
 ## Where things are
 
-- [Shelf](https://shelf.soheab.com/) and its snapshot service run from `~/projects/shelf` on `main`. Keep the checkout clean because the scheduler commits and pushes catalog snapshots. Caddy routes Shelf through the soheab.com gateway to the user service `discord-libraries.service` on port 8096.
-- The live database is `~/.local/share/discord-libraries/catalog.sqlite3`. Never point tests at it.
-- Spec: `docs/superpowers/specs/2026-12-10-dynamic-refresh-design.md`
-- Plans: `docs/superpowers/plans/2026-12-10-dynamic-refresh-scheduler.md` and `docs/superpowers/plans/2026-12-10-admin-panel-stats-visitors.md`.
-- Mockups: `~/.local/share/dl-refresh-spec/mockups/` (served on the tailnet at :8481/mockups/).
+- [Shelf](https://shelf.soheab.com/) runs from `~/projects/shelf` (repo `soheab-com/shelf`, branch `main`) as the user unit `shelf.service` on 127.0.0.1:8096; `shelf-snapshot.service` publishes the snapshot by hand. Keep the checkout clean: the scheduler commits and pushes snapshots.
+- Caddy (`~/.config/caddy/sites/soheab.com/shelf.caddy`, copy in `deploy/shelf.caddy`) serves `shelf.soheab.com` directly: page files from `~/.local/share/shelf/site/current`, hashed assets from `site/assets`, everything else from Shelf. The soheab.com app is only used for the owner check (`forward_auth /private/nav`) and Discord sign-in.
+- Data: `~/.local/share/shelf/` (catalog, suggestions, reviews). Settings: `~/.config/shelf/runtime.env` (`SHELF_GITHUB_TOKEN`, `SHELF_DISCORD_WEBHOOK_URL`). Never point tests at the live databases.
+- Cloudflare: custom rule 1 has a Shelf clause (verified search and preview bots allowed; AI categories, non-browsers and headless clients blocked). Backup of the ruleset before the change: `~/.local/share/shelf-backups/2026-12-12-phase-b/cf-custom-rules.json`.
+- Performance work, harness and numbers: `docs/performance/`. Testing from this VPS: `shelf.soheab.com` resolves to the tailnet IP; add `--resolve shelf.soheab.com:443:<cloudflare ip>` to go through Cloudflare.
 
 ## Rules from the owner
 
