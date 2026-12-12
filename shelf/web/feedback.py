@@ -118,8 +118,18 @@ def preview_origin() -> str:
     return ""
 
 
+# Bumped whenever posts, votes or edits change, so cached review scores know to reload.
+_reviews_revision = 0
+
+
+def reviews_revision() -> int:
+    return _reviews_revision
+
+
 @contextmanager
-def database() -> Iterator[sqlite3.Connection]:
+def database(*, reviews: bool = False) -> Iterator[sqlite3.Connection]:
+    """A reviews-database connection. Pass `reviews=True` where posts, votes or edits change."""
+    global _reviews_revision
     with closing(sqlite3.connect(CATALOG.with_name("reviews.sqlite3" if PRODUCTION else "feedback-preview.sqlite3"))) as db, db:
         db.row_factory = sqlite3.Row
         db.executescript("""
@@ -161,7 +171,12 @@ def database() -> Iterator[sqlite3.Connection]:
                 PRIMARY KEY (library, author_id, voter_id)
             );
         """)
-        yield db
+        before = db.total_changes
+        try:
+            yield db
+        finally:
+            if reviews and db.total_changes > before:
+                _reviews_revision += 1
 
 
 def health_inputs(include_views: bool, include_reviews: bool) -> tuple[dict[int, int], dict[int, tuple[int, float]]]:
@@ -571,7 +586,7 @@ async def submit(request: Request) -> Response[Any]:
     library = int(library_text)
     available = await checked_library(library, kind)
 
-    with database() as db:
+    with database(reviews=True) as db:
         user = session_user(db, request)
         action = form.get("action")
         if action == "read":

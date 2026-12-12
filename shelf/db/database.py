@@ -9,6 +9,7 @@ import re
 import sqlite3
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, closing
+from hashlib import blake2b
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from uuid import uuid4
 import asqlite
 import msgspec
 
+from shelf import memory
 from shelf.db import packing
 from shelf.models import Catalog, Library, ScanRun
 from shelf.models.catalog import (
@@ -56,8 +58,26 @@ _LIBRARY = msgspec.json.Decoder(Library)
 _EDITS = msgspec.json.Decoder(dict[str, str])
 
 
-def _decode_libraries(rows: list[sqlite3.Row]) -> dict[int, Library]:
-    return {row[0]: _LIBRARY.decode(row[1]) for row in rows}
+# Library id -> (digest of its stored JSON, decoded Library), so a reload only decodes libraries
+# whose stored data changed. A refresh batch touches a few dozen of ~1,000.
+Known = dict[int, tuple[bytes, Library]]
+
+
+def _decode_libraries(rows: list[sqlite3.Row], known: Known | None) -> dict[int, Library]:
+    if known is None:
+        return {row[0]: _LIBRARY.decode(row[1]) for row in rows}
+    with memory.building():
+        libraries: dict[int, Library] = {}
+        seen: Known = {}
+        for key, raw in rows:
+            digest = blake2b(raw, digest_size=16).digest()
+            previous = known.get(key)
+            library = previous[1] if previous is not None and previous[0] == digest else _LIBRARY.decode(raw)
+            libraries[key] = library
+            seen[key] = (digest, library)
+        known.clear()
+        known.update(seen)
+    return libraries
 
 
 def _init_connection(connection: sqlite3.Connection) -> None:
@@ -253,7 +273,7 @@ class Database:
 
     # -- Catalog & scan state ------------------------------------------------------------------------
 
-    async def load_catalog(self, *, libraries: bool = True) -> Catalog:
+    async def load_catalog(self, *, libraries: bool = True, known: Known | None = None) -> Catalog:
         """The whole catalog, read in one transaction. Decoding ~10 MB of library JSON takes
         100+ ms, so it runs in a worker thread instead of on the event loop. With
         `libraries=False` only settings, edits and exclusions are read (the scheduler's check)."""
@@ -267,7 +287,7 @@ class Database:
             )
             edit_rows = await conn.fetchall("SELECT repository_id, metadata FROM edits")
             exclusion_rows = await conn.fetchall("SELECT repository_id FROM exclusions")
-        decoded = await asyncio.to_thread(_decode_libraries, repo_rows) if repo_rows else {}
+        decoded = await asyncio.to_thread(_decode_libraries, repo_rows, known) if repo_rows else {}
         return Catalog(
             libraries=decoded,
             edits={row[0]: _EDITS.decode(row[1]) for row in edit_rows},

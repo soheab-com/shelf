@@ -26,7 +26,8 @@ from shelf.catalog.detection import display
 from shelf.refresh.scan import is_dev_mode, run_scan
 from shelf.db.database import database
 from shelf.refresh.discovery import describe_state
-from shelf.models import Library
+from shelf.models import Catalog, Library
+from shelf.web import assessment
 from shelf.web.controllers.common import (
     DISCOVER_INTERVALS,
     EDITABLE,
@@ -73,6 +74,12 @@ RUN_NAMES = {
     "stars": "Daily stars update",
 }
 
+
+
+async def save_and_show(catalog: Catalog) -> None:
+    """Save an owner edit and wait for fresh rows, so the next page shows the change."""
+    await save(catalog)
+    await assessment.fresh()
 
 class AdminController(Controller):
     path = "/admin"
@@ -433,7 +440,7 @@ class RefreshManageController(Controller):
             catalog.slim_below = data.slim_below
             catalog.reserve_share = data.reserve / 100
             catalog.weights = {name: getattr(data, f"weight_{name}") for name in catalog.weights}
-            await save(catalog)
+            await save_and_show(catalog)
             await refresher.rescore(catalog)
         return Redirect(route_url(request.app, "admin-refresh"), status_code=303, headers=HEADERS)
 
@@ -475,7 +482,7 @@ class RefreshManageController(Controller):
             catalog.request_floor_hours = parse_hours(data.request_floor_hours, 6)
             catalog.requests_per_person = data.requests_per_person
             catalog.requests_per_day = data.requests_per_day
-            await save(catalog)
+            await save_and_show(catalog)
         return Redirect(route_url(request.app, "admin-review"), status_code=303, headers=HEADERS)
 
     @post("/shrink", name="manage-shrink", status_code=303)
@@ -563,7 +570,7 @@ class ManageController(Controller):
                     catalog.paused, catalog.schedule_anchor = False, now()
                 else:
                     catalog.paused = action == "pause"
-                await save(catalog)
+                await save_and_show(catalog)
             return Redirect(
                 app.route_reverse("admin-updates"), status_code=303, headers=HEADERS
             )
@@ -628,7 +635,7 @@ class ManageController(Controller):
                     if action == "keep-out"
                     else f"Added {library.repository}."
                 )
-                await save(catalog)
+                await save_and_show(catalog)
             return back_to_check() if back_to_check else page_redirect(app, library.id)
 
         library_id = 0
@@ -674,7 +681,7 @@ class ManageController(Controller):
                     else:
                         library = await self.approve_addition(item)
                         catalog.add_manually(library)
-                    await save(catalog)
+                    await save_and_show(catalog)
                 await suggestions.finish(
                     item.id, "approved" if action == "approve" else "rejected"
                 )
@@ -692,7 +699,7 @@ class ManageController(Controller):
                     catalog.message = (
                         "Dev mode is enabled: GitHub refresh and discovery are disabled."
                     )
-                    await save(catalog)
+                    await save_and_show(catalog)
                     if back_to_check and action == "refresh":
                         return back_to_check()
                     return page_redirect(app, library_id)
@@ -744,7 +751,7 @@ class ManageController(Controller):
                 else:
                     catalog.edits.pop(library_id, None)
                 catalog.message = "Saved library edits."
-            await save(catalog)
+            await save_and_show(catalog)
         finally:
             if background is None:
                 handle.close()

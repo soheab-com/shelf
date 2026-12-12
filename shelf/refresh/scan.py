@@ -11,6 +11,7 @@ import traceback
 from datetime import UTC, datetime
 from typing import TextIO
 
+from shelf import memory
 from shelf.catalog.detection import display
 from shelf.catalog.store import HISTORY_LIMIT, load, now, prune_logs, save, star_history
 from shelf.db.database import database
@@ -452,6 +453,9 @@ async def run_scan(
         await save(catalog)
         await database.clear_running_scan()
         await prune_logs([item.started for item in catalog.history[:HISTORY_LIMIT]])
+        if action == "stars":
+            # Once a day, let the collector look at the frozen catalog data again (see shelf.memory).
+            memory.release()
 
 
 def rate_wait_budget(action: str) -> float | None:

@@ -40,6 +40,7 @@ from shelf.refresh.feature_tracking import tracking
 from shelf.catalog.package_view import package_views
 from shelf.refresh.support_server import support_servers
 from shelf.web.controllers.favorites import favorite_ids
+from shelf.web import assessment
 from shelf.web.controllers.common import (
     ACTIVITY_LIMIT,
     DETAIL_TABS,
@@ -156,8 +157,12 @@ async def _library_for(
     name = f"{owner}/{repo}"
     if not REPOSITORY_NAME.fullmatch(name):
         raise NotFoundException("Library not found.")
-    match = next((row for row in rows if row["repository"].casefold() == name.casefold()), None)
-    library_id = match["id"] if match else await _renamed_id(name)
+    library_id = await assessment.library_id(name)
+    if library_id is not None and library_id not in catalog.libraries:
+        # Rows were rebuilt for a newer revision while this request started; use them.
+        catalog, _ = await assessed_catalog()
+    if library_id is None:
+        library_id = await _renamed_id(name)
     if library_id is None or library_id not in catalog.libraries:
         raise NotFoundException("Library not found.")
     return library_id, repository_slug(library_id) == (owner, repo)

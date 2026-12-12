@@ -41,9 +41,20 @@ def make_catalog(libraries: list[Library]) -> Catalog:
 
 @pytest.fixture(autouse=True)
 async def empty_tables():
+    from shelf.catalog import store
     from shelf.refresh import refresher
+    from shelf.web import assessment
 
     refresher._last_rescore = None
+    # Each test has its own catalog, so nothing cached from an earlier test may be served.
+    store._snapshot = None
+    store._known.clear()
+    assessment._built = None
+    assessment._rebuild = None
+    assessment._display.clear()
+    assessment._views = None
+    assessment._reviews = None
+    assessment._scoring.clear()
     async with database.catalog_transaction(immediate=True) as conn:
         for table in ("refresh_state", "api_calls", "rate_limits", "repositories", "scan_state", "star_counts", "refresh_requests", "visits_daily", "visitor_days", "visit_terms", "visit_term_hashes"):
             await conn.execute(f"DELETE FROM {table}")

@@ -65,11 +65,13 @@ async def test_concurrent_cards_and_search_share_scores(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import Mock
 
-    from shelf.web.controllers import common
+    from shelf.web import assessment as common
 
     await database.save_catalog(make_catalog([make_library(42)]))
-    monkeypatch.setattr(common, "_adjusted", {})
-    monkeypatch.setattr(common, "_adjustment_lock", asyncio.Lock())
+    monkeypatch.setattr(common, "_built", None)
+    monkeypatch.setattr(common, "_rebuild", None)
+    monkeypatch.setattr(common, "_reviews", None)
+    monkeypatch.setattr(common, "_score_lock", asyncio.Lock())
     monkeypatch.setattr(common.feedback, "enabled", lambda: True)
     monkeypatch.setattr(common.feedback, "reviews_enabled", AsyncMock(return_value=True))
     monkeypatch.setattr(common.feedback, "health_inputs", lambda *_: ({}, {42: (3, 4.5)}))

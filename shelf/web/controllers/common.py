@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-import time
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from random import choice
@@ -33,21 +32,18 @@ from shelf.catalog.detection import (
     REPOSITORY_NAME,
     SEEDS,
     detect,
-    display,
     safe_url,
 )
 from shelf.catalog.store import (
     DISCOVER_INTERVALS,
     REFRESH_INTERVALS,
     acquire,
-    snapshot,
     now,
-    star_history,
 )
 from shelf.refresh.github import GitHub
 from shelf.refresh.scheduler import next_runs
-from shelf.web.addresses import remember as remember_addresses
 from shelf.web.addresses import repository_slug
+from shelf.web.assessment import assessed_catalog
 from shelf.db.database import database
 from shelf.refresh.http import HTTPClient, HTTPError
 from shelf.refresh.feature_tracking import BASE_URL as TRACKING_BASE_URL
@@ -58,7 +54,6 @@ from shelf.refresh.feature_tracking import (
     SOURCE_REPO_URL,
 )
 from shelf.models import Library
-from shelf.catalog.search import SearchEntry
 from shelf.catalog.whats_new import feature_updates, weeks as feature_weeks
 
 PAGE_SIZES = (12, 24, 48)
@@ -268,93 +263,6 @@ def edit_value(field: str, value: object, repository: str) -> str:
             raise ValidationException("A library cannot be its own parent.")
         value = ", ".join({parent.casefold(): parent for parent in parents}.values())
     return value
-
-
-_assessed: (
-    tuple[tuple[str, int], Any, list[dict[str, Any]], dict[int, list[tuple[str, int]]]] | None
-) = None
-_assessment_lock = asyncio.Lock()
-
-
-async def assessed_catalog(request: Request | None = None, *, card_reviews: bool = False) -> tuple[Any, list[dict[str, Any]]]:
-    """The catalog and its display rows with health attached. Scoring every library takes most of a
-    page render, so the result is reused until the catalog changes, or for ten minutes at most
-    (health counts days since the last push and release)."""
-    global _assessed
-    key = (await database.catalog_cache_key(), int(time.monotonic() // 600))
-    if _assessed is None or _assessed[0] != key:
-        async with _assessment_lock:
-            key = (await database.catalog_cache_key(), int(time.monotonic() // 600))
-            if _assessed is None or _assessed[0] != key:
-                catalog, stars = await asyncio.gather(snapshot(), star_history())
-
-                def build() -> list[dict[str, Any]]:
-                    rows = [
-                        display(lib, catalog.edits.get(lib.id, {}))
-                        for lib in catalog.libraries.values()
-                    ]
-                    for row in rows:
-                        row["search_entry"] = SearchEntry.from_row(row)
-                    health_checks.assess_catalog(rows, stars)
-                    return rows
-
-                rows = await asyncio.to_thread(build)
-                _assessed = (key, catalog, rows, stars)
-                remember_addresses({row["id"]: row["repository"] for row in rows})
-    base_key, catalog, rows, stars = _assessed
-    if feedback.enabled() and request is not None:
-        include_views = request.cookies.get("catalog-health-views") != "off"
-        reviews_enabled = await feedback.reviews_enabled(request)
-        card_reviews = card_reviews and reviews_enabled
-        review_health = reviews_enabled and request.cookies.get("catalog-health-reviews") != "off"
-        views = await _recent_views() if include_views else {}
-        reviews = {}
-        if review_health or card_reviews:
-            _, reviews = await asyncio.to_thread(feedback.health_inputs, False, True)
-        health_reviews = reviews if review_health else {}
-        # Catalog cards, autocomplete and detail pages share the same scores.
-        # Only the inputs to health scoring belong in this cache key.
-        if views or health_reviews:
-            key = (
-                base_key,
-                _views[0] if include_views and _views else None,
-                tuple(sorted(health_reviews.items())),
-            )
-            if key not in _adjusted:
-                async with _adjustment_lock:
-                    if key not in _adjusted:
-                        adjusted = [dict(row) for row in rows]
-                        await asyncio.to_thread(
-                            health_checks.assess_catalog, adjusted, stars, views=views, reviews=health_reviews
-                        )
-                        if len(_adjusted) >= 16 or any(k[0] != base_key for k in _adjusted):
-                            _adjusted.clear()
-                        _adjusted[key] = adjusted
-            rows = _adjusted[key]
-        # Displaying a rating is independent of using it as a health signal.
-        if card_reviews and reviews:
-            rows = [
-                {**row, "card_reviews": reviews[row["id"]]} if row["id"] in reviews else row
-                for row in rows
-            ]
-    return catalog, rows
-
-
-# Scored row lists per input mix, see assessed_catalog.
-_adjustment_lock = asyncio.Lock()
-_adjusted: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
-# Page views change with nearly every visit, so health reads a snapshot that is at most ten
-# minutes old instead of rescoring the whole catalog on each request.
-_views: tuple[int, dict[int, int]] | None = None
-
-
-async def _recent_views() -> dict[int, int]:
-    global _views
-    bucket = int(time.monotonic() // 600)
-    if _views is None or _views[0] != bucket:
-        views, _ = await asyncio.to_thread(feedback.health_inputs, True, False)
-        _views = (bucket, views)
-    return _views[1]
 
 
 def tour_library_for(active_rows: list[dict[str, Any]]) -> dict[str, Any] | None:

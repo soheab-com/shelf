@@ -12,7 +12,7 @@ import logging
 from datetime import UTC, datetime
 from typing import TextIO
 
-from shelf.db.database import CATALOG, database
+from shelf.db.database import CATALOG, Known, database
 from shelf.models import Catalog
 
 log = logging.getLogger(__name__)
@@ -55,20 +55,27 @@ async def load_settings() -> Catalog:
 
 _snapshot: tuple[str, Catalog] | None = None
 _snapshot_lock = asyncio.Lock()
+_known: Known = {}
 
 
 async def snapshot() -> Catalog:
-    """The current catalog, shared and read-only. Reloaded only when the catalog revision
-    changes; concurrent callers wait for one load instead of each decoding the catalog."""
+    """The current catalog, shared and read-only (see `versioned_snapshot`)."""
+    return (await versioned_snapshot())[1]
+
+
+async def versioned_snapshot() -> tuple[str, Catalog]:
+    """The current catalog and its revision, shared and read-only. Reloaded only when the catalog revision
+    changes, decoding only the libraries whose stored data changed; concurrent callers wait for
+    one load instead of each decoding the catalog."""
     global _snapshot
     revision = await database.catalog_cache_key()
     if _snapshot is not None and _snapshot[0] == revision:
-        return _snapshot[1]
+        return _snapshot
     async with _snapshot_lock:
         revision = await database.catalog_cache_key()
         if _snapshot is None or _snapshot[0] != revision:
-            _snapshot = (revision, await database.load_catalog())
-        return _snapshot[1]
+            _snapshot = (revision, await database.load_catalog(known=_known))
+        return _snapshot
 
 
 async def star_history(days: int = 400) -> dict[int, list[tuple[str, int]]]:
