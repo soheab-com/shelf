@@ -55,7 +55,45 @@ async def panel(request: Request, tab: str) -> dict[str, Any]:
     }
 
 
+# Search engines and link previews are welcome; AI crawlers are not (Cloudflare blocks the verified
+# ones and anything that isn't a browser, this asks the rest).
+ROBOTS = """User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /manage
+Disallow: /feedback/
+Disallow: /settings/account
+
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Bytespider
+User-agent: Amazonbot
+User-agent: meta-externalagent
+User-agent: Meta-ExternalFetcher
+User-agent: cohere-ai
+User-agent: Diffbot
+User-agent: YouBot
+User-agent: Omgilibot
+User-agent: ImagesiftBot
+Disallow: /
+"""
+
+
 class ShareController(Controller):
+    @get("/robots.txt", name="robots", cache=False)
+    async def robots(self) -> Response[str]:
+        return Response(ROBOTS, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "public, max-age=86400"})
+
     @get(meta.PNG, name="share-image", cache=False)
     async def image(
         self, request: Request, library: FromQuery[int], format: FromQuery[str] = "logo",
