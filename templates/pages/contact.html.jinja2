@@ -1,0 +1,124 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}Contact &amp; feedback · Shelf{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Contact &amp; feedback</h1>
+            <p class="site-header__sub">Share ideas to improve Shelf, report a bug, or reach out directly on Discord.</p>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <div class="settings-stack contact-page" data-detail-content="contact">
+        <section class="settings-card contact-feedback" aria-labelledby="contact-feedback-title">
+            {% if sent %}
+            <div class="suggest-done" role="status">
+                <span class="suggest-done__icon" data-icon="check"></span>
+                <h2 id="contact-feedback-title">Feedback sent</h2>
+                <p>Thanks for taking the time to write in. Your message goes straight to the Shelf owner.</p>
+                <div class="suggest-actions">
+                    <a class="button primary" href="{{ page }}/contact">Send another note</a>
+                    <a class="text-button" href="{{ route_url('catalog-home') }}">Back to Shelf</a>
+                </div>
+            </div>
+            {% else %}
+            <h2 id="contact-feedback-title">Send feedback or ideas</h2>
+            <p class="settings-note">Spotted something broken, missing, or confusing? Let us know what would make Shelf better.</p>
+            {% if feedback_error %}<p class="suggest-error" role="alert">{{ feedback_error }}</p>{% endif %}
+            <form method="post" action="{{ page }}/contact" class="editor-form suggest-form">
+                <label>Topic
+                    <select name="topic" required>
+                        {% for key, label in feedback_topics.items() %}
+                        <option value="{{ key }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Page or link <span class="optional">Optional</span>
+                    <input name="page_ref" placeholder="e.g. /features or a library URL" maxlength="200" autocomplete="off">
+                </label>
+                <label>Your message
+                    <textarea name="message" rows="4" minlength="5" maxlength="1000" required placeholder="Tell us what worked well, what didn't, or what you'd like to see added."></textarea>
+                </label>
+                <div class="suggest-actions">
+                    <button class="primary" type="submit">Send feedback</button>
+                </div>
+            </form>
+            {% endif %}
+        </section>
+
+        <div class="contact-side">
+            <section class="settings-card contact-card contact-card--discord" aria-labelledby="contact-discord-title">
+                <div class="contact-card__head">
+                    <span class="contact-card__icon" data-icon="discord" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="contact-discord-title">Reach out on Discord</h2>
+                        <p class="settings-note">Prefer to message directly? Find me on Discord.</p>
+                    </div>
+                </div>
+                <dl class="info-list">
+                    <div class="info-row">
+                        <dt>Username</dt>
+                        <dd class="contact-value">
+                            <code>Soheab_</code>
+                            <button type="button" class="button contact-copy" data-copy="Soheab_">Copy</button>
+                        </dd>
+                    </div>
+                    <div class="info-row">
+                        <dt>User ID</dt>
+                        <dd class="contact-value">
+                            <code>150665783268212746</code>
+                            <button type="button" class="button contact-copy" data-copy="150665783268212746">Copy</button>
+                        </dd>
+                    </div>
+                </dl>
+                <div class="contact-actions">
+                    <a class="button primary" href="https://discord.com/users/150665783268212746" rel="noopener"><span data-icon="discord" aria-hidden="true"></span>Open Discord profile</a>
+                </div>
+            </section>
+
+            <aside class="settings-card contact-shortcuts" aria-labelledby="contact-shortcuts-title">
+                <h2 id="contact-shortcuts-title">Other ways to help</h2>
+                <ul class="contact-shortcuts__list">
+                    <li>
+                        <a href="{{ page }}/suggest">
+                            <strong>Suggest a library</strong>
+                            <span>Submit a missing Discord library, add-on, or fork.</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ page }}/review">
+                            <strong>Review the site</strong>
+                            <span>Leave a quick star rating for Shelf.</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ page }}/about">
+                            <strong>About Shelf</strong>
+                            <span>Read how discovery, health scores, and updates work.</span>
+                        </a>
+                    </li>
+                </ul>
+            </aside>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('click', (event) => {
+            const btn = event.target instanceof Element ? event.target.closest('.contact-copy') : null;
+            if (!btn || !(btn instanceof HTMLButtonElement)) return;
+            const text = btn.dataset.copy || '';
+            if (!text || !navigator.clipboard) return;
+            navigator.clipboard.writeText(text).then(() => {
+                const prev = btn.textContent;
+                btn.textContent = 'Copied';
+                setTimeout(() => { btn.textContent = prev || 'Copy'; }, 1600);
+            }).catch(() => {});
+        });
+    </script>
+{% endblock %}

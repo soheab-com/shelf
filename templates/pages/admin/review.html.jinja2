@@ -57,13 +57,13 @@
             {% set who = senders.get(item.id) %}
             <article class="review-item">
                 <header class="review-item__head">
-                    <span class="review-item__kind">{{ 'Health report' if item.field == 'health' else field_names.get(item.field, 'Add repository') }}</span>
-                    <h2><a href="https://github.com/{{ item.repository }}" rel="noopener">{{ item.repository }}</a></h2>
+                    <span class="review-item__kind">{{ 'Health report' if item.field == 'health' else 'Site feedback' if item.field == 'feedback' else field_names.get(item.field, 'Add repository') }}</span>
+                    <h2>{% if item.field == 'feedback' %}{{ item.value or 'Site feedback' }}{% else %}<a href="https://github.com/{{ item.repository }}" rel="noopener">{{ item.repository }}</a>{% endif %}</h2>
                     <time datetime="{{ item.created }}">{{ item.created[:10] }} · {{ item.created[11:16] }} UTC</time>
                 </header>
                 {{ sender.who(who) }}
-                {% if item.value %}<p class="suggestion-value"><span>{{ 'Problem' if item.field == 'health' else 'Suggested value' }}</span>{{ item.value }}</p>{% endif %}
-                {% if item.note %}<p class="suggestion-value"><span>Note</span>{{ item.note }}</p>{% endif %}
+                {% if item.value and item.field != 'feedback' %}<p class="suggestion-value"><span>{{ 'Problem' if item.field == 'health' else 'Suggested value' }}</span>{{ item.value }}</p>{% endif %}
+                {% if item.note %}<p class="suggestion-value"><span>{{ 'Message' if item.field == 'feedback' else 'Note' }}</span>{{ item.note }}</p>{% endif %}
                 {% if who %}{{ sender.facts(who.context) }}{% endif %}
                 <div class="actions">
                     {% if item.field == 'health' %}<a class="button" href="{{ library_url(item.library, 'health') }}">View its health</a>{% endif %}
@@ -71,8 +71,8 @@
                 </div>
                 <form method="post" action="{{ page }}/manage" class="actions">
                     <input type="hidden" name="suggestion" value="{{ item.id }}">
-                    <button class="primary" name="action" value="approve"{% if busy %} disabled{% endif %}>{{ 'Mark as handled' if item.field == 'health' else 'Approve' }}</button>
-                    <button name="action" value="reject"{% if busy %} disabled{% endif %}>{{ 'Dismiss' if item.field == 'health' else 'Reject' }}</button>
+                    <button class="primary" name="action" value="approve"{% if busy %} disabled{% endif %}>{{ 'Mark as handled' if item.field in ('health', 'feedback') else 'Approve' }}</button>
+                    <button name="action" value="reject"{% if busy %} disabled{% endif %}>{{ 'Dismiss' if item.field in ('health', 'feedback') else 'Reject' }}</button>
                 </form>
             </article>
             {% else %}<p>No suggestions waiting for review.</p>{% endfor %}
@@ -82,24 +82,24 @@
             <h2>Earlier suggestions <span class="tab-count">{{ handled | length }}</span></h2>
             {% for item in handled %}
             {% set who = senders.get(item.id) %}
-            {% set health = item.field == 'health' %}
-            {% set label = ('Handled' if health else 'Approved') if item.status == 'approved' else ('Dismissed' if health else 'Rejected') %}
+            {% set report_like = item.field in ('health', 'feedback') %}
+            {% set label = ('Handled' if report_like else 'Approved') if item.status == 'approved' else ('Dismissed' if report_like else 'Rejected') %}
             <details class="review-item">
                 <summary>
                     <span class="review-status review-status--{{ item.status }}">{{ label }}</span>
-                    <span class="review-item__kind">{{ 'Health report' if health else field_names.get(item.field, 'Add repository') }}</span>
-                    <strong>{{ item.repository }}</strong>
+                    <span class="review-item__kind">{{ 'Health report' if item.field == 'health' else 'Site feedback' if item.field == 'feedback' else field_names.get(item.field, 'Add repository') }}</span>
+                    <strong>{{ item.value if item.field == 'feedback' else item.repository }}</strong>
                 </summary>
                 <p class="review-item__times">
                     Sent <time datetime="{{ item.created }}">{{ item.created[:10] }} · {{ item.created[11:16] }} UTC</time>
                     · {{ label }} {% if item.handled_at %}<time datetime="{{ item.handled_at }}">{{ item.handled_at[:10] }} · {{ item.handled_at[11:16] }} UTC</time>{% else %}(date not recorded){% endif %}
                 </p>
                 {{ sender.who(who) }}
-                {% if item.value %}<p class="suggestion-value"><span>{{ 'Problem' if health else 'Suggested value' }}</span>{{ item.value }}</p>{% endif %}
-                {% if item.note %}<p class="suggestion-value"><span>Note</span>{{ item.note }}</p>{% endif %}
+                {% if item.value and item.field != 'feedback' %}<p class="suggestion-value"><span>{{ 'Problem' if item.field == 'health' else 'Suggested value' }}</span>{{ item.value }}</p>{% endif %}
+                {% if item.note %}<p class="suggestion-value"><span>{{ 'Message' if item.field == 'feedback' else 'Note' }}</span>{{ item.note }}</p>{% endif %}
                 {% if who %}{{ sender.facts(who.context) }}{% endif %}
                 <div class="actions">
-                    <a class="button" href="https://github.com/{{ item.repository }}" rel="noopener">GitHub</a>
+                    {% if item.field != 'feedback' %}<a class="button" href="https://github.com/{{ item.repository }}" rel="noopener">GitHub</a>{% endif %}
                     {% if item.library %}<a class="button" href="{{ library_url(item.library) }}">View library</a>{% endif %}
                 </div>
             </details>

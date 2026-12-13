@@ -660,8 +660,8 @@ class ManageController(Controller):
                 )
                 if not item:
                     raise NotFoundException("Suggestion not found.")
-                if action == "approve" and item.field == "health":
-                    pass  # A health report changes nothing by itself; approving marks it as handled.
+                if action == "approve" and item.field in ("health", "feedback"):
+                    pass  # Reports and site feedback change nothing by themselves; approving marks them handled.
                 elif action == "approve":
                     if item.library:
                         if item.library not in catalog.libraries:
