@@ -118,10 +118,10 @@
     {% endif %}
 
     {% if s.feature_labels %}
-    <section aria-labelledby="community-features">
-        <h3 id="community-features">Server features</h3>
+    <details class="community-disclosure">
+        <summary><span data-icon="sparkles" aria-hidden="true"></span>Server features</summary>
         <ul class="community-features">{% for label in s.feature_labels %}<li>{{ label }}</li>{% endfor %}</ul>
-    </section>
+    </details>
     {% endif %}
 
     <details class="community-disclosure">

@@ -2451,6 +2451,7 @@ body:has(.feature-dialog[open]) {
     font-size: var(--size-meta);
     overflow-wrap: anywhere;
 }
+.community-disclosure > .community-features { margin-top: .5rem; }
 .support-members-list { margin-top: .3rem; }
 .support-member { display: inline-flex; align-items: center; gap: .35rem; }
 .support-member .community-art-button { border-radius: 50%; overflow: hidden; background: transparent; }
