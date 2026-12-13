@@ -2508,6 +2508,8 @@ button.support-member:is(:hover, :focus-visible) { background: var(--c-muted-tin
     box-shadow: 0 0 0 2px var(--c-bg);
 }
 .support-member > :last-child { min-width: 0; }
+.community-more-members { margin-top: .35rem; }
+.support-server .community-more-members > .community-summary { font-size: var(--size-body); }
 .community-member-sheet { width: min(27rem, calc(100% - 2rem)); }
 .community-member-sheet .feature-dialog__head {
     align-items: center;

@@ -22,6 +22,53 @@
 <div class="community-fact"><dt>{{ community_icon(icon, tone) }}{{ label }}</dt><dd>{{ value }}</dd></div>
 {% endmacro %}
 
+{% macro community_members(members, channels, offset=0) %}
+<ul class="support-members-list" role="list">
+    {% for member in members %}
+    {% set status = {'online': 'Online', 'idle': 'Idle', 'dnd': 'Do not disturb', 'offline': 'Offline'}.get(member.status, member.status | capitalize) %}
+    {% set member_dialog = 'community-member-' ~ (offset + loop.index) %}
+    {% set voice_channel = channels | selectattr('id', 'equalto', member.channel_id) | first %}
+    <li>
+        <button class="support-member" type="button" aria-haspopup="dialog" data-dialog-open="{{ member_dialog }}">
+            <span class="support-member__avatar" aria-hidden="true">
+                {% if member.avatar_url %}
+                <img src="{{ member.avatar_url }}" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer">
+                {% else %}<span data-icon="user"></span>{% endif %}
+                <span class="support-dot support-dot--{{ member.status }}"></span>
+            </span>
+            <span>{{ member.username }}<span class="sr-only">, {{ status }}</span></span>
+        </button>
+        <dialog class="feature-dialog community-member-sheet" id="{{ member_dialog }}" aria-labelledby="{{ member_dialog }}-title">
+            <div class="feature-dialog__inner">
+                <header class="feature-dialog__head">
+                    {% if member.avatar_url %}
+                    <button class="community-art-button community-member-sheet__avatar" type="button" aria-label="View {{ member.username }} avatar" data-media-view data-media-group="support-members" data-media-src="{{ member.avatar_url }}" data-media-alt="{{ member.username }} avatar">
+                        <img src="{{ member.avatar_url }}" alt="" width="56" height="56" loading="lazy" referrerpolicy="no-referrer">
+                    </button>
+                    {% else %}
+                    <span class="community-member-sheet__avatar" aria-hidden="true"><span data-icon="user"></span></span>
+                    {% endif %}
+                    <div class="feature-dialog__title-group">
+                        <h3 id="{{ member_dialog }}-title">{{ member.username }}</h3>
+                        <p class="feature-dialog__desc"><span class="support-dot support-dot--{{ member.status }}" aria-hidden="true"></span> {{ status }}</p>
+                    </div>
+                    <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close member details" autofocus><span data-icon="x" aria-hidden="true"></span></button>
+                </header>
+                {% if voice_channel or (member.activity and member.activity.name) %}
+                <div class="feature-dialog__body">
+                    <dl class="community-facts">
+                        {% if voice_channel %}{{ community_fact('Voice channel', voice_channel.name, 'volume-2', 'purple') }}{% endif %}
+                        {% if member.activity and member.activity.name %}{{ community_fact('Activity', member.activity.name, 'activity', 'green') }}{% endif %}
+                    </dl>
+                </div>
+                {% endif %}
+            </div>
+        </dialog>
+    </li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+
 {% if support_server %}
 {% set s = support_server %}
 <section class="support-server" aria-labelledby="support-server-title">
@@ -99,50 +146,13 @@
                 {% if s.widget_members %}
                 <section aria-labelledby="community-member-sample">
                     <h3 id="community-member-sample">{{ community_icon('users', 'green') }}Member sample</h3>
-                    <ul class="support-members-list" role="list">
-                        {% for member in s.widget_members %}
-                        {% set status = {'online': 'Online', 'idle': 'Idle', 'dnd': 'Do not disturb', 'offline': 'Offline'}.get(member.status, member.status | capitalize) %}
-                        {% set member_dialog = 'community-member-' ~ loop.index %}
-                        {% set voice_channel = s.widget_channels | selectattr('id', 'equalto', member.channel_id) | first %}
-                        <li>
-                            <button class="support-member" type="button" aria-haspopup="dialog" data-dialog-open="{{ member_dialog }}">
-                                <span class="support-member__avatar" aria-hidden="true">
-                                    {% if member.avatar_url %}
-                                    <img src="{{ member.avatar_url }}" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer">
-                                    {% else %}<span data-icon="user"></span>{% endif %}
-                                    <span class="support-dot support-dot--{{ member.status }}"></span>
-                                </span>
-                                <span>{{ member.username }}<span class="sr-only">, {{ status }}</span></span>
-                            </button>
-                            <dialog class="feature-dialog community-member-sheet" id="{{ member_dialog }}" aria-labelledby="{{ member_dialog }}-title">
-                                <div class="feature-dialog__inner">
-                                    <header class="feature-dialog__head">
-                                        {% if member.avatar_url %}
-                                        <button class="community-art-button community-member-sheet__avatar" type="button" aria-label="View {{ member.username }} avatar" data-media-view data-media-group="support-members" data-media-src="{{ member.avatar_url }}" data-media-alt="{{ member.username }} avatar">
-                                            <img src="{{ member.avatar_url }}" alt="" width="56" height="56" loading="lazy" referrerpolicy="no-referrer">
-                                        </button>
-                                        {% else %}
-                                        <span class="community-member-sheet__avatar" aria-hidden="true"><span data-icon="user"></span></span>
-                                        {% endif %}
-                                        <div class="feature-dialog__title-group">
-                                            <h3 id="{{ member_dialog }}-title">{{ member.username }}</h3>
-                                            <p class="feature-dialog__desc"><span class="support-dot support-dot--{{ member.status }}" aria-hidden="true"></span> {{ status }}</p>
-                                        </div>
-                                        <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close member details" autofocus><span data-icon="x" aria-hidden="true"></span></button>
-                                    </header>
-                                    {% if voice_channel or (member.activity and member.activity.name) %}
-                                    <div class="feature-dialog__body">
-                                        <dl class="community-facts">
-                                            {% if voice_channel %}{{ community_fact('Voice channel', voice_channel.name, 'volume-2', 'purple') }}{% endif %}
-                                            {% if member.activity and member.activity.name %}{{ community_fact('Activity', member.activity.name, 'activity', 'green') }}{% endif %}
-                                        </dl>
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </dialog>
-                        </li>
-                        {% endfor %}
-                    </ul>
+                    {{ community_members(s.widget_members[:12], s.widget_channels) }}
+                    {% if s.widget_members | length > 12 %}
+                    <details class="community-more-members">
+                        {{ community_summary('More members (' ~ (s.widget_members | length - 12) ~ ')', 'users', 'green') }}
+                        {{ community_members(s.widget_members[12:], s.widget_channels, 12) }}
+                    </details>
+                    {% endif %}
                 </section>
                 {% endif %}
                 <button type="button" class="button community-widget-button" data-widget-embed="{{ s.guild_id }}"><span data-icon="discord" aria-hidden="true"></span>Load Discord widget</button>

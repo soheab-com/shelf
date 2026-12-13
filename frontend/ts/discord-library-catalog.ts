@@ -1893,15 +1893,7 @@ document.addEventListener('click', event => {
         applyTransform(animate);
       };
 
-      // Preload sibling gallery images so Prev/Next switches are instant.
-      const preloaded = items.map(el => {
-        const pre = new Image();
-        pre.decoding = 'async';
-        pre.src = el.dataset.mediaSrc || '';
-        return pre;
-      });
-      void preloaded;
-
+      const preloaded = new Set<string>();
       let loadSeq = 0;
       const show = (nextIndex: number) => {
         index = (nextIndex + items.length) % items.length;
@@ -1931,6 +1923,17 @@ document.addEventListener('click', event => {
             img.addEventListener('error', done, { once: true });
             img.src = src;
             if (img.complete && img.naturalWidth > 0) done();
+          }
+        }
+        if (multi) {
+          preloaded.add(src);
+          for (const step of [-1, 1]) {
+            const neighbor = items[(index + step + items.length) % items.length].dataset.mediaSrc;
+            if (!neighbor || preloaded.has(neighbor)) continue;
+            preloaded.add(neighbor);
+            const pre = new Image();
+            pre.decoding = 'async';
+            pre.src = neighbor;
           }
         }
       };

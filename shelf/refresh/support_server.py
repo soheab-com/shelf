@@ -391,7 +391,7 @@ class SupportServerCache:
                     )
                     if widget
                     else (),
-                    widget_members=tuple(widget.members[:12]) if widget else (),
+                    widget_members=tuple(widget.members) if widget else (),
                     detected_from=source,
                     invite_json=msgspec.json.format(invite.raw_json).decode() if invite.raw_json else None,
                     widget_json=msgspec.json.format(widget.raw_json).decode() if widget and widget.raw_json else None,
@@ -411,7 +411,7 @@ class SupportServerCache:
                     widget_channels=tuple(
                         sorted(widget.channels, key=lambda channel: channel.position)
                     ),
-                    widget_members=tuple(widget.members[:12]),
+                    widget_members=tuple(widget.members),
                     detected_from="Discord badge widget",
                     widget_json=msgspec.json.format(widget.raw_json).decode() if widget.raw_json else None,
                     observed_at=datetime.now(UTC).isoformat(),
