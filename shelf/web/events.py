@@ -1,6 +1,6 @@
 """Notable visitor actions (reviews, suggestions, refresh requests) sent to Discord.
 
-Page views aren't logged; the visitor stats cover those. Events that arrive within a few seconds
+Page views are posted separately by the visitor stats (visits.py). Events that arrive within a few seconds
 of each other go out as one webhook message, and nothing runs while there is nothing to send.
 """
 
@@ -48,10 +48,25 @@ def log(title: str, **details: object) -> None:
         _flush = loop.call_later(BATCH_SECONDS, lambda: loop.create_task(_send()))
 
 
+async def post(payload: dict[str, object]) -> None:
+    """Send one message to the webhook now. Failures are logged, never raised."""
+    url = config.get("DISCORD_WEBHOOK_URL")
+    if not url:
+        return
+    payload.setdefault("username", "Shelf")
+    try:
+        response = await transport().send(
+            "POST", url, headers={"Content-Type": "application/json"}, content=encode(payload), timeout=10,
+        )
+        if response.status >= 400:
+            log_.warning("Discord webhook answered %s", response.status)
+    except HTTPError as exc:
+        log_.warning("Could not send to Discord: %s", exc)
+
+
 async def _send() -> None:
     global _dropped, _flush
     _flush = None
-    url = config.get("DISCORD_WEBHOOK_URL")
     while _queue:
         embeds = _queue[:MAX_EMBEDS]
         del _queue[:MAX_EMBEDS]
@@ -59,11 +74,4 @@ async def _send() -> None:
         if _dropped and not _queue:
             payload["content"] = f"{_dropped} more events were dropped."
             _dropped = 0
-        try:
-            response = await transport().send(
-                "POST", url, headers={"Content-Type": "application/json"}, content=encode(payload), timeout=10,
-            )
-            if response.status >= 400:
-                log_.warning("Discord webhook answered %s", response.status)
-        except HTTPError as exc:
-            log_.warning("Could not send events to Discord: %s", exc)
+        await post(payload)
