@@ -4075,3 +4075,21 @@ shelf-health-history { display: block; scroll-margin-block-start: 10rem; }
 .factor-trend .health-spark polyline { stroke: var(--history-ink); }
 .factor-trend figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; font-size: .8rem; }
 .factor-trend figcaption + p { font-size: .78rem; margin-top: .35rem; }
+
+/* Overview Health card: tinted score panel, short Details link, quiet footnotes. */
+.health-card--overview { --tone: var(--c-good); display: grid; gap: .7rem; }
+.health-card--overview:has(.health-gauge--warn) { --tone: var(--c-warning); }
+.health-card--overview:has(.health-gauge--bad) { --tone: var(--c-bad); }
+.health-card__head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.health-card__head .info-title { margin: 0; }
+.health-card__more { display: inline-flex; align-items: center; gap: .15rem; padding: .35rem .5rem .35rem .75rem; border-radius: 99rem; font-size: .88rem; font-weight: 650; color: var(--link); background: var(--c-muted-tint); text-decoration: none; }
+.health-card__more [data-icon] { display: inline-grid; width: 1rem; }
+.health-card__more svg { width: 100%; height: auto; }
+.health-card--overview .health-summary-panel { display: flex; align-items: center; gap: 1rem; margin: 0; padding: .85rem 1rem; border: 0; border-radius: var(--radius-inner); background: color-mix(in srgb, var(--tone) 9%, var(--c-surface)); }
+.health-card--overview .health-gauge { flex: none; width: 3.75rem; }
+.health-card--overview .health-hero__body { display: grid; gap: .25rem; min-width: 0; }
+.health-card--overview .health-hero__badges { display: flex; flex-wrap: wrap; align-items: center; font-size: .85rem; }
+.health-card--overview .health-hero__summary { font-size: 1rem; font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+.health-card--overview .health-basis { margin: 0; padding: 0; background: none; font-size: .88rem; line-height: 1.5; }
+.health-card--overview .health-hint { margin: 0; padding-top: .7rem; border-top: 1px solid var(--c-separator); font-size: .78rem; }
+[data-color-accents="off"] .health-card--overview { --tone: var(--c-text); }

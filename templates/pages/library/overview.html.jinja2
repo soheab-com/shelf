@@ -2,20 +2,20 @@
 <div class="overview-workspace">
     <div class="overview-main">
         {% set h = selected.health %}
-        <section class="info-group health-card health-card--{{ h.tone }}" aria-labelledby="health-title">
-            <h2 class="info-title" id="health-title"><span data-icon="heart-pulse"></span>Health</h2>
-            <div class="health-summary-panel">
-                <div class="health-hero">
-                    {{ health_gauge(h, 'small') }}
-                    <div class="health-hero__body">
-                        <p class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
-                        <p class="health-hero__summary">{{ h.summary }}</p>
-                    </div>
-                </div>
-                <p class="health-basis">{{ h.basis }}</p>
+        <section class="info-group health-card health-card--overview health-card--{{ h.tone }}" aria-labelledby="health-title">
+            <div class="health-card__head">
+                <h2 class="info-title" id="health-title"><span data-icon="heart-pulse"></span>Health</h2>
+                <a class="health-card__more" href="{{ library_url(selected.id, 'health') }}" aria-label="Health details: why use it, why not, and how it's scored">Details<span data-icon="chevron-right" aria-hidden="true"></span></a>
             </div>
-            <a class="health-more" href="{{ library_url(selected.id, 'health') }}">Why use it, why not, and how it's scored<span data-icon="chevron-right" aria-hidden="true"></span></a>
-            <p class="health-hint">You can hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings → Health</a>.</p>
+            <div class="health-summary-panel">
+                {{ health_gauge(h, 'small') }}
+                <span class="health-hero__body">
+                    <span class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span>
+                    <span class="health-hero__summary">{{ h.summary }}</span>
+                </span>
+            </div>
+            <p class="health-basis">{{ h.basis }}</p>
+            <p class="health-hint">Hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings</a>.</p>
         </section>
 
         {% set commit = selected.latest_commit %}
