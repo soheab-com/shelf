@@ -6,6 +6,45 @@ from datetime import date, timedelta
 
 FEATURES: list[dict[str, object]] = [
     {
+        "date": "2026-12-13",
+        "title": "A fresh layout, live search, and faster pages",
+        "slides": [
+            {
+                "title": "Cleaner library pages",
+                "mockup": "repo-redesign",
+                "description": "A library’s overview now puts the banner, title, links, and main stats together at the top without extra boxes around them. Other tabs have their own headers that update right away when you switch, and the action buttons line up in a two-column grid on phones.",
+            },
+            {
+                "title": "A simpler layout for Discord features",
+                "mockup": "features-redesign",
+                "description": "Discord feature pages now split preview images and code samples into separate boxes, with compact tiles for each library’s status. Clicking a feature from a library page takes you straight there, with a Back button to return.",
+            },
+            {
+                "title": "Search updates the list as you type",
+                "mockup": "live-search",
+                "description": "Typing in the search bar now filters the cards right below instead of popping up a separate dropdown. Your filters, sort order, and URL stay in sync the whole time.",
+            },
+            {
+                "title": "Pick your corners, borders, and icon colors",
+                "mockup": "appearance-controls",
+                "description": "Open Settings → Appearance to change corner roundness (Sharp, Default, Round, or Extra) and card borders (None, Subtle, or Crisp) across the whole site. Stat and section icons also have subtle colors now, which you can turn off on the same page.",
+            },
+            {
+                "title": "Faster pages, native navbar, and a new contact page",
+                "mockup": "shelf-layout-perf",
+                "description": "Shared pages are now pre-rendered for faster loads, icons switched to Phosphor, and link previews and Discord embeds render directly in Shelf. Pages share the same width and header size, secondary links moved to the footer, and there is a new Contact & feedback page.",
+            },
+        ],
+        "items": [
+            "Shared pages are pre-rendered, catalog rows update in the background, and link previews, share images, and Discord embeds now render directly in Shelf.",
+            "Replaced the old navbar and icon set with a native Shelf bar and Phosphor icons, with consistent active highlights on desktop and mobile.",
+            "Added a <a href=\"/contact\">Contact &amp; feedback</a> page in the footer with Discord contact info and a quick form to send ideas, bug reports, or missing data.",
+            "Widened the desktop filter sidebar and tidied up the dropdowns and Reset / Clear all buttons so labels don’t get cut off.",
+            "Gradients only show up when Background gradient is turned on in <a href=\"/settings/look\">Settings → Appearance</a>.",
+            "Releases, Suggest a library, Site reviews, About, Favorites, and Settings now use multi-column layouts on wider screens and fit better on phones.",
+        ],
+    },
+    {
         "date": "2026-12-10",
         "title": "What’s new on Shelf",
         "slides": [

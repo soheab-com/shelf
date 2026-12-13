@@ -21,7 +21,82 @@
 {% endmacro %}
 {% macro tour_mockup(kind, repo) %}
 <div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
-    {% if kind == 'favorites' %}
+    {% if kind == 'repo-redesign' %}
+    <div class="wn-hero-preview">
+        {% if repo and repo.banner %}<img class="wn-hero-preview__banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="wn-hero-preview__banner wn-hero-preview__banner--empty"></div>{% endif %}
+        <div class="wn-hero-preview__body">
+            <div class="wn-hero-preview__head">
+                {% if repo and repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="wn-lines"><b>{{ repo.name if repo else 'discord.js' }}</b><i>{{ repo.repository if repo else 'discordjs/discord.js' }}</i></span>
+                <span class="wn-chip">{{ repo.language if repo and repo.language else 'TypeScript' }}</span>
+            </div>
+            <div class="wn-chips">
+                <span class="wn-chip wn-chip--on"><span data-icon="github"></span> GitHub</span>
+                <span class="wn-chip"><span data-icon="book-open"></span> Docs</span>
+                <span class="wn-chip"><span data-icon="discord"></span> Discord</span>
+            </div>
+            <div class="wn-hero-preview__stats">
+                <span><b class="wn-tint--amber"><span data-icon="star"></span></b> 26.8k</span>
+                <span><b class="wn-tint--sky"><span data-icon="git-fork"></span></b> 4.0k</span>
+                <span><b class="wn-tint--violet"><span data-icon="circle-dot"></span></b> 141</span>
+                <span><b class="wn-tint--emerald"><span data-icon="package"></span></b> 14.28</span>
+            </div>
+        </div>
+    </div>
+    {% elif kind == 'features-redesign' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header">
+            <span class="wn-chip wn-chip--on"><span data-icon="arrow-left"></span> Back to repo</span>
+            <span class="wn-chip">All features</span>
+        </div>
+        <div class="wn-bento-preview">
+            <div class="wn-bento-box">
+                <strong><span data-icon="image" class="wn-tint--sky"></span> Preview</strong>
+                <div class="wn-bento-thumbs"><span></span><span></span></div>
+            </div>
+            <div class="wn-bento-box">
+                <strong><span data-icon="code" class="wn-tint--violet"></span> Code sample</strong>
+                <code>type: 11, size: 1</code>
+            </div>
+        </div>
+        <div class="wn-bento-tiles">
+            <span class="wn-bento-tile"><i class="wn-dot wn-dot--green"></i> discord.js</span>
+            <span class="wn-bento-tile"><i class="wn-dot wn-dot--green"></i> DisCatSharp</span>
+            <span class="wn-bento-tile"><i class="wn-dot wn-dot--sky"></i> Carbon</span>
+        </div>
+    </div>
+    {% elif kind == 'live-search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>discord</i><span class="wn-glass__button">Search</span></div>
+    <div class="wn-live-grid">
+        <div class="wn-card wn-live-card"><b>discord.js</b><i>TypeScript · 26.8k ★</i></div>
+        <div class="wn-card wn-live-card"><b>discord.py</b><i>Python · 16.4k ★</i></div>
+        <div class="wn-card wn-live-card"><b>DisCatSharp</b><i>C# · 1.2k ★</i></div>
+        <div class="wn-card wn-live-card"><b>twilight</b><i>Rust · 900 ★</i></div>
+    </div>
+    {% elif kind == 'appearance-controls' %}
+    <div class="wn-feature-preview">
+        <div class="wn-seg-group">
+            <span class="wn-seg-label">Corner radius</span>
+            <div class="wn-seg-mock wn-seg-mock--4"><span>Sharp</span><span>Default</span><span class="is-on">Round</span><span>Extra</span></div>
+        </div>
+        <div class="wn-seg-group">
+            <span class="wn-seg-label">Card borders</span>
+            <div class="wn-seg-mock wn-seg-mock--3"><span>None</span><span class="is-on">Subtle</span><span>Crisp</span></div>
+        </div>
+        <div class="wn-control-list">{{ tour_switch('Colorful icon accents', true) }}</div>
+    </div>
+    {% elif kind == 'shelf-layout-perf' %}
+    <div class="wn-feature-preview">
+        <div class="wn-perf-nav">
+            <span class="is-on"><span data-icon="home"></span> Home</span>
+            <span>Libraries</span>
+            <span>Releases</span>
+            <span>Features</span>
+        </div>
+        {{ tour_row('zap', 'Pre-rendered pages', 'Faster loads and Phosphor icons') }}
+        {{ tour_row('message-square-plus', 'Contact & feedback', 'New footer links and feedback form') }}
+    </div>
+    {% elif kind == 'favorites' %}
     <div class="wn-feature-preview">
         <div class="wn-feature-preview__header"><strong><span data-icon="star"></span> Favorites</strong></div>
         {{ tour_row('star', 'Repository saved', 'Find it in your Favorites tab') }}
@@ -268,7 +343,17 @@
 </div>
 {% endmacro %}
 {% macro featured_link(kind, repo, dismiss=false) %}
-    {% if kind == 'favorites' %}
+    {% if kind == 'repo-redesign' %}
+        {% set href, label = (library_url(repo.id), 'Open ' ~ repo.name) if repo else (route_url('catalog-home'), 'Browse libraries') %}
+    {% elif kind == 'features-redesign' %}
+        {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
+    {% elif kind == 'live-search' %}
+        {% set href, label = route_url('catalog-home'), 'Try live search' %}
+    {% elif kind == 'appearance-controls' %}
+        {% set href, label = route_url('settings-look'), 'Open Appearance settings' %}
+    {% elif kind == 'shelf-layout-perf' %}
+        {% set href, label = route_url('catalog-contact'), 'Open Contact & feedback' %}
+    {% elif kind == 'favorites' %}
         {% set href, label = route_url('catalog-favorites'), 'Open Favorites' %}
     {% elif kind == 'discord-features' %}
         {% set href, label = route_url('catalog-features'), 'Open Discord features' %}

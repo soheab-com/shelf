@@ -40,3 +40,36 @@ def test_admin_navbar_keeps_active_tab_and_request_count() -> None:
         active = html.split(f'data-catalog-destination="admin-{key}"')[1].split(">")[0]
         assert 'aria-current="page"' in active and 'data-navbar-overflow="never"' in active
         assert 'Requests <span class="tab-count">3</span>' in html
+
+
+def test_contact_page_renders_and_accepts_feedback() -> None:
+    from litestar.testing import TestClient
+    from shelf.web.app import application
+
+    with TestClient(app=application) as client:
+        res = client.get("/contact")
+        assert res.status_code == 200
+        assert "Soheab_" in res.text
+        assert "Send feedback" in res.text
+
+        post_res = client.post(
+            "/contact",
+            headers={"Origin": "http://testserver.local"},
+            data={
+                "topic": "idea",
+                "page_ref": "/features",
+                "message": "Adding a quick filter for voice features would be helpful.",
+            },
+            follow_redirects=False,
+        )
+        assert post_res.status_code == 303
+        assert "sent=true" in post_res.headers["location"]
+
+        wn_res = client.get("/settings/features")
+        assert wn_res.status_code == 200
+        assert "A fresh layout, live search, and faster pages" in wn_res.text
+        assert "wn-hero-preview" in wn_res.text
+        assert "wn-bento-preview" in wn_res.text
+        assert "wn-live-grid" in wn_res.text
+        assert "wn-seg-mock--4" in wn_res.text
+        assert "wn-perf-nav" in wn_res.text
