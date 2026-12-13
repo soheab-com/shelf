@@ -75,7 +75,7 @@
                 {% if h.cons %}<ul>{% for item in h.cons %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p class="info-empty">No red flags in the data.</p>{% endif %}</div>
         </div>
         {% if health_alternatives %}
-        <h3 class="info-subtitle health-alternatives-title">Healthier {% if selected.parents %}add-ons for {{ selected.parents[0].split('/')[-1] }}{% else %}{{ selected.language }} libraries{% endif %}</h3>
+        <h3 class="info-subtitle health-alternatives-title"><span data-icon="layers"></span>Healthier {% if selected.parents %}add-ons for {{ selected.parents[0].split('/')[-1] }}{% else %}{{ selected.language }} libraries{% endif %}</h3>
         <ul class="health-alternatives">{% for alt in health_alternatives %}
             <li><a class="health-alt" href="{{ library_url(alt.id, 'health') }}">{{ health_gauge(alt.health, 'tiny') }}<span class="health-alt__body"><strong>{{ alt.name }}</strong><span>{{ alt.repository }} · {{ "{:,}".format(alt.stars) }} stars</span></span>{{ health_pill(alt.health, false) }}</a></li>
         {% endfor %}</ul>
