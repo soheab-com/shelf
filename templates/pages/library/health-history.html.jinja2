@@ -19,7 +19,8 @@
                 <span>{{ event.reasons[1].split(' · ')[0] if event.reasons | length > 1 else 'Score changed' }}</span>
                 {% else %}<strong>{{ event.score }}/100</strong><span>Recorded score</span>{% endif %}
             </summary>
-            {% for reason in event.reasons[1:] %}<p>{{ reason }}</p>{% else %}<p>Starting point for this repository’s score history.</p>{% endfor %}
+            {% for reason in event.reasons[1:] %}<p>{{ reason }}</p>{% endfor %}
+            {% if not event.reasons %}<p>{{ "Starting point for this repository’s score history." if loop.last else "Assessment from saved repository data." }}</p>{% endif %}
         </details>
         {% endfor %}
     </div>
