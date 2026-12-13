@@ -5,10 +5,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import socket
 import time
-from urllib.parse import quote
+from html import unescape
+from ipaddress import ip_address
+from urllib.parse import quote, urlsplit
 
 import msgspec
+import pyqwest
 
 from shelf import config
 from shelf.refresh.http import HTTPClient
@@ -37,6 +41,12 @@ _INVITE_RE = re.compile(
 # Matches img.shields.io/discord/<guild_id> and discord.com/api/guilds/<guild_id>/widget.png
 _GUILD_BADGE_RE = re.compile(
     r"(?:img\.shields\.io/discord|discord(?:app)?\.com/api(?:/v\d+)?/guilds)/(\d{17,20})\b",
+    re.I,
+)
+_LINKED_BADGE_RE = re.compile(
+    r'\[!\[[^\]\n]*\]\(([^\s)]+)\)\]\(<?([^\s)>]+)'
+    r'|<a\b[^>]*\shref=["\']([^"\']+)["\'][^>]*>\s*'
+    r'<img\b[^>]*\ssrc=["\']([^"\']+)["\']',
     re.I,
 )
 
@@ -120,6 +130,55 @@ def _discord_headers() -> dict[str, str]:
     if token:
         headers["Authorization"] = f"Bot {token}"
     return headers
+
+
+async def _badge_redirect_code(url: str) -> str | None:
+    """Read one HTTPS redirect using only pinned public DNS results."""
+    try:
+        target = urlsplit(url)
+        hostname = target.hostname
+        if (
+            target.scheme != "https"
+            or not hostname
+            or re.search(r"[\\\x00-\x20\x7f]", url)
+            or target.netloc.lower() != hostname
+            or not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", hostname)
+            or not hostname.rsplit(".", 1)[-1].isalpha()
+        ):
+            return None
+        codes, _ = extract_discord_links(f"{hostname}{target.path}")
+        if hostname in {"discord.gg", "discord.com", "discordapp.com"} and codes:
+            return codes[0]
+        async with asyncio.timeout(3.0):
+            records = await asyncio.get_running_loop().getaddrinfo(
+                hostname, 443, type=socket.SOCK_STREAM
+            )
+            addresses = {record[4][0] for record in records}
+            if not addresses or any(
+                not (ip := ip_address(address)).is_global or ip.is_multicast
+                or getattr(ip, "ipv4_mapped", None) is not None
+                for address in addresses
+            ):
+                return None
+            client = pyqwest.Client(pyqwest.HTTPTransport(
+                dns_overrides={hostname: sorted(addresses)},
+                tls_include_system_certs=True,
+                follow_redirects=False,
+                enable_otel=False,
+            ))
+            response = await client.execute("HEAD", url)
+        if response.status not in {301, 302, 303, 307, 308}:
+            return None
+        location = response.headers.get("location", "")
+        destination = urlsplit(location)
+        if destination.scheme != "https" or destination.netloc.lower() not in {
+            "discord.gg", "www.discord.gg", "discord.com", "www.discord.com",
+            "discordapp.com", "www.discordapp.com",
+        }:
+            return None
+        return primary_invite_code(f"{destination.netloc}{destination.path}")
+    except (ValueError, OSError, pyqwest.RemoteProtocolError, pyqwest.ReadError, pyqwest.WriteError):
+        return None
 
 
 class SupportServerCache:
@@ -217,13 +276,15 @@ class SupportServerCache:
                 guild_ids.append(gid)
 
         readme_codes: list[str] = []
-        # A stored hub invite can hide a project badge that was never saved in the catalog.
-        if all(code.casefold() in _SHARED_HUB_CODES for code in codes) and all(
-            gid in _SHARED_HUB_GUILD_IDS for gid in guild_ids
-        ):
+        badge_links: dict[tuple[str, str], None] = {}
+        if all(code.casefold() in _SHARED_HUB_CODES for code in codes):
             async with HTTPClient() as http:
                 readme = await self._fetch_readme(http, repository, default_branch)
             readme_codes, readme_guild_ids = extract_discord_links(readme)
+            for markdown_image, markdown_link, html_link, html_image in _LINKED_BADGE_RE.findall(readme):
+                badge = _GUILD_BADGE_RE.search(markdown_image or html_image)
+                if badge:
+                    badge_links[badge[1], unescape(markdown_link or html_link)] = None
             known_codes = {code.casefold() for code in codes}
             codes.extend(
                 code for code in readme_codes if code.casefold() not in known_codes
@@ -250,6 +311,16 @@ class SupportServerCache:
                     if code in readme_codes:
                         source = "Repository README"
                     break
+
+            if invite is None:
+                for guild_id, url in list(badge_links)[:3]:
+                    code = await _badge_redirect_code(url)
+                    if code:
+                        candidate = await self._fetch_invite(http, code)
+                        if candidate and candidate.guild and candidate.guild.id == guild_id:
+                            invite = candidate
+                            source = "Discord badge link"
+                            break
 
             # 2. Try dedicated project guild badges (e.g. shields.io/discord/<id>) before shared hubs.
             if invite is None and dedicated_guilds:
@@ -285,7 +356,9 @@ class SupportServerCache:
             if invite and invite.guild:
                 guild = invite.guild
                 features = set(guild.features)
-                code = guild.vanity_url_code or invite.code
+                code = invite.code
+                if source != "Discord badge link" and guild.vanity_url_code:
+                    code = guild.vanity_url_code
                 labels = tuple(
                     label for key, label in FEATURE_LABELS.items() if key in features
                 )
