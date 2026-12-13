@@ -28,6 +28,9 @@ FEATURE_LABELS: dict[str, str] = {
     "ROLE_ICONS": "Role icons",
     "AUTO_MODERATION": "AutoMod",
     "DEVELOPER_SUPPORT_SERVER": "Developer support",
+    "GUILD_ONBOARDING": "Onboarding",
+    "GUILD_SERVER_GUIDE": "Server guide",
+    "SOUNDBOARD": "Soundboard",
 }
 
 
@@ -42,6 +45,7 @@ class InviteGuild(msgspec.Struct, frozen=True, omit_defaults=True):
     verification_level: int | None = None
     nsfw_level: int | None = None
     premium_subscription_count: int | None = None
+    premium_tier: int | None = None
     features: list[str] = msgspec.field(default_factory=list)
 
 
@@ -51,6 +55,11 @@ class InviteChannel(msgspec.Struct, frozen=True, omit_defaults=True):
     type: int = 0
 
 
+class DiscordInviter(msgspec.Struct, frozen=True, omit_defaults=True):
+    username: str
+    global_name: str | None = None
+
+
 class DiscordInviteResponse(msgspec.Struct, frozen=True, omit_defaults=True):
     code: str
     guild: InviteGuild | None = None
@@ -58,6 +67,8 @@ class DiscordInviteResponse(msgspec.Struct, frozen=True, omit_defaults=True):
     approximate_member_count: int | None = None
     approximate_presence_count: int | None = None
     expires_at: str | None = None
+    inviter: DiscordInviter | None = None
+    raw_json: bytes = b""
 
 
 class DiscordWidgetChannel(msgspec.Struct, frozen=True, omit_defaults=True):
@@ -81,6 +92,7 @@ class DiscordWidgetResponse(msgspec.Struct, frozen=True, omit_defaults=True):
     presence_count: int | None = None
     channels: list[DiscordWidgetChannel] = msgspec.field(default_factory=list)
     members: list[DiscordWidgetMember] = msgspec.field(default_factory=list)
+    raw_json: bytes = b""
 
 
 class SupportServer(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
@@ -111,3 +123,10 @@ class SupportServer(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     widget_channels: tuple[str, ...] = ()
     widget_members: tuple[DiscordWidgetMember, ...] = ()
     detected_from: str | None = None
+    boost_level: int | None = None
+    age_restriction: str | None = None
+    invite_creator: str | None = None
+    invite_channel_id: str | None = None
+    invite_json: str | None = None
+    widget_json: str | None = None
+    observed_at: str | None = None

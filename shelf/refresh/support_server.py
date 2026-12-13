@@ -7,6 +7,7 @@ import logging
 import re
 import socket
 import time
+from datetime import UTC, datetime
 from html import unescape
 from ipaddress import ip_address
 from urllib.parse import quote, urlsplit
@@ -14,7 +15,6 @@ from urllib.parse import quote, urlsplit
 import msgspec
 import pyqwest
 
-from shelf import config
 from shelf.refresh.http import HTTPClient
 from shelf.models import (
     FEATURE_LABELS,
@@ -121,17 +121,6 @@ def _cdn_url(
     return f"{DISCORD_CDN_BASE}/{kind}/{guild_id}/{asset_hash}.{ext}?size={size}"
 
 
-def _discord_headers() -> dict[str, str]:
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": "discord-library-catalog",
-    }
-    token = config.get("DISCORD_BOT_TOKEN").strip()
-    if token:
-        headers["Authorization"] = f"Bot {token}"
-    return headers
-
-
 async def _badge_redirect_code(url: str) -> str | None:
     """Read one HTTPS redirect using only pinned public DNS results."""
     try:
@@ -230,7 +219,7 @@ class SupportServerCache:
             invite = msgspec.json.decode(raw, type=DiscordInviteResponse)
         except msgspec.DecodeError:
             return None
-        return invite if invite.guild is not None else None
+        return msgspec.structs.replace(invite, raw_json=raw) if invite.guild is not None else None
 
     async def _fetch_widget(
         self, http: HTTPClient, guild_id: str
@@ -242,7 +231,8 @@ class SupportServerCache:
         if not raw:
             return None
         try:
-            return msgspec.json.decode(raw, type=DiscordWidgetResponse)
+            widget = msgspec.json.decode(raw, type=DiscordWidgetResponse)
+            return msgspec.structs.replace(widget, raw_json=raw)
         except msgspec.DecodeError:
             return None
 
@@ -291,9 +281,8 @@ class SupportServerCache:
             )
             guild_ids.extend(gid for gid in readme_guild_ids if gid not in guild_ids)
 
-        async with HTTPClient(
-            base_url=DISCORD_API_BASE, headers=_discord_headers(), timeout=5.0
-        ) as http:
+        # These API responses are displayed publicly, so fetch them without credentials.
+        async with HTTPClient(base_url=DISCORD_API_BASE, timeout=5.0) as http:
             invite: DiscordInviteResponse | None = None
             widget: DiscordWidgetResponse | None = None
 
@@ -350,7 +339,7 @@ class SupportServerCache:
                             invite = await self._fetch_invite(http, w_codes[0])
 
             # If invite resolved, also probe widget.json for live voice channels & embeddable widget support.
-            if invite and invite.guild and widget is None:
+            if invite and invite.guild and (widget is None or widget.id != invite.guild.id):
                 widget = await self._fetch_widget(http, invite.guild.id)
 
             if invite and invite.guild:
@@ -377,10 +366,14 @@ class SupportServerCache:
                     if invite.approximate_presence_count is not None
                     else (widget.presence_count if widget else None),
                     boost_count=guild.premium_subscription_count,
+                    boost_level=guild.premium_tier,
+                    age_restriction={0: "None", 1: "Explicit", 2: "Safe", 3: "Age-restricted"}.get(guild.nsfw_level),
                     verification_label=VERIFICATION_LABELS.get(guild.verification_level)
                     if guild.verification_level is not None
                     else None,
                     channel_name=invite.channel.name if invite.channel else None,
+                    invite_channel_id=invite.channel.id if invite.channel else None,
+                    invite_creator=(invite.inviter.global_name or invite.inviter.username) if invite.inviter else None,
                     expires_at=invite.expires_at,
                     verified="VERIFIED" in features,
                     partnered="PARTNERED" in features,
@@ -402,6 +395,9 @@ class SupportServerCache:
                     else (),
                     widget_members=tuple(widget.members[:12]) if widget else (),
                     detected_from=source,
+                    invite_json=msgspec.json.format(invite.raw_json).decode() if invite.raw_json else None,
+                    widget_json=msgspec.json.format(widget.raw_json).decode() if widget and widget.raw_json else None,
+                    observed_at=datetime.now(UTC).isoformat(),
                 )
 
             if widget is not None:
@@ -420,6 +416,8 @@ class SupportServerCache:
                     ),
                     widget_members=tuple(widget.members[:12]),
                     detected_from="Discord badge widget",
+                    widget_json=msgspec.json.format(widget.raw_json).decode() if widget.raw_json else None,
+                    observed_at=datetime.now(UTC).isoformat(),
                 )
 
             return None
