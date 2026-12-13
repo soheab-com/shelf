@@ -2412,7 +2412,7 @@ body:has(.feature-dialog[open]) {
 .community-sections { display: grid; gap: .625rem; min-width: 0; }
 .community-disclosure { min-width: 0; }
 .community-summary { cursor: pointer; }
-.community-disclosure > :not(summary) { margin-block: .4rem .55rem; margin-inline-start: 2.425rem; }
+.community-disclosure > :not(summary) { margin-block: .2rem 0; }
 .community-facts, .community-metadata { display: grid; gap: .35rem; margin: 0; }
 .community-fact, .community-metadata > div {
     display: flex;
