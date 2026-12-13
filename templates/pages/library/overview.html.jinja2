@@ -125,7 +125,7 @@
                 {% endif %}
                 {% call info_row('GitHub owner') %}<a href="https://github.com/{{ selected.repository.split('/')[0] }}">{{ selected.repository.split('/')[0] }}</a>{% endcall %}
                 {% if selected.parents %}{% call info_row('Works with') %}{% for parent in selected.parents %}{{ parent_link(parent, by_repository, library_url) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
-                {% if selected.language %}{% call info_row('Language') %}<span class="info-language"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endcall %}{% endif %}
+                {% if selected.language %}{% call info_row('Language') %}<a class="info-language" href="/?language={{ selected.language | urlencode }}" title="Show {{ selected.language }} libraries"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</a>{% endcall %}{% endif %}
                 {% if selected.license %}{% call info_row('License') %}{{ selected.license }}{% endcall %}{% endif %}
                 {% if selected.default_branch %}{% call info_row('Default branch') %}<a href="https://github.com/{{ selected.repository }}/tree/{{ selected.default_branch | urlencode }}">{{ selected.default_branch }}</a>{% endcall %}{% endif %}
                 {% if selected.created %}{% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}{% call info_row('Created') %}<time datetime="{{ selected.created }}">{{ selected.created[8:10] | int }} {{ months[(selected.created[5:7] | int) - 1] }} {{ selected.created[:4] }}</time>{% endcall %}{% endif %}

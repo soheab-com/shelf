@@ -1999,3 +1999,32 @@ body:has(.media-lightbox[open]) {
 :root[data-health-reasons="off"] .health-reasons,
 :root[data-health-alternatives="off"] :is(.health-alternatives, .health-alternatives-title),
 :root[data-health-breakdown="off"] .health-details { display: none !important; }
+
+/* Language pills in their brand colour. Lightness is clamped per theme so pale (JavaScript, Nim) and
+   black (Crystal) brands stay readable; the hue and chroma stay the brand's own. */
+:root main :is(.language-pill, .info-language, .subfilter)[style*="--language-color"] {
+    --lang-ink: light-dark(oklch(from var(--language-color) clamp(.42, l, .56) c h), oklch(from var(--language-color) clamp(.74, l, .88) c h));
+    --lang-mark: light-dark(oklch(from var(--language-color) clamp(.38, l, .72) c h), oklch(from var(--language-color) clamp(.62, l, .92) c h));
+}
+:root main :is(.language-pill, .info-language)[style*="--language-color"],
+:root main .library-card .language-pill[style*="--language-color"] {
+    display: inline-flex; align-items: center; gap: .3rem; padding: .12rem .55rem; border-radius: var(--radius-capsule, 999px);
+    color: var(--lang-ink); font-weight: 650;
+    background: color-mix(in oklab, var(--language-color) 13%, var(--c-surface, var(--surface)));
+    border: 1px solid color-mix(in oklab, var(--language-color) 32%, transparent);
+}
+:root main :is(.language-pill, .info-language, .subfilter)[style*="--language-color"] [data-language-icon] { color: var(--lang-mark); }
+:root main .subfilter[aria-current="true"][style*="--language-color"] {
+    background: color-mix(in oklab, var(--language-color) 16%, var(--c-surface, var(--surface)));
+    border-color: color-mix(in oklab, var(--language-color) 45%, transparent);
+}
+/* Stronger brand tint so pills stand out on cards and the page background. */
+:root main :is(.language-pill, .info-language)[style*="--language-color"],
+:root main .library-card .language-pill[style*="--language-color"] {
+    background: color-mix(in oklab, var(--lang-mark) 24%, var(--c-surface, var(--surface)));
+    border: 1px solid color-mix(in oklab, var(--lang-mark) 55%, transparent);
+    box-shadow: 0 1px 2px color-mix(in oklab, var(--lang-mark) 25%, transparent);
+}
+/* Language pills are links to the language filter; keep them above any stretched card link. */
+a.language-pill, a.info-language { position: relative; z-index: 2; text-decoration: none; cursor: pointer; transition: filter .15s; }
+a.language-pill:hover, a.info-language:hover { filter: brightness(.95) saturate(1.2); }

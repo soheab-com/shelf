@@ -119,8 +119,9 @@ const languages: Record<string, SimpleIcon> = {
   typescript: siTypescript, zig: siZig,
 };
 
-// Where the icon's brand colour isn't the language's own: OpenJDK's mark is black, Java's cup is orange.
-const languageColors: Record<string, string> = { java: 'E76F00' };
+// Where the icon's brand colour isn't the language's own: OpenJDK's mark is black (Java's cup is
+// orange), the .NET purple stands in for C#'s own, and Rust's black wordmark for its orange gear.
+const languageColors: Record<string, string> = { java: 'E76F00', 'c#': '9B4F96', rust: 'CE422B' };
 
 export function languageColor(language: string): string | undefined {
   const key = language.toLowerCase();
