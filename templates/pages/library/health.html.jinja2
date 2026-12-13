@@ -1,8 +1,7 @@
 {% from "components/macros.html.jinja2" import health_gauge, health_pill, info_row %}
 <div class="overview">
     {% set h = selected.health %}
-    <section class="info-group health-card health-page health-card--{{ h.tone }}" aria-labelledby="health-title">
-        <h2 class="info-title" id="health-title"><span data-icon="heart-pulse"></span>Health</h2>
+    <section class="info-group health-card health-page health-card--{{ h.tone }}" aria-label="Health summary">
         <div class="health-summary-panel">
             <div class="health-hero">
                 {{ health_gauge(h) }}

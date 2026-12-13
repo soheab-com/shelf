@@ -25,18 +25,83 @@
             <button type="button" data-dismiss-surprise aria-label="Dismiss surprise notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
         </aside>
         {% endif %}
-        {% if selected.banner and request.headers.get("save-data", "") | lower != "on" %}<span class="banner-frame banner-frame--page"><img class="library-banner artwork" src="{{ selected.banner }}" alt="{{ selected.name }} banner" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.banner }}" data-media-alt="{{ selected.name }} banner" data-media-caption="{{ selected.name }} · Banner"></span>{% endif %}
-        <header class="site-header library-title">
-            <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
-                {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar | card_avatar }}" decoding="async" alt="{{ selected.name }} avatar" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.avatar }}" data-media-alt="{{ selected.name }} avatar" data-media-caption="{{ selected.name }} · Avatar">{% endif %}
-                <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
-            </span>
-            <div class="library-title__text">
-                <h1 class="site-header__title">{{ selected.name }}</h1>
-                <p class="repo">{{ selected.repository }}</p>
+        {% if detail_tab == 'overview' %}
+        {% from "components/macros.html.jinja2" import release_text %}
+        <section class="library-hero{% if selected.banner and request.headers.get('save-data', '') | lower != 'on' %} library-hero--with-banner{% endif %}" data-library-header>
+            {% if selected.banner and request.headers.get("save-data", "") | lower != "on" %}
+            <div class="library-hero__banner">
+                <img class="library-banner artwork" src="{{ selected.banner }}" alt="{{ selected.name }} banner" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.banner }}" data-media-alt="{{ selected.name }} banner" data-media-caption="{{ selected.name }} · Banner">
             </div>
-            {% if not is_excluded %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
+            {% endif %}
+            <div class="library-hero__inner">
+                <header class="site-header library-title">
+                    <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
+                        {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar | card_avatar }}" decoding="async" alt="{{ selected.name }} avatar" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.avatar }}" data-media-alt="{{ selected.name }} avatar" data-media-caption="{{ selected.name }} · Avatar">{% endif %}
+                        <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
+                    </span>
+                    <div class="library-title__text">
+                        <div class="library-title__row">
+                            <h1 class="site-header__title">{{ selected.name }}</h1>
+                            <div class="library-title__badges">
+                                {% if selected.language %}<span class="badge"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endif %}
+                                {% if selected.fork %}<span class="kind-badge kind-badge--fork"><span data-icon="git-fork"></span>Fork</span>{% elif selected.parents %}<span class="kind-badge kind-badge--addon"><span data-icon="blocks"></span>Add-on</span>{% endif %}
+                                {% if selected.archived %}<span class="kind-badge kind-badge--archived">Archived</span>{% endif %}
+                            </div>
+                        </div>
+                        <p class="repo"><a href="https://github.com/{{ selected.repository }}" rel="noopener">{{ selected.repository }}</a></p>
+                    </div>
+                    <div class="library-title__actions">
+                        {% if not is_excluded %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
+                    </div>
+                </header>
+                {% if selected.description %}<p class="library-heading__description">{{ selected.description }}</p>{% endif %}
+                <div class="overview-actions" role="group" aria-label="Library links">
+                    <a class="button primary" href="https://github.com/{{ selected.repository }}"><span data-icon="github"></span>GitHub</a>
+                    {% if selected.documentation %}<a class="button" href="{{ selected.documentation }}"><span data-icon="book-open"></span>Docs</a>{% endif %}
+                    {% if selected.homepage and selected.homepage != selected.documentation %}<a class="button" href="{{ selected.homepage }}"><span data-icon="external-link"></span>Website</a>{% endif %}
+                    {% if selected.changelog %}<a class="button" href="{{ selected.changelog }}"><span data-icon="list-filter"></span>Changelog</a>{% endif %}
+                    <a class="button" href="{{ community_url }}"><span data-icon="discord"></span>Discord</a>
+                    {% if not is_excluded %}<a class="button library-share" href="{{ page }}/settings/embeds?share_library={{ selected.id }}"><span data-share-icon><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>Share</a>{% endif %}
+                </div>
+                <div class="stat-strip" role="group" aria-label="Repository stats">
+                    <div><span data-icon="star"></span><strong>{{ "{:,}".format(selected.stars) }}</strong><span>Stars</span></div>
+                    {% if selected.fork_count is not none %}<a href="{{ library_url(selected.id, 'forks') }}"><span data-icon="git-fork"></span><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span>Forks</span></a>{% endif %}
+                    {% if selected.open_items is not none %}<a href="{{ library_url(selected.id, 'issues') }}"><span data-icon="git-pull-request"></span><strong>{{ "{:,}".format(selected.open_items) }}</strong><span>Open issues &amp; PRs</span></a>{% endif %}
+                    {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ release_text(selected.release) }}</strong><span>Latest version</span></a>{% endif %}
+                </div>
+            </div>
+        </section>
+        {% else %}
+        {% set subpage_titles = {
+            'health': 'Health',
+            'features': 'Discord features',
+            'community': 'Support server',
+            'packages': 'Packages',
+            'addons': 'Add-ons',
+            'forks': 'Forks',
+            'issues': 'Issues',
+            'pulls': 'Pull requests',
+            'commits': 'Commits',
+            'stars': 'Activity calendar',
+            'changes': 'Changes',
+            'reviews': 'Reviews',
+            'edit': 'Suggest an edit',
+            'manage': 'Manage',
+        } %}
+        <header class="site-header library-title library-subpage-header" data-library-header>
+            <a class="language-tile{% if selected.avatar %} has-avatar{% endif %}" href="{{ library_url(selected.id) }}" aria-label="{{ selected.name }} overview">
+                {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar | card_avatar }}" decoding="async" alt="" referrerpolicy="no-referrer">{% endif %}
+                <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
+            </a>
+            <div class="library-title__text">
+                <h1 class="site-header__title">{{ subpage_titles.get(detail_tab, selected.name) }}</h1>
+                <p class="site-header__sub"><a href="{{ library_url(selected.id) }}">{{ selected.name }}</a> · {{ selected.repository }}</p>
+            </div>
+            <div class="library-title__actions">
+                {% if not is_excluded %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
+            </div>
         </header>
+        {% endif %}
         <div{% if catalog_views_enabled and detail_tab == 'overview' and not is_excluded %} data-health-view-url="{{ page }}/feedback/view/{{ selected.id }}"{% endif %} data-detail-content="{{ selected.id }}-{{ detail_tab }}{% if selected_feature %}-{{ selected_feature.key }}{% endif %}">
             {% if detail_tab == 'overview' %}
                 {% include "pages/library/overview.html.jinja2" %}
