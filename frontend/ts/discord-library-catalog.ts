@@ -1233,7 +1233,8 @@ function initializePage(): void {
     toggle.addEventListener('change', () => {
       const value = toggle.checked ? 'on' : 'off';
       saveChoice(key, value, defaultValue);
-      if (value === defaultValue) document.documentElement.removeAttribute(attribute);
+      // The score gauge is on by default but styled through its attribute, so it always keeps one.
+      if (value === defaultValue && setting !== 'health-score') document.documentElement.removeAttribute(attribute);
       else document.documentElement.setAttribute(attribute, value);
       if (setting === 'card-banner') showBanners();
     }, { signal: listeners.signal });
@@ -2179,12 +2180,38 @@ document.addEventListener('submit', event => {
 });
 
 history.scrollRestoration = 'manual';
+
+// Reloads keep your place: the position (anchored to the card in view on listings) is saved per tab
+// as you leave or hide the page, and restored once the reloaded page has laid out.
+const reloadPositionKey = 'shelf-reload-position';
+function saveReloadPosition(): void {
+  try {
+    rememberPagePosition(new URL(location.href), scrollY);
+    const position = scrollHistory.get(listingSnapshotKey(new URL(location.href)) ?? location.href);
+    sessionStorage.setItem(reloadPositionKey, JSON.stringify({ href: location.href, position }));
+  } catch { /* Storage may be unavailable; reloads then start at the top. */ }
+}
+addEventListener('pagehide', saveReloadPosition);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveReloadPosition(); });
+
+function restoreAfterReload(): void {
+  const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  if (entry && entry.type !== 'reload' && entry.type !== 'back_forward') return;
+  let saved: { href: string; position?: PagePosition } | undefined;
+  try { saved = JSON.parse(sessionStorage.getItem(reloadPositionKey) ?? 'null') ?? undefined; } catch { return; }
+  if (!saved?.position || saved.href !== location.href || location.hash) return;
+  const position = saved.position;
+  restorePagePosition(position);
+  // Late images and fonts can shift the page; align once more when everything has loaded.
+  if (document.readyState !== 'complete') addEventListener('load', () => restorePagePosition(position), { once: true });
+}
 window.addEventListener('popstate', () => void visit(new URL(location.href), 'pop'));
 const initialPage = new URL(location.href);
 if (listingSnapshotKey(initialPage)) rememberListing(initialPage, document, document.documentElement.outerHTML);
 rememberActivityTab(document);
 initializePage();
 scheduleScanCheck();
+restoreAfterReload();
 
 
 // Card hearts: a health summary in a popover, opened by tap or click, or by hovering with a mouse.
