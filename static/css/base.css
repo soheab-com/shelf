@@ -1769,6 +1769,7 @@ body:has(.media-lightbox[open]) {
 }
 .media-lightbox__frame {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     max-height: 92dvh;
 }
@@ -1900,6 +1901,34 @@ body:has(.media-lightbox[open]) {
 }
 .media-lightbox__nav--prev { left: .85rem; }
 .media-lightbox__nav--next { right: .85rem; }
+
+@media (max-width: 520px) {
+    .media-lightbox__bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+        grid-template-areas: "caption count original close" "zoom zoom zoom zoom";
+        gap: .4rem;
+        padding: .5rem .65rem;
+    }
+    .media-lightbox__caption { grid-area: caption; }
+    .media-lightbox__controls { display: contents; }
+    .media-lightbox__count { grid-area: count; white-space: nowrap; }
+    .media-lightbox__controls [data-lightbox-open] { grid-area: original; }
+    .media-lightbox__controls [data-dialog-close] { grid-area: close; }
+    .media-lightbox__zoom {
+        grid-area: zoom;
+        justify-content: center;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    .media-lightbox__btn,
+    .media-lightbox__nav,
+    .media-lightbox__scale { height: 2.75rem; }
+    .media-lightbox__btn,
+    .media-lightbox__nav { width: 2.75rem; }
+    .media-lightbox__img { max-height: calc(92dvh - 8.9rem); }
+}
 
 /* iOS zooms into any field under 16px when it is tapped. */
 @media (pointer: coarse) {
