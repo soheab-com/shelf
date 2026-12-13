@@ -1493,6 +1493,15 @@ function readPage(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
 
+// A tab can outlive a deployment. Only swap markup if its shared assets
+// still match the running app. Page-specific styles are loaded separately.
+function sameBuild(next: Document): boolean {
+  const assets = (doc: Document) => [...doc.head.querySelectorAll(
+    'script[type="module"][src*="/discord-library-catalog."], link[rel="stylesheet"]:is([href*="/base."], [href*="/ui."])',
+  )].map(el => el.getAttribute('src') ?? el.getAttribute('href')).join('|');
+  return assets(document) === assets(next);
+}
+
 async function loadPageStyles(next: Document): Promise<() => void> {
   const desired = [...next.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][data-page-style]')]
     .map(link => link.getAttribute('href'))
@@ -1508,9 +1517,12 @@ async function loadPageStyles(next: Document): Promise<() => void> {
     link.rel = 'stylesheet';
     link.href = href;
     link.setAttribute('data-page-style', '');
-    pending.push(new Promise<void>(resolve => {
+    pending.push(new Promise<void>((resolve, reject) => {
       link.addEventListener('load', () => resolve(), { once: true });
-      link.addEventListener('error', () => resolve(), { once: true });
+      link.addEventListener('error', () => {
+        link.remove();
+        reject(new Error('Page stylesheet failed to load'));
+      }, { once: true });
     }));
     document.head.append(link);
   }
@@ -1695,6 +1707,11 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
     const next = readPage(html);
     if (!next.querySelector('main') || !next.querySelector('.catalog-floating-navigation')) {
       throw new Error('Shelf response was incomplete.');
+    }
+    if (!sameBuild(next)) {
+      if (mode === 'pop') location.replace(target);
+      else location.assign(target);
+      return;
     }
     if (!cached && !body) rememberListing(target, next, html);
     const cleanupStyles = await loadPageStyles(next);
@@ -2373,8 +2390,14 @@ document.addEventListener('click', async event => {
     url.searchParams.set('health_check', '1');
     const response = await fetch(url, { cache: 'no-store', headers: { 'X-Shelf-Health': 'check' } });
     if (!response.ok) throw new Error();
-    const next = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector<HTMLElement>('.health-page');
+    const incoming = readPage(await response.text());
+    const next = incoming.querySelector<HTMLElement>('.health-page');
     if (!next || !page.isConnected) throw new Error();
+    const libraryStyle = (doc: Document) => doc.head.querySelector('link[data-page-style][href*="/library."]')?.getAttribute('href');
+    if (!sameBuild(incoming) || libraryStyle(incoming) !== libraryStyle(document)) {
+      location.reload();
+      return;
+    }
     const score = (el: HTMLElement) => el.querySelector('.health-hero .health-gauge strong')?.textContent;
     const message = score(page) === score(next) ? 'Score unchanged' : 'Updated score';
     renderIcons(next);
