@@ -87,33 +87,36 @@
         {% if s.widget_enabled %}
         <details class="community-disclosure support-widget-box">
             {{ community_summary('Discord activity', 'activity', 'purple') }}
-            <div class="community-content">
+            <div class="community-content community-activity">
                 {% if s.widget_channels %}
-                <div class="community-activity-row">
-                    {{ community_icon('volume-2', 'purple') }}
-                    <div><strong>Voice channels</strong><p>{{ s.widget_channels | join(', ') }}</p></div>
-                </div>
+                <section aria-labelledby="community-voice-channels">
+                    <h3 id="community-voice-channels">{{ community_icon('volume-2', 'purple') }}Voice channels</h3>
+                    <ul class="community-voice-list">
+                        {% for channel in s.widget_channels %}<li>{{ channel }}</li>{% endfor %}
+                    </ul>
+                </section>
                 {% endif %}
                 {% if s.widget_members %}
-                <div class="community-activity-row">
-                    {{ community_icon('users', 'green') }}
-                    <div>
-                        <strong>Public presence sample</strong>
-                        <ul class="support-members-list">
-                            {% for member in s.widget_members %}
-                            <li class="support-member">
-                                {% if member.avatar_url %}
-                                <button type="button" class="community-art-button" aria-label="View {{ member.username }} avatar" data-media-view data-media-group="support-members" data-media-src="{{ member.avatar_url }}" data-media-alt="{{ member.username }} avatar">
+                <section aria-labelledby="community-member-sample">
+                    <h3 id="community-member-sample">{{ community_icon('users', 'green') }}Member sample</h3>
+                    <ul class="support-members-list" role="list">
+                        {% for member in s.widget_members %}
+                        {% set status = {'online': 'Online', 'idle': 'Idle', 'dnd': 'Do not disturb', 'offline': 'Offline'}.get(member.status, member.status | capitalize) %}
+                        {% set entry = 'button' if member.avatar_url else 'span' %}
+                        <li>
+                            <{{ entry }} class="support-member"{% if member.avatar_url %} type="button" aria-label="View {{ member.username }} avatar, {{ status }}" data-media-view data-media-group="support-members" data-media-src="{{ member.avatar_url }}" data-media-alt="{{ member.username }} avatar"{% endif %}>
+                                <span class="support-member__avatar" aria-hidden="true">
+                                    {% if member.avatar_url %}
                                     <img src="{{ member.avatar_url }}" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer">
-                                </button>
-                                {% endif %}
-                                <span class="support-dot support-dot--{{ member.status }}" aria-label="{{ member.status }}" role="img"></span>
-                                {{ member.username }}
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                </div>
+                                    {% else %}<span data-icon="user"></span>{% endif %}
+                                    <span class="support-dot support-dot--{{ member.status }}"></span>
+                                </span>
+                                <span>{{ member.username }}{% if not member.avatar_url %}<span class="sr-only">, {{ status }}</span>{% endif %}</span>
+                            </{{ entry }}>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </section>
                 {% endif %}
                 <button type="button" class="button community-widget-button" data-widget-embed="{{ s.guild_id }}"><span data-icon="discord" aria-hidden="true"></span>Load Discord widget</button>
                 <div class="support-widget-frame" data-widget-frame hidden></div>
