@@ -1289,6 +1289,14 @@ function initializePage(): void {
       else root.dataset.cardReviewStyle = value;
     }, { signal: listeners.signal });
   }
+  const rememberScroll = document.querySelector<HTMLInputElement>('#catalog-remember-scroll');
+  if (rememberScroll) {
+    rememberScroll.checked = scrollRestoreEnabled();
+    rememberScroll.addEventListener('change', () => {
+      saveChoice('catalog-remember-scroll', rememberScroll.checked ? 'on' : 'off', 'on');
+      if (!rememberScroll.checked) try { sessionStorage.removeItem(reloadPositionKey); } catch { /* Nothing saved. */ }
+    }, { signal: listeners.signal });
+  }
   const scoreStyle = document.querySelector<HTMLSelectElement>('#catalog-health-score-style');
   if (scoreStyle) {
     scoreStyle.value = root.dataset.healthScoreStyle === 'minimal' ? 'minimal' : 'round';
@@ -2184,7 +2192,11 @@ history.scrollRestoration = 'manual';
 // Reloads keep your place: the position (anchored to the card in view on listings) is saved per tab
 // as you leave or hide the page, and restored once the reloaded page has laid out.
 const reloadPositionKey = 'shelf-reload-position';
+function scrollRestoreEnabled(): boolean {
+  try { return localStorage.getItem('catalog-remember-scroll') !== 'off'; } catch { return true; }
+}
 function saveReloadPosition(): void {
+  if (!scrollRestoreEnabled()) return;
   try {
     rememberPagePosition(new URL(location.href), scrollY);
     const position = scrollHistory.get(listingSnapshotKey(new URL(location.href)) ?? location.href);
@@ -2196,7 +2208,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 
 function restoreAfterReload(): void {
   const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  if (entry && entry.type !== 'reload' && entry.type !== 'back_forward') return;
+  if (!scrollRestoreEnabled() || (entry && entry.type !== 'reload' && entry.type !== 'back_forward')) return;
   let saved: { href: string; position?: PagePosition } | undefined;
   try { saved = JSON.parse(sessionStorage.getItem(reloadPositionKey) ?? 'null') ?? undefined; } catch { return; }
   if (!saved?.position || saved.href !== location.href || location.hash) return;
