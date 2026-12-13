@@ -17,8 +17,8 @@
             {% set hc = selected.latest_commit %}
             {% set hfacts = [
                 ('git-commit', 'Last commit', hc.date if hc else none, library_url(selected.id, 'commits')),
-                ('tag', 'Releases this year', h.release_count, library_url(selected.id, 'health')),
-                ('users', 'Contributors this year', h.contributor_count, library_url(selected.id) ~ '#people'),
+                ('tag', 'Releases · 1y', h.release_count, library_url(selected.id, 'health')),
+                ('users', 'Contributors · 1y', h.contributor_count, library_url(selected.id) ~ '#people'),
                 ('calendar-clock', 'Outlook', 'Unlikely' if h.outlook_tone == 'bad' else 'Likely' if h.outlook_tone == 'good' else 'Uncertain', library_url(selected.id, 'health') ~ '#health-outlook')
             ] %}
             <ul class="health-card__facts">

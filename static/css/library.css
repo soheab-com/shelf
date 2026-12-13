@@ -4113,3 +4113,15 @@ shelf-health-history { display: block; scroll-margin-block-start: 10rem; }
 .health-card__facts a { grid-template-columns: 1fr; grid-template-rows: none; row-gap: .15rem; padding: .75rem .85rem; }
 .health-card__facts [data-icon] { grid-row: auto; width: 1.9rem; height: 1.9rem; margin-bottom: .35rem; }
 .health-card__facts strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Match site corner tokens; compact fact tiles. */
+.health-card--overview .health-summary-panel { border-radius: var(--radius-inner); padding: .85rem 1rem; }
+.health-card--overview .health-gauge { width: 3.75rem; }
+.health-card__more, .health-card--overview :is(.health-status, .health-verdict) { border-radius: var(--radius-capsule); }
+.health-card__facts { grid-template-columns: 1fr 1fr; gap: .4rem; }
+.health-card__facts a { grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .55rem; row-gap: 0; padding: .5rem .65rem; border-radius: var(--radius-inner); }
+.health-card__facts [data-icon] { grid-row: span 2; width: 1.6rem; height: 1.6rem; padding: .3rem; margin: 0; border-radius: var(--radius-capsule); }
+.health-card__fact-label { font-size: .72rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.health-card__facts strong { font-size: .9rem; line-height: 1.25; }
+.health-card__facts a { column-gap: .45rem; padding: .5rem .6rem; }
+.health-card__facts [data-icon] { width: 1.45rem; height: 1.45rem; padding: .25rem; }
+.health-card__facts strong { font-size: .88rem; white-space: normal; }
