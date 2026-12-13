@@ -1702,3 +1702,12 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     margin-bottom: var(--space-3);
     text-align: start;
 }
+
+/* Brand-tinted language badges on home cards (base.css sets --lang-ink / --lang-mark). */
+:root:root :is(main.catalog-home, .card-preview) .language-badge[style*="--language-color"] {
+    color: var(--lang-ink);
+    background: color-mix(in oklab, var(--lang-mark) 24%, var(--c-surface, var(--surface)));
+    border-color: color-mix(in oklab, var(--lang-mark) 55%, transparent);
+    box-shadow: 0 1px 2px color-mix(in oklab, var(--lang-mark) 25%, transparent);
+}
+:root:root :is(main.catalog-home, .card-preview) .language-badge[style*="--language-color"] [data-language-icon] { color: var(--lang-mark); }

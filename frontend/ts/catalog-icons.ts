@@ -123,6 +123,34 @@ const languages: Record<string, SimpleIcon> = {
 // orange), the .NET purple stands in for C#'s own, and Rust's black wordmark for its orange gear.
 const languageColors: Record<string, string> = { java: 'E76F00', 'c#': '9B4F96', rust: 'CE422B' };
 
+// Logos with more than one colour: the mark is filled with the brand's own stops.
+// Python's two snakes split diagonally (blue top-left, yellow bottom-right); Kotlin is a gradient.
+const languageGradients: Record<string, [string, number][]> = {
+  python: [['#3776AB', 0], ['#3776AB', .5], ['#FFD43B', .5], ['#FFD43B', 1]],
+  kotlin: [['#7F52FF', 0], ['#C711E1', .5], ['#E44857', 1]],
+};
+
+// One shared, always-rendered <defs> per gradient: a gradient inside a hidden icon can't paint the others.
+function gradientId(key: string): string | undefined {
+  const stops = languageGradients[key];
+  if (!stops) return undefined;
+  const id = `lang-gradient-${key}`;
+  if (!document.getElementById(id)) {
+    let host = document.getElementById('lang-gradients');
+    if (!host) {
+      document.body.insertAdjacentHTML('beforeend', '<svg id="lang-gradients" width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><defs></defs></svg>');
+      host = document.getElementById('lang-gradients')!;
+    }
+    host.firstElementChild!.insertAdjacentHTML('beforeend', `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${stops.map(([c, o]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`);
+  }
+  return id;
+}
+
+function applyGradient(svg: Element, key: string): void {
+  const id = gradientId(key);
+  if (id) svg.setAttribute('style', `fill:url(#${id})`);
+}
+
 export function languageColor(language: string): string | undefined {
   const key = language.toLowerCase();
   const hex = languageColors[key] ?? languages[key]?.hex;
@@ -155,7 +183,10 @@ export function renderIcons(root: ParentNode = document): void {
       const brand = language && languages[language.toLowerCase()];
       const markup = language ? (brand ? brand.svg : code) : icons[iconName] ?? '';
       const node = markup ? iconNode(key, markup) : null;
-      if (node) slot.replaceChildren(node);
+      if (node) {
+        if (language && node instanceof Element) applyGradient(node, language.toLowerCase());
+        slot.replaceChildren(node);
+      }
       else slot.replaceChildren();
       slot.dataset.renderedIcon = key;
       slot.setAttribute('aria-hidden', 'true');
