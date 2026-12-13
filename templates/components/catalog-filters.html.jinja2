@@ -63,7 +63,7 @@
                             <input id="catalog-min-health" name="min_health" type="number" min="0" max="100" step="1" value="{{ filters.min_health }}" placeholder="Any">
                         </div>
                     </div>
-                    {{ choices('status', 'Archive status', [('any','Any status'),('active','Not archived'),('archived','Archived')], 'Not archived' if filter_defaults.status else 'Any status (default)', filter_choices.status) }}
+                    {{ choices('status', 'Archive status', [('any','Any status'),('active','Not archived'),('archived','Archived')], 'Not archived (default)' if filter_defaults.status else 'Any status (default)', filter_choices.status) }}
                     {% set custom_window = filter_choices.activity > 0 and filter_choices.activity not in push_windows %}
                     <label>Last push<select name="activity">
                         <option value="-1">{{ push_windows[filter_defaults.activity] }} (default)</option>
@@ -86,9 +86,9 @@
             <fieldset class="filter-section">
                 <legend>Layout</legend>
                 <div class="filter-grid">
-                    <label>Group by<select name="view">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
-                    {% if mixed_sections %}<label>Cards per section<select name="preview">{% for option in preview_sizes %}<option value="{{ option }}"{% if option == preview %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
-                    {% else %}<label>Results per page<select name="size">{% for option in page_sizes %}<option{% if option == size %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>{% endif %}
+                    <label>Group by<select name="view">{% for key, title in views.items() %}<option value="{{ key }}"{% if key == view %} selected{% endif %}>{{ title }}{% if key == 'catalog' %} (default){% endif %}</option>{% endfor %}</select></label>
+                    {% if mixed_sections %}<label>Cards per section<select name="preview">{% for option in preview_sizes %}<option value="{{ option }}"{% if option == preview %} selected{% endif %}>{{ option }}{% if option == default_preview_size %} (default){% endif %}</option>{% endfor %}</select></label>
+                    {% else %}<label>Results per page<select name="size">{% for option in page_sizes %}<option value="{{ option }}"{% if option == size %} selected{% endif %}>{{ option }}{% if option == 24 %} (default){% endif %}</option>{% endfor %}</select></label>{% endif %}
                 </div>
             </fieldset>
         </div>
