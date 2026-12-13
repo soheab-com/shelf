@@ -7,61 +7,121 @@
     <link rel="stylesheet" href="{{ static_url('/css/features.css') }}" data-page-style>
 {% endblock %}
 {% block header %}
-    <header class="site-header gf-head">
-        {% if item.category %}<p class="gf-head__kicker">{{ item.category }}</p>{% endif %}
-        <h1 class="site-header__title">{{ item.title }}</h1>
-        <p class="gf-head__links">
-            {% if item.docs_pr %}<a href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open" aria-hidden="true"></span>Docs PR{% if item.docs_pr.number %} #{{ item.docs_pr.number }}{% endif %}</a>{% endif %}
-            <a href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Tracker</a>
-        </p>
+    <header class="site-header gf-page-header gf-head">
+        <div class="gf-head__main">
+            <div class="gf-head__eyebrow">
+                {% if from_library %}<a class="gf-head__back gf-head__back--repo" href="{{ library_url(from_library.id, 'features') }}"><span data-icon="arrow-left" aria-hidden="true"></span>Back to {{ from_library.name }}</a>{% endif %}
+                <a class="gf-head__back" href="{{ route_url('catalog-features') }}"><span data-icon="arrow-left" aria-hidden="true"></span>All features</a>
+                {% if item.category %}<span class="gf-head__kicker">{{ item.category }}</span>{% endif %}
+            </div>
+            <h1 class="site-header__title">{{ item.title }}</h1>
+            {% if item.discord_release_date %}
+            {% set release_date = item.discord_release_date | as_datetime %}
+            <p class="site-header__sub">On Discord since <time datetime="{{ item.discord_release_date }}">{{ release_date.strftime('%b') }} {{ release_date.day }}, {{ release_date.year }}</time></p>
+            {% endif %}
+        </div>
+        <div class="gf-head__actions">
+            {% if item.docs_pr %}<a class="button" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open" aria-hidden="true"></span>Docs PR{% if item.docs_pr.number %} #{{ item.docs_pr.number }}{% endif %}</a>{% endif %}
+            <a class="button primary" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Tracker</a>
+        </div>
     </header>
 {% endblock %}
 {% block content %}
 {% set adoption = item.adoption %}
-{% set description_html = render_feature_markdown(item.description_markdown) %}
+{% set description_prose, feature_codes = split_feature_markdown(item.description_markdown) %}
+<div class="gf-shell">
 <div class="gf" data-detail-content="feature-{{ item.key }}">
-    {% if adoption and adoption.total_libraries %}
-    <section class="gf-card gf-summary" aria-label="Adoption">
-        {{ feature_progress_ring(adoption.released_percent, adoption.released_percent | round | int, 'feature-adoption-ring') }}
-        <div class="gf-summary__text">
-            <strong>{{ adoption.released_count }} of {{ adoption.total_libraries }} libraries</strong>
-            <span>have released it</span>
+    {% set has_left = (adoption and adoption.total_libraries) or item.media %}
+    {% set has_right = description_prose or item.description or feature_codes %}
+    {% if has_left or has_right %}
+    <div class="gf-bento{% if has_left and has_right %} gf-bento--split{% endif %}">
+        {% if has_left %}
+        <div class="gf-col">
+            {% if adoption and adoption.total_libraries %}
+            <section class="gf-card gf-summary" aria-label="Adoption">
+                {{ feature_progress_ring(adoption.released_percent, adoption.released_percent | round | int, 'feature-adoption-ring') }}
+                <div class="gf-summary__text">
+                    <strong>{{ adoption.released_count }} of {{ adoption.total_libraries }} libraries</strong>
+                    <span>have released this feature</span>
+                </div>
+                <div class="feature-bar gf-summary__bar" role="img" aria-label="Status of {{ adoption.total_libraries }} libraries">
+                    {% for bucket in adoption.status_buckets if bucket.count %}<span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%"></span>{% endfor %}
+                </div>
+                <ul class="feature-legend gf-legend gf-summary__legend" aria-label="Libraries by status">{% for bucket in adoption.status_buckets if bucket.count %}<li><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>{{ bucket.status.label }} <b>{{ bucket.count }}</b></li>{% endfor %}</ul>
+            </section>
+            {% endif %}
+
+            {% if item.media %}
+            <section class="gf-card gf-media-card" aria-labelledby="gf-media-title">
+                <h2 class="gf-box-title" id="gf-media-title"><span data-icon="image" aria-hidden="true"></span>Preview</h2>
+                <div class="gf-media-grid{% if item.media | length == 1 %} gf-media-grid--single{% endif %}">
+                    {% for media_item in item.media %}
+                    <figure class="gf-media-item">
+                        {% if media_item.is_video %}
+                        <video class="gf-about__media" controls playsinline preload="metadata" src="{{ media_item.url }}">
+                            {% if media_item.resolved_content_type.startswith('video/') %}
+                            <source src="{{ media_item.url }}" type="{{ media_item.resolved_content_type }}">
+                            {% endif %}
+                        </video>
+                        {% else %}
+                        <img class="gf-about__media" src="{{ media_item.url }}" alt="{{ media_item.description or item.title }}" loading="lazy" decoding="async" role="button" tabindex="0" data-media-view data-media-group="feature-media" data-media-src="{{ media_item.url }}" data-media-alt="{{ media_item.description or item.title }}" data-media-caption="{{ media_item.description or item.title }}">
+                        {% endif %}
+                        {% if media_item.description %}<figcaption class="gf-media-caption">{{ media_item.description }}</figcaption>{% endif %}
+                    </figure>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
         </div>
-        <div class="feature-bar gf-summary__bar" role="img" aria-label="Status of {{ adoption.total_libraries }} libraries">
-            {% for bucket in adoption.status_buckets if bucket.count %}<span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%"></span>{% endfor %}
+        {% endif %}
+
+        {% if has_right %}
+        <div class="gf-col">
+            {% if description_prose or item.description %}
+            <section class="gf-card gf-about" aria-labelledby="gf-about-title">
+                <h2 class="gf-box-title" id="gf-about-title"><span data-icon="book-open" aria-hidden="true"></span>What it is</h2>
+                <div class="feature-detail__markdown">{{ description_prose or item.description }}</div>
+            </section>
+            {% endif %}
+
+            {% if feature_codes %}
+            <section class="gf-card gf-code-card" aria-labelledby="gf-code-title">
+                <h2 class="gf-box-title" id="gf-code-title"><span data-icon="code" aria-hidden="true"></span>Code {{ 'samples' if feature_codes | length > 1 else 'sample' }}</h2>
+                <div class="gf-code-list">
+                    {% for block in feature_codes %}
+                    <div class="gf-code-block">{{ block }}</div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
         </div>
-        <ul class="feature-legend gf-legend gf-summary__legend" aria-label="Libraries by status">{% for bucket in adoption.status_buckets if bucket.count %}<li><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>{{ bucket.status.label }} <b>{{ bucket.count }}</b></li>{% endfor %}</ul>
-
-    </section>
-
-    {% endif %}
-
-    {% if description_html or item.description or item.media %}
-    <details class="gf-card gf-about">
-        <summary>What it is <span data-icon="chevron-right" aria-hidden="true"></span></summary>
-        <div class="feature-detail__markdown">{{ description_html or item.description or '' }}</div>
-        {% for media_item in item.media if not media_item.is_video %}
-        <img class="gf-about__media" src="{{ media_item.url }}" alt="{{ media_item.description or item.title }}" loading="lazy" decoding="async">
-        {% endfor %}
-    </details>
+        {% endif %}
+    </div>
     {% endif %}
 
     {% if adoption %}
     {% set peers = [] %}
     {% for lang, members in adoption.peers_by_language.items() %}{% for peer in members %}{% set _ = peers.append((peer, lang)) %}{% endfor %}{% endfor %}
     {% for bucket in adoption.status_buckets if bucket.count %}
-    <details class="gf-group" open>
-        <summary class="gf-group__title"><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span>{{ bucket.status.label }} <span class="gf-group__count">{{ bucket.count }}</span><span class="gf-group__chevron" data-icon="chevron-right" aria-hidden="true"></span></summary>
-        <ul class="gf-card gf-list">
+    <details class="gf-group gf-group--{{ bucket.status.tone }}" open>
+        <summary class="gf-group__title"><span class="feature-dot feature-dot--{{ bucket.status.tone }}"></span><span>{{ bucket.status.label }}</span> <span class="gf-group__count">{{ bucket.count }}</span><span class="gf-group__chevron" data-icon="chevron-right" aria-hidden="true"></span></summary>
+        <ul class="gf-tiles">
             {% for peer, lang in peers | sort(attribute='0.name') if peer.status == bucket.status %}
             {% set row = by_repository.get(peer.repository) if peer.repository else none %}
-            {% set href = library_url(row.id, 'features') ~ '/' ~ (item.key | urlencode) if row else peer.repository_url %}
+            {% set href = library_url(row.id, 'features') if row else peer.repository_url %}
             <li>
-                {% if href %}<a class="gf-row" href="{{ href }}"{% if not row %} rel="noopener"{% endif %}>{% else %}<span class="gf-row">{% endif %}
-                    <span class="gf-row__name">{{ peer.name }}</span>
-                    <span class="gf-row__lang">{{ lang }}</span>
-                    {% if peer.version %}<code class="gf-row__version">{{ release_text(peer.version) }}</code>{% endif %}
-                    {% if href %}<span class="gf-row__go" data-icon="{{ 'chevron-right' if row else 'arrow-up-right' }}" aria-hidden="true"></span>{% endif %}
+                {% if href %}<a class="gf-tile gf-tile--{{ bucket.status.tone }}" href="{{ href }}"{% if not row %} rel="noopener"{% endif %}>{% else %}<span class="gf-tile gf-tile--{{ bucket.status.tone }}">{% endif %}
+                    <span class="gf-tile__avatar{% if row and row.avatar %} has-avatar{% endif %}">
+                        {% if row and row.avatar %}<img src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span data-language-icon="{{ lang }}"></span>{% endif %}
+                    </span>
+                    <span class="gf-tile__body">
+                        <span class="gf-tile__name">{{ peer.name }}</span>
+                        <span class="gf-tile__meta">
+                            <span class="gf-tile__lang">{{ lang }}</span>
+                            {% if peer.version %}<code class="gf-tile__version">{{ release_text(peer.version) }}</code>{% endif %}
+                        </span>
+                    </span>
+                    {% if href %}<span class="gf-tile__go" data-icon="{{ 'chevron-right' if row else 'arrow-up-right' }}" aria-hidden="true"></span>{% endif %}
                 {% if href %}</a>{% else %}</span>{% endif %}
             </li>
             {% endfor %}
@@ -71,5 +131,6 @@
     {% endif %}
 
     {% include "pages/features-source.html.jinja2" %}
+</div>
 </div>
 {% endblock %}

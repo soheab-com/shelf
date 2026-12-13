@@ -7,23 +7,28 @@
     <link rel="stylesheet" href="{{ static_url('/css/features.css') }}" data-page-style>
 {% endblock %}
 {% block header %}
-    <header class="site-header"><h1 class="site-header__title">Discord features</h1></header>
+    <header class="site-header gf-page-header">
+        <div>
+            <h1 class="site-header__title">Discord features</h1>
+            <p class="site-header__sub">New Discord API features and how many libraries support each one. Open any feature to see library-by-library status.</p>
+        </div>
+    </header>
 {% endblock %}
 {% block content %}
-<div data-detail-content="features">
+<div class="gf-shell" data-detail-content="features">
 {% if features %}
-<section class="gf" aria-labelledby="features-title">
-    <p class="gf-intro" id="features-title">New Discord features and how many libraries support each one. Open a feature to see which libraries have it.</p>
-    <ul class="feature-legend gf-legend gf-legend--sticky" aria-label="What the colours mean">{% for tone, label in [('good', 'Released'), ('accent', 'Ready for release'), ('warn', 'In review'), ('progress', 'In progress'), ('muted', 'Not started')] %}<li><span class="feature-dot feature-dot--{{ tone }}"></span>{{ label }}</li>{% endfor %}</ul>
-
-    {% if categories | length > 1 %}
-    <nav class="gf-fcard__links" aria-label="Categories">
-        <a class="feature-detail__link" href="{{ route_url('catalog-features') }}"{% if not category %} aria-current="page"{% endif %}>All <b>{{ features | length }}</b></a>
-        {% for name in categories %}
-        <a class="feature-detail__link" href="{{ route_url('catalog-features') }}?category={{ name | urlencode }}"{% if category == name %} aria-current="page"{% endif %}>{{ name }}</a>
-        {% endfor %}
-    </nav>
-    {% endif %}
+<section class="gf" aria-label="Discord features">
+    <div class="gf-toolbar">
+        {% if categories | length > 1 %}
+        <nav class="gf-categories" aria-label="Categories">
+            <a class="gf-cat-pill" href="{{ route_url('catalog-features') }}"{% if not category %} aria-current="page"{% endif %}>All <span>{{ features | length }}</span></a>
+            {% for name in categories %}
+            <a class="gf-cat-pill" href="{{ route_url('catalog-features') }}?category={{ name | urlencode }}"{% if category == name %} aria-current="page"{% endif %}>{{ name }}</a>
+            {% endfor %}
+        </nav>
+        {% endif %}
+        <ul class="feature-legend gf-legend" aria-label="What the colours mean">{% for tone, label in [('good', 'Released'), ('accent', 'Ready for release'), ('warn', 'In review'), ('progress', 'In progress'), ('muted', 'Not started')] %}<li><span class="feature-dot feature-dot--{{ tone }}"></span>{{ label }}</li>{% endfor %}</ul>
+    </div>
 
     <ul class="gf-cards">
         {% for item in shown_features %}
@@ -37,19 +42,25 @@
                 </span>
                 {% if item.discord_release_date or item.category %}
                 {% set release_date = item.discord_release_date | as_datetime if item.discord_release_date else none %}
-                <span class="gf-fcard__meta">{% if item.category %}{{ item.category }}{% endif %}{% if item.category and release_date %} · {% endif %}{% if release_date %}On Discord since <time datetime="{{ item.discord_release_date }}">{{ release_date.strftime('%b') }} {{ release_date.day }}, {{ release_date.year }}</time>{% endif %}</span>
+                <span class="gf-fcard__meta">
+                    {% if item.category %}<span class="gf-fcard__cat">{{ item.category }}</span>{% endif %}
+                    {% if release_date %}<span>On Discord since <time datetime="{{ item.discord_release_date }}">{{ release_date.strftime('%b') }} {{ release_date.day }}, {{ release_date.year }}</time></span>{% endif %}
+                </span>
                 {% endif %}
                 {% if adoption and adoption.total_libraries %}
                 <span class="feature-bar gf-fcard__bar" role="img" aria-label="{{ adoption.released_count }} of {{ adoption.total_libraries }} libraries released {{ item.title }}">
                     {% for bucket in adoption.status_buckets if bucket.count %}<span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%"></span>{% endfor %}
                 </span>
-                <span class="gf-fcard__count">{{ adoption.released_count }} of {{ adoption.total_libraries }} released{% if adoption.active_count > adoption.released_count %} · {{ adoption.active_count - adoption.released_count }} in progress{% endif %}</span>
+                <span class="gf-fcard__count"><strong>{{ adoption.released_count }}</strong> of {{ adoption.total_libraries }} released{% if adoption.active_count > adoption.released_count %} · {{ adoption.active_count - adoption.released_count }} in progress{% endif %}</span>
                 {% endif %}
             </a>
-            <nav class="gf-fcard__links" aria-label="{{ item.title }} links">
-                {% if item.docs_pr %}<a class="feature-detail__link" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open" aria-hidden="true"></span>Docs PR{% if item.docs_pr.number %} #{{ item.docs_pr.number }}{% endif %}</a>{% endif %}
-                <a class="feature-detail__link" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Tracker</a>
-            </nav>
+            <div class="gf-fcard__foot">
+                <nav class="gf-fcard__links" aria-label="{{ item.title }} links">
+                    {% if item.docs_pr %}<a class="feature-detail__link" href="{{ item.docs_pr.url }}" rel="noopener"><span data-icon="book-open" aria-hidden="true"></span>Docs PR{% if item.docs_pr.number %} #{{ item.docs_pr.number }}{% endif %}</a>{% endif %}
+                    <a class="feature-detail__link" href="{{ item.tracker_url }}" rel="noopener"><span data-icon="arrow-up-right" aria-hidden="true"></span>Tracker</a>
+                </nav>
+                <a class="gf-fcard__open" href="{{ href }}" aria-hidden="true" tabindex="-1">Details <span data-icon="chevron-right"></span></a>
+            </div>
         </li>
         {% endfor %}
     </ul>

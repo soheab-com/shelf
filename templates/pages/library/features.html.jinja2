@@ -7,17 +7,15 @@
 {% set progress_count = feature_tracking | selectattr('status.value', 'equalto', 'InProgress') | list | length %}
 {% set not_started_count = feature_tracking | selectattr('status.value', 'equalto', 'NotStarted') | list | length %}
 {% set released_pct = (released_count / total_feats * 100) | round | int %}
-<section class="feature-tracking" aria-labelledby="feature-tracking-title">
-    <h2 class="feature-tracking__heading" id="feature-tracking-title"><span data-icon="sparkles" aria-hidden="true"></span>Discord feature support</h2>
-
-    <div class="feature-dashboard">
-    <div class="feature-summary">
+<section class="feature-tracking" aria-label="Discord feature support">
+    <div class="feature-summary feature-summary--wide">
         <div class="feature-summary__stats">
             {{ feature_progress_ring(released_pct, released_pct, 'feature-summary__ring') }}
             <div class="feature-summary__copy">
-                <h3>{{ selected.name }} support</h3>
-                <span class="feature-summary__label">{{ released_count }} of {{ total_feats }} tracked features released</span>
+                <h3>{{ released_count }} of {{ total_feats }} tracked features released</h3>
+                <span class="feature-summary__label">Open any feature to compare adoption across libraries.</span>
             </div>
+            <a class="button feature-summary__all" href="{{ route_url('catalog-features') }}"><span data-icon="sparkles" aria-hidden="true"></span>All Discord features</a>
         </div>
         <div class="feature-summary__bar-wrap">
             <div class="feature-bar feature-bar--overview" role="img" aria-label="{{ selected.name }} supports {{ released_count }} of {{ total_feats }} tracked Discord features">
@@ -27,49 +25,24 @@
                 {% if progress_count %}<span class="feature-bar__seg feature-bar__seg--progress" style="--pct: {{ (progress_count / total_feats * 100) | round(2) }}%" title="In progress: {{ progress_count }}"></span>{% endif %}
                 {% if not_started_count %}<span class="feature-bar__seg feature-bar__seg--muted" style="--pct: {{ (not_started_count / total_feats * 100) | round(2) }}%" title="Not started: {{ not_started_count }}"></span>{% endif %}
             </div>
-            {% if ready_count or review_count or progress_count or not_started_count %}
-            <ul class="feature-legend" aria-label="Remaining statuses">
+            <ul class="feature-legend" aria-label="Status counts">
+                {% if released_count %}<li><span class="feature-dot feature-dot--good"></span>Released <b>{{ released_count }}</b></li>{% endif %}
                 {% if ready_count %}<li><span class="feature-dot feature-dot--accent"></span>Ready <b>{{ ready_count }}</b></li>{% endif %}
                 {% if review_count %}<li><span class="feature-dot feature-dot--warn"></span>In review <b>{{ review_count }}</b></li>{% endif %}
                 {% if progress_count %}<li><span class="feature-dot feature-dot--progress"></span>In progress <b>{{ progress_count }}</b></li>{% endif %}
                 {% if not_started_count %}<li><span class="feature-dot feature-dot--muted"></span>Not started <b>{{ not_started_count }}</b></li>{% endif %}
             </ul>
-            {% endif %}
         </div>
     </div>
 
-    {% set chart_items = feature_tracking | selectattr('adoption') | selectattr('adoption.total_libraries') | sort(attribute='adoption.released_percent', reverse=true) %}
-    {% if chart_items %}
-    <section class="feature-adoption-chart" aria-labelledby="feature-adoption-chart-title">
-        <h3 id="feature-adoption-chart-title">Adoption across libraries</h3>
-        <p>Share of tracked libraries that released each feature</p>
-        <ul class="feature-adoption-chart__rows">
-            {% for item in chart_items %}
-            {% set adoption = item.adoption %}
-            <li>
-                <a class="feature-adoption-chart__row" href="{{ feature_url(selected.id, item.key) }}" data-feature-sheet-open="{{ item.key }}" aria-haspopup="dialog">
-                    <span class="feature-adoption-chart__name">{{ item.title }}</span>
-                    <span class="feature-adoption-chart__track" aria-hidden="true">
-                        <span style="--pct: {{ adoption.released_percent }}%"></span>
-                    </span>
-                    <strong>{{ adoption.released_percent | round | int }}%</strong>
-                </a>
-            </li>
-            {% endfor %}
-        </ul>
-    </section>
-    {% endif %}
-    </div>
-
-    <section class="feature-list" aria-labelledby="feature-list-title">
-        <h3 id="feature-list-title">Tracked features</h3>
+    <section class="feature-list" aria-label="Tracked features">
         <div class="feature-grid">
             {% for item in feature_tracking %}
             <article class="feature-card feature-card--{{ item.status.tone }}">
                 <div class="feature-card__head">
                     <div class="feature-card__heading">
                         <span class="feature-status feature-status--{{ item.status.tone }}">{{ item.status.label }}</span>
-                        <h4><a class="feature-card__title" href="{{ feature_url(selected.id, item.key) }}" data-feature-sheet-open="{{ item.key }}"{% if selected_feature and selected_feature.key == item.key %} data-feature-sheet-initial{% endif %} aria-haspopup="dialog">{{ item.title }}</a></h4>
+                        <h4><a class="feature-card__title" href="{{ route_url('catalog-feature', feature_key=item.key) }}?from={{ selected.id }}">{{ item.title }}</a></h4>
                     </div>
                     <span class="feature-card__chevron" data-icon="chevron-right" aria-hidden="true"></span>
                 </div>
