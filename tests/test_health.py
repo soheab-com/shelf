@@ -99,3 +99,18 @@ async def test_health_visibility_switches():
     for key in ("stats", "history", "outlook", "refresh", "reasons", "alternatives", "breakdown"):
         assert response.text.count(f'data-health-setting="{key}"') == 1
         assert f'for="catalog-health-{key}"' in response.text
+
+
+async def test_history_hides_repeated_scores_but_keeps_reversals():
+    from shelf.db.database import database
+
+    async with database.catalog_transaction() as conn:
+        await conn.executemany(
+            "INSERT INTO health_history VALUES (?, ?, ?, ?)",
+            [(7, f"2026-12-0{day}", score, "[]")
+             for day, score in enumerate([83, 83, 82, 82, 83, 83], 1)],
+        )
+    history = await database.health_history(7)
+    assert [(item["at"], item["score"]) for item in history] == [
+        ("2026-12-05", 83), ("2026-12-03", 82), ("2026-12-01", 83),
+    ]

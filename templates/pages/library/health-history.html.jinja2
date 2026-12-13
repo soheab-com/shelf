@@ -16,7 +16,7 @@
             <details data-health-at="{{ event.at }}" data-health-score-value="{{ event.score }}">
                 <summary class="health-disclosure">
                     <time datetime="{{ event.at }}">{{ day.strftime('%d %b') }}</time>
-                    <span class="history-title">{{ reason.split(' → ')[0].rsplit(' ', 1)[0] if ' → ' in reason else reason or ('Initial score' if loop.last else 'Score unchanged') }}</span>
+                    <span class="history-title">{{ reason.split(' → ')[0].rsplit(' ', 1)[0] if ' → ' in reason else reason or ('Initial score' if loop.last and not change else 'Score changed') }}</span>
                     {% if change %}
                     {% set loss = event.score < change.split(' → ')[0] | int %}
                     <strong class="{{ 'loss' if loss else 'gain' }}"><span data-icon="{{ 'arrow-down' if loss else 'arrow-up' }}"></span>{{ change }}</strong>

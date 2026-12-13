@@ -2399,7 +2399,7 @@ document.addEventListener('click', async event => {
       return;
     }
     const score = (el: HTMLElement) => el.querySelector('.health-hero .health-gauge strong')?.textContent;
-    const message = score(page) === score(next) ? 'Score unchanged' : 'Updated score';
+    const message = score(page) === score(next) ? 'Checked just now' : 'Updated score';
     renderIcons(next);
     renderRelativeTimes(next);
     page.replaceWith(next);

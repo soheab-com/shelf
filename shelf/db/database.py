@@ -485,11 +485,16 @@ class Database:
             self.forget_revision()
 
     async def health_history(self, repository_id: int) -> list[dict[str, Any]]:
-        """Most recent repository assessments, independent of visitor preferences."""
+        """Keep the first reading and each change, including returns to an earlier score."""
         async with self.catalog_transaction() as conn:
             rows = await conn.fetchall("""
-                SELECT recorded, score, reasons FROM health_history
-                WHERE repository_id = ? ORDER BY recorded DESC LIMIT 90
+                SELECT recorded, score, reasons
+                FROM (
+                    SELECT recorded, score, reasons, lag(score) OVER (ORDER BY recorded) AS previous
+                    FROM health_history WHERE repository_id = ?
+                )
+                WHERE score IS NOT previous
+                ORDER BY recorded DESC LIMIT 90
             """, (repository_id,))
         return [
             {"at": at, "score": score, "reasons": msgspec.json.decode(reasons)}
