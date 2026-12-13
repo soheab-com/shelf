@@ -49,10 +49,7 @@
             </div>
         </div>
         {% if s.invite_url %}
-        <div class="community-invite">
-            <a class="button support-join-btn" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord" aria-hidden="true"></span>Join Discord server</a>
-            <a href="{{ s.invite_url }}">{{ s.invite_url | replace('https://', '') }}</a>
-        </div>
+        <a class="button support-join-btn" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord" aria-hidden="true"></span>Join Discord server</a>
         {% endif %}
     </header>
 
@@ -133,7 +130,8 @@
             <div><dt>Guild ID</dt><dd><code>{{ s.guild_id }}</code></dd></div>
             {% if s.invite_channel_id %}<div><dt>Invite channel ID</dt><dd><code>{{ s.invite_channel_id }}</code></dd></div>{% endif %}
             {% if s.detected_from %}<div><dt>Detected from</dt><dd>{{ s.detected_from }}</dd></div>{% endif %}
-            {% if s.vanity_url_code %}<div><dt>Vanity invite</dt><dd><a href="https://discord.gg/{{ s.vanity_url_code }}">discord.gg/{{ s.vanity_url_code }}</a></dd></div>{% endif %}
+            {% if s.invite_url %}<div><dt>Invite link</dt><dd><a href="{{ s.invite_url }}">{{ s.invite_url | replace('https://', '') }}</a></dd></div>{% endif %}
+            {% if s.vanity_url_code and s.vanity_url_code != s.code %}<div><dt>Vanity invite</dt><dd><a href="https://discord.gg/{{ s.vanity_url_code }}">discord.gg/{{ s.vanity_url_code }}</a></dd></div>{% endif %}
             {% if s.banner_url or s.splash_url %}<div><dt>Artwork</dt><dd>{{ 'Server banner' if s.banner_url else 'Invite splash' }}</dd></div>{% endif %}
         </dl>
     </details>

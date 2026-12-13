@@ -2355,8 +2355,6 @@ body:has(.feature-dialog[open]) {
     line-height: 1.15;
 }
 .support-hero__desc { margin: 0; color: var(--c-secondary); }
-.community-invite { display: grid; justify-items: start; gap: .3rem; min-width: 0; }
-.community-invite > :last-child { font-size: var(--size-meta); overflow-wrap: anywhere; }
 .community-stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
