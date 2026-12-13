@@ -1,0 +1,17 @@
+<nav class="settings-navigation" aria-label="Settings">
+    {% set links = [
+        ('look', 'Appearance', 'palette'),
+        ('navbar', 'Navigation', 'list-filter'),
+        ('cards', 'Cards', 'layout-grid'),
+        ('health', 'Health', 'heart-pulse'),
+        ('account', 'Discord', 'discord'),
+        ('embeds', 'Embeds', 'layers'),
+        ('images', 'Images', 'image'),
+        ('features', 'What’s new', 'sparkles'),
+    ] %}
+    {% for key, label, icon in links %}
+    <a href="{{ route_url('settings-' ~ key) }}"{% if settings == key %} aria-current="page"{% endif %}>
+        <span data-icon="{{ icon }}" aria-hidden="true"></span><span>{{ label }}</span>
+    </a>
+    {% endfor %}
+</nav>

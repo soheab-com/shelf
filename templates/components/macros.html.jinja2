@@ -40,7 +40,7 @@
 {% macro card(row, by_repository, library_url, now_iso, relation=true, sort='', added_dates={}, favorites_url='', favorite_ids=(), return_to='home') %}
     <article data-language="{{ row.language | lower }}" class="library-card{% if row.parents %} extension{% endif %}{% if row.fork %} fork{% endif %}">
         {% if row.banner %}
-        <template data-card-banner><span class="banner-frame" data-card-part="banner"><img class="card-banner artwork" src="{{ row.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"></span></template>
+        <template data-card-banner><span class="banner-frame" data-card-part="banner"><img class="card-banner artwork" src="{{ row.banner }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span></template>
         {% endif %}
         {% set h = row.health %}
         <div class="card-head">

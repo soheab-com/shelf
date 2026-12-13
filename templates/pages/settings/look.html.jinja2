@@ -21,51 +21,6 @@
 
 {% block content %}
     <div class="settings-stack settings-page appearance-page" data-detail-content="settings">
-        <section class="appearance-preview" aria-label="Live appearance preview">
-            <div class="appearance-preview__chrome" aria-hidden="true">
-                <div class="appearance-preview__bar">
-                    <span class="appearance-preview__pill appearance-preview__pill--active"><span data-icon="layout-grid"></span>Overview</span>
-                    <span class="appearance-preview__pill"><span data-icon="library"></span>Libraries</span>
-                    <span class="appearance-preview__pill"><span data-icon="blocks"></span>Add-ons</span>
-                    <span class="appearance-preview__pill"><span data-icon="star"></span>Favorites</span>
-                </div>
-                <div class="appearance-preview__cards">
-                    <div class="appearance-preview__card">
-                        <div class="appearance-preview__card-head">
-                            <span class="appearance-preview__avatar"><span data-icon="discord"></span></span>
-                            <div class="appearance-preview__lines">
-                                <strong>discord.py</strong>
-                                <span>Rapptz/discord.py</span>
-                            </div>
-                            <span class="appearance-preview__badge">Python</span>
-                        </div>
-                        <p class="appearance-preview__desc">An API wrapper for Discord written in Python.</p>
-                        <div class="appearance-preview__meta">
-                            <span><span data-icon="star"></span>16,400</span>
-                            <span><span data-icon="git-fork"></span>4,100</span>
-                            <span><span data-icon="history"></span>2d ago</span>
-                        </div>
-                    </div>
-                    <div class="appearance-preview__card appearance-preview__card--accent">
-                        <div class="appearance-preview__card-head">
-                            <span class="appearance-preview__avatar"><span data-icon="sparkles"></span></span>
-                            <div class="appearance-preview__lines">
-                                <strong>discord.js</strong>
-                                <span>discordjs/discord.js</span>
-                            </div>
-                            <span class="appearance-preview__badge">TypeScript</span>
-                        </div>
-                        <p class="appearance-preview__desc">A powerful JavaScript library for interacting with the Discord API.</p>
-                        <div class="appearance-preview__meta">
-                            <span><span data-icon="star"></span>26,800</span>
-                            <span><span data-icon="git-fork"></span>4,050</span>
-                            <span><span data-icon="history"></span>1d ago</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
         <div class="appearance-grid">
             <section class="settings-group" aria-labelledby="settings-appearance">
                 <h2 class="settings-group__title" id="settings-appearance">Color mode</h2>
@@ -115,44 +70,77 @@
             </div>
         </section>
 
-        <section class="settings-group" aria-labelledby="settings-navbar-position">
-            <h2 class="settings-group__title" id="settings-navbar-position">Navigation layout</h2>
-            <div class="settings-card appearance-card">
-                <div class="navbar-position-grid" role="radiogroup" aria-labelledby="settings-navbar-position">
-                    {% for position, hint in [('top', 'Floating top bar'), ('bottom', 'Floating bottom dock'), ('left', 'Left side rail'), ('right', 'Right side rail')] %}
-                    <label class="navbar-pos-card navbar-pos-card--{{ position }}">
-                        <input type="radio" name="catalog-navbar-position" value="{{ position }}"{% if position == 'bottom' %} checked{% endif %}>
-                        <span class="navbar-pos-card__diagram" aria-hidden="true">
-                            <span class="navbar-pos-card__bar"></span>
-                            <span class="navbar-pos-card__body"><i></i><i></i></span>
-                        </span>
-                        <strong class="navbar-pos-card__title">{{ position | capitalize }}</strong>
-                        <span class="navbar-pos-card__hint">{{ hint }}</span>
-                    </label>
-                    {% endfor %}
+        <div class="appearance-grid">
+            <section class="settings-group" aria-labelledby="settings-corners">
+                <h2 class="settings-group__title" id="settings-corners">Corner radius</h2>
+                <div class="settings-card appearance-card">
+                    <div class="segmented segmented--four" role="radiogroup" aria-label="Corner radius">
+                        <label><input type="radio" name="catalog-corners" value="sharp">Sharp</label>
+                        <label><input type="radio" name="catalog-corners" value="default" checked>Default</label>
+                        <label><input type="radio" name="catalog-corners" value="round">Round</label>
+                        <label><input type="radio" name="catalog-corners" value="extra">Extra</label>
+                    </div>
+                    <p class="settings-group__hint">Changes how rounded cards, panels, and containers look across the whole site.</p>
                 </div>
-                <div class="setting-row navbar-sticky-row">
-                    <label for="catalog-navbar-sticky"><strong>Keep top navbar fixed</strong><span>Pin the navigation bar to the top of the screen while scrolling.</span></label>
-                    <input type="checkbox" class="switch" name="catalog-navbar-sticky" id="catalog-navbar-sticky" checked>
-                </div>
-            </div>
-        </section>
+            </section>
 
-        <section class="settings-group" aria-labelledby="settings-display">
-            <h2 class="settings-group__title" id="settings-display">Display &amp; community</h2>
-            <div class="settings-card appearance-card">
-                <div class="setting-row">
-                    <label for="catalog-news-teaser-show"><strong>Recent releases strip</strong><span>Show the collapsible weekly releases strip at the top of the home page.</span></label>
-                    <input id="catalog-news-teaser-show" type="checkbox" class="switch" checked>
+            <section class="settings-group" aria-labelledby="settings-borders">
+                <h2 class="settings-group__title" id="settings-borders">Card borders</h2>
+                <div class="settings-card appearance-card">
+                    <div class="segmented" role="radiogroup" aria-label="Card borders">
+                        <label><input type="radio" name="catalog-borders" value="off">None</label>
+                        <label><input type="radio" name="catalog-borders" value="subtle" checked>Subtle</label>
+                        <label><input type="radio" name="catalog-borders" value="crisp">Crisp</label>
+                    </div>
+                    <p class="settings-group__hint">Switch between borderless containers, soft outlines, or crisp edges site-wide.</p>
                 </div>
-                {% if feedback_preview %}
-                <div class="setting-row">
-                    <label for="catalog-show-reviews"><strong>Show library reviews</strong><span>Show review previews and allow posting and voting on this browser.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-show-reviews" role="switch" data-review-setting checked>
+            </section>
+        </div>
+
+        <div class="appearance-grid">
+            <section class="settings-group" aria-labelledby="settings-navbar-position">
+                <h2 class="settings-group__title" id="settings-navbar-position">Navigation layout</h2>
+                <div class="settings-card appearance-card">
+                    <div class="navbar-position-grid" role="radiogroup" aria-labelledby="settings-navbar-position">
+                        {% for position, hint in [('top', 'Floating top bar'), ('bottom', 'Floating bottom dock'), ('left', 'Left side rail'), ('right', 'Right side rail')] %}
+                        <label class="navbar-pos-card navbar-pos-card--{{ position }}">
+                            <input type="radio" name="catalog-navbar-position" value="{{ position }}"{% if position == 'bottom' %} checked{% endif %}>
+                            <span class="navbar-pos-card__diagram" aria-hidden="true">
+                                <span class="navbar-pos-card__bar"></span>
+                                <span class="navbar-pos-card__body"><i></i><i></i></span>
+                            </span>
+                            <strong class="navbar-pos-card__title">{{ position | capitalize }}</strong>
+                            <span class="navbar-pos-card__hint">{{ hint }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <div class="setting-row navbar-sticky-row">
+                        <label for="catalog-navbar-sticky"><strong>Keep top navbar fixed</strong><span>Pin the navigation bar to the top of the screen while scrolling.</span></label>
+                        <input type="checkbox" class="switch" name="catalog-navbar-sticky" id="catalog-navbar-sticky" checked>
+                    </div>
                 </div>
-                {% endif %}
-            </div>
-        </section>
+            </section>
+
+            <section class="settings-group" aria-labelledby="settings-display">
+                <h2 class="settings-group__title" id="settings-display">Display &amp; community</h2>
+                <div class="settings-card appearance-card">
+                    <div class="setting-row">
+                        <label for="catalog-color-accents"><strong>Colorful icon accents</strong><span>Tint stat icons, section badges, and footer headings with soft semantic colors.</span></label>
+                        <input id="catalog-color-accents" name="catalog-color-accents" type="checkbox" class="switch" checked>
+                    </div>
+                    <div class="setting-row">
+                        <label for="catalog-news-teaser-show"><strong>Recent releases strip</strong><span>Show the collapsible weekly releases strip at the top of the home page.</span></label>
+                        <input id="catalog-news-teaser-show" type="checkbox" class="switch" checked>
+                    </div>
+                    {% if feedback_preview %}
+                    <div class="setting-row">
+                        <label for="catalog-show-reviews"><strong>Show library reviews</strong><span>Show review previews and allow posting and voting on this browser.</span></label>
+                        <input type="checkbox" class="switch" id="catalog-show-reviews" role="switch" data-review-setting checked>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
 
         <footer class="appearance-footer">
             <p class="settings-footnote">Preferences are saved locally in this browser.</p>

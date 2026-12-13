@@ -10,20 +10,16 @@
 {% block header %}
     <header class="site-header about-header settings-header">
         <div>
-            <h1 class="site-header__title site-brand"><img class="site-brand__icon" src="{{ static_url('/favicon.svg') }}" alt="" width="40" height="40">About Shelf</h1>
-            <p class="site-header__fresh">{{ tab_titles[tab] }}</p>
+            <h1 class="site-header__title">About Shelf</h1>
+            <p class="site-header__sub">{{ tab_titles[tab] }}</p>
         </div>
-        <picture>
-            <source type="image/webp" srcset="{{ static_url('/shelf-banner.webp') }}">
-            <img class="about-brand-banner" src="{{ static_url('/shelf-banner.png') }}" alt="Discord libraries, tracked properly." width="1200" height="630">
-        </picture>
     </header>
 {% endblock %}
 
 {% block content %}
     {% set a = about %}
     {% macro ago(stamp) %}{% if stamp %}<time datetime="{{ stamp }}" data-relative-time>{{ stamp[:16] | replace('T', ' ') }}</time>{% else %}never{% endif %}{% endmacro %}
-    <div class="settings-stack about" data-detail-content="about">
+    <div class="settings-stack about" data-detail-content="about" data-about-tab="{{ tab }}">
         <script>
             // Old links pointed at sections of one long page; send them to the tab that has the section now.
             (() => {
@@ -45,13 +41,17 @@
                 <div><dd>{{ "{:,}".format(a.archived) }}</dd><dt>archived</dt></div>
                 <div><dd>{{ "{:,}".format(a.excluded) }}</dd><dt>hidden by review</dt></div>
             </dl>
-            <h3>Languages</h3>
+        </section>
+        <section class="settings-card about-chart" aria-labelledby="about-languages">
+            <h2 id="about-languages">Languages</h2>
             <ul class="about-bars">
                 {% for lang, n in a.languages[:10] %}<li><span>{{ lang }}</span><span class="about-bar" style="--w: {{ (n / a.languages[0][1] * 100) | round(1) }}%"></span><b>{{ n }}</b></li>{% endfor %}
                 {% if a.languages | length > 10 %}<li><span>{{ a.languages | length - 10 }} others</span><span></span><b>{{ a.languages[10:] | sum(attribute=1) }}</b></li>{% endif %}
             </ul>
             <p class="about-note">Language is GitHub's own detection (the largest share of code), not what the README says.</p>
-            <h3>How each was found</h3>
+        </section>
+        <section class="settings-card about-chart" aria-labelledby="about-evidence">
+            <h2 id="about-evidence">How each was found</h2>
             <ul class="about-bars">
                 {% for name in a.by_evidence %}{% set n = a.evidence_counts[name] %}
                 <li><span>{{ name }}</span><span class="about-bar" style="--w: {{ (n / a.total * 100) | round(1) }}%"></span><b>{{ n }}</b></li>

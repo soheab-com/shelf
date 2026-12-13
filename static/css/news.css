@@ -78,11 +78,25 @@
 
 :root:root main .news-intro { padding: 0; margin: 0; }
 
-.news-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.news-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; }
+
+@media (min-width: 680px) {
+    .news-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1120px) {
+    [data-detail-content="news-releases"] .news-cards,
+    [data-detail-content="news-catalog"] .news-cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.news-cards > li { min-width: 0; }
 
 .news-card {
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
-    padding: var(--space-3) var(--space-4); border-radius: var(--radius-card);
+    height: 100%;
+    padding: 0.78rem 0.95rem; border-radius: var(--radius-card);
     background: var(--c-surface); border: 1px solid var(--c-separator); color: var(--c-text); text-decoration: none;
 }
 

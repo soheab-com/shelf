@@ -273,6 +273,10 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 
 .catalog-nav-brand { display: none; }
 
+.catalog-floating-navigation > .page-navigation { flex: 0 1 auto; min-width: 0; }
+
+/* Top/bottom/side positioning and brand layout are owned by ui.css */
+
 [data-catalog-navbar]:not(.shelf-nav--ready) {
     display: flex; align-items: center; gap: .25rem;
 }
@@ -727,11 +731,7 @@ main { margin-top: 1.25rem; }
 
 @media (max-width: 520px) { .site-header__stats { display: flex; gap: 1.1rem; } }
 
-.site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem .6rem; margin: auto 0 1rem; padding-top: 2.5rem; font-size: .85rem; color: var(--muted); }
-
-.site-footer a { color: var(--muted); text-decoration: none; }
-
-.site-footer a:hover { color: var(--accent-ink); text-decoration: underline; }
+/* Site footer layout lives in ui.css */
 
 /* Five equal preset tabs have to fit a phone: trim their side padding so the widest label sets a smaller width. */
 .catalog-floating-navigation [data-navbar-section][data-navbar-equal] > a { padding-inline: .2rem; }
@@ -1711,12 +1711,7 @@ html, body {
     --size-meta: 13px;
 }
 
-/* Consistent page header rhythm across all pages */
-:root:root main > .site-header,
-:root:root main .library-page > .site-header {
-    padding: .25rem 0 .85rem;
-    margin: 0;
-}
+/* Consistent page header rhythm across all pages (details handled in ui.css) */
 
 /* Consistent icon sizing inside buttons, pills, and headings */
 :root:root main :is(a.button, button):where(:not(.health-icon)) {
@@ -1742,105 +1737,7 @@ html, body {
     outline-offset: 2px;
 }
 
-/* Universal navbar icon + label centering (keeps liquid-glass-navbar's native grid layout intact!) */
-:root:root .catalog-floating-navigation [data-navbar-section] > :is(a, button) {
-    display: grid;
-    place-items: center;
-    place-content: center;
-    text-align: center;
-}
-:root:root .catalog-floating-navigation [data-navbar-section] > :is(a, button) [data-navbar-icon] {
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    line-height: 0;
-}
-:root:root .catalog-floating-navigation [data-navbar-section] > :is(a, button) [data-navbar-icon] svg {
-    width: 20px;
-    height: 20px;
-    display: block;
-}
-:root:root .catalog-floating-navigation [data-navbar-section] > :is(a, button) [data-navbar-label] {
-    text-align: center;
-    line-height: 1.15;
-}
-:root:root .catalog-floating-navigation .lg-navbar--compact [data-navbar-section] > :is(a, button) [data-navbar-label] {
-    display: none;
-}
-:root:root .catalog-floating-navigation .lg-navbar--compact [data-navbar-section] > :is(a, button) {
-    gap: 0;
-}
-
-/* Crisp, tight single-row horizontal navbar on desktop (top or bottom) */
-@media (min-width: 900px) {
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation nav {
-        gap: .5rem;
-    }
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation [data-navbar-section] {
-        display: flex;
-        align-items: center;
-        flex: 0 0 auto;
-        gap: 2px;
-        padding: 4px;
-    }
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation [data-navbar-section] > :is(a, button) {
-        display: grid;
-        grid-auto-flow: column;
-        align-items: center;
-        justify-content: center;
-        justify-items: center;
-        gap: .42rem;
-        flex: 0 0 auto;
-        width: auto;
-        min-width: 0;
-        min-height: 38px;
-        padding: .38rem .82rem;
-        white-space: nowrap;
-    }
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation [data-navbar-section] > :is(a, button) [data-navbar-icon] {
-        width: 17px;
-        height: 17px;
-    }
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation [data-navbar-section] > :is(a, button) [data-navbar-icon] svg {
-        width: 17px;
-        height: 17px;
-    }
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation [data-navbar-section] > :is(a, button) [data-navbar-label] {
-        font-size: .84rem;
-        font-weight: 580;
-        letter-spacing: -.01em;
-        line-height: 1.15;
-        white-space: nowrap;
-    }
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation .tab-count {
-        display: inline;
-        margin-inline-start: .25rem;
-        font-size: .74rem;
-        font-weight: 500;
-        opacity: .72;
-    }
-    :root:root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .catalog-floating-navigation .lg-navbar--compact [data-navbar-section] > :is(a, button) {
-        gap: 0;
-        padding-inline: .65rem;
-    }
-}
-
-/* Desktop hover feedback for floating navbar and in-page library tab bar items */
-@media (hover: hover) and (pointer: fine) {
-    :root:root :is(.catalog-floating-navigation, main .library-tabs) .lg-navbar--enabled :is(a, button) {
-        cursor: pointer;
-        border-radius: var(--radius-capsule);
-        transition: background-color 140ms ease, color 140ms ease;
-    }
-    :root:root :is(.catalog-floating-navigation, main .library-tabs) .lg-navbar--enabled :is(a, button):not([aria-current="page"]):hover {
-        background: var(--c-muted-tint);
-        color: var(--c-accent-text);
-    }
-    :root:root :is(.catalog-floating-navigation, main .library-tabs) .lg-navbar--enabled :is(a, button):not([aria-current="page"]):hover :is([data-navbar-icon], [data-navbar-label]) {
-        color: var(--c-accent-text);
-    }
-}
+/* Legacy liquid-glass-navbar overrides removed — Shelf-native .shelf-nav rules live in ui.css */
 
 .banner-frame { position: relative; display: block; width: fit-content; max-width: 100%; margin-inline: auto; }
 .banner-frame > img { display: block; }
@@ -2090,38 +1987,4 @@ body:has(.media-lightbox[open]) {
     color: #fff;
 }
 
-@media (min-width: 1100px) {
-    :root[data-navbar-position="top"] .catalog-floating-navigation {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        align-items: center;
-        justify-items: start;
-        gap: .75rem 1rem;
-        width: var(--page-width);
-        margin-inline: auto;
-        padding-inline: 0;
-    }
-
-    :root[data-navbar-position="top"] .catalog-nav-brand {
-        display: inline-flex;
-        grid-area: 1 / 1;
-        align-items: center;
-        gap: .5rem;
-        pointer-events: auto;
-        color: var(--c-text);
-        text-decoration: none;
-        font-size: 1.25rem;
-        font-weight: 720;
-    }
-
-    :root[data-navbar-position="top"] .site-navbar {
-        grid-column: 2;
-        grid-row: 1;
-        min-width: 0;
-        margin-inline: 0;
-    }
-
-    :root[data-navbar-position="top"] [data-filter-strip] {
-        grid-column: 1 / -1;
-    }
-}
+/* Desktop top-bar brand + grid alignment moved to ui.css for single source of truth */

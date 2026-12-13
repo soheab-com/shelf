@@ -17,7 +17,7 @@
 {% block content %}
     <div class="settings-stack settings-page" data-detail-content="settings-health">
         <section class="settings-group" aria-labelledby="settings-health">
-            <h2 class="settings-group__title" id="settings-health">Show health</h2>
+            <h2 class="settings-group__title" id="settings-health">Repository pages</h2>
             <div class="settings-card">
                 <div class="setting-row">
                     <label for="catalog-health-card"><strong>Health card on library pages</strong><span>The score, verdict and outlook on a library’s overview.</span></label>
@@ -35,20 +35,20 @@
                     <label for="catalog-health-alternatives"><strong>Healthier alternatives</strong><span>Suggestions shown for weaker libraries.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-alternatives" role="switch" data-health-setting="alternatives" checked>
                 </div>
-                <div class="setting-row">
-                    <label for="catalog-health-breakdown"><strong>Score breakdown</strong><span>The “How the score is made” section and star chart.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-breakdown" role="switch" data-health-setting="breakdown" checked>
-                </div>
+            </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-health-signals">
+            <h2 class="settings-group__title" id="settings-health-signals">Catalog &amp; scoring</h2>
+            <div class="settings-card">
                 <div class="setting-row">
                     <label for="catalog-health-sorting"><strong>Health sort and filter</strong><span>The Health options in Filters.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-sorting" role="switch" data-health-setting="sorting" checked>
                 </div>
-            </div>
-        </section>
-        {% if catalog_views_enabled %}
-        <section class="settings-group" aria-labelledby="settings-health-signals">
-            <h2 class="settings-group__title" id="settings-health-signals">Community signals</h2>
-            <div class="settings-card">
+                <div class="setting-row">
+                    <label for="catalog-health-breakdown"><strong>Score breakdown</strong><span>The “How the score is made” section and star chart.</span></label>
+                    <input type="checkbox" class="switch" id="catalog-health-breakdown" role="switch" data-health-setting="breakdown" checked>
+                </div>
+                {% if catalog_views_enabled %}
                 <div class="setting-row">
                     <label for="catalog-health-views"><strong>Include Shelf page views</strong><span>Use recent visits as a small signal of interest. Turning this off also stops this browser from contributing visits.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-views" role="switch" data-health-signal="views" checked>
@@ -59,9 +59,9 @@
                     <input type="checkbox" class="switch" id="catalog-health-reviews" role="switch" data-health-signal="reviews" checked>
                 </div>
                 {% endif %}
+                {% endif %}
             </div>
         </section>
-        {% endif %}
         <p class="settings-footnote">Health is worked out from GitHub activity. These choices are saved in this browser.</p>
     </div>
 {% endblock %}

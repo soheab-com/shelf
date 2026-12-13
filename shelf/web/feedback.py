@@ -411,6 +411,16 @@ async def main_site_identity(session: str) -> tuple[str, str, str, str] | None:
     return await _identity(session)
 
 
+async def page_identity(request: Request) -> tuple[tuple[str, str, str, str] | None, bool]:
+    """Resolve a page visitor and report an unavailable sign-in service separately."""
+    try:
+        return await main_site_identity(request.cookies.get("session_id", "")), False
+    except HTTPException as error:
+        if error.status_code != 503:
+            raise
+        return None, True
+
+
 # Pages, favorites and forms often ask about the same session at once or a moment apart; one
 # lookup answers them all for 30 seconds. A sign-out on soheab.com shows here within that time.
 @lrutaskcache(ttl=30, maxsize=512, evict_on_exception=True)

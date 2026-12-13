@@ -9,7 +9,7 @@
 {% block content %}
 <div class="settings-stack settings-page" data-detail-content="settings-account">
     {% if account %}
-    <section class="settings-card">
+    <section class="settings-card account-session">
         <h2>Signed in as {{ account[2] or account[1] }}</h2>
         <p>@{{ account[1] }}</p>
         <div class="row-actions">
@@ -47,8 +47,14 @@
         </details>
         {% endif %}
     </section>
+    {% elif account_sign_in_unavailable %}
+    <section class="settings-card account-session" data-account-sign-in-unavailable>
+        <h2>Discord sign-in is unavailable</h2>
+        <p>Shelf couldn’t verify your session. Your device settings are still available below.</p>
+        <a class="button" href="{{ route_url('settings-account') }}">Try again</a>
+    </section>
     {% else %}
-    <section class="settings-card">
+    <section class="settings-card account-session">
         <h2>Sign in with Discord</h2>
         <p>Use your soheab.com sign-in to see your activity and manage your data on Shelf.</p>
         <a class="button primary" href="{{ sign_in_url(route_url('settings-account')) }}">Sign in with Discord</a>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from random import choice
@@ -40,6 +41,7 @@ from shelf.catalog.store import (
     REFRESH_INTERVALS,
     acquire,
     now,
+    snapshot,
 )
 from shelf.refresh.github import GitHub
 from shelf.refresh.scheduler import next_runs
@@ -310,6 +312,12 @@ async def share_head(request: Request, selected: dict[str, Any] | None) -> Marku
     return share_meta.tags(*found) if found else Markup("")
 
 
+def repository_kind(fork: bool, parents: list[str]) -> str:
+    if fork:
+        return "fork"
+    return "addon" if parents else "wrapper"
+
+
 async def base_context(
     request: Request,
     *,
@@ -326,6 +334,15 @@ async def base_context(
     suggestion_error: str = "",
 ) -> dict[str, Any]:
     app = request.app
+    nav_catalog = catalog if catalog is not None else await snapshot()
+    navbar_counts: Counter[str] = Counter()
+    if not selected:
+        excluded = set(nav_catalog.excluded)
+        navbar_counts = Counter(
+            repository_kind(library.fork, library.parents)
+            for library in nav_catalog.libraries.values()
+            if library.id not in excluded
+        )
     reviews_enabled = await feedback.reviews_enabled(request)
     updates = feature_updates(reviews_enabled)
     latest = updates[0]
@@ -339,6 +356,7 @@ async def base_context(
             + len(await suggestion_queue.pending()),
         }
     return {
+        "navbar_counts": navbar_counts,
         "share_head": await share_head(request, selected),
         "admin_counts": admin_counts,
         "page": app.route_reverse("catalog-home").rstrip("/"),
@@ -348,6 +366,7 @@ async def base_context(
         "route_url": partial(route_url, app),
         "nav_section": nav_section,
         "catalog": catalog,
+        "catalog_updated": nav_catalog.updated,
         "owner": owner,
         "busy": busy,
         "settings": settings,

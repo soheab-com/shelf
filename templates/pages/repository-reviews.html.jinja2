@@ -1,28 +1,41 @@
 {% extends "base.html.jinja2" %}
 {% block title %}Repository reviews · Shelf{% endblock %}
 {% block header %}
-    <header class="site-header"><h1 class="site-header__title">Repository reviews</h1></header>
+    <header class="site-header">
+        <div>
+            <h1 class="site-header__title">Repository reviews</h1>
+            <p class="site-header__sub">{% if feedback_preview %}Share what worked well and what was tricky with a library, add-on, or fork.{% else %}Community reviews are currently turned off.{% endif %}</p>
+        </div>
+    </header>
 {% endblock %}
 {% block content %}
 <div class="site-review-page site-review" data-design="card">
-    <div class="site-review-page-nav"><a href="{{ route_url('catalog-home') }}">← Browse libraries</a></div>
     <section class="site-review-panel">
-        <header class="site-review-intro">
-            <span class="site-review-mark" aria-hidden="true">★</span>
-            {% if feedback_preview %}
-            <p>Used a Discord library, add-on or fork? Share what was easy to get started with, what worked in your project and where you ran into trouble.</p>
-            {% else %}
-            <p>Community reviews are currently turned off. When they’re available, you’ll find a Reviews tab on each repository’s page.</p>
-            {% endif %}
-        </header>
         <div class="site-review-body">
             {% if feedback_preview %}
-            <p>Find an active repository, open <strong>Reviews</strong> and sign in with Discord to post. Other visitors can see repository reviews.</p>
-            <a class="site-review-preview-link" href="{{ route_url('catalog-home') }}">Find a repository</a>
+            <h2>How to leave a review</h2>
+            <p>Find any active repository on Shelf, open its <strong>Reviews</strong> tab, and sign in with Discord to post. Other visitors can read and vote on repository reviews.</p>
+            <div class="row-actions">
+                <a class="button primary" href="{{ route_url('catalog-home') }}">Find a repository</a>
+                <a class="button" href="{{ page }}/review">Leave feedback about the site</a>
+            </div>
+            {% else %}
+            <h2>Reviews are paused</h2>
+            <p>When community reviews are enabled, you’ll find a Reviews tab on each repository’s page.</p>
+            <div class="row-actions">
+                <a class="button primary" href="{{ page }}/review">Leave feedback about the site</a>
+            </div>
             {% endif %}
-            <a class="site-review-preview-link" href="{{ page }}/review">Leave feedback about the site</a>
-            {% if preview_tools %}<a class="site-review-preview-link" href="{{ route_url('catalog-home') }}?review-preview=repository">Show the repository prompt</a>{% endif %}
         </div>
+        <aside class="site-review-intro" aria-label="Review tips">
+            <h2>What makes a good review</h2>
+            <ul class="site-review-points">
+                <li>How easy it was to get started and follow the docs.</li>
+                <li>How well it held up in your project and how responsive maintenance feels.</li>
+                <li>Any gotchas or edge cases other developers should know about.</li>
+            </ul>
+            {% if preview_tools %}<p class="site-review-links"><a class="site-review-preview-link" href="{{ route_url('catalog-home') }}?review-preview=repository">Show the repository prompt</a></p>{% endif %}
+        </aside>
     </section>
 </div>
 {% endblock %}

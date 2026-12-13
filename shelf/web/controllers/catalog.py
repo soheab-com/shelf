@@ -36,6 +36,7 @@ from shelf.web.controllers.common import (
     is_owner,
     library_url,
     recent_releases,
+    repository_kind,
     scan_busy,
     tour_library_for,
     tour_people_library_for,
@@ -145,11 +146,6 @@ class CatalogController(Controller):
         def fork_upstream(row: dict[str, Any]) -> str:
             return row["fork_source"] or row["fork_parent"] or ""
 
-        def repository_kind(row: dict[str, Any]) -> str:
-            if row["fork"]:
-                return "fork"
-            return "addon" if row["parents"] else "wrapper"
-
         def matches_repository_type(row: dict[str, Any]) -> bool:
             if fork == "fork":
                 return row["fork"] and (
@@ -157,7 +153,7 @@ class CatalogController(Controller):
                     or bool(row["parents"]) == (kind == "addon")
                 )
             if kind in ("wrapper", "addon"):
-                return repository_kind(row) == kind
+                return repository_kind(row["fork"], row["parents"]) == kind
             return fork != "original" or not row["fork"]
 
         rows = [row for row in rows if (row["id"] in excluded_ids) == excluded]
@@ -483,7 +479,7 @@ class CatalogController(Controller):
             elif fork == "fork":
                 fork_groups.setdefault(fork_upstream(row), []).append(row)
             elif mixed_sections:
-                section_name = section_names[repository_kind(row)]
+                section_name = section_names[repository_kind(row["fork"], row["parents"])]
                 if len(mixed_sections[section_name]) < preview:
                     mixed_sections[section_name].append(row)
             elif row["parents"] and not flat_search:
@@ -496,7 +492,6 @@ class CatalogController(Controller):
         def pagination_url(_field: str, number: int) -> str:
             return url(p=number)
 
-        kind_counts = Counter(map(repository_kind, rows))
         strip_kind = (
             "addon"
             if kind == "addon"
@@ -609,9 +604,6 @@ class CatalogController(Controller):
                 "filter_clear_url": f"{home_path}?{clear_query}",
                 "zip_licenses": [(value, value) for value in licenses],
                 "zip_features": [(value, value) for value in features],
-                "wrapper_count": kind_counts["wrapper"],
-                "addon_count": kind_counts["addon"],
-                "fork_count": kind_counts["fork"],
                 "health_filters": health_checks.HEALTH_FILTERS,
                 "excluded": excluded,
                 "addons": dict(

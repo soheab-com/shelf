@@ -10,7 +10,6 @@
     ('tools', 'Tools', '/admin/tools', 'wrench'),
 ] %}
 <div role="group" data-navbar-section data-navbar-key="admin-tabs" aria-label="Admin navigation">
-    <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="catalog" data-navbar-overflow="never"><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
     {% for key, label, path, icon in tabs %}
     <a href="{{ page }}{{ path }}" data-catalog-destination="admin-{{ key }}" class="bar-tab"
        {% if admin == key %}aria-current="page" data-navbar-overflow="never"{% else %}data-navbar-overflow="auto"{% endif %}>
@@ -18,5 +17,4 @@
         <span data-navbar-label>{{ label }}{% if key == 'review' and admin_counts.requests %} <span class="tab-count">{{ admin_counts.requests }}</span>{% endif %}</span>
     </a>
     {% endfor %}
-    <a href="{{ page }}/settings/look" data-catalog-destination="settings" data-navbar-overflow="auto"><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
 </div>

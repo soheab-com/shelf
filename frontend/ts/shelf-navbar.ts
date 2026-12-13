@@ -82,6 +82,8 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   function collectItems(): void {
     // Restore any overflowed items back to their sections first
     restoreAll();
+    const settings = nav.querySelector(':scope > [data-navbar-key="site-settings"]');
+    if (settings) nav.insertBefore(moreWrap, settings);
     managed = [];
     for (const section of nav.querySelectorAll<HTMLElement>(':scope > [data-navbar-section]')) {
       const sectionMaxZero = section.dataset.navbarMaxVisible === '0';
@@ -94,7 +96,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
           section,
           placeholder,
           sectionMaxZero,
-          neverOverflow: ov === 'never' || el.getAttribute('aria-current') === 'page',
+          neverOverflow: ov === 'never' || el.getAttribute('aria-current') === 'page' || el.dataset.navbarActive === 'true',
           alwaysOverflow: ov === 'always',
           lowPriority: el.dataset.navbarPriority === 'low',
         });
@@ -171,7 +173,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   }
 
   function placeIndicator(animate: boolean): void {
-    const active = nav.querySelector<HTMLElement>('[data-navbar-section] > [aria-current="page"]');
+    const active = nav.querySelector<HTMLElement>('[data-navbar-section] > [aria-current="page"], [data-navbar-section] > [data-navbar-active="true"]');
     if (!active || active.hidden || active.parentElement?.hidden || !active.offsetWidth) {
       indicator.hidden = true;
       return;
@@ -203,7 +205,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     // Respect explicitly hidden items
     for (const item of managed) {
       item.el.hidden = hiddenItems.has(item.el);
-      item.neverOverflow = item.el.dataset.navbarOverflow === 'never' || item.el.getAttribute('aria-current') === 'page';
+      item.neverOverflow = item.el.dataset.navbarOverflow === 'never' || item.el.getAttribute('aria-current') === 'page' || item.el.dataset.navbarActive === 'true';
     }
 
     const side = isSidePosition();
@@ -225,7 +227,15 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       refreshEmptySections();
 
       // Pass 2: check if bar exceeds available horizontal width and spill overflowable items cleanly
-      const maxBarWidth = Math.min(innerWidth - 20, 1140);
+      const wrapper = nav.parentElement;
+      const brand = wrapper?.querySelector<HTMLElement>(':scope > .catalog-nav-brand');
+      const brandSpace = brand?.offsetWidth && wrapper
+        ? (brand.offsetWidth + (parseFloat(getComputedStyle(wrapper).columnGap) || 16)) * 2
+        : 0;
+      const wrapperPadding = wrapper
+        ? parseFloat(getComputedStyle(wrapper).paddingLeft) + parseFloat(getComputedStyle(wrapper).paddingRight)
+        : 0;
+      const maxBarWidth = Math.min(innerWidth - 20, (wrapper?.clientWidth ?? innerWidth) - wrapperPadding - brandSpace);
       const spillable = (): ManagedItem[] => {
         const candidates = managed.filter(
           item => !hiddenItems.has(item.el) && item.el.parentElement !== menu && !item.neverOverflow,
@@ -248,9 +258,9 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
           refreshEmptySections();
         }
         // Keep spilled items in natural reading order before deferred site links
-        if (spilled.length && deferred.length) {
+        if (spilled.length) {
           spilled.reverse();
-          const firstDeferred = deferred[0].el;
+          const firstDeferred = deferred[0]?.el ?? null;
           for (const item of spilled) menu.insertBefore(item.el, firstDeferred);
         }
       }
@@ -271,7 +281,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       }
 
       moreWrap.hidden = overflowed.length === 0;
-      moreBtn.toggleAttribute('data-navbar-overflow-current', Boolean(menu.querySelector('[aria-current="page"]')));
+      moreBtn.toggleAttribute('data-navbar-overflow-current', Boolean(menu.querySelector('[aria-current="page"], [data-navbar-active="true"]')));
       refreshEmptySections();
     } else {
       moreWrap.hidden = true;
@@ -379,6 +389,12 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     });
   }, { passive: true, signal });
 
+  // Keep indicator aligned if fonts or icons finish loading after initial mount
+  const navResizeObserver = new ResizeObserver(() => {
+    placeIndicator(false);
+  });
+  navResizeObserver.observe(nav);
+
   collectItems();
   layout();
 
@@ -423,6 +439,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       closeMenu();
       restoreAll();
       controller.abort();
+      navResizeObserver.disconnect();
       if (resizeFrame) cancelAnimationFrame(resizeFrame);
       indicator.remove();
       moreWrap.remove();

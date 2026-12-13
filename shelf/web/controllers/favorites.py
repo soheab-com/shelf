@@ -5,13 +5,13 @@ from typing import Annotated, Literal
 import msgspec
 from litestar import Controller, Request, get, post
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import HTTPException, NotFoundException
+from litestar.exceptions import NotFoundException
 from litestar.params import Body, FromPath
 from litestar.response import Redirect, Response, Template
 
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
-from shelf.web.feedback import main_site_identity, sign_in_url
+from shelf.web.feedback import main_site_identity, page_identity, sign_in_url
 from shelf.web.visitors import signed_in
 from shelf.web.controllers.common import (
     HEADERS,
@@ -47,14 +47,7 @@ class FavoritesController(Controller):
 
     @get("/", name="catalog-favorites")
     async def page(self, request: Request) -> Template:
-        sign_in_unavailable = False
-        try:
-            identity = await main_site_identity(request.cookies.get("session_id", ""))
-        except HTTPException as error:
-            if error.status_code != 503:
-                raise
-            sign_in_unavailable = True
-            identity = None
+        identity, sign_in_unavailable = await page_identity(request)
         saved = await saved_repositories(identity[0]) if identity else []
         catalog = await snapshot()
         rows = []

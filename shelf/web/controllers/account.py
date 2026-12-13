@@ -63,7 +63,7 @@ class AccountController(Controller):
 
     @get("/", name="settings-account")
     async def page(self, request: Request) -> Template:
-        identity = await feedback.main_site_identity(request.cookies.get("session_id", ""))
+        identity, sign_in_unavailable = await feedback.page_identity(request)
         catalog = await snapshot()
         activity = await account_activity(identity[0]) if identity else {}
         return Template(
@@ -75,6 +75,7 @@ class AccountController(Controller):
                     owner=is_owner(request), busy=False, settings="account",
                 ),
                 "account": identity,
+                "account_sign_in_unavailable": sign_in_unavailable,
                 "activity": activity,
                 "review_repositories": {
                     row["library"]: catalog.libraries[row["library"]].repository
