@@ -27,14 +27,20 @@
                     <label for="catalog-health-tab"><strong>Health tab</strong><span>The Health tab in a library’s bottom bar.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-tab" role="switch" data-health-setting="tab" checked>
                 </div>
+                {% for key, title, description in [
+                    ('stats', 'Repository stats', 'Links to commits, contributors, releases, issues, pull requests, stars and forks.'),
+                    ('history', 'Health history', 'The score graph, past changes and the “See why” link. Shelf still records changes.'),
+                    ('outlook', 'Future updates', 'The update forecast and its shortcut in repository stats.'),
+                    ('refresh', 'Check for updates', 'The button that checks for a newer score on Shelf.'),
+                    ('reasons', 'Why use it and what to watch', 'Strengths and potential concerns.'),
+                    ('alternatives', 'Healthier alternatives', 'Suggestions shown for weaker libraries.'),
+                    ('breakdown', 'Score breakdown', 'Individual scores and weights, including the graph under Star trend.')
+                ] %}
                 <div class="setting-row">
-                    <label for="catalog-health-reasons"><strong>Why use it / Why not</strong><span>The reasons listed in the health card.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-reasons" role="switch" data-health-setting="reasons" checked>
+                    <label for="catalog-health-{{ key }}"><strong>{{ title }}</strong><span>{{ description }}</span></label>
+                    <input type="checkbox" class="switch" id="catalog-health-{{ key }}" role="switch" data-health-setting="{{ key }}" checked>
                 </div>
-                <div class="setting-row">
-                    <label for="catalog-health-alternatives"><strong>Healthier alternatives</strong><span>Suggestions shown for weaker libraries.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-alternatives" role="switch" data-health-setting="alternatives" checked>
-                </div>
+                {% endfor %}
             </div>
         </section>
         <section class="settings-group" aria-labelledby="settings-health-signals">
@@ -43,10 +49,6 @@
                 <div class="setting-row">
                     <label for="catalog-health-sorting"><strong>Health sort and filter</strong><span>The Health options in Filters.</span></label>
                     <input type="checkbox" class="switch" id="catalog-health-sorting" role="switch" data-health-setting="sorting" checked>
-                </div>
-                <div class="setting-row">
-                    <label for="catalog-health-breakdown"><strong>Score breakdown</strong><span>The “How the score is made” section and star chart.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-breakdown" role="switch" data-health-setting="breakdown" checked>
                 </div>
                 {% if catalog_views_enabled %}
                 <div class="setting-row">

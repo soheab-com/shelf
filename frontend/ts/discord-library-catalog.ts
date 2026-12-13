@@ -2357,6 +2357,7 @@ document.addEventListener('click', event => {
 // Read the latest saved assessment without submitting a repository refresh request.
 document.addEventListener('click', async event => {
   if (!(event.target instanceof Element)) return;
+  if (event.target.closest('.health-change')) document.querySelector<HTMLDetailsElement>('details.health-history')?.setAttribute('open', '');
   if (event.target.closest('.health-facts a[href="#health-outlook"]')) {
     document.querySelector<HTMLDetailsElement>('#health-outlook')?.setAttribute('open', '');
     return;

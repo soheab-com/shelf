@@ -1388,11 +1388,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 [data-health-score="on"]:not([data-health-score-style="minimal"]) .health-icon > .card-health-heart,
 [data-health-icon="off"]:is(:not([data-health-score="on"]), [data-health-score-style="minimal"]) :is(.health-icon, .health-peek) { display: none; }
 
-[data-health-card="off"] .health-card:not(.health-page),
-[data-health-tab="off"] [data-catalog-destination="health"],
-[data-health-reasons="off"] .health-reasons,
-[data-health-alternatives="off"] :is(.health-alternatives, .health-alternatives-title),
-[data-health-breakdown="off"] .health-details,
 [data-health-sorting="off"] :is(.health-filter, #catalog-filters option[value="health"]) { display: none; }
 
 .health-icon { background: none !important; padding: 2px; width: 20px; height: 20px; }

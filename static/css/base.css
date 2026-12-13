@@ -1988,3 +1988,14 @@ body:has(.media-lightbox[open]) {
 }
 
 /* Desktop top-bar brand + grid alignment moved to ui.css for single source of truth */
+
+/* These preferences also apply when a repository is opened directly. */
+:root[data-health-card="off"] .health-card:not(.health-page),
+:root[data-health-tab="off"] [data-catalog-destination="health"],
+:root[data-health-stats="off"] .health-facts,
+:root[data-health-history="off"] :is(.health-history, .health-change),
+:root[data-health-outlook="off"] :is(#health-outlook, .health-facts a[href="#health-outlook"]),
+:root[data-health-refresh="off"] :is([data-health-check], [data-health-result]),
+:root[data-health-reasons="off"] .health-reasons,
+:root[data-health-alternatives="off"] :is(.health-alternatives, .health-alternatives-title),
+:root[data-health-breakdown="off"] .health-details { display: none !important; }

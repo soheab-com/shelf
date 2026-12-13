@@ -1,30 +1,44 @@
-<shelf-health-history role="region" id="health-history" class="health-history" aria-labelledby="health-history-title">
-    <h3 id="health-history-title"><span data-icon="history"></span>Health history</h3>
-    <p class="health-footnote">Repository scores at refresh time exclude Shelf views and reviews. Your current score can differ.</p>
-    {% if health_history %}
-    <div class="history-readout" aria-live="polite">
-        <strong>{{ health_history[0].score }}</strong> / 100
-        <span></span><time>{{ health_history[0].at[:10] }}</time>
-    </div>
-    {% if health_history | length > 1 %}
-    <svg class="score-line" role="group" aria-label="Repository health scores over time. Select a point to see its details."></svg>
-    {% else %}
-    <p class="health-footnote">The graph will appear after the next score change.</p>
-    {% endif %}
-    <div class="history-events">
-        {% for event in health_history %}
-        <details data-health-at="{{ event.at }}" data-health-score-value="{{ event.score }}"{% if loop.first %} open{% endif %}>
-            <summary><time datetime="{{ event.at }}">{{ event.at[:10] }}</time>
-                {% if event.reasons %}<strong>{{ event.reasons[0] | replace('Health score ', '') }}</strong>
-                <span>{{ event.reasons[1].split(' · ')[0] if event.reasons | length > 1 else 'Score changed' }}</span>
-                {% else %}<strong>{{ event.score }}/100</strong><span>Recorded score</span>{% endif %}
-            </summary>
-            {% for reason in event.reasons[1:] %}<p>{{ reason }}</p>{% endfor %}
-            {% if not event.reasons %}<p>{{ "Starting point for this repository’s score history." if loop.last else "Assessment from saved repository data." }}</p>{% endif %}
-        </details>
-        {% endfor %}
-    </div>
-    {% else %}
-    <p>History starts at the next scheduled assessment. Checking for updates reads saved data and doesn’t trigger a scan.</p>
-    {% endif %}
-</shelf-health-history>
+<details class="health-history">
+    <summary class="health-disclosure"><span data-icon="history"></span>Health history<span data-icon="chevron-down"></span></summary>
+    <shelf-health-history id="health-history">
+        {% if health_history %}
+        <div class="history-readout" aria-live="polite">
+            <strong>{{ health_history[0].score }}</strong> / 100
+            <span></span><time>{{ (health_history[0].at | as_datetime).strftime('%d %b %Y') }}</time>
+        </div>
+        {% if health_history | length > 1 %}
+        <svg class="score-line" role="group" aria-label="Repository health scores over time. Select a point to see its details."></svg>
+        <div class="history-events">
+            {% for event in health_history %}
+            {% set day = event.at | as_datetime %}
+            {% set change = event.reasons[0].replace('Health score ', '') if event.reasons else '' %}
+            {% set reason = event.reasons[1].split(' · ')[0] if event.reasons | length > 1 else '' %}
+            <details data-health-at="{{ event.at }}" data-health-score-value="{{ event.score }}">
+                <summary class="health-disclosure">
+                    <time datetime="{{ event.at }}">{{ day.strftime('%d %b') }}</time>
+                    <span class="history-title">{{ reason.split(' → ')[0].rsplit(' ', 1)[0] if ' → ' in reason else reason or ('Initial score' if loop.last else 'Score unchanged') }}</span>
+                    {% if change %}
+                    {% set loss = event.score < change.split(' → ')[0] | int %}
+                    <strong class="{{ 'loss' if loss else 'gain' }}"><span data-icon="{{ 'arrow-down' if loss else 'arrow-up' }}"></span>{{ change }}</strong>
+                    {% else %}<strong>{{ event.score }}/100</strong>{% endif %}
+                    <span data-icon="chevron-down"></span>
+                </summary>
+                {% for reason in event.reasons[1:] %}
+                {% set parts = reason.split(' · ', 1) %}
+                {% if ' → ' in parts[0] %}<p class="history-cause">{{ parts[0] }}</p>{% else %}<p>{{ parts[0] }}</p>{% endif %}
+                {% if parts | length > 1 %}<p>{{ parts[1] }}</p>{% endif %}
+                {% else %}<p>Recorded {{ day.strftime('%d %b %Y at %H:%M') }} UTC.</p>{% endfor %}
+            </details>
+            {% endfor %}
+        </div>
+        {% else %}
+        {% for reason in health_history[0].reasons %}<p>{{ reason }}</p>{% endfor %}
+        {% endif %}
+        {% else %}
+        <p>No scores recorded yet. Shelf saves the first score at the next assessment.</p>
+        {% endif %}
+        {% if health_history and h.signals | selectattr('key', 'in', ['reviews', 'views']) | list %}
+        <p class="health-footnote">History excludes Shelf views and reviews, which count toward your current score.</p>
+        {% endif %}
+    </shelf-health-history>
+</details>

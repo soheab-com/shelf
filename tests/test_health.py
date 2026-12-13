@@ -45,3 +45,57 @@ async def test_history_survives_run_pruning_and_deduplicates():
     assert history[0]["reasons"][0].startswith("Health score ")
     assert len(history[0]["reasons"]) > 1
     assert not await database.health_history(4)
+
+
+@pytest.mark.parametrize("recent, status", [(6, "active"), (0, "maintained")])
+def test_update_info_uses_rolling_windows(recent, status):
+    from datetime import timedelta
+
+    now = datetime(2026, 12, 13, tzinfo=UTC)
+    row = display(make_library(1), {})
+    row["latest_commit"] = None
+    row["recent_commits"] = row["recent_pulls"] = []
+    row["pulse"]["maintenance_commits"] = [
+        (str(day), (now - timedelta(days=day)).isoformat())
+        for day in [*range(1, recent + 1), 90, 91, 365, 366]
+    ]
+    report = assess(row, now=now)
+    assert report["status"] == status
+    assert report["updates_90d"] == recent + 1
+    assert report["updates_365d"] == recent + 3
+    assert report["activity_reason"] in report["pros"]
+
+
+async def test_update_info_links_to_activity():
+    from litestar.testing import AsyncTestClient
+
+    from conftest import make_catalog
+    from shelf.db.database import database
+    from shelf.web.app import application
+
+    await database.save_catalog(make_catalog([make_library(1, "owner/repo")]))
+    async with AsyncTestClient(application) as client:
+        response = await client.get("/library/owner/repo/health")
+    assert response.status_code == 200
+    assert '<details class="health-history">' in response.text
+    assert "The graph will appear" not in response.text
+    assert "<summary>Details</summary>" not in response.text
+    trend = response.text.split('data-factor="interest"', 1)[1].split('</li>', 1)[0]
+    assert 'class="health-spark"' in trend
+    assert response.text.count('class="health-spark"') == 1
+    assert response.text.count('id="health-update-info"') == 1
+    assert response.text.count('popovertarget="health-update-info"') >= 2
+    assert "/library/owner/repo/pulls?activity_state=merged" in response.text
+
+
+async def test_health_visibility_switches():
+    from litestar.testing import AsyncTestClient
+
+    from shelf.web.app import application
+
+    async with AsyncTestClient(application) as client:
+        response = await client.get("/settings/health")
+    assert response.status_code == 200
+    for key in ("stats", "history", "outlook", "refresh", "reasons", "alternatives", "breakdown"):
+        assert response.text.count(f'data-health-setting="{key}"') == 1
+        assert f'for="catalog-health-{key}"' in response.text

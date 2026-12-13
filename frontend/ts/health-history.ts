@@ -27,10 +27,10 @@ class HealthHistory extends HTMLElement {
     const output = this.querySelector('.history-readout')!;
     output.querySelector('strong')!.textContent = String(score);
     const change = output.querySelector('span')!;
-    change.textContent = previous ? `${delta > 0 ? '+' : ''}${delta} ${Math.abs(delta) === 1 ? 'point' : 'points'}` : '';
+    change.textContent = delta ? `${delta > 0 ? '+' : ''}${delta} ${Math.abs(delta) === 1 ? 'point' : 'points'}` : '';
     change.classList.toggle('loss', delta < 0);
     output.querySelector('time')!.textContent = new Date(entry.dataset.healthAt!).toLocaleString(undefined,
-      { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      { year: 'numeric', month: 'short', day: 'numeric' });
     this.querySelectorAll('[data-point]').forEach((point, i) => {
       point.setAttribute('aria-pressed', String(i === index));
     });

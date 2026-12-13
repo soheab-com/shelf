@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 from pathlib import Path
@@ -50,6 +51,7 @@ async def empty_tables():
     refresher._last_rescore = None
     database.forget_revision()
     # Each test has its own catalog, so nothing cached from an earlier test may be served.
+    store._snapshot_lock = asyncio.Lock()
     store._snapshot = None
     store._known.clear()
     assessment._built = None

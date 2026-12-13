@@ -588,14 +588,13 @@ def assess(
     # --- Why use it / why not ------------------------------------------------------------------
     pros: list[str] = []
     cons: list[str] = []
+    activity_reason = ""
     if status == "active":
-        pros.append(
-            f"Actively developed: {plural(commits_quarter, 'update')} in the last 3 months."
-        )
+        activity_reason = f"Actively developed: {plural(commits_quarter, 'update')} in the last 3 months."
     elif status == "maintained" and commits_year:
-        pros.append(
-            f"Still maintained: {plural(commits_year, 'update')} in the past year."
-        )
+        activity_reason = f"Still maintained: {plural(commits_year, 'update')} in the past year."
+    if activity_reason:
+        pros.append(activity_reason)
     if people >= 3 and (core or 2) >= 2:
         pros.append(
             f"Not a one-person project: {people} people committed in the past year"
@@ -787,6 +786,9 @@ def assess(
         "age": span(age) if age is not None else "",
         "summary": summary(row, kind, status, verdict, people, releases, quiet),
         "star_rank": star_rank,
+        "activity_reason": activity_reason,
+        "updates_90d": commits_quarter,
+        "updates_365d": commits_year,
         "pros": pros[:6],
         "cons": cons[:6],
         "trend": trend,
