@@ -56,12 +56,17 @@ class DiscordWidgetChannel(msgspec.Struct, frozen=True, omit_defaults=True):
     position: int = 0
 
 
+class DiscordWidgetActivity(msgspec.Struct, frozen=True, omit_defaults=True):
+    name: str | None = None
+
+
 class DiscordWidgetMember(msgspec.Struct, frozen=True, omit_defaults=True):
     id: str
     username: str
     status: str = "online"
     avatar_url: str | None = None
     channel_id: str | None = None
+    activity: DiscordWidgetActivity | None = None
 
 
 class DiscordWidgetResponse(msgspec.Struct, frozen=True, omit_defaults=True):
@@ -99,7 +104,7 @@ class SupportServer(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     feature_labels: tuple[str, ...] = ()
     widget_enabled: bool = False
     widget_url: str | None = None
-    widget_channels: tuple[str, ...] = ()
+    widget_channels: tuple[DiscordWidgetChannel, ...] = ()
     widget_members: tuple[DiscordWidgetMember, ...] = ()
     detected_from: str | None = None
     boost_level: int | None = None

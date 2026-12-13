@@ -387,8 +387,7 @@ class SupportServerCache:
                     if widget is not None
                     else None,
                     widget_channels=tuple(
-                        ch.name
-                        for ch in sorted(widget.channels, key=lambda c: c.position)
+                        sorted(widget.channels, key=lambda channel: channel.position)
                     )
                     if widget
                     else (),
@@ -410,8 +409,7 @@ class SupportServerCache:
                     widget_enabled=True,
                     widget_url=f"https://discord.com/widget?id={widget.id}&theme=dark",
                     widget_channels=tuple(
-                        ch.name
-                        for ch in sorted(widget.channels, key=lambda c: c.position)
+                        sorted(widget.channels, key=lambda channel: channel.position)
                     ),
                     widget_members=tuple(widget.members[:12]),
                     detected_from="Discord badge widget",
