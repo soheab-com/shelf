@@ -4093,3 +4093,23 @@ shelf-health-history { display: block; scroll-margin-block-start: 10rem; }
 .health-card--overview .health-basis { margin: 0; padding: 0; background: none; font-size: .88rem; line-height: 1.5; }
 .health-card--overview .health-hint { margin: 0; padding-top: .7rem; border-top: 1px solid var(--c-separator); font-size: .78rem; }
 [data-color-accents="off"] .health-card--overview { --tone: var(--c-text); }
+
+/* Rounder overview Health card with quick facts. */
+.health-card--overview { gap: .8rem; }
+.health-card--overview .health-summary-panel { border-radius: 1.5rem; padding: 1rem 1.15rem; gap: 1.1rem; }
+.health-card--overview .health-gauge { width: 4.25rem; }
+.health-card--overview :is(.health-status, .health-verdict) { padding: .15rem .6rem; border-radius: 99rem; background: color-mix(in srgb, var(--tone) 14%, transparent); }
+.health-card--overview .health-hero__badges { gap: .35rem; }
+.health-card--overview .health-status-sep { display: none; }
+.health-card__more { padding-block: .45rem; }
+.health-card__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.health-card__facts a { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .6rem; align-items: center; padding: .65rem .8rem; border-radius: 1.1rem; background: var(--c-muted-tint); color: inherit; text-decoration: none; }
+.health-card__facts [data-icon] { grid-row: span 2; display: inline-grid; box-sizing: border-box; width: 2rem; height: 2rem; padding: .45rem; border-radius: 99rem; color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, var(--c-surface)); }
+.health-card__facts svg { width: 100%; height: 100%; }
+.health-card__fact-label { font-size: .75rem; color: var(--c-secondary); }
+.health-card__facts strong { font-size: .95rem; font-weight: 650; }
+.health-card--overview .health-basis { font-size: .85rem; }
+.health-card--overview .health-hint { border-top: 0; padding-top: 0; }
+.health-card__facts a { grid-template-columns: 1fr; grid-template-rows: none; row-gap: .15rem; padding: .75rem .85rem; }
+.health-card__facts [data-icon] { grid-row: auto; width: 1.9rem; height: 1.9rem; margin-bottom: .35rem; }
+.health-card__facts strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

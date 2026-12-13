@@ -14,6 +14,18 @@
                     <span class="health-hero__summary">{{ h.summary }}</span>
                 </span>
             </div>
+            {% set hc = selected.latest_commit %}
+            {% set hfacts = [
+                ('git-commit', 'Last commit', hc.date if hc else none, library_url(selected.id, 'commits')),
+                ('tag', 'Releases this year', h.release_count, library_url(selected.id, 'health')),
+                ('users', 'Contributors this year', h.contributor_count, library_url(selected.id) ~ '#people'),
+                ('calendar-clock', 'Outlook', 'Unlikely' if h.outlook_tone == 'bad' else 'Likely' if h.outlook_tone == 'good' else 'Uncertain', library_url(selected.id, 'health') ~ '#health-outlook')
+            ] %}
+            <ul class="health-card__facts">
+                {% for icon, label, value, target in hfacts if value is not none %}
+                <li><a href="{{ target }}"><span data-icon="{{ icon }}" aria-hidden="true"></span><span class="health-card__fact-label">{{ label }}</span><strong>{% if icon == 'git-commit' %}<time datetime="{{ value }}" data-relative-time>{{ value[:10] }}</time>{% elif value is number %}{{ "{:,}".format(value) }}{% else %}{{ value }}{% endif %}</strong></a></li>
+                {% endfor %}
+            </ul>
             <p class="health-basis">{{ h.basis }}</p>
             <p class="health-hint">Hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings</a>.</p>
         </section>
