@@ -7,7 +7,10 @@
 {% endmacro %}
 {% macro community_stat(value, label, icon, tone) %}
 {% if value is not none %}
-<div class="community-stat">{{ community_icon(icon, tone) }}<div><dt>{{ label }}</dt><dd>{{ "{:,}".format(value) }}</dd></div></div>
+<div class="community-stat">
+    <dt>{{ community_icon(icon, tone) }}{{ label }}</dt>
+    <dd>{{ "{:,}".format(value) }}</dd>
+</div>
 {% endif %}
 {% endmacro %}
 {% macro community_fact(label, value, icon, tone) %}
@@ -17,10 +20,6 @@
 {% if support_server %}
 {% set s = support_server %}
 <section class="support-server" aria-labelledby="support-server-title">
-    <label class="community-color-setting">
-        <input type="checkbox" class="community-switch" name="catalog-color-accents" role="switch" checked>
-        Colorful icon accents
-    </label>
     {% if s.banner_url or s.splash_url %}
     {% set art = s.banner_url or s.splash_url %}
     {% set art_label = s.name ~ (' banner' if s.banner_url else ' invite splash') %}
