@@ -16,8 +16,12 @@
 }
 
 /* ============================================================================
-   1. Shared page layout
+   1. Shared page layout & unified page header (one consistent width everywhere)
    ============================================================================ */
+:root:root {
+  --page-width: min(86rem, calc(100% - 2 * var(--page-gutter, 1.25rem)));
+}
+
 :root:root main {
   width: var(--page-width);
   margin-inline: auto;
@@ -26,8 +30,149 @@
 
 :root:root main :is(.settings-page, .settings-stack) {
   width: 100%;
-  max-width: 58rem;
+  max-width: none;
   margin-inline: 0;
+}
+
+/* Unified page header scale, typography, and rhythm across every page */
+:root:root main .site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.65rem 1.25rem;
+  width: 100%;
+  padding: 0.35rem 0 1rem;
+  margin: 0;
+}
+
+:root:root main h1.site-header__title {
+  margin: 0;
+  font-family: var(--catalog-font, var(--font-system));
+  font-size: clamp(1.85rem, 1.45rem + 1.5vw, 2.75rem) !important;
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+:root:root main .site-header :is(.site-header__sub, .site-header__subtitle, .appearance-header__sub, .site-header__fresh) {
+  margin: 0.3rem 0 0;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: var(--c-secondary);
+}
+
+/* Clean, multi-column site footer (2 link columns even on phones so it stays compact) */
+.site-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1.75rem;
+  width: var(--page-width);
+  margin: auto auto 1rem;
+  padding: 1.5rem 0 1.25rem;
+  border-top: 1px solid var(--c-separator);
+  font-size: var(--size-meta);
+  color: var(--c-secondary);
+}
+
+.site-footer__brand {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 860px) {
+  .site-footer {
+    grid-template-columns: minmax(0, 1.6fr) minmax(9rem, auto) minmax(9rem, auto);
+    gap: 1.5rem 2.5rem;
+    align-items: start;
+  }
+
+  .site-footer__brand {
+    grid-column: auto;
+  }
+}
+
+.site-footer__brand {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+}
+
+.site-footer__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  color: var(--c-text);
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 740;
+  letter-spacing: -0.02em;
+}
+
+.site-footer__logo:hover {
+  color: var(--c-accent-text, var(--c-accent));
+}
+
+.site-footer__tagline {
+  margin: 0;
+  color: var(--c-secondary);
+  line-height: 1.45;
+}
+
+.site-footer__updated {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--c-secondary);
+  opacity: 0.85;
+}
+
+.site-footer__group {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+}
+
+.site-footer__heading {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-accent-text, var(--c-accent));
+}
+
+.site-footer__group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.site-footer__group a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--c-secondary);
+  text-decoration: none;
+  font-weight: 540;
+  padding: 0.22rem 0.45rem;
+  margin-inline: -0.45rem;
+  border-radius: 8px;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.site-footer__group a:hover {
+  color: var(--c-text);
+  background: var(--c-muted-tint);
+  text-decoration: none;
+}
+
+.site-footer__group a[aria-current="page"] {
+  color: var(--c-accent-text, var(--c-accent));
+  background: var(--c-accent-soft);
+  font-weight: 650;
 }
 
 /* ============================================================================
@@ -40,9 +185,20 @@
   right: 0;
   bottom: max(.65rem, env(safe-area-inset-bottom));
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
   padding-inline: .65rem;
   pointer-events: none;
+}
+
+.catalog-nav-brand {
+  display: none;
+}
+
+:root:not([data-navbar-position]) .catalog-floating-navigation > .page-navigation,
+:root[data-navbar-position="bottom"] .catalog-floating-navigation > .page-navigation {
+  order: -1;
 }
 
 :root[data-navbar-position="top"] .catalog-floating-navigation {
@@ -54,12 +210,58 @@
   position: absolute;
 }
 
+@media (min-width: 1100px) {
+  :root[data-navbar-position="top"] .catalog-floating-navigation {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 1fr) auto minmax(6.5rem, 1fr);
+    align-items: center;
+    gap: 0.45rem 1rem;
+    width: var(--page-width);
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+
+  :root[data-navbar-position="top"] .catalog-nav-brand {
+    display: inline-flex;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    align-items: center;
+    gap: 0.5rem;
+    pointer-events: auto;
+    color: var(--c-text);
+    text-decoration: none;
+    font-size: 1.15rem;
+    font-weight: 740;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  :root[data-navbar-position="top"] .catalog-floating-navigation > .site-navbar {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  :root[data-navbar-position="top"] .catalog-floating-navigation > .page-navigation {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+}
+
 .shelf-nav {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: min(72rem, calc(100vw - 1.3rem));
+  max-width: min(100%, calc(100vw - 1.3rem));
   padding: 5px;
   border-radius: 999px;
   border: 1px solid var(--glass-rim, var(--c-separator));
@@ -80,8 +282,8 @@
   left: 0;
   z-index: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 26%, transparent);
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 32%, transparent);
   pointer-events: none;
   transition:
     transform 240ms cubic-bezier(.22, 1, .36, 1),
@@ -155,10 +357,34 @@
 }
 
 .shelf-nav > [data-navbar-section] > :is(a, button)[aria-current="page"],
+.shelf-nav > [data-navbar-section] > :is(a, button)[data-navbar-active="true"],
 .shelf-nav__more[aria-expanded="true"],
 .shelf-nav__more[data-navbar-overflow-current] {
   color: var(--c-accent-text, var(--c-accent));
   font-weight: 650;
+}
+
+.shelf-nav__more[data-navbar-overflow-current],
+.shelf-nav__more[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+
+.shelf-nav > [data-navbar-section] > :is(a, button)[aria-current="page"]:hover,
+.shelf-nav > [data-navbar-section] > :is(a, button)[data-navbar-active="true"]:hover {
+  background: transparent;
+}
+
+/* Secondary page-tabs strip: slightly more compact so visual hierarchy is clear */
+.shelf-nav.page-navigation {
+  padding: 4px;
+}
+
+.shelf-nav.page-navigation > [data-navbar-section] > :is(a, button),
+.shelf-nav.page-navigation .shelf-nav__more {
+  min-height: 34px;
+  padding: 5px 11px;
+  font-size: 0.81rem;
 }
 
 .shelf-nav > [data-navbar-section] > :is(a, button):focus-visible,
@@ -194,8 +420,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.shelf-nav [aria-current="page"] .tab-count {
-  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+.shelf-nav [aria-current="page"] .tab-count,
+.shelf-nav [data-navbar-active="true"] .tab-count {
+  background: color-mix(in srgb, var(--c-accent) 18%, transparent);
   color: var(--c-accent-text, var(--c-accent));
 }
 
@@ -235,6 +462,47 @@
 
   :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.shelf-nav--compact [data-navbar-label] {
     display: none;
+  }
+
+  /* Secondary page-tabs strip stays compact horizontal pills on phones */
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.page-navigation {
+    border-radius: 999px;
+    padding: 3px 5px;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.page-navigation > [data-navbar-section] > :is(a, button),
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.page-navigation .shelf-nav__more {
+    flex-direction: row;
+    gap: 4px;
+    min-height: 34px;
+    min-width: 0;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.page-navigation .shelf-nav__indicator {
+    border-radius: 999px;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.page-navigation [data-navbar-icon],
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav.page-navigation [data-navbar-icon] svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 440px) {
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav > [data-navbar-section]:not([hidden]) ~ [data-navbar-section]:not([hidden])::before,
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav > [data-navbar-section]:not([hidden]) ~ .shelf-nav__more-wrap:not([hidden])::before {
+    display: none;
+  }
+
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav:not(.page-navigation) > [data-navbar-section] > :is(a, button),
+  :root:not([data-navbar-position="left"]):not([data-navbar-position="right"]) .shelf-nav:not(.page-navigation) .shelf-nav__more {
+    min-width: 44px;
+    padding: 4px 6px;
+    font-size: 0.62rem;
   }
 }
 
@@ -643,6 +911,12 @@
   }
 }
 
+@media (min-width: 1440px) {
+  :root:root main.catalog-home .card-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 :root:root :is(main.catalog-home, .card-preview) .library-card {
   position: relative;
   display: flex;
@@ -686,6 +960,23 @@
 
 :root:root :is(main.catalog-home, .card-preview) .library-card .card-meta .favorite-form {
   margin-inline-start: auto;
+}
+
+/* Semantic flat icon colors on catalog cards (disabled when Colorful icon accents is off) */
+:root:root:not([data-color-accents="off"]) :is(main.catalog-home, .card-preview) .library-card .card-meta [data-icon="star"] {
+  color: var(--c-warning, #f59e0b);
+}
+
+:root:root:not([data-color-accents="off"]) :is(main.catalog-home, .card-preview) .library-card .card-meta [data-icon="git-fork"] {
+  color: var(--c-good, #3ba55d);
+}
+
+:root:root:not([data-color-accents="off"]) :is(main.catalog-home, .card-preview) .library-card .card-meta [data-icon="history"] {
+  color: var(--ocean, #00a8fc);
+}
+
+:root[data-color-accents="off"] .site-footer__heading {
+  color: var(--c-text);
 }
 
 :root:root :is(main.catalog-home, .card-preview) .favorite-toggle[data-favorited] {
@@ -1026,4 +1317,61 @@
   justify-content: space-between;
   gap: 0.5rem 1rem;
   padding-top: 0.25rem;
+}
+
+.segmented.segmented--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 480px) {
+  .segmented.segmented--four label {
+    padding: 0.55rem 0.2rem;
+    font-size: 0.8rem;
+  }
+}
+
+/* ============================================================================
+   7. Site-wide Corner Radius & Card Border Controls (Settings -> Appearance)
+   ============================================================================ */
+:root[data-corners="sharp"] {
+  --radius-card: 8px;
+  --radius-inner: 5px;
+}
+
+:root[data-corners="round"] {
+  --radius-card: 22px;
+  --radius-inner: 14px;
+}
+
+:root[data-corners="extra"] {
+  --radius-card: 28px;
+  --radius-inner: 18px;
+}
+
+:root:root[data-borders="off"] main :is(
+  .surface, .info-group, .settings-card, .activity-section, .library-card-heading,
+  .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
+  .site-review-panel, .feature-card, .feature-summary, .feature-adoption-chart,
+  .feature-source, .settings-navigation, .catalog-controls, .commit-card, .gf-tile
+) {
+  border-color: transparent !important;
+  box-shadow: 0 2px 12px -4px rgb(0 0 0 / .12);
+}
+
+:root:root[data-borders="subtle"] main :is(
+  .surface, .info-group, .settings-card, .activity-section, .library-card-heading,
+  .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
+  .site-review-panel, .feature-card, .feature-summary, .feature-adoption-chart,
+  .feature-source, .settings-navigation, .catalog-controls, .commit-card, .gf-tile
+) {
+  border: 1px solid color-mix(in srgb, var(--c-separator) 52%, transparent) !important;
+}
+
+:root:root[data-borders="crisp"] main :is(
+  .surface, .info-group, .settings-card, .activity-section, .library-card-heading,
+  .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
+  .site-review-panel, .feature-card, .feature-summary, .feature-adoption-chart,
+  .feature-source, .settings-navigation, .catalog-controls, .commit-card, .gf-tile
+) {
+  border: 1px solid var(--c-separator) !important;
 }

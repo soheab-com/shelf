@@ -17,7 +17,7 @@
         {% if group and strip_kind != 'language' %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
         {% if group or strip_kind == 'language' %}<input type="hidden" name="group_view" value="{{ view }}">{% endif %}
         <div class="filter-panel__actions">
-            <button class="primary" type="submit">Apply filters</button>
+            <button class="primary" type="submit" data-manual-filter-submit>Apply filters</button>
             <div class="filter-panel__links"><a class="text-button" href="{{ filter_reset_url }}">Reset</a><a class="text-button" href="{{ filter_clear_url }}">Clear all</a></div>
         </div>
         <div class="filter-panel__body">

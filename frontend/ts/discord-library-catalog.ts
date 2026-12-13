@@ -2,7 +2,7 @@ import { containsProfanity } from './feedback-profanity.js';
 import { initializeReviewControls } from './review-controls.js';
 import { initializeReviewInvitation } from './review-invitation.js';
 import { mountShelfNavbar, type ShelfNavbar } from './shelf-navbar.js';
-import { languageColor, renderIcons } from "./catalog-icons.js";
+import { renderIcons } from "./catalog-icons.js";
 import { createSpring, reducedMotion, type Spring } from './motion.js';
 
 const navbars = new Map<HTMLElement, ShelfNavbar>();
@@ -87,7 +87,7 @@ const currentMode = (): Mode => stored('discord-libraries-mode', modes, 'device'
 
 // Options that Settings no longer offers: drop what older versions saved so nothing sticks.
 try {
-  for (const key of ['discord-libraries-palette', 'catalog-font', 'catalog-corners', 'catalog-keep-position']) localStorage.removeItem(key);
+  for (const key of ['discord-libraries-palette', 'catalog-font', 'catalog-keep-position']) localStorage.removeItem(key);
 } catch { /* Nothing saved to clear. */ }
 
 /** Mirrors the inline script in the page head, which applies the same choice before first paint. */
@@ -169,6 +169,16 @@ function syncThemeControl(): void {
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-navbar-position"]')) {
     radio.checked = radio.value === position;
   }
+  const corners = document.documentElement.dataset.corners ?? 'default';
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-corners"]')) {
+    radio.checked = radio.value === corners;
+  }
+  const borders = document.documentElement.dataset.borders ?? 'subtle';
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-borders"]')) {
+    radio.checked = radio.value === borders;
+  }
+  const colorAccents = document.querySelector<HTMLInputElement>('input[name="catalog-color-accents"]');
+  if (colorAccents) colorAccents.checked = document.documentElement.dataset.colorAccents !== 'off';
 }
 
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -223,7 +233,11 @@ const sideNavbar = (): boolean => ['left', 'right'].includes(document.documentEl
 const barsCollapsed = (): boolean => stored('catalog-bars', ['open', 'collapsed'], 'open') === 'collapsed';
 function syncStripToCollapse(collapsed: boolean): void {
   const strip = floatingNav?.querySelector<HTMLElement>('[data-filter-strip]');
-  if (strip) strip.hidden = collapsed;
+  if (!strip) return;
+  const changed = strip.hidden !== collapsed;
+  strip.hidden = collapsed;
+  floatingNav?.querySelector('[data-navbar-toggle-strip]')?.setAttribute('aria-expanded', String(!collapsed));
+  if (changed) navbars.get(strip)?.sync();
 }
 
 // The catalog control returns to the top, then toggles the extra navigation row.
@@ -260,7 +274,12 @@ function scrollToPageEdge(down: boolean): void {
 
 let lastItemSwipe = -Infinity;
 document.addEventListener('click', event => {
-  if (!(event.target instanceof Element) || !event.target.closest('[data-scroll-jump]')) return;
+  if (!(event.target instanceof Element)) return;
+  if (event.target.closest('[data-navbar-toggle-strip]')) {
+    toggleCatalogLinks();
+    return;
+  }
+  if (!event.target.closest('[data-scroll-jump]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   if (event.detail !== 0 && performance.now() - lastItemSwipe < 500) return;
@@ -312,6 +331,12 @@ document.addEventListener('change', event => {
     document.documentElement.toggleAttribute('data-style-gradient', target.checked);
     return;
   }
+  if (target instanceof HTMLInputElement && target.name === 'catalog-color-accents') {
+    saveChoice('catalog-color-accents', target.checked ? 'on' : 'off', 'on');
+    if (target.checked) delete document.documentElement.dataset.colorAccents;
+    else document.documentElement.dataset.colorAccents = 'off';
+    return;
+  }
   if (target instanceof HTMLInputElement && target.name === 'catalog-navbar-sticky') {
     saveChoice('catalog-navbar-sticky', target.checked ? 'on' : 'off', 'on');
     if (target.checked) delete document.documentElement.dataset.navbarSticky;
@@ -331,6 +356,18 @@ document.addEventListener('change', event => {
       navbar.sync();
     }
     updateScrollJump(true);
+    return;
+  }
+  if (target.name === 'catalog-corners') {
+    saveChoice('catalog-corners', target.value, 'default');
+    if (['sharp', 'round', 'extra'].includes(target.value)) document.documentElement.dataset.corners = target.value;
+    else delete document.documentElement.dataset.corners;
+    return;
+  }
+  if (target.name === 'catalog-borders') {
+    saveChoice('catalog-borders', target.value, 'subtle');
+    if (['off', 'subtle', 'crisp'].includes(target.value)) document.documentElement.dataset.borders = target.value;
+    else delete document.documentElement.dataset.borders;
     return;
   }
   if (target.name === 'catalog-style') {
@@ -939,6 +976,7 @@ function initializePage(): void {
     }).catch(console.error);
   }
   mountNavbars(document);
+  syncStripToCollapse(barsCollapsed());
   scheduleSwipeTip(listeners.signal);
   configureNavbarOrder(listeners.signal);
   syncThemeControl();
@@ -950,6 +988,9 @@ function initializePage(): void {
       'discord-libraries-accent',
       'catalog-style',
       'catalog-style-gradient',
+      'catalog-corners',
+      'catalog-borders',
+      'catalog-color-accents',
       'catalog-navbar-position',
       'catalog-navbar-sticky',
     ]) {
@@ -958,6 +999,9 @@ function initializePage(): void {
     const root = document.documentElement;
     delete root.dataset.theme;
     delete root.dataset.style;
+    delete root.dataset.corners;
+    delete root.dataset.borders;
+    delete root.dataset.colorAccents;
     root.removeAttribute('data-style-gradient');
     delete root.dataset.navbarSticky;
     applyNavbarPosition(defaultNavbarPosition());
@@ -1004,9 +1048,6 @@ function initializePage(): void {
       event.preventDefault();
       dismiss(true);
     }, options);
-    panel.querySelector('form')?.addEventListener('submit', () => {
-      if (!sidebar.matches) filtersExpanded = false;
-    }, options);
     sidebar.addEventListener('change', () => {
       if (filtersExpanded === undefined) setOpen(sidebar.matches);
     }, options);
@@ -1034,6 +1075,13 @@ function initializePage(): void {
       }, options);
       score.addEventListener('input', () => { slider.value = score.value || '0'; }, options);
     }
+
+    panel.querySelector('form')?.addEventListener('change', event => {
+      const field = event.target;
+      if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
+      const form = field.form;
+      if (form?.checkValidity()) form.requestSubmit();
+    }, options);
   }
 
   const sort = document.querySelector<HTMLDetailsElement>('#catalog-sort');
@@ -1050,192 +1098,129 @@ function initializePage(): void {
     }, options);
   }
 
-  interface CatalogSuggestion {
-    name: string;
-    repo: string;
-    lang: string;
-    href: string;
-    avatar: string;
-    fork: boolean;
-    addon: boolean;
-  }
-
   const searchInput = document.querySelector<HTMLInputElement>('#catalog-search-input');
-  const suggestions = document.getElementById('catalog-suggestions');
-  if (searchInput && suggestions) {
-    const searchUrl = new URL(location.href);
-    searchUrl.searchParams.set('autocomplete', '1');
-    let cached: { query: string; matches: CatalogSuggestion[] } | undefined;
+  const searchForm = searchInput?.closest<HTMLFormElement>('form.catalog-search');
+  if (searchInput && searchForm) {
     let pending: AbortController | undefined;
     let timer: number | undefined;
-    let links: HTMLAnchorElement[] = [];
-    let active = -1;
-    searchInput.setAttribute('role', 'combobox');
-    searchInput.setAttribute('aria-autocomplete', 'list');
-    searchInput.setAttribute('aria-controls', suggestions.id);
-    searchInput.setAttribute('aria-expanded', 'false');
+    let lastSubmitted = searchInput.value.trim();
 
-    const hide = (): void => {
-      suggestions.hidden = true;
-      active = -1;
-      searchInput.setAttribute('aria-expanded', 'false');
-      searchInput.removeAttribute('aria-activedescendant');
-    };
-
-    const select = (offset: number): void => {
-      active = (offset + links.length) % links.length;
-      links.forEach((link, index) => link.parentElement?.setAttribute('aria-selected', String(index === active)));
-      const option = links[active].parentElement;
-      if (option) {
-        searchInput.setAttribute('aria-activedescendant', option.id);
-        option.scrollIntoView({ block: 'nearest' });
-      }
-    };
-
-    const show = (matches: CatalogSuggestion[]): void => {
-      if (!matches.length) return hide();
-
-      suggestions.replaceChildren();
-      links = matches.map((entry, i) => {
-        const option = document.createElement('li');
-        option.id = `catalog-option-${i}`;
-        option.setAttribute('role', 'option');
-        option.setAttribute('aria-selected', 'false');
-        const link = document.createElement('a');
-        link.href = entry.href;
-        link.className = 'button';
-        link.tabIndex = -1;
-        const artwork = document.createElement('span');
-        artwork.className = 'suggestion-avatar';
-        artwork.setAttribute('aria-hidden', 'true');
-        const icon = document.createElement('span');
-        icon.dataset.icon = 'github';
-        artwork.append(icon);
-        if (entry.avatar && document.documentElement.dataset.cardAvatar !== 'off') {
-          const image = document.createElement('img');
-          image.alt = '';
-          image.decoding = 'async';
-          image.referrerPolicy = 'no-referrer';
-          image.addEventListener('error', () => image.remove(), { once: true });
-          image.src = entry.avatar;
-          artwork.append(image);
-        }
-        const text = document.createElement('span');
-        text.className = 'suggestion-text';
-        const heading = document.createElement('span');
-        heading.className = 'suggestion-heading';
-        const title = document.createElement('strong');
-        title.textContent = entry.name;
-        heading.append(title);
-        if (entry.lang) {
-          const language = document.createElement('span');
-          language.className = 'language-pill suggestion-language';
-          language.textContent = entry.lang;
-          const color = languageColor(entry.lang);
-          if (color) language.style.setProperty('--language-color', color);
-          heading.append(language);
-        }
-        for (const [kind, label] of [['fork', 'Fork'], ['addon', 'Add-on']] as const) {
-          if (!entry[kind]) continue;
-          const badge = document.createElement('span');
-          badge.className = `kind-badge kind-badge--${kind}`;
-          badge.textContent = label;
-          heading.append(badge);
-        }
-        const repo = document.createElement('small');
-        repo.textContent = entry.repo;
-        text.append(heading, repo);
-        link.append(artwork, text);
-        option.append(link);
-        suggestions.append(option);
-        return link;
-      });
-      active = -1;
-      renderIcons(suggestions);
-      suggestions.hidden = false;
-      searchInput.setAttribute('aria-expanded', 'true');
-      searchInput.removeAttribute('aria-activedescendant');
-    };
-
-    const cancelLookup = (): void => {
+    const cancelSearch = (): void => {
       clearTimeout(timer);
       timer = undefined;
       pending?.abort();
       pending = undefined;
     };
 
-    const lookup = async (query: string): Promise<void> => {
+    const runLiveSearch = async (query: string): Promise<void> => {
       timer = undefined;
+      if (query === lastSubmitted) return;
+      lastSubmitted = query;
+
+      const fields = new URLSearchParams();
+      for (const [key, value] of new FormData(searchForm)) {
+        if (typeof value !== 'string') continue;
+        const clean = key === 'q' ? query : value;
+        if (clean) fields.append(key, clean);
+      }
+      const url = new URL(searchForm.getAttribute('action') || location.href, location.href);
+      url.search = fields.toString();
+
       const controller = new AbortController();
       pending = controller;
-      searchUrl.searchParams.set('q', query);
+      const listing = document.querySelector<HTMLElement>('.catalog-listing');
+      listing?.setAttribute('aria-busy', 'true');
       try {
-        const response = await fetch(searchUrl, { signal: controller.signal });
-        if (!response.ok) return;
-        const matches: CatalogSuggestion[] = await response.json();
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: 'text/html' },
+        });
+        if (!response.ok || controller.signal.aborted) return;
+        const html = await response.text();
         if (controller.signal.aborted) return;
-        cached = { query, matches };
-        show(matches);
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const incomingListing = parsed.querySelector<HTMLElement>('.catalog-listing');
+        const currentListing = document.querySelector<HTMLElement>('.catalog-listing');
+        if (!incomingListing || !currentListing) return;
+
+        const nextListing = document.importNode(incomingListing, true);
+        currentListing.replaceWith(nextListing);
+        renderIcons(nextListing);
+
+        if (document.documentElement.dataset.cardBanner !== 'off' && !('saveData' in document.documentElement.dataset)) {
+          for (const template of nextListing.querySelectorAll<HTMLTemplateElement>('template[data-card-banner]')) {
+            const frame = template.content.firstElementChild?.cloneNode(true);
+            const image = frame instanceof HTMLElement ? frame.querySelector('img') : null;
+            if (!(frame instanceof HTMLElement) || !image) continue;
+            image.addEventListener('error', () => frame.remove(), { once: true });
+            template.replaceWith(frame);
+          }
+        }
+        for (const avatar of nextListing.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
+          const useFallback = (): void => {
+            avatar.hidden = true;
+            avatar.parentElement?.classList.remove('has-avatar');
+          };
+          avatar.addEventListener('error', useFallback, { once: true });
+          if (avatar.complete && !avatar.naturalWidth) useFallback();
+        }
+
+        // Keep filter/sort forms and reset links in sync with the live search query.
+        for (const syncForm of document.querySelectorAll<HTMLFormElement>('#catalog-query, .catalog-sort__menu')) {
+          let hiddenQ = syncForm.querySelector<HTMLInputElement>('input[type="hidden"][name="q"]');
+          if (query) {
+            if (!hiddenQ) {
+              hiddenQ = document.createElement('input');
+              hiddenQ.type = 'hidden';
+              hiddenQ.name = 'q';
+              syncForm.prepend(hiddenQ);
+            }
+            hiddenQ.value = query;
+          } else {
+            hiddenQ?.remove();
+          }
+        }
+        const incomingLinks = parsed.querySelector('.filter-panel__links');
+        const currentLinks = document.querySelector('.filter-panel__links');
+        if (incomingLinks && currentLinks) {
+          currentLinks.replaceWith(document.importNode(incomingLinks, true));
+        }
+
+        const nextUrl = new URL(response.url || url.href);
+        if (nextUrl.href !== location.href) {
+          history.replaceState({ catalogVisit: true }, '', nextUrl);
+        }
+        renderedUrl = nextUrl;
+
+        const announcement = document.querySelector<HTMLElement>('[data-catalog-announcement]');
+        const summary = nextListing.querySelector('#results > p')?.textContent?.trim();
+        if (announcement && summary) announcement.textContent = summary;
       } catch {
-        // Form submission is available if the suggestions request fails.
+        // Explicit form submission still works if live search fails or is aborted.
       } finally {
         if (pending === controller) pending = undefined;
+        document.querySelector<HTMLElement>('.catalog-listing')?.removeAttribute('aria-busy');
       }
     };
 
-    const update = (delay = 0): void => {
-      cancelLookup();
-      hide();
+    const scheduleSearch = (delay: number): void => {
+      cancelSearch();
       const query = searchInput.value.trim();
-      if (query.length < 2) return;
-      if (cached?.query === query) {
-        show(cached.matches);
-        return;
-      }
-      if (delay) timer = window.setTimeout(() => void lookup(query), delay);
-      else void lookup(query);
-    };
-
-    const dismiss = (): void => {
-      cancelLookup();
-      hide();
+      if (delay) timer = window.setTimeout(() => void runLiveSearch(query), delay);
+      else void runLiveSearch(query);
     };
 
     const options = { signal: listeners.signal };
-    const searchField = searchInput.closest('.catalog-search');
-    const dismissOutside = (event: Event): void => {
-      if (event.target instanceof Node && !searchField?.contains(event.target)) dismiss();
-    };
-
-    listeners.signal.addEventListener('abort', cancelLookup, { once: true });
+    listeners.signal.addEventListener('abort', cancelSearch, { once: true });
     searchInput.addEventListener('input', event => {
-      if (!(event instanceof InputEvent && event.isComposing)) update(90);
-      else dismiss();
+      if (!(event instanceof InputEvent && event.isComposing)) scheduleSearch(160);
     }, options);
-    searchInput.addEventListener('focus', () => {
-      if (suggestions.hidden && timer === undefined && !pending) update();
+    searchInput.addEventListener('search', () => {
+      scheduleSearch(0);
     }, options);
-    document.addEventListener('click', dismissOutside, { ...options, capture: true });
-    // Viewport and page scroll events can also come from the on-screen keyboard or scrollIntoView.
-    document.addEventListener('touchmove', dismissOutside, { ...options, passive: true });
-    document.addEventListener('wheel', event => {
-      if (!event.ctrlKey && (event.deltaX || event.deltaY)) dismissOutside(event);
-    }, { ...options, passive: true });
-    suggestions.addEventListener('mousedown', event => event.preventDefault(), options);
-    searchInput.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        if (suggestions.hidden && timer === undefined && !pending) update();
-        if (suggestions.hidden || !links.length) return;
-        event.preventDefault();
-        select(event.key === 'ArrowDown' ? active + 1 : active < 0 ? links.length - 1 : active - 1);
-      } else if (event.key === 'Enter' && !suggestions.hidden && active >= 0) {
-        event.preventDefault();
-        links[active].click();
-        hide();
-      }
-    }, options);
-    suggestions.addEventListener('click', event => {
-      if (event.target instanceof Element && event.target.closest('a')) dismiss();
+    searchForm.addEventListener('submit', () => {
+      cancelSearch();
+      lastSubmitted = searchInput.value.trim();
     }, options);
   }
 
@@ -1359,6 +1344,12 @@ function initializePage(): void {
 
   showBanners();
 
+  for (const banner of document.querySelectorAll<HTMLImageElement>('.banner-frame--page > .library-banner, .catalog-sharing__discord .gallery--banner')) {
+    const hideBanner = (): void => { (banner.closest('.banner-frame--page') ?? banner).remove(); };
+    banner.addEventListener('error', hideBanner, { once: true, signal: listeners.signal });
+    if (banner.complete && !banner.naturalWidth) hideBanner();
+  }
+
   for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
     const useFallback = (): void => {
       avatar.hidden = true;
@@ -1374,7 +1365,7 @@ const navbarKey = (element: HTMLElement): string | undefined =>
   element.dataset.catalogDestination ?? element.getAttribute('aria-label') ?? undefined;
 
 /** Swap one floating bar for the next page's version: a keyed update keeps unchanged items and glides the lens. */
-function updateBar(selector: string, next: Document, prepend = false): void {
+function updateBar(selector: string, next: Document): void {
   if (!floatingNav) return;
   const current = floatingNav.querySelector<HTMLElement>(selector);
   const replacement = next.querySelector<HTMLElement>(`.catalog-floating-navigation ${selector}`);
@@ -1384,6 +1375,7 @@ function updateBar(selector: string, next: Document, prepend = false): void {
     && current.hasAttribute('data-library-nav') === replacement.hasAttribute('data-library-nav')
     && current.hasAttribute('data-navbar-collapsible') === replacement.hasAttribute('data-navbar-collapsible');
   if (sameShape) {
+    current.setAttribute('aria-label', replacement.getAttribute('aria-label') ?? '');
     renderIcons(replacement);
     navbarSources.set(current, replacement.cloneNode(true) as HTMLElement);
     applyNavbarOrder(replacement);
@@ -1401,15 +1393,17 @@ function updateBar(selector: string, next: Document, prepend = false): void {
     current.remove();
   }
   if (replacement) {
-    if (prepend) floatingNav.prepend(replacement); else floatingNav.append(replacement);
+    floatingNav.append(replacement);
     renderIcons(replacement);
     mountNavbars(floatingNav);
   }
 }
 
 function updateNavbars(next: Document): void {
-  updateBar('[data-filter-strip]', next, true);
   updateBar('[data-catalog-navbar]:not([data-filter-strip])', next);
+  updateBar('[data-filter-strip]', next);
+  const strip = floatingNav?.querySelector('[data-filter-strip]');
+  if (strip) floatingNav?.append(strip);
   syncStripToCollapse(barsCollapsed());
 }
 
@@ -1580,6 +1574,11 @@ function replacePage(next: Document): boolean {
   const nextMain = next.querySelector('main');
   if (!currentMain || !nextMain) return false;
   rememberActivityTab(next);
+  const footer = next.querySelector('.site-footer');
+  if (footer) {
+    document.querySelector('.site-footer')?.replaceWith(footer);
+    renderRelativeTimes(footer);
+  }
 
   const currentDetail = currentMain.querySelector<HTMLElement>('[data-detail-content]');
   const nextDetail = nextMain.querySelector<HTMLElement>('[data-detail-content]');
@@ -1588,6 +1587,12 @@ function replacePage(next: Document): boolean {
   const nextLibrary = nextMain.querySelector<HTMLElement>('.library-page[data-library]');
   if (!sameDetail && currentDetail && nextDetail && currentLibrary && nextLibrary
     && currentLibrary.dataset.library === nextLibrary.dataset.library) {
+    const currentHeader = currentLibrary.querySelector<HTMLElement>('[data-library-header]');
+    const nextHeader = nextLibrary.querySelector<HTMLElement>('[data-library-header]');
+    if (currentHeader && nextHeader) {
+      currentHeader.replaceWith(nextHeader);
+      renderIcons(nextHeader);
+    }
     switchLibraryTab(currentDetail, nextDetail);
     document.title = next.title;
     updateNavbars(next);
@@ -1662,7 +1667,7 @@ function revealAnchor(hash: string): boolean {
   return true;
 }
 
-async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Promise<void> {
+async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, preserveFilterFocus = false): Promise<void> {
   const outgoingScroll = scrollY;
   rememberPagePosition(renderedUrl, outgoingScroll);
   pendingVisit?.abort();
@@ -1703,6 +1708,12 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
       if (target.href !== location.href) history.pushState({ catalogVisit: true }, '', target);
     }
     const swap = (): void => {
+      const focused = document.activeElement;
+      const control = preserveFilterFocus &&
+        (focused instanceof HTMLInputElement || focused instanceof HTMLSelectElement) &&
+        focused.form?.id === 'catalog-query'
+        ? focused.id ? `#${CSS.escape(focused.id)}` : `[name="${CSS.escape(focused.name)}"]`
+        : '';
       const sameDetail = replacePage(next);
       cleanupStyles();
       renderedUrl = new URL(location.href);
@@ -1731,6 +1742,7 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams): Pr
           if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start' });
         }
       }
+      if (control) document.querySelector<HTMLElement>(`#catalog-query ${control}`)?.focus({ preventScroll: true });
     };
     const here = document.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
     const sameLibrary = here !== undefined && here === next.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
@@ -2146,7 +2158,7 @@ document.addEventListener('submit', event => {
   }
   const url = new URL(form.getAttribute('action') || location.href, location.href);
   if (!scan) url.search = fields.toString();
-  void visit(url, 'push', scan ? fields : undefined);
+  void visit(url, 'push', scan ? fields : undefined, form.id === 'catalog-query');
 });
 
 history.scrollRestoration = 'manual';
