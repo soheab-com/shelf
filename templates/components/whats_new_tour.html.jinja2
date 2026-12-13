@@ -73,6 +73,23 @@
         <div class="wn-card wn-live-card"><b>DisCatSharp</b><i>C# · 1.2k ★</i></div>
         <div class="wn-card wn-live-card"><b>twilight</b><i>Rust · 900 ★</i></div>
     </div>
+    {% elif kind == 'health-history' %}
+    <div class="wn-feature-preview">
+        {{ tour_row('arrow-down', 'Last maintenance activity', '83 → 82 · 4 Dec') }}
+        {{ tour_row('heart-pulse', 'Initial score', '83 · 1 Dec') }}
+        <div class="wn-control-list"><span class="wn-switch-row"><span>Check for updates</span><span data-icon="refresh-cw"></span></span></div>
+    </div>
+    {% elif kind == 'language-pills' %}
+    <div class="wn-feature-preview wn-lang-pills">
+        {% for lang in ['Python', 'JavaScript', 'TypeScript', 'Rust', 'Go', 'Kotlin', 'Java', 'C#'] %}
+        <span class="language-pill"><span data-language-icon="{{ lang }}"></span>{{ lang }}</span>
+        {% endfor %}
+    </div>
+    {% elif kind == 'remember-scroll' %}
+    <div class="wn-feature-preview">
+        {{ tour_row('refresh-cw', 'Reload the page', 'You stay where you were') }}
+        <div class="wn-control-list">{{ tour_switch('Remember scroll position', true) }}</div>
+    </div>
     {% elif kind == 'appearance-controls' %}
     <div class="wn-feature-preview">
         <div class="wn-seg-group">
@@ -349,6 +366,12 @@
         {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
     {% elif kind == 'live-search' %}
         {% set href, label = route_url('catalog-home'), 'Try live search' %}
+    {% elif kind == 'health-history' %}
+        {% set href, label = (library_url(repo.id, 'health'), 'Open ' ~ repo.name ~ ' health') if repo else (route_url('catalog-home'), 'Browse libraries') %}
+    {% elif kind == 'language-pills' %}
+        {% set href, label = route_url('catalog-home', query={'language': 'Python'}), 'Show Python libraries' %}
+    {% elif kind == 'remember-scroll' %}
+        {% set href, label = route_url('settings-look'), 'Open Appearance settings' %}
     {% elif kind == 'appearance-controls' %}
         {% set href, label = route_url('settings-look'), 'Open Appearance settings' %}
     {% elif kind == 'shelf-layout-perf' %}

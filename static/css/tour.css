@@ -644,3 +644,15 @@ html[data-tour-showing] { overflow: hidden; }
 .wn-perf-nav { display: flex; align-items: center; justify-content: space-between; gap: .25rem; padding: .3rem .45rem; border-radius: 999px; background: var(--c-bg); border: 1px solid var(--c-separator); font-size: .72rem; font-weight: 600; color: var(--c-secondary); }
 .wn-perf-nav span { display: inline-flex; align-items: center; gap: .25rem; padding: .22rem .5rem; border-radius: 999px; }
 .wn-perf-nav span.is-on { background: color-mix(in srgb, var(--c-accent) 16%, transparent); color: var(--c-accent-text); }
+.wn-lang-pills { display: flex; flex-wrap: wrap; gap: .4rem; align-content: center; }
+.wn-lang-pills .language-pill {
+    --c: var(--language-color, var(--c-secondary));
+    --lang-ink: light-dark(oklch(from var(--c) clamp(.42, l, .56) c h), oklch(from var(--c) clamp(.74, l, .88) c h));
+    --lang-mark: light-dark(oklch(from var(--c) clamp(.38, l, .72) c h), oklch(from var(--c) clamp(.62, l, .92) c h));
+    display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 999px;
+    font-size: .8rem; font-weight: 650; color: var(--lang-ink);
+    background: color-mix(in oklab, var(--lang-mark) 24%, var(--c-surface, Canvas));
+    border: 1px solid color-mix(in oklab, var(--lang-mark) 55%, transparent);
+}
+.wn-lang-pills .language-pill [data-language-icon] { width: .95rem; height: .95rem; color: var(--lang-mark); }
+.wn-lang-pills .language-pill svg { width: 100%; height: 100%; }

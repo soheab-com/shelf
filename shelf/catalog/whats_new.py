@@ -7,6 +7,42 @@ from datetime import date, timedelta
 FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-13",
+        "title": "Health history, brand colors, and keeping your place",
+        "slides": [
+            {
+                "title": "Reloading keeps your place",
+                "mockup": "remember-scroll",
+                "description": "Reloading a page brings you back to where you were, even in a long list. You can turn this off in Settings → Appearance.",
+            },
+            {
+                "title": "Languages in their own colors",
+                "mockup": "language-pills",
+                "description": "Language badges now use each language’s own logo colors, like Python’s blue and yellow. Tap a badge to see every library in that language.",
+            },
+            {
+                "title": "Scores on every card",
+                "mockup": "score",
+                "description": "Library cards now show the round health score by default, so you can compare libraries at a glance. Prefer the heart or just the number? Change it in Settings → Cards.",
+            },
+            {
+                "title": "A clearer Health card",
+                "mockup": "health",
+                "description": "The Health card on a library’s overview now shows the score next to a short summary, plus the last commit, releases and contributors from the past year, and whether more updates are likely. Tap Details for the full breakdown.",
+            },
+            {
+                "title": "See how a library’s health changes",
+                "mockup": "health-history",
+                "description": "The Health tab now keeps a history of each library’s score. Each change is listed with the reason behind it, like fewer releases or slower maintenance. Tap Check for updates to get the latest score without waiting for the next refresh.",
+            },
+        ],
+        "items": [
+            "Health history only lists readings where the score changed, so repeated checks don’t fill it up.",
+            "Tap a language badge on a card or a library’s overview to filter the catalog by that language.",
+            "Added <strong>Remember scroll position</strong> to <a href=\"/settings/look\">Settings → Appearance</a>.",
+        ],
+    },
+    {
+        "date": "2026-12-13",
         "title": "A fresh layout, live search, and faster pages",
         "slides": [
             {
