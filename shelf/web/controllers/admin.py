@@ -62,6 +62,7 @@ def strip_private(path: str) -> None:
 
 
 RUN_NAMES = {
+    "health": "Health assessment",
     "auto": "Automatic update",
     "refresh-all": "Refresh all",
     "refresh-features": "Discord feature refresh",
@@ -261,6 +262,12 @@ class AdminController(Controller):
             },
         )
 
+    @get("/updates")
+    async def legacy_updates(self, request: Request, log: str = "") -> Redirect:
+        return Redirect(
+            route_url(request.app, "admin-updates", query={"log": log}), headers=HEADERS
+        )
+
     @get("/runs", name="admin-updates")
     async def updates(self, request: Request, log: str = "") -> Template:
         lock = acquire()
@@ -297,6 +304,7 @@ class AdminController(Controller):
                     admin="updates",
                 ),
                 "next_runs": next_runs(catalog),
+                "run_names": RUN_NAMES,
                 "log_run": log_run,
                 "running_scan": current_scan if busy else None,
                 "log_lines": log_lines,

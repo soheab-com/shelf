@@ -341,7 +341,7 @@ class LibraryController(Controller):
         self, request: Request, segments: list[str], query_tab: str, **options: Any
     ) -> Template | Redirect:
         """Render the page the path segments name, or redirect to its owner/repo address."""
-        catalog, rows = await assessed_catalog(request)
+        catalog, rows = await assessed_catalog(request, wait=request.headers.get("x-shelf-health") == "check")
         first = segments[0]
         if first.isdigit() and int(first) in catalog.libraries:
             library_id, rest, canonical = int(first), segments[1:], False
@@ -688,6 +688,7 @@ class LibraryController(Controller):
                 "activity_state": activity_state,
                 "activity_calendar": activity_calendar,
                 "star_weeks": star_weeks,
+                "health_history": await database.health_history(library_id) if tab == "health" else [],
                 "health_topics": HEALTH_TOPICS,
                 "health_alternatives": health_checks.alternatives(selected, active_rows)
                 if tab == "health"

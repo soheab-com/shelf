@@ -183,3 +183,19 @@ def test_public_full_hides_pin_details():
     assert "set by the owner" in html
     assert "6 h" not in html and "pinned" not in html.lower()
     assert "only you see this" not in html and "3 approved" not in html
+
+
+async def test_old_updates_link_preserves_log_timestamp(monkeypatch):
+    from litestar.testing import AsyncTestClient
+
+    from shelf.web.app import application
+    from shelf.web.controllers import common
+
+    monkeypatch.setattr(common, "is_owner", lambda connection: True)
+    started = "2026-12-13T10:53:03.308218+00:00"
+    async with AsyncTestClient(application) as client:
+        response = await client.get("/admin/updates", params={"log": started}, follow_redirects=False)
+    assert response.is_redirect
+    target = urlsplit(response.headers["location"])
+    assert target.path == "/admin/runs"
+    assert parse_qs(target.query) == {"log": [started]}

@@ -387,9 +387,17 @@ def assess(
     scores["adoption"] = min(
         1.0, log_score(row["stars"], 20_000) * 0.85 + log_score(forks, 3_000) * 0.15
     )
-    details["adoption"] = f"{plural(row['stars'], 'star')}, {plural(forks, 'fork')}" + (
-        f"; #{rank[0]} of {rank[1]} by stars" if rank and rank[1] > 1 else ""
-    )
+    details["adoption"] = f"{plural(row['stars'], 'star')}, {plural(forks, 'fork')}"
+    star_rank = ""
+    if rank and rank[1] > 1:
+        if row.get("parents"):
+            group = f"add-ons for {row['parents'][0]}"
+        elif row.get("language"):
+            group = f"{row['language']} libraries"
+        else:
+            group = "libraries with no listed language"
+        star_rank = f"#{rank[0]} of {rank[1]} {group} by GitHub stars"
+        details["adoption"] += f"; {star_rank}"
 
     if releases["last_days"] is None:
         scores["releases"] = 0.35 if releases["versioned"] else 0.15
@@ -600,9 +608,9 @@ def assess(
     alive = status in ("active", "maintained", "slowing")
     if rank and rank[0] <= 3 and rank[1] >= 3 and row["stars"] >= 50:
         pros.append(
-            f"One of the most popular choices: #{rank[0]} of {rank[1]} by stars."
+            f"One of the most popular choices: {star_rank}."
             if alive
-            else f"Was popular (#{rank[0]} of {rank[1]} by stars), so old answers and examples are easy to find."
+            else f"Was popular ({star_rank}), so old answers and examples are easy to find."
         )
     elif row["stars"] >= 1000:
         pros.append(
@@ -769,6 +777,8 @@ def assess(
         "verdict": verdict,
         "verdict_label": verdict_label,
         "verdict_tone": verdict_tone,
+        "release_count": releases["count_year"],
+        "contributor_count": people,
         "outlook": outlook,
         "outlook_tone": outlook_tone,
         "basis": basis,
@@ -776,6 +786,7 @@ def assess(
         "release_frequency": frequency,
         "age": span(age) if age is not None else "",
         "summary": summary(row, kind, status, verdict, people, releases, quiet),
+        "star_rank": star_rank,
         "pros": pros[:6],
         "cons": cons[:6],
         "trend": trend,
@@ -823,15 +834,18 @@ def summary(
         if quiet >= 9e9:
             return f"No maintenance activity was found in the available history for this {kind}."
         return f"This {kind} shows no maintenance activity for {span(quiet)}. Fine to read for ideas; risky to build on."
-    rhythm = (
-        f", releasing about every {span(releases['every'])}"
-        if releases["every"] and (releases["last_days"] or 9e9) <= 365
-        else ""
-    )
+    rhythm = ""
+    if releases["every"] and releases["last_days"] is not None:
+        gap = releases["every"]
+        last = releases["last_days"]
+        if last > max(gap * 2, gap + 30):
+            rhythm = f". The last release was {ago(last)}"
+        elif last <= 365:
+            rhythm = f", releasing about every {span(gap)}"
     if verdict == "new":
         return f"New and actively worked on by {who}. Too young to judge how long it will last."
     if verdict == "recommended":
-        return f"Healthy and actively maintained by {who}{rhythm}. A safe pick."
+        return f"Maintained by {who}{rhythm}."
     if verdict == "solid":
         return f"Maintained by {who}{rhythm}. A reasonable pick."
     return f"Still alive, maintained by {who}, but check the caveats before depending on it."

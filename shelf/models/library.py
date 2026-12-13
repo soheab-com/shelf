@@ -94,6 +94,7 @@ class HealthSnapshot(msgspec.Struct):
     status: str
     verdict: str
     signals: dict[str, float]
+    recorded: str = ""
 
 
 class PeopleCommitWindow(msgspec.Struct):

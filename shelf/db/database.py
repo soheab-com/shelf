@@ -382,6 +382,23 @@ class Database:
             (lib.id, lib.repository, msgspec.json.encode(lib))
             for lib in catalog.libraries.values()
         ]
+        history_rows = []
+        for run in catalog.history:
+            if not run.finished:
+                continue
+            for change in run.changes:
+                if not change.health or change.id not in library_ids:
+                    continue
+                match = re.fullmatch(r"Health score (\d+) → (\d+)", change.health[0])
+                if match:
+                    history_rows.append((
+                        change.id, run.finished, int(match[2]),
+                        msgspec.json.encode(change.health).decode(),
+                    ))
+        for lib in catalog.libraries.values():
+            snapshot = lib.health_snapshot
+            if snapshot and snapshot.recorded:
+                history_rows.append((lib.id, snapshot.recorded, snapshot.score, "[]"))
         star_rows = [(lib.id, day, lib.stars) for lib in catalog.libraries.values()]
         # Edits and exclusions reference repositories(id); drop any stale ids absent from libraries.
         edit_rows = [
@@ -434,6 +451,12 @@ class Database:
                 WHERE repositories.full_name IS NOT excluded.full_name
                    OR repositories.metadata IS NOT excluded.metadata
             """, repo_rows)
+            # Archive the retained scan log before it rolls over. A retry of the
+            # same scan cannot add another point. Never assign a guessed date to
+            # the previous score of an imported change.
+            await conn.executemany("""
+                INSERT OR IGNORE INTO health_history VALUES (?, ?, ?, ?)
+            """, history_rows)
             # One star count per library per day (the day's last save wins).
             await conn.executemany("""
                 INSERT INTO star_counts VALUES (?, ?, ?)
@@ -460,6 +483,18 @@ class Database:
                 await self.mark_catalog_changed(conn)
         if after_changes > before_changes:
             self.forget_revision()
+
+    async def health_history(self, repository_id: int) -> list[dict[str, Any]]:
+        """Most recent repository assessments, independent of visitor preferences."""
+        async with self.catalog_transaction() as conn:
+            rows = await conn.fetchall("""
+                SELECT recorded, score, reasons FROM health_history
+                WHERE repository_id = ? ORDER BY recorded DESC LIMIT 90
+            """, (repository_id,))
+        return [
+            {"at": at, "score": score, "reasons": msgspec.json.decode(reasons)}
+            for at, score, reasons in rows
+        ]
 
     async def star_history(self, days: int = 400) -> dict[int, list[tuple[str, int]]]:
         """Daily star counts per library, oldest first, as the catalog recorded them."""

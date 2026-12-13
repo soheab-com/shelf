@@ -73,3 +73,13 @@ def test_contact_page_renders_and_accepts_feedback() -> None:
         assert "wn-live-grid" in wn_res.text
         assert "wn-seg-mock--4" in wn_res.text
         assert "wn-perf-nav" in wn_res.text
+
+
+def test_navbar_editor_offers_visibility_for_shelf_and_admin_tabs():
+    templates = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
+    editor = templates.get_template("pages/settings/navbar.html.jinja2")
+    html = "".join(editor.blocks["content"](editor.new_context({"owner": True})))
+    for key in ("libraries", "addons-tab", "forks-tab", "languages", "admin-updates"):
+        row = html.split(f'data-navbar-order-item="{key}"', 1)[1].split("</li>", 1)[0]
+        assert 'value="hidden"' in row
+        assert 'value="auto"' in row

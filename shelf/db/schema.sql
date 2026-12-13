@@ -4,6 +4,14 @@
 -- file remains valid standalone SQL.
 
 -- @section catalog
+CREATE TABLE IF NOT EXISTS health_history (
+    repository_id INTEGER NOT NULL,
+    recorded TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    reasons TEXT NOT NULL,
+    PRIMARY KEY (repository_id, recorded)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS repositories (
     id INTEGER PRIMARY KEY,
     full_name TEXT NOT NULL,

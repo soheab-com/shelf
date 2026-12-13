@@ -1,0 +1,29 @@
+<shelf-health-history role="region" id="health-history" class="health-history" aria-labelledby="health-history-title">
+    <h3 id="health-history-title"><span data-icon="history"></span>Health history</h3>
+    <p class="health-footnote">Repository scores at refresh time exclude Shelf views and reviews. Your current score can differ.</p>
+    {% if health_history %}
+    <div class="history-readout" aria-live="polite">
+        <strong>{{ health_history[0].score }}</strong> / 100
+        <span></span><time>{{ health_history[0].at[:10] }}</time>
+    </div>
+    {% if health_history | length > 1 %}
+    <svg class="score-line" role="group" aria-label="Repository health scores over time. Select a point to see its details."></svg>
+    {% else %}
+    <p class="health-footnote">The graph will appear after the next score change.</p>
+    {% endif %}
+    <div class="history-events">
+        {% for event in health_history %}
+        <details data-health-at="{{ event.at }}" data-health-score-value="{{ event.score }}"{% if loop.first %} open{% endif %}>
+            <summary><time datetime="{{ event.at }}">{{ event.at[:10] }}</time>
+                {% if event.reasons %}<strong>{{ event.reasons[0] | replace('Health score ', '') }}</strong>
+                <span>{{ event.reasons[1].split(' · ')[0] if event.reasons | length > 1 else 'Score changed' }}</span>
+                {% else %}<strong>{{ event.score }}/100</strong><span>Recorded score</span>{% endif %}
+            </summary>
+            {% for reason in event.reasons[1:] %}<p>{{ reason }}</p>{% else %}<p>Starting point for this repository’s score history.</p>{% endfor %}
+        </details>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p>History starts at the next scheduled assessment. Checking for updates reads saved data and doesn’t trigger a scan.</p>
+    {% endif %}
+</shelf-health-history>

@@ -1,0 +1,11 @@
+{# Tabs across the admin pages. `admin` is the current tab's key. #}
+{% set tabs = [
+    ('overview', 'Overview', '/admin', 'gauge'),
+    ('refresh', 'Refresh', '/admin/refresh', 'refresh-cw'),
+    ('review', 'Requests', '/admin/requests', 'inbox'),
+    ('site-reviews', 'Reviews', '/admin/reviews', 'star'),
+    ('visitors', 'Visitors', '/admin/visitors', 'users'),
+    ('updates', 'Runs', '/admin/runs', 'history'),
+    ('stats', 'Stats', '/admin/stats', 'chart-bar'),
+    ('tools', 'Tools', '/admin/tools', 'wrench'),
+] %}

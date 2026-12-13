@@ -162,14 +162,16 @@ def record_health_changes(
         if key not in previous:
             continue
         report = row["health"]
+        before = previous[key]
         current = HealthSnapshot(
             report["score"],
             report["status_label"],
             report["verdict_label"],
             {signal["key"]: signal["score_value"] for signal in report["signals"]},
+            (before.recorded if before and before.score == report["score"] and before.recorded
+             else run.finished),
         )
         catalog.libraries[key].health_snapshot = current
-        before = previous[key]
         if before is None:
             continue
         entries = [
@@ -438,6 +440,10 @@ async def run_scan(
             )
         await runlog.add(f"Finished in {time.monotonic() - clock:.0f} s.")
         run.finished = now()
+        if action == "stars":
+            # Reassess aging signals daily even for projects without a new commit.
+            for key, library in catalog.libraries.items():
+                health_before.setdefault(key, library.health_snapshot)
         if health_before:
             stars = await star_history()
             await asyncio.to_thread(

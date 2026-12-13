@@ -1,14 +1,4 @@
-{# Tabs across the admin pages. `admin` is the current tab's key. #}
-{% set tabs = [
-    ('overview', 'Overview', '/admin', 'gauge'),
-    ('refresh', 'Refresh', '/admin/refresh', 'refresh-cw'),
-    ('review', 'Requests', '/admin/requests', 'inbox'),
-    ('site-reviews', 'Reviews', '/admin/reviews', 'star'),
-    ('visitors', 'Visitors', '/admin/visitors', 'users'),
-    ('updates', 'Runs', '/admin/runs', 'history'),
-    ('stats', 'Stats', '/admin/stats', 'chart-bar'),
-    ('tools', 'Tools', '/admin/tools', 'wrench'),
-] %}
+{% from "components/admin-tab-list.html.jinja2" import tabs %}
 <div role="group" data-navbar-section data-navbar-key="admin-tabs" aria-label="Admin navigation">
     {% for key, label, path, icon in tabs %}
     <a href="{{ page }}{{ path }}" data-catalog-destination="admin-{{ key }}" class="bar-tab"

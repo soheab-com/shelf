@@ -102,6 +102,7 @@ class Epochs:
 
     async def close(self) -> None:
         task, self._prewarm = self._prewarm, None
+        self._lock = None  # A subsequent application lifespan may run on another event loop.
         if task is not None and not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

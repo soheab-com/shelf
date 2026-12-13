@@ -17,12 +17,11 @@
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings-admin">
-        {% set run_names = {'auto': 'Automatic update', 'refresh-all': 'Refresh all', 'refresh-features': 'Discord feature refresh', 'refresh': 'Refresh', 'discover': 'Discovery', 'discover-popular': 'Popular discovery', 'refresh-due:library': 'Library refresh', 'refresh-due:addon': 'Add-on refresh', 'refresh-due:fork': 'Fork refresh', 'stars': 'Daily stars update'} %}
         {% if log_run %}
         <section class="settings-card run-log" id="run-log" aria-labelledby="run-log-title">
             <div class="run-log__head">
                 <h2 id="run-log-title">{{ run_names.get(log_run.action, log_run.action) }} log</h2>
-                <a class="button" href="{{ page }}/admin/updates">Close</a>
+                <a class="button" href="{{ page }}/admin/runs">Close</a>
             </div>
             <p class="settings-note">Started <time datetime="{{ log_run.started }}" data-relative-time>{{ log_run.started[:16] | replace('T', ' ') }}</time>{% if not log_run.finished %} · still running, reload to see more{% endif %}.</p>
             {% if log_lines %}
@@ -71,7 +70,7 @@
                 <button name="action" value="discover-popular"{% if busy %} disabled{% endif %}><span data-icon="star"></span>Discover popular</button>
             </form>
             {% if busy and catalog.message and catalog.message.startswith('GitHub rate limit paused') %}<p class="utility-status">{{ catalog.message }}</p>{% endif %}
-            {% if running_scan %}<p class="utility-status">A {{ run_names.get(running_scan.action, running_scan.action) | lower }} is running. <a href="{{ page }}/admin/updates?log={{ running_scan.started | urlencode }}#run-log">Follow its log</a></p>{% endif %}
+            {% if running_scan %}<p class="utility-status">A {{ run_names.get(running_scan.action, running_scan.action) | lower }} is running. <a href="{{ page }}/admin/runs?log={{ running_scan.started | urlencode }}#run-log">Follow its log</a></p>{% endif %}
             <h3 class="info-subtitle">Recent runs</h3>
             {% if catalog.history %}
             <ol class="run-list">
@@ -98,7 +97,7 @@
                             {% if run.gone %}<div class="info-row"><dt>Gone from GitHub</dt><dd>{{ run.gone | join(', ') }}</dd></div>{% endif %}
                             {% if run.message %}<div class="info-row"><dt>Result</dt><dd>{{ run.message }}</dd></div>{% endif %}
                         </dl>
-                        <a class="run-log-link" href="{{ page }}/admin/updates?log={{ run.started | urlencode }}#run-log">Show log</a>
+                        <a class="run-log-link" href="{{ page }}/admin/runs?log={{ run.started | urlencode }}#run-log">Show log</a>
                     </details>
                 </li>
                 {% endfor %}

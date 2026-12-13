@@ -173,7 +173,7 @@ async def _score_task(built: Built, views: Views | None, reviews: Reviews | None
         _scoring.pop((built.revision, key), None)
 
 
-async def _scored(built: Built, views: Views | None, reviews: Reviews | None, key: Key) -> list[Row]:
+async def _scored(built: Built, views: Views | None, reviews: Reviews | None, key: Key, *, wait: bool = False) -> list[Row]:
     """Rows scored for `key`. While a new hour's or new inputs' scores are computed, the newest
     scores with the same inputs switched on keep being served."""
     if (scored := built.scored.get(key)) is not None:
@@ -183,7 +183,7 @@ async def _scored(built: Built, views: Views | None, reviews: Reviews | None, ke
         task = asyncio.create_task(_score_task(built, views, reviews, key))
         _scoring[built.revision, key] = task
     previous = next((rows for k, rows in reversed(built.scored.items()) if _shape(k) == _shape(key)), None)
-    if previous is not None:
+    if previous is not None and not wait:
         return previous
     return await asyncio.shield(task)
 
@@ -206,9 +206,9 @@ async def _review_scores() -> tuple[int, dict[int, tuple[int, float]]]:
     return _reviews
 
 
-async def assessed_catalog(request: Request | None = None, *, card_reviews: bool = False) -> tuple[Catalog, list[Row]]:
+async def assessed_catalog(request: Request | None = None, *, card_reviews: bool = False, wait: bool = False) -> tuple[Catalog, list[Row]]:
     """The catalog and its display rows with health attached, for this visitor's settings."""
-    built = await _current(wait=False)
+    built = await _current(wait=wait)
     hour = int(time.time() // SCORE_PERIOD)
     views_key: int | None = None
     reviews_key: int | None = None
@@ -229,7 +229,7 @@ async def assessed_catalog(request: Request | None = None, *, card_reviews: bool
         card_reviews = False
     # Only the inputs to health scoring belong in this key; cards and search share the scores.
     key = (hour, views_key if views else None, reviews_key if health_reviews else None)
-    rows = await _scored(built, views or None, health_reviews or None, key)
+    rows = await _scored(built, views or None, health_reviews or None, key, wait=wait)
     # Showing a rating on a card is independent of using it as a health signal.
     if card_reviews and reviews:
         rows = [{**row, "card_reviews": reviews[row["id"]]} if row["id"] in reviews else row for row in rows]

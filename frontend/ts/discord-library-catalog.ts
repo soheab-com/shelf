@@ -1,3 +1,4 @@
+import './health-history.js';
 import { containsProfanity } from './feedback-profanity.js';
 import { initializeReviewControls } from './review-controls.js';
 import { initializeReviewInvitation } from './review-invitation.js';
@@ -441,9 +442,7 @@ function applyNavbarOrder(root: ParentNode): void {
     const ordered = orderedItems([...items], section.dataset.navbarKey ?? '', item => item.dataset.catalogDestination ?? '');
     if (ordered.some((item, index) => item !== items[index])) section.append(...ordered);
     for (const item of ordered) {
-      if (section.dataset.navbarKey !== 'catalog-presets'
-        && !(section.dataset.navbarKey === 'catalog-links' && item.dataset.navbarOverflow === 'never')
-        && navbarPlacement(section.dataset.navbarKey ?? '', item.dataset.catalogDestination ?? '') === 'hidden') item.remove();
+      if (navbarPlacement(section.dataset.navbarKey ?? '', item.dataset.catalogDestination ?? '') === 'hidden') item.remove();
     }
     if (!['preferences', 'library-bar'].includes(section.dataset.navbarKey ?? '')) continue;
     const more = section.cloneNode(false) as HTMLElement;
@@ -2118,6 +2117,7 @@ document.addEventListener('submit', async event => {
     for (const candidate of buttons) {
       candidate.value = saved ? 'remove' : 'save';
       candidate.toggleAttribute('data-favorited', saved);
+      renderIcons(candidate);
       candidate.title = label;
       candidate.setAttribute('aria-label', `${label}: ${candidate.form?.dataset.favoriteName}`);
       const text = candidate.querySelector('[data-favorite-label]');
@@ -2352,4 +2352,37 @@ async function openLatestTour(manual = false): Promise<void> {
 void openLatestTour();
 document.addEventListener('click', event => {
   if (event.target instanceof Element && event.target.closest('[data-tour-open]')) void openLatestTour(true);
+});
+
+// Read the latest saved assessment without submitting a repository refresh request.
+document.addEventListener('click', async event => {
+  if (!(event.target instanceof Element)) return;
+  if (event.target.closest('.health-facts a[href="#health-outlook"]')) {
+    document.querySelector<HTMLDetailsElement>('#health-outlook')?.setAttribute('open', '');
+    return;
+  }
+  const button = event.target.closest<HTMLButtonElement>('[data-health-check]');
+  const page = button?.closest<HTMLElement>('.health-page');
+  if (!button || !page || button.disabled) return;
+  const result = page.querySelector<HTMLElement>('[data-health-result]')!;
+  button.disabled = true;
+  result.textContent = 'Checking Shelf…';
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('health_check', '1');
+    const response = await fetch(url, { cache: 'no-store', headers: { 'X-Shelf-Health': 'check' } });
+    if (!response.ok) throw new Error();
+    const next = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector<HTMLElement>('.health-page');
+    if (!next || !page.isConnected) throw new Error();
+    const score = (el: HTMLElement) => el.querySelector('.health-hero .health-gauge strong')?.textContent;
+    const message = score(page) === score(next) ? 'Score unchanged' : 'Updated score';
+    renderIcons(next);
+    renderRelativeTimes(next);
+    page.replaceWith(next);
+    next.querySelector<HTMLButtonElement>('[data-health-check]')?.focus({ preventScroll: true });
+    next.querySelector('[data-health-result]')!.textContent = `${message} · ${score(next)}/100`;
+  } catch {
+    result.textContent = 'Could not check for updates. Try again.';
+    button.disabled = false;
+  }
 });
