@@ -18,7 +18,7 @@
                 </div>
             </div>
             <div class="discord-invite-card__actions">
-                <a class="button support-join-btn" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord"></span>Join</a>
+                {% if s.invite_url %}<a class="button support-join-btn" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord"></span>Join</a>{% endif %}
                 <a class="button" href="{{ community_url }}">Server details</a>
             </div>
         </div>

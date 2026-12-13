@@ -88,7 +88,7 @@ class SupportServer(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
 
     guild_id: str
     name: str
-    invite_url: str
+    invite_url: str | None = None
     code: str | None = None
     description: str | None = None
     icon_url: str | None = None

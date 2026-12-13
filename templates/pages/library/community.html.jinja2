@@ -28,9 +28,11 @@
                     </div>
                 </div>
             </div>
+            {% if s.invite_url %}
             <div class="support-hero__actions">
                 <a class="button support-join-btn" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord"></span>Join Discord server</a>
             </div>
+            {% endif %}
         </div>
     </div>
 

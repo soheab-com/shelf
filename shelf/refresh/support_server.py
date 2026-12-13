@@ -332,14 +332,11 @@ class SupportServerCache:
                 )
 
             if widget is not None:
-                invite_url = (
-                    widget.instant_invite
-                    or f"https://discord.com/widget?id={widget.id}"
-                )
+                widget_codes, _ = extract_discord_links(widget.instant_invite or "")
                 return SupportServer(
                     guild_id=widget.id,
                     name=widget.name,
-                    invite_url=invite_url,
+                    invite_url=f"https://discord.gg/{widget_codes[0]}" if widget_codes else None,
                     online_count=widget.presence_count,
                     shared_hub=widget.id in _SHARED_HUB_GUILD_IDS,
                     widget_enabled=True,
