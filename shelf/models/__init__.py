@@ -17,7 +17,6 @@ from shelf.models.library import (
 from shelf.models.manifest import Dependency, Package
 from shelf.models.suggestion import Suggestion
 from shelf.models.support_server import (
-    FEATURE_LABELS,
     VERIFICATION_LABELS,
     DiscordInviteResponse,
     DiscordWidgetChannel,
@@ -60,7 +59,6 @@ __all__ = [
     "DiscordWidgetChannel",
     "DiscordWidgetMember",
     "DiscordWidgetResponse",
-    "FEATURE_LABELS",
     "Feature",
     "FeatureAdoption",
     "FeatureLanguageStat",

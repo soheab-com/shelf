@@ -12,27 +12,6 @@ VERIFICATION_LABELS: dict[int, str] = {
     4: "Highest (verified phone)",
 }
 
-FEATURE_LABELS: dict[str, str] = {
-    "VERIFIED": "Verified",
-    "PARTNERED": "Partnered",
-    "COMMUNITY": "Community",
-    "DISCOVERABLE": "Discoverable",
-    "VANITY_URL": "Vanity URL",
-    "ANIMATED_ICON": "Animated icon",
-    "ANIMATED_BANNER": "Animated banner",
-    "BANNER": "Server banner",
-    "INVITE_SPLASH": "Invite splash",
-    "WELCOME_SCREEN_ENABLED": "Welcome screen",
-    "NEWS": "Announcement channels",
-    "PREVIEW_ENABLED": "Server preview",
-    "ROLE_ICONS": "Role icons",
-    "AUTO_MODERATION": "AutoMod",
-    "DEVELOPER_SUPPORT_SERVER": "Developer support",
-    "GUILD_ONBOARDING": "Onboarding",
-    "GUILD_SERVER_GUIDE": "Server guide",
-    "SOUNDBOARD": "Soundboard",
-}
-
 
 class InviteGuild(msgspec.Struct, frozen=True, omit_defaults=True):
     id: str

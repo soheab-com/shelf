@@ -17,7 +17,6 @@ import pyqwest
 
 from shelf.refresh.http import HTTPClient
 from shelf.models import (
-    FEATURE_LABELS,
     VERIFICATION_LABELS,
     DiscordInviteResponse,
     DiscordWidgetResponse,
@@ -349,7 +348,7 @@ class SupportServerCache:
                 if source != "Discord badge link" and guild.vanity_url_code:
                     code = guild.vanity_url_code
                 labels = tuple(
-                    label for key, label in FEATURE_LABELS.items() if key in features
+                    sorted(feature.lower().replace("_", " ").title() for feature in features)
                 )
                 return SupportServer(
                     guild_id=guild.id,
