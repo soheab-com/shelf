@@ -11,7 +11,7 @@
     {% set h = selected.health %}
     <div id="health-update-info" class="health-info" popover>
         <strong>What counts as an update?</strong>
-        <p>Last 90 days: <b>{{ "{:,}".format(h.updates_90d) }}</b> · Last 365 days: <b>{{ "{:,}".format(h.updates_365d) }}</b></p>
+        {% if h.updates_90d is defined and h.updates_365d is defined %}<p>Last 90 days: <b>{{ "{:,}".format(h.updates_90d) }}</b> · Last 365 days: <b>{{ "{:,}".format(h.updates_365d) }}</b></p>{% endif %}
         <p>Shelf counts human commits and pull requests merged into the default branch with human involvement. A merge and its matching commit count once. Bot-only activity and routine branch merges are excluded.</p>
         <p>The yearly count includes the last 90 days. Both counts use the history Shelf has collected. Releases are tracked separately.</p>
         <p><a href="{{ library_url(selected.id, 'commits') }}">Commits</a> · <a href="{{ library_url(selected.id, 'pulls', activity_state='merged') }}">Merged pull requests</a></p>
