@@ -225,11 +225,10 @@ def page_redirect(
 
 
 def is_owner(connection: ASGIConnection[Any, Any, Any, Any]) -> bool:
-    return bool(
-        connection.client
-        and connection.client.host in ("127.0.0.1", "::1")
-        and connection.headers.get("X-Shelf-Owner") == "1"
-    )
+    # Shelf only listens on loopback, and Caddy strips any incoming X-Shelf-Owner and sets it only
+    # after soheab.com's private-access check passes. The client address can't be checked here:
+    # uvicorn swaps it for Caddy's X-Forwarded-For, i.e. the visitor's own IP.
+    return connection.headers.get("X-Shelf-Owner") == "1"
 
 
 def require_owner(
