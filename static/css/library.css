@@ -2308,10 +2308,6 @@ body:has(.feature-dialog[open]) {
     gap: 1.15rem;
     min-width: 0;
 }
-.support-server h3 {
-    margin: 0 0 .45rem;
-    font-size: 1rem;
-}
 .community-art-button {
     display: block;
     padding: 0;
@@ -2413,10 +2409,10 @@ body:has(.feature-dialog[open]) {
 :root:not([data-color-accents="off"]) .community-icon--purple { --community-tone: var(--c-accent-text); }
 :root:not([data-color-accents="off"]) .community-icon--amber { --community-tone: var(--c-warning); }
 :root:not([data-color-accents="off"]) .community-icon--pink { --community-tone: light-dark(#a63882, #ffa5db); }
-.community-columns { display: grid; gap: 1.15rem clamp(1.25rem, 3vw, 2.75rem); }
-@media (min-width: 680px) {
-    .community-columns:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
-}
+.community-sections { display: grid; gap: .625rem; min-width: 0; }
+.community-disclosure { min-width: 0; }
+.community-summary { cursor: pointer; }
+.community-disclosure > :not(summary) { margin-block: .4rem .55rem; margin-inline-start: 2.425rem; }
 .community-facts, .community-metadata { display: grid; gap: .35rem; margin: 0; }
 .community-fact, .community-metadata > div {
     display: flex;
@@ -2451,18 +2447,15 @@ body:has(.feature-dialog[open]) {
     font-size: var(--size-meta);
     overflow-wrap: anywhere;
 }
-.community-disclosure > .community-features { margin-top: .5rem; }
 .support-members-list { margin-top: .3rem; }
 .support-member { display: inline-flex; align-items: center; gap: .35rem; }
 .support-member .community-art-button { border-radius: 50%; overflow: hidden; background: transparent; }
 .support-member img { display: block; width: 22px; height: 22px; object-fit: cover; }
 .support-widget-frame iframe { border: 0; border-radius: var(--radius-inner); display: block; }
 .community-widget-button { margin-bottom: .55rem; }
-.community-disclosure summary { cursor: pointer; color: var(--link); }
-.community-disclosure > summary [data-icon] { display: inline-block; width: 1rem; vertical-align: middle; margin-inline-end: .3rem; }
-.community-observed { color: var(--c-secondary); font-size: var(--size-meta); margin: .5rem 0; }
-.community-metadata { margin: .5rem 0 0; max-width: 34rem; }
-.community-response { margin: .55rem 0 0 .9rem; }
+.community-observed { color: var(--c-secondary); font-size: var(--size-meta); margin: 0 0 .25rem; }
+.community-metadata { max-width: 34rem; }
+.support-server .community-response > .community-summary { font-size: var(--size-body); }
 .community-response pre {
     max-height: 27rem;
     overflow: auto;
@@ -3949,17 +3942,19 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
 @container (min-width: 711px) {
     .health-page .health-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.health-page .health-disclosure {
+:is(.health-page .health-disclosure, .support-server .community-summary) {
     display: flex; align-items: center; gap: .55rem; min-height: 48px; list-style: none;
     color: var(--c-text); font-size: 1.05rem; font-weight: 650;
 }
-.health-disclosure::-webkit-details-marker { display: none; }
+.health-disclosure::-webkit-details-marker, .community-summary::-webkit-details-marker { display: none; }
 .health-page .health-disclosure [data-icon] { margin: 0; }
-.health-page .health-disclosure [data-icon="chevron-down"] {
+:is(.health-page .health-disclosure, .support-server .community-summary) [data-icon="chevron-down"] {
     width: 1rem; height: 1rem; margin-inline-start: auto; padding: 0;
-    background: none; color: var(--c-secondary);
+    background: none; color: var(--c-secondary); flex: none;
 }
-.health-page details[open] > .health-disclosure [data-icon="chevron-down"] { transform: rotate(180deg); }
+:is(.health-page details[open] > .health-disclosure, .support-server details[open] > .community-summary) [data-icon="chevron-down"] {
+    transform: rotate(180deg);
+}
 .health-page .health-signal { display: block; padding: .3rem 0; }
 .health-signal .health-disclosure {
     display: grid; grid-template-columns: auto minmax(0, 1fr) 3ch 1rem;
