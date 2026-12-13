@@ -148,10 +148,23 @@
                     <h3 id="community-member-sample">{{ community_icon('users', 'green') }}Member sample</h3>
                     {{ community_members(s.widget_members[:12], s.widget_channels) }}
                     {% if s.widget_members | length > 12 %}
-                    <details class="community-more-members">
-                        {{ community_summary('More members (' ~ (s.widget_members | length - 12) ~ ')', 'users', 'green') }}
-                        {{ community_members(s.widget_members[12:], s.widget_channels, 12) }}
-                    </details>
+                    <button class="button community-more-members" type="button" data-dialog-open="community-member-roster" aria-haspopup="dialog">
+                        <span data-icon="users" aria-hidden="true"></span>View {{ s.widget_members | length - 12 }} more members
+                    </button>
+                    <dialog id="community-member-roster" class="feature-dialog community-roster-sheet" aria-labelledby="community-roster-title">
+                        <div class="feature-dialog__inner">
+                            <header class="feature-dialog__head">
+                                <div class="feature-dialog__title-group">
+                                    <h3 id="community-roster-title">More members</h3>
+                                    <p class="feature-dialog__desc">{{ s.widget_members | length }} members in Discord’s public widget sample</p>
+                                </div>
+                                <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close member roster" autofocus><span data-icon="x" aria-hidden="true"></span></button>
+                            </header>
+                            <div class="feature-dialog__body">
+                                {{ community_members(s.widget_members[12:], s.widget_channels, 12) }}
+                            </div>
+                        </div>
+                    </dialog>
                     {% endif %}
                 </section>
                 {% endif %}

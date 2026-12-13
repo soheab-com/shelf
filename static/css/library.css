@@ -2509,7 +2509,13 @@ button.support-member:is(:hover, :focus-visible) { background: var(--c-muted-tin
 }
 .support-member > :last-child { min-width: 0; }
 .community-more-members { margin-top: .35rem; }
-.support-server .community-more-members > .community-summary { font-size: var(--size-body); }
+.community-roster-sheet { width: min(36rem, calc(100% - 2rem)); }
+.community-roster-sheet .feature-dialog__inner {
+    grid-template-rows: auto minmax(0, 1fr);
+    max-height: 82dvh;
+}
+.community-roster-sheet .feature-dialog__body { overscroll-behavior: contain; }
+.community-roster-sheet .feature-dialog__close { min-width: 44px; min-height: 44px; }
 .community-member-sheet { width: min(27rem, calc(100% - 2rem)); }
 .community-member-sheet .feature-dialog__head {
     align-items: center;
@@ -2534,7 +2540,7 @@ button.support-member:is(:hover, :focus-visible) { background: var(--c-muted-tin
 .community-member-sheet__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .community-member-sheet__avatar [data-icon] { width: 1.4rem; }
 @media (max-width: 640px) {
-    .community-member-sheet {
+    :is(.community-member-sheet, .community-roster-sheet) {
         position: fixed;
         inset: auto 0 0;
         width: 100%;
