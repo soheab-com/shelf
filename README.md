@@ -26,6 +26,7 @@ Open `http://127.0.0.1:8096/`. Settings come from the environment:
 | `SHELF_GITHUB_TOKEN` | Read-only GitHub token for refreshes. Git publishing never uses it. |
 | `SHELF_DISCORD_BOT_TOKEN` | Optional, for support-server details. |
 | `SHELF_DISCORD_WEBHOOK_URL` | Optional Discord webhook for reviews, suggestions and refresh requests. |
+| `SHELF_DISCORD_ERROR_MENTION_ID` | Discord user ID to mention in batched Shelf application error alerts. Requires the webhook URL. |
 | `SHELF_SITE_DIR` | Where page files and hashed assets are written for Caddy (default `~/.local/share/shelf/site`). |
 | `SHELF_ACCESS_LOG` | Caddy's JSON access log, read for visitor stats (default `~/.local/state/caddy/access.log`). |
 

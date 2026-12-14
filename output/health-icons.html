@@ -1,0 +1,195 @@
+<div id="health-icons" class="viz-dotted-background">
+<style>
+#health-icons{padding:10px 0}
+#health-icons .sheet{--paper:light-dark(#fff,#18191c);--type:light-dark(#19201f,#eeeff1);--quiet:light-dark(#56625f,#b8bec3);--subtle:light-dark(#f4f6f5,#25272b);--track:light-dark(#dde4e2,#3a4042);--positive:light-dark(#117253,#70dbad);--caution:light-dark(#99530e,#ffb966);--wash:light-dark(#e3f6ed,#18382f);--curve:17px;background:var(--paper);color:var(--type);font:14px/1.45 system-ui,sans-serif;max-width:680px;margin:auto;padding:clamp(14px,3vw,24px);border-radius:var(--curve);box-shadow:0 6px 26px #162d3510;container-type:inline-size}
+#health-icons .sheet.mono{--positive:var(--type);--caution:var(--type);--wash:var(--subtle)}
+#health-icons .sheet *{box-sizing:border-box}
+#health-icons :is(header,.toggle,.headline,.line,.metric,.bottom){display:flex;align-items:center;gap:8px}
+#health-icons :is(header,.headline,.bottom){justify-content:space-between;flex-wrap:wrap}
+#health-icons header{margin-bottom:16px}
+#health-icons .repo{font-weight:680;letter-spacing:-.4px;font-size:17px}
+#health-icons .repo span{color:var(--quiet);font-weight:400}
+#health-icons .toggle{font-size:12px;color:var(--quiet);gap:6px}
+#health-icons input{appearance:none;display:block;margin:0;width:34px;height:20px;border-radius:20px;background:var(--quiet);padding:3px;border:0}
+#health-icons input:before{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--paper)}
+#health-icons input:checked{background:var(--positive)}
+#health-icons input:checked:before{transform:translateX(14px)}
+#health-icons .hero{background:var(--wash);padding:17px;border-radius:var(--curve);display:flex;align-items:center;gap:18px}
+#health-icons .score{border-radius:50%;background:radial-gradient(closest-side,var(--wash) 85%,transparent 86%),conic-gradient(var(--positive) 86%,var(--track) 0);width:92px;aspect-ratio:1;display:grid;place-content:center;text-align:center;flex:none}
+#health-icons .score strong{font-size:33px;line-height:1.05;letter-spacing:-1.6px}
+#health-icons small,#health-icons .detail{font-size:12px;color:var(--quiet)}
+#health-icons .active{color:var(--positive);font-size:13px;font-weight:650}
+#health-icons h2{font-size:22px;letter-spacing:-.7px;font-weight:700;margin:1px 0 3px;line-height:1.2}
+#health-icons .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;padding:18px 4px 20px}
+#health-icons .facts b{display:block;font-weight:620;font-size:16px;letter-spacing:-.3px}
+#health-icons .reasons{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 4px 19px}
+#health-icons h3,#health-icons summary{font:650 15px/1.4 system-ui;letter-spacing:-.2px;margin:0}
+#health-icons .line{color:var(--positive);gap:6px;margin-bottom:5px}
+#health-icons .watch{color:var(--caution)}
+#health-icons p{margin:0}
+#health-icons button{background:transparent;color:var(--quiet);padding:3px;border:none;display:inline-grid;vertical-align:middle}
+#health-icons .explain{background:var(--subtle);padding:10px;margin-top:8px;border-radius:10px;font-size:13px}
+#health-icons .breakdown{background:var(--subtle);border-radius:var(--curve);padding:14px 16px}
+#health-icons summary{list-style:none;min-height:28px}
+#health-icons summary::-webkit-details-marker{display:none}
+#health-icons details[open]>summary>svg{transform:rotate(180deg)}
+#health-icons .metric{display:grid;grid-template-columns:126px 1fr 26px 15px;font-size:13px;font-weight:480;min-height:35px;letter-spacing:0}
+#health-icons .metric b{font-variant-numeric:tabular-nums;text-align:right;font-weight:640}
+#health-icons .meter{height:6px;background:var(--track);border-radius:10px;overflow:hidden}
+#health-icons .meter i{height:100%;display:block;background:var(--positive);border-radius:10px}
+#health-icons .meter .low{background:var(--caution)}
+#health-icons .detail{padding:0 0 10px}
+#health-icons .bottom{margin-top:13px;color:var(--quiet);font-size:12px}
+@container(max-width:480px){#health-icons .facts,#health-icons .reasons{grid-template-columns:1fr 1fr}#health-icons .reasons{grid-template-columns:1fr;gap:13px}#health-icons .hero{padding:13px;gap:12px}#health-icons .score{width:72px}#health-icons h2{font-size:18px}#health-icons .score strong{font-size:26px}#health-icons .metric{grid-template-columns:110px 1fr 22px 14px}#health-icons .hero p{font-size:13px}}
+</style>
+<article class="sheet" aria-label="Shelf Health">
+<header><div class="repo"><span>discord.py /</span> Health</div><label class="toggle cursor-interaction">Color accents<input class="cursor-interaction" type="checkbox" role="switch" checked></label></header>
+<style>
+#health-icons .sheet a,#health-icons .facts button{color:inherit;text-decoration:none}
+#health-icons .facts{gap:4px;padding:12px 0}
+#health-icons .facts :is(a,button){display:block;font:inherit;text-align:left;background:none;padding:9px 6px;border-radius:10px}
+#health-icons .facts :is(a,button):hover{background:var(--subtle)}
+#health-icons .facts b{display:flex;align-items:center;gap:4px}
+#health-icons .facts svg{color:var(--quiet);width:14px}
+#health-icons .sheet a:hover b,#health-icons .facts button:hover b{text-decoration:underline}
+#health-icons .sheet .jump{color:var(--positive);text-decoration:underline;text-underline-offset:3px}
+#health-icons .forecast{margin:0 3px 17px}
+#health-icons .forecast p{margin:6px 0}
+#health-icons .detail{font-size:13px}
+#health-icons .metric{grid-template-columns: minmax(112px, 36%) 1fr 24px 16px}
+#health-icons .metric svg{width:14px}
+#health-icons .sheet .detail a{display:inline-block;margin:4px 0}
+#health-icons .hero p{margin-top:5px}
+#health-icons .facts small{display:block}
+#health-icons .reasons{padding-top:4px}
+#health-icons .sheet .facts small{font-size:12px}
+</style>
+<style>
+#health-icons .sheet .check{display:flex;align-items:center;gap:6px;border-radius:20px;padding:8px 13px;background:var(--subtle);color:var(--type);font:600 13px system-ui}
+#health-icons .check:hover{background:var(--wash)}
+#health-icons .update{margin:12px 0 20px;display:flex;gap:9px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#health-icons .event{padding:10px 0}
+#health-icons .event+.event{border-top:1px solid var(--track)}
+#health-icons .event summary{display:grid;grid-template-columns:58px 69px 1fr 18px;font-size:14px;align-items:center;gap:10px;min-height:44px}
+#health-icons .delta{color:var(--positive);font-variant-numeric:tabular-nums}
+#health-icons .loss{color:var(--caution)}
+#health-icons .event p{padding:6px 0}
+#health-icons .cause{display:flex;justify-content:space-between;gap:8px;background:var(--subtle);padding:9px 12px;border-radius:10px;font-size:13px}
+#health-icons .event a{color:var(--positive);display:inline-block;text-decoration:underline;text-underline-offset:3px;margin-top:8px}
+#health-icons .headline{padding-bottom:7px}
+@container(max-width:425px){#health-icons .event summary{grid-template-columns:56px 1fr 18px;gap:4px}#health-icons .event summary span:nth-child(3){grid-column:1/3}#health-icons .event summary svg{grid-column:3;grid-row:1/3}}
+</style>
+<style>
+#health-icons .symbol{display:inline-flex;align-items:center;gap:7px;vertical-align:middle}
+#health-icons .symbol svg{flex:none}
+#health-icons .sheet .facts small{display:flex;align-items:center;gap:6px}
+#health-icons .facts small svg{color:var(--positive);width:16px;height:16px;flex:none}
+#health-icons .facts b{margin-top:3px}
+#health-icons .headline{flex-wrap:nowrap}
+#health-icons .headline>svg{flex:none}
+#health-icons .metric{grid-template-columns:minmax(136px,39%) 1fr 22px 15px}
+#health-icons .metric .symbol svg{color:var(--quiet);width:16px}
+#health-icons .event summary{grid-template-columns:52px 83px 1fr 16px}
+#health-icons .history{margin:0 3px 14px}
+#health-icons .history>summary small{margin-left:auto}
+#health-icons .delta{white-space:nowrap;gap:4px}
+#health-icons .sheet .update{margin:12px 0 0}
+#health-icons .repo svg{color:var(--positive);width:21px;height:21px}
+@container(max-width:450px){#health-icons .event summary{grid-template-columns:54px 1fr 18px}#health-icons .event summary span:nth-child(3){grid-column:1/3}#health-icons .history>summary small{font-size:11px}}
+</style>
+<div class="hero">
+<div class="score"><strong>82</strong><small>of 100</small></div>
+<div><div class="active"><span class="symbol"><i data-lucide="activity" aria-hidden="true"></i>Maintained</span></div><h2>Recommended</h2><p>Most issues get closed, but development has slowed. The last release was nine months ago.</p></div>
+</div>
+<div class="update"><small role="status">Preview · Checked 18 min ago</small><button class="check cursor-interaction"><i data-lucide="refresh-cw" aria-hidden="true"></i>Check for updates</button></div>
+<div class="facts"></div>
+<div class="reasons">
+<div><h3 class="line"><i data-lucide="circle-check" aria-hidden="true"></i>Why use it</h3>
+<p>97% of issues are closed. Nine people account for 80% of commits.</p>
+<p style="margin-top:5px">#1 of 131 Python libraries by GitHub stars <button class="cursor-interaction" aria-label="How the ranking works" aria-controls="ranking-detail" aria-expanded="false"><i data-lucide="info" aria-hidden="true"></i></button></p>
+<div id="ranking-detail" class="explain" hidden>Shelf compares Python libraries by star count, excluding forks. Stars contribute to the score. The ranking itself doesn’t.</div></div>
+<div><h3 class="line watch"><i data-lucide="triangle-alert" aria-hidden="true"></i>What to watch</h3><p>23 people committed code in the past year, but none in the last three months.</p></div>
+</div>
+<details class="forecast"><summary class="headline cursor-interaction">When might the next update land?<i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<p>The last two version tags were about two months apart. It’s been nine months since the latest one. With only two tags in a year, there isn’t enough of a pattern to predict the next release.</p>
+<p>If you need a specific fix, check whether it’s been merged and whether it’s in a published version.</p>
+<a class="jump" target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/pulls">Pull requests ↗</a> · <a class="jump" target="_blank" rel="noopener" href="https://github.com/Rapptz/discord.py/tags">Version tags ↗</a></details>
+<details class="history" open><summary class="headline cursor-interaction"><span class="symbol"><i data-lucide="history" aria-hidden="true"></i>Health history</span><small>Example changes</small><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<details open class="event">
+<summary class="cursor-interaction"><small>13 Dec</small><span class="delta loss symbol"><i data-lucide="trending-down" aria-hidden="true"></i>84 → 82</span><span>Less recent activity</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Last activity · 24% of score <b>80 → 72</b></div>
+<p>The last commit is now more than three months old. The score can drop as time passes, even if nothing changes on GitHub.</p>
+<a target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/commits">See commits ↗</a>
+</details>
+<details class="event">
+<summary class="cursor-interaction"><small>21 Nov</small><span class="delta symbol"><i data-lucide="trending-up" aria-hidden="true"></i>83 → 84</span><span>More issues closed</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Issue handling · 10% of score <b>87 → 97</b></div>
+<p>The team closed more of the outstanding issues and reviewed several pull requests.</p>
+<a target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/issues">See issues ↗</a>
+</details>
+<details class="event">
+<summary class="cursor-interaction"><small>02 Nov</small><span class="delta loss symbol"><i data-lucide="trending-down" aria-hidden="true"></i>85 → 83</span><span>Longer gap between releases</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Releases · 10% of score <b>82 → 62</b></div>
+<p>No new version appeared as the latest release aged. An older version also fell outside the one-year window.</p>
+<a target="_blank" rel="noopener" href="https://github.com/Rapptz/discord.py/tags">See version tags ↗</a>
+</details>
+</details>
+<details open class="breakdown"><summary class="headline cursor-interaction">Score breakdown<i data-lucide="chevron-down" aria-hidden="true"></i></summary></details>
+<div class="bottom"><span>Shelf snapshot · 13 Dec 2026</span><span>Scores out of 100</span></div>
+</article>
+<script>
+(()=>{
+const root=document.getElementById('health-icons')
+const page=root.querySelector('article'),toggle=page.querySelector('input'),info=page.querySelector('[aria-controls]'),note=page.querySelector('.explain')
+const apply=value=>{toggle.checked=value;page.classList.toggle('mono',!value)}
+apply(window.openai?.widgetState?.modelContent?.colorAccents??true)
+toggle.onchange=()=>{apply(toggle.checked);window.openai?.setWidgetState?.({modelContent:{colorAccents:toggle.checked},privateContent:null})?.catch(()=>{})}
+window.addEventListener('openai:set_globals',e=>{const v=e.detail?.globals?.widgetState?.modelContent?.colorAccents;if(typeof v==='boolean')apply(v)})
+info.onclick=()=>{note.hidden=!note.hidden;info.setAttribute('aria-expanded',String(!note.hidden))}
+const base='https://shelf.soheab.com/library/Rapptz/discord.py'
+const git='https://github.com/Rapptz/discord.py'
+const forecast=page.querySelector('.forecast')
+for(const [label,value,url] of [
+['Last commit','3 months ago',base+'/commits'],['Contributors · 1y','23',base+'#people'],['Releases · 1y','2',git+'/tags'],['Future updates','Uncertain',''],
+['Open issues','92',base+'/issues'],['Open PRs','116',base+'/pulls'],['GitHub stars','16,232',base+'/stars'],['Forks','3,897',git+'/forks']]){
+const item=document.createElement(url?'a':'button')
+item.className='cursor-interaction'
+item.innerHTML='<small>'+label+'</small><b>'+value+'<i data-lucide="'+(url?'arrow-up-right':'arrow-down')+'" aria-hidden="true"></i></b>'
+if(url){item.href=url;item.target='_blank';item.rel='noopener'}
+else{item.onclick=()=>{forecast.open=true;forecast.querySelector('summary').focus({preventScroll:true});forecast.scrollIntoView({block:'nearest'})}}
+page.querySelector('.facts').append(item)
+}
+for(const [name,n,w,text,link,url] of [
+['Last activity',72,24,'The last maintenance activity was three months ago.','Commits',base+'/commits'],
+['Development pace',86,15,'75 updates in the last year, none in the last three months. Shelf counts human commits and pull requests with human involvement.','Activity calendar',base+'/stars'],
+['Contributors',80,15,'23 people committed code in the past year. Nine of them wrote 80% of the commits.','People',base+'#people'],
+['Adoption',98,15,'16,232 stars and 3,897 forks.','GitHub repository',git],
+['Releases',62,10,'Two version tags in the last year. The latest was nine months ago.','Version tags',git+'/tags'],
+['Issue handling',97,10,'97% of issues are closed and 96% of pull requests have been handled.','Issues',base+'/issues'],
+['Star trend',65,5,'353 new stars over 30 weeks, including 142 in the last three months. Removed stars aren’t counted.','Activity calendar',base+'/stars'],
+['License & docs',100,5,'MIT license and published documentation.','Documentation',git+'/tree/master/docs'],
+['Shelf views',65,2,'19 page views in the last 30 days.'],
+['Reviews',100,1,'One reviewer gave this library 5 out of 5.','Read the review',base+'/reviews']
+]){
+page.querySelector('.breakdown').insertAdjacentHTML('beforeend','<details><summary class="metric cursor-interaction">'+name+'<span class="meter"><i class="'+(n<65?'low':'')+'" style="width:'+n+'%"></i></span><b>'+n+'</b><i data-lucide="chevron-down" aria-hidden="true"></i></summary><div class="detail">'+w+'% of the score · '+text+(url?' <a class="jump" target="_blank" rel="noopener" href="'+url+'">'+link+' ↗</a>':'')+'</div></details>')
+}
+const check=page.querySelector('.check'),status=page.querySelector('[role=status]')
+const decorate=(node,name)=>{
+const label=document.createElement('span')
+label.className='symbol'
+label.innerHTML='<i aria-hidden="true" data-lucide="'+name+'"></i>'
+label.append(node.firstChild)
+node.prepend(label)
+}
+decorate(page.querySelector('.repo'),'heart-pulse')
+decorate(forecast.querySelector('summary'),'calendar-clock')
+decorate(page.querySelector('.breakdown>summary'),'chart-no-axes-column')
+page.querySelectorAll('.facts small').forEach((el,i)=>decorate(el,['git-commit-horizontal','users','tag','calendar-clock','circle-dot','git-pull-request','star','git-fork'][i]))
+page.querySelectorAll('.metric').forEach((el,i)=>decorate(el,['git-commit-horizontal','activity','users','star','tag','circle-dot','trending-up','book-open','eye','message-square'][i]))
+check.onclick=()=>{check.disabled=true;status.textContent='Checking Shelf…';setTimeout(()=>{status.textContent='Checked just now · Still 82/100';check.disabled=false},550)}
+globalThis.lucide?.createIcons({attrs:{width:16,height:16}})
+const state={radius:17}
+if(globalThis.Tweak){const t=new Tweak({container:page,onChange:()=>page.style.setProperty('--curve',state.radius+'px')});t.addSlider(state,'radius',{min:0,max:28,label:'Corners',unit:'px'})}
+})()
+</script>
+</div>

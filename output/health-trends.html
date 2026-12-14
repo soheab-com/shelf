@@ -1,0 +1,281 @@
+<div id="health-trends" class="viz-dotted-background">
+<style>
+#health-trends{padding:10px 0}
+#health-trends .sheet{--paper:light-dark(#fff,#18191c);--type:light-dark(#19201f,#eeeff1);--quiet:light-dark(#56625f,#b8bec3);--subtle:light-dark(#f4f6f5,#25272b);--track:light-dark(#dde4e2,#3a4042);--positive:light-dark(#117253,#70dbad);--caution:light-dark(#99530e,#ffb966);--wash:light-dark(#e3f6ed,#18382f);--curve:17px;background:var(--paper);color:var(--type);font:14px/1.45 system-ui,sans-serif;max-width:680px;margin:auto;padding:clamp(14px,3vw,24px);border-radius:var(--curve);box-shadow:0 6px 26px #162d3510;container-type:inline-size}
+#health-trends .sheet.mono{--positive:var(--type);--caution:var(--type);--wash:var(--subtle)}
+#health-trends .sheet *{box-sizing:border-box}
+#health-trends :is(header,.toggle,.headline,.line,.metric,.bottom){display:flex;align-items:center;gap:8px}
+#health-trends :is(header,.headline,.bottom){justify-content:space-between;flex-wrap:wrap}
+#health-trends header{margin-bottom:16px}
+#health-trends .repo{font-weight:680;letter-spacing:-.4px;font-size:17px}
+#health-trends .repo span{color:var(--quiet);font-weight:400}
+#health-trends .toggle{font-size:12px;color:var(--quiet);gap:6px}
+#health-trends input{appearance:none;display:block;margin:0;width:34px;height:20px;border-radius:20px;background:var(--quiet);padding:3px;border:0}
+#health-trends input:before{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--paper)}
+#health-trends input:checked{background:var(--positive)}
+#health-trends input:checked:before{transform:translateX(14px)}
+#health-trends .hero{background:var(--wash);padding:17px;border-radius:var(--curve);display:flex;align-items:center;gap:18px}
+#health-trends .score{border-radius:50%;background:radial-gradient(closest-side,var(--wash) 85%,transparent 86%),conic-gradient(var(--positive) 86%,var(--track) 0);width:92px;aspect-ratio:1;display:grid;place-content:center;text-align:center;flex:none}
+#health-trends .score strong{font-size:33px;line-height:1.05;letter-spacing:-1.6px}
+#health-trends small,#health-trends .detail{font-size:12px;color:var(--quiet)}
+#health-trends .active{color:var(--positive);font-size:13px;font-weight:650}
+#health-trends h2{font-size:22px;letter-spacing:-.7px;font-weight:700;margin:1px 0 3px;line-height:1.2}
+#health-trends .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;padding:18px 4px 20px}
+#health-trends .facts b{display:block;font-weight:620;font-size:16px;letter-spacing:-.3px}
+#health-trends .reasons{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 4px 19px}
+#health-trends h3,#health-trends summary{font:650 15px/1.4 system-ui;letter-spacing:-.2px;margin:0}
+#health-trends .line{color:var(--positive);gap:6px;margin-bottom:5px}
+#health-trends .watch{color:var(--caution)}
+#health-trends p{margin:0}
+#health-trends button{background:transparent;color:var(--quiet);padding:3px;border:none;display:inline-grid;vertical-align:middle}
+#health-trends .explain{background:var(--subtle);padding:10px;margin-top:8px;border-radius:10px;font-size:13px}
+#health-trends .breakdown{background:var(--subtle);border-radius:var(--curve);padding:14px 16px}
+#health-trends summary{list-style:none;min-height:28px}
+#health-trends summary::-webkit-details-marker{display:none}
+#health-trends details[open]>summary>svg{transform:rotate(180deg)}
+#health-trends .metric{display:grid;grid-template-columns:126px 1fr 26px 15px;font-size:13px;font-weight:480;min-height:35px;letter-spacing:0}
+#health-trends .metric b{font-variant-numeric:tabular-nums;text-align:right;font-weight:640}
+#health-trends .meter{height:6px;background:var(--track);border-radius:10px;overflow:hidden}
+#health-trends .meter i{height:100%;display:block;background:var(--positive);border-radius:10px}
+#health-trends .meter .low{background:var(--caution)}
+#health-trends .detail{padding:0 0 10px}
+#health-trends .bottom{margin-top:13px;color:var(--quiet);font-size:12px}
+@container(max-width:480px){#health-trends .facts,#health-trends .reasons{grid-template-columns:1fr 1fr}#health-trends .reasons{grid-template-columns:1fr;gap:13px}#health-trends .hero{padding:13px;gap:12px}#health-trends .score{width:72px}#health-trends h2{font-size:18px}#health-trends .score strong{font-size:26px}#health-trends .metric{grid-template-columns:110px 1fr 22px 14px}#health-trends .hero p{font-size:13px}}
+</style>
+<article class="sheet" aria-label="Shelf Health">
+<header><div class="repo"><span>discord.py /</span> Health</div><label class="toggle cursor-interaction">Color accents<input class="cursor-interaction" type="checkbox" role="switch" checked></label></header>
+<style>
+#health-trends .sheet a,#health-trends .facts button{color:inherit;text-decoration:none}
+#health-trends .facts{gap:4px;padding:12px 0}
+#health-trends .facts :is(a,button){display:block;font:inherit;text-align:left;background:none;padding:9px 6px;border-radius:10px}
+#health-trends .facts :is(a,button):hover{background:var(--subtle)}
+#health-trends .facts b{display:flex;align-items:center;gap:4px}
+#health-trends .facts svg{color:var(--quiet);width:14px}
+#health-trends .sheet a:hover b,#health-trends .facts button:hover b{text-decoration:underline}
+#health-trends .sheet .jump{color:var(--positive);text-decoration:underline;text-underline-offset:3px}
+#health-trends .forecast{margin:0 3px 17px}
+#health-trends .forecast p{margin:6px 0}
+#health-trends .detail{font-size:13px}
+#health-trends .metric{grid-template-columns: minmax(112px, 36%) 1fr 24px 16px}
+#health-trends .metric svg{width:14px}
+#health-trends .sheet .detail a{display:inline-block;margin:4px 0}
+#health-trends .hero p{margin-top:5px}
+#health-trends .facts small{display:block}
+#health-trends .reasons{padding-top:4px}
+#health-trends .sheet .facts small{font-size:12px}
+</style>
+<style>
+#health-trends .sheet .check{display:flex;align-items:center;gap:6px;border-radius:20px;padding:8px 13px;background:var(--subtle);color:var(--type);font:600 13px system-ui}
+#health-trends .check:hover{background:var(--wash)}
+#health-trends .update{margin:12px 0 20px;display:flex;gap:9px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#health-trends .event{padding:10px 0}
+#health-trends .event+.event{border-top:1px solid var(--track)}
+#health-trends .event summary{display:grid;grid-template-columns:58px 69px 1fr 18px;font-size:14px;align-items:center;gap:10px;min-height:44px}
+#health-trends .delta{color:var(--positive);font-variant-numeric:tabular-nums}
+#health-trends .loss{color:var(--caution)}
+#health-trends .event p{padding:6px 0}
+#health-trends .cause{display:flex;justify-content:space-between;gap:8px;background:var(--subtle);padding:9px 12px;border-radius:10px;font-size:13px}
+#health-trends .event a{color:var(--positive);display:inline-block;text-decoration:underline;text-underline-offset:3px;margin-top:8px}
+#health-trends .headline{padding-bottom:7px}
+@container(max-width:425px){#health-trends .event summary{grid-template-columns:56px 1fr 18px;gap:4px}#health-trends .event summary span:nth-child(3){grid-column:1/3}#health-trends .event summary svg{grid-column:3;grid-row:1/3}}
+</style>
+<style>
+#health-trends .symbol{display:inline-flex;align-items:center;gap:7px;vertical-align:middle}
+#health-trends .symbol svg{flex:none}
+#health-trends .sheet .facts small{display:flex;align-items:center;gap:6px}
+#health-trends .facts small svg{color:var(--positive);width:16px;height:16px;flex:none}
+#health-trends .facts b{margin-top:3px}
+#health-trends .headline{flex-wrap:nowrap}
+#health-trends .headline>svg{flex:none}
+#health-trends .metric{grid-template-columns:minmax(136px,39%) 1fr 22px 15px}
+#health-trends .metric .symbol svg{color:var(--quiet);width:16px}
+#health-trends .event summary{grid-template-columns:52px 83px 1fr 16px}
+#health-trends .history{margin:0 3px 14px}
+#health-trends .history>summary small{margin-left:auto}
+#health-trends .delta{white-space:nowrap;gap:4px}
+#health-trends .sheet .update{margin:12px 0 0}
+#health-trends .repo svg{color:var(--positive);width:21px;height:21px}
+@container(max-width:450px){#health-trends .event summary{grid-template-columns:54px 1fr 18px}#health-trends .event summary span:nth-child(3){grid-column:1/3}#health-trends .history>summary small{font-size:11px}}
+</style>
+<style>
+#health-trends .sheet{--rise:var(--positive);--fall:var(--caution)}
+#health-trends .score{width:102px;background:radial-gradient(closest-side,var(--wash) 81%,transparent 82%),repeating-conic-gradient(var(--wash) 0deg 1.8deg,transparent 1.8deg 18deg),conic-gradient(var(--positive) 82%,var(--track) 0)}
+#health-trends .score strong{font-size:36px;font-variant-numeric:tabular-nums}
+#health-trends .sheet .past{font:600 12px system-ui;color:var(--fall);display:inline-flex;align-items:center;gap:4px;padding:3px 0}
+#health-trends .readout{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:8px 0}
+#health-trends .readout strong{font-size:25px;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
+#health-trends .readout span{font-size:13px;font-weight:600}
+#health-trends .readout small{margin-left:auto}
+#health-trends .plot{position:relative;margin:20px 24px 44px 40px;height:120px}
+#health-trends .gridline{position:absolute;width:100%;border-top:1px dashed var(--track)}
+#health-trends .gridline small{position:absolute;right:calc(100% + 13px);transform:translateY(-55%)}
+#health-trends .segment{position:absolute;width:var(--len);height:var(--height);top:var(--y);left:var(--x);background:linear-gradient(to bottom,color-mix(in srgb,var(--positive) 14%,transparent),transparent);border-top:3px solid var(--positive)}
+#health-trends .step{position:absolute;background:var(--positive);width:3px;transform:translateX(-1px)}
+#health-trends .sheet .point{position:absolute;top:var(--y);left:var(--x);width:42px;height:42px;transform:translate(-50%,-50%);padding:0;z-index:1}
+#health-trends .point:before{content:'';width:12px;height:12px;box-sizing:border-box;border-radius:50%;border:3px solid var(--positive);background:var(--paper)}
+#health-trends .sheet .point[aria-pressed=true]:before,#health-trends .sheet .point:hover:before{background:var(--positive);box-shadow:0 0 0 6px color-mix(in srgb,var(--positive) 14%,transparent)}
+#health-trends .date{position:absolute;top:calc(100% + 10px);transform:translateX(-50%);white-space:nowrap}
+#health-trends .sheet .metric{display:grid;grid-template-columns:1fr auto 16px;gap:6px 9px;padding:10px 0;min-height:54px}
+#health-trends .metric .meter{grid-row:2;grid-column:1/-1;height:8px;position:relative;background:var(--track);border-radius:8px}
+#health-trends .meter:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),var(--subtle) calc(10% - 2px) 10%)}
+#health-trends .metric b{font-size:15px;display:flex;align-items:center;gap:8px}
+#health-trends .metric .symbol{flex-wrap:wrap;gap:5px}
+#health-trends .metric .symbol small{font-weight:400}
+#health-trends .metric .down{color:var(--fall)}
+#health-trends .meter .old{position:absolute;top:0;width:3px;height:100%;background:var(--type);z-index:1}
+#health-trends .sheet .history{margin-top:16px}
+#health-trends .axis-note{font-size:12px;color:var(--quiet);margin-bottom:6px}
+#health-trends .sheet .event{padding:5px 0}
+@container(max-width:420px){#health-trends .score{width:78px}#health-trends .score strong{font-size:27px}#health-trends .metric .symbol small{display:none}#health-trends .date{font-size:11px}}
+</style>
+<div class="hero">
+<div class="score"><strong>82</strong><small>/ 100</small></div>
+<div><div class="active"><span class="symbol"><i data-lucide="activity" aria-hidden="true"></i>Maintained</span></div><h2>Recommended</h2><button class="past cursor-interaction"><i data-lucide="trending-down" aria-hidden="true"></i>Down 2 points · See why</button><p>Most issues get closed, but development has slowed. The last release was nine months ago.</p></div>
+</div>
+<div class="update"><small role="status">Sample history · Preview only</small><button class="check cursor-interaction"><i data-lucide="refresh-cw" aria-hidden="true"></i>Check for updates</button></div>
+<div class="facts"></div>
+<div class="reasons">
+<div><h3 class="line"><i data-lucide="circle-check" aria-hidden="true"></i>Why use it</h3>
+<p>97% of issues are closed. Nine people account for 80% of commits.</p>
+<p style="margin-top:5px">#1 of 131 Python libraries by GitHub stars <button class="cursor-interaction" aria-label="How the ranking works" aria-controls="ranking-detail" aria-expanded="false"><i data-lucide="info" aria-hidden="true"></i></button></p>
+<div id="ranking-detail" class="explain" hidden>Shelf compares Python libraries by star count, excluding forks. Stars contribute to the score. The ranking itself doesn’t.</div></div>
+<div><h3 class="line watch"><i data-lucide="triangle-alert" aria-hidden="true"></i>What to watch</h3><p>23 people committed code in the past year, but none in the last three months.</p></div>
+</div>
+<details class="forecast"><summary class="headline cursor-interaction">When might the next update land?<i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<p>The last two version tags were about two months apart. It’s been nine months since the latest one. With only two tags in a year, there isn’t enough of a pattern to predict the next release.</p>
+<p>If you need a specific fix, check whether it’s been merged and whether it’s in a published version.</p>
+<a class="jump" target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/pulls">Pull requests ↗</a> · <a class="jump" target="_blank" rel="noopener" href="https://github.com/Rapptz/discord.py/tags">Version tags ↗</a></details>
+<details class="history" open><summary class="headline cursor-interaction"><span class="symbol"><i data-lucide="history" aria-hidden="true"></i>Health history</span><small>Example changes</small><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="readout" aria-live="polite"><strong></strong><span></span><small></small></div>
+<div class="plot" role="group" aria-label="Example score history. Select a date to inspect that change."></div>
+<div class="axis-note">Health score · 78–88 shown · Select a point for details</div>
+<details open class="event">
+<summary class="cursor-interaction"><small>13 Dec</small><span class="delta loss symbol"><i data-lucide="trending-down" aria-hidden="true"></i>84 → 82</span><span>Less recent activity</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Last activity · 24% of score <b>80 → 72</b></div>
+<p>The last commit is now more than three months old. The score can drop as time passes, even if nothing changes on GitHub.</p>
+<a target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/commits">See commits ↗</a>
+</details>
+<details class="event">
+<summary class="cursor-interaction"><small>21 Nov</small><span class="delta symbol"><i data-lucide="trending-up" aria-hidden="true"></i>83 → 84</span><span>More issues closed</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Issue handling · 10% of score <b>87 → 97</b></div>
+<p>The team closed more of the outstanding issues and reviewed several pull requests.</p>
+<a target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/issues">See issues ↗</a>
+</details>
+<details class="event">
+<summary class="cursor-interaction"><small>02 Nov</small><span class="delta loss symbol"><i data-lucide="trending-down" aria-hidden="true"></i>85 → 83</span><span>Longer gap between releases</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Releases · 10% of score <b>82 → 62</b></div>
+<p>No new version appeared as the latest release aged. An older version also fell outside the one-year window.</p>
+<a target="_blank" rel="noopener" href="https://github.com/Rapptz/discord.py/tags">See version tags ↗</a>
+</details>
+</details>
+<details open class="breakdown"><summary class="headline cursor-interaction">Score breakdown<i data-lucide="chevron-down" aria-hidden="true"></i></summary></details>
+<div class="bottom"><span>Shelf snapshot · 13 Dec 2026</span><span>Scores out of 100</span></div>
+</article>
+<script>
+(()=>{
+const root=document.getElementById('health-trends')
+const page=root.querySelector('article'),toggle=page.querySelector('input'),info=page.querySelector('[aria-controls]'),note=page.querySelector('.explain')
+const apply=value=>{toggle.checked=value;page.classList.toggle('mono',!value)}
+apply(window.openai?.widgetState?.modelContent?.colorAccents??true)
+toggle.onchange=()=>{apply(toggle.checked);window.openai?.setWidgetState?.({modelContent:{colorAccents:toggle.checked},privateContent:null})?.catch(()=>{})}
+window.addEventListener('openai:set_globals',e=>{const v=e.detail?.globals?.widgetState?.modelContent?.colorAccents;if(typeof v==='boolean')apply(v)})
+info.onclick=()=>{note.hidden=!note.hidden;info.setAttribute('aria-expanded',String(!note.hidden))}
+const base='https://shelf.soheab.com/library/Rapptz/discord.py'
+const git='https://github.com/Rapptz/discord.py'
+const forecast=page.querySelector('.forecast')
+for(const [label,value,url] of [
+['Last commit','3 months ago',base+'/commits'],['Contributors · 1y','23',base+'#people'],['Releases · 1y','2',git+'/tags'],['Future updates','Uncertain',''],
+['Open issues','92',base+'/issues'],['Open PRs','116',base+'/pulls'],['GitHub stars','16,232',base+'/stars'],['Forks','3,897',git+'/forks']]){
+const item=document.createElement(url?'a':'button')
+item.className='cursor-interaction'
+item.innerHTML='<small>'+label+'</small><b>'+value+'<i data-lucide="'+(url?'arrow-up-right':'arrow-down')+'" aria-hidden="true"></i></b>'
+if(url){item.href=url;item.target='_blank';item.rel='noopener'}
+else{item.onclick=()=>{forecast.open=true;forecast.querySelector('summary').focus({preventScroll:true});forecast.scrollIntoView({block:'nearest'})}}
+page.querySelector('.facts').append(item)
+}
+for(const [name,n,w,text,link,url] of [
+['Last activity',72,24,'The last maintenance activity was three months ago.','Commits',base+'/commits'],
+['Development pace',86,15,'75 updates in the last year, none in the last three months. Shelf counts human commits and pull requests with human involvement.','Activity calendar',base+'/stars'],
+['Contributors',80,15,'23 people committed code in the past year. Nine of them wrote 80% of the commits.','People',base+'#people'],
+['Adoption',98,15,'16,232 stars and 3,897 forks.','GitHub repository',git],
+['Releases',62,10,'Two version tags in the last year. The latest was nine months ago.','Version tags',git+'/tags'],
+['Issue handling',97,10,'97% of issues are closed and 96% of pull requests have been handled.','Issues',base+'/issues'],
+['Star trend',65,5,'353 new stars over 30 weeks, including 142 in the last three months. Removed stars aren’t counted.','Activity calendar',base+'/stars'],
+['License & docs',100,5,'MIT license and published documentation.','Documentation',git+'/tree/master/docs'],
+['Shelf views',65,2,'19 page views in the last 30 days.'],
+['Reviews',100,1,'One reviewer gave this library 5 out of 5.','Read the review',base+'/reviews']
+]){
+page.querySelector('.breakdown').insertAdjacentHTML('beforeend','<details><summary class="metric cursor-interaction">'+name+'<span class="meter"><i class="'+(n<65?'low':'')+'" style="width:'+n+'%"></i></span><b>'+n+'</b><i data-lucide="chevron-down" aria-hidden="true"></i></summary><div class="detail">'+w+'% of the score · '+text+(url?' <a class="jump" target="_blank" rel="noopener" href="'+url+'">'+link+' ↗</a>':'')+'</div></details>')
+}
+const check=page.querySelector('.check'),status=page.querySelector('[role=status]')
+const decorate=(node,name)=>{
+const label=document.createElement('span')
+label.className='symbol'
+label.innerHTML='<i aria-hidden="true" data-lucide="'+name+'"></i>'
+label.append(node.firstChild)
+node.prepend(label)
+}
+decorate(page.querySelector('.repo'),'heart-pulse')
+decorate(forecast.querySelector('summary'),'calendar-clock')
+decorate(page.querySelector('.breakdown>summary'),'chart-no-axes-column')
+page.querySelectorAll('.facts small').forEach((el,i)=>decorate(el,['git-commit-horizontal','users','tag','calendar-clock','circle-dot','git-pull-request','star','git-fork'][i]))
+page.querySelectorAll('.metric').forEach((el,i)=>decorate(el,['git-commit-horizontal','activity','users','star','tag','circle-dot','trending-up','book-open','eye','message-square'][i]))
+check.onclick=()=>{check.disabled=true;status.textContent='Checking Shelf…';setTimeout(()=>{status.textContent='Preview · Still 82/100';check.disabled=false},550)}
+const history=page.querySelector('.history'),plot=page.querySelector('.plot'),readout=page.querySelector('.readout')
+const events=[...history.querySelectorAll('.event')].reverse()
+const points=[['19 Oct',85,0],['2 Nov',83,14],['21 Nov',84,33],['13 Dec',82,55]]
+const y=n=>(88-n)*10
+for(const n of [88,86,84,82,80,78]){
+const line=document.createElement('div')
+line.className='gridline'
+line.style.top=y(n)+'%'
+line.innerHTML='<small>'+n+'</small>'
+plot.append(line)
+}
+const selectPoint=(i,expand=true)=>{
+const [date,n]=points[i],diff=i?n-points[i-1][1]:0
+readout.children[0].textContent=n+' / 100'
+readout.children[1].textContent=i?(diff>0?'+':'−')+Math.abs(diff)+(Math.abs(diff)===1?' point':' points'):'Starting score'
+readout.children[1].style.color=diff<0?'var(--fall)':'var(--rise)'
+readout.children[2].textContent=date+' 2026'
+plot.querySelectorAll('button').forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))
+if(expand)events.forEach((el,j)=>el.open=j===i-1)
+}
+points.forEach(([date,n,day],i)=>{
+const x=day/55*100
+if(i){
+const [,last,start]=points[i-1]
+const segment=document.createElement('div'),step=document.createElement('div')
+segment.className='segment'
+segment.style.cssText='--x:'+start/55*100+'%;--len:'+(day-start)/55*100+'%;--y:'+y(last)+'%;--height:'+(100-y(last))+'%'
+step.className='step'
+step.style.cssText='left:'+x+'%;top:'+Math.min(y(n),y(last))+'%;height:'+(Math.abs(y(n)-y(last))+2)+'%'
+plot.append(segment,step)
+events[i-1].querySelector('summary').addEventListener('click',()=>selectPoint(i,false))
+}
+const mark=document.createElement('button'),label=document.createElement('small')
+mark.className='point cursor-interaction'
+mark.style.cssText='--x:'+x+'%;--y:'+y(n)+'%'
+mark.setAttribute('aria-label',date+', score '+n+' out of 100')
+mark.onclick=()=>selectPoint(i)
+label.className='date'
+label.style.left=x+'%'
+label.textContent=date
+plot.append(mark,label)
+})
+selectPoint(3)
+page.querySelector('.past').onclick=()=>{history.open=true;selectPoint(3);history.querySelector('summary').focus({preventScroll:true});history.scrollIntoView({block:'nearest'})}
+page.querySelectorAll('.metric').forEach((el,i)=>{
+const weight=el.nextElementSibling.textContent.split('%')[0]
+el.querySelector('.symbol').insertAdjacentHTML('beforeend','<small> · '+weight+'% weight</small>')
+if(i===0){
+el.querySelector('b').insertAdjacentHTML('afterbegin','<small class="down">80 →</small>')
+el.querySelector('.meter').insertAdjacentHTML('beforeend','<span class="old" style="left:80%"></span>')
+}
+})
+globalThis.lucide?.createIcons({attrs:{width:16,height:16}})
+const state={radius:17}
+if(globalThis.Tweak){const t=new Tweak({container:page,onChange:()=>page.style.setProperty('--curve',state.radius+'px')});t.addSlider(state,'radius',{min:0,max:28,label:'Corners',unit:'px'})}
+})()
+</script>
+</div>

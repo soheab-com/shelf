@@ -1,0 +1,77 @@
+<style>
+
+#shelf-discord-preview *{box-sizing:border-box}
+#shelf-discord-preview{color-scheme:light dark;--paper:#fbfaf8;--ink:#221c2e;--muted:#665d72;--lift:#f2eff5;--violet:#5b37b5;--mint:#126850;--hero:#ebe0fc;--glow:#f9edfa;--peach:#f9e3da;--lilac:#ede5fa;--foam:#dcf4e7}
+@media(prefers-color-scheme:dark){#shelf-discord-preview{--paper:#191620;--ink:#f5eefb;--muted:#bcb0cb;--lift:#25202f;--violet:#c3a9ff;--mint:#88e7bf;--hero:#352650;--glow:#37253f;--peach:#432d34;--lilac:#352650;--foam:#203c34}}
+#shelf-discord-preview .page{margin:0;background:var(--lift);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+#shelf-discord-preview main{width:min(1360px,100%);margin:auto;padding:clamp(16px,4vw,48px)}
+#shelf-discord-preview h1,#shelf-discord-preview h2,#shelf-discord-preview h3,#shelf-discord-preview p{margin:0}
+#shelf-discord-preview h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;margin-bottom:24px}
+#shelf-discord-preview .variants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+#shelf-discord-preview .variant>h2{font-size:16px;margin-bottom:10px}
+#shelf-discord-preview .page{background:var(--paper);border-radius:24px;overflow:hidden;padding:clamp(16px,3vw,30px);min-height:570px}
+#shelf-discord-preview .library{font-size:21px;font-weight:750;letter-spacing:-.04em}
+#shelf-discord-preview nav{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);margin:8px 0 18px;font-size:13px;font-weight:600}
+#shelf-discord-preview nav [aria-current]{color:var(--violet)}
+#shelf-discord-preview .hero{padding:clamp(17px,3vw,28px);border-radius:23px;background:radial-gradient(ellipse at 98% 0%,var(--glow),transparent 72%),var(--hero)}
+#shelf-discord-preview .identity{display:flex;align-items:center;gap:12px}
+#shelf-discord-preview .avatar{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:15px;background:#5636ac;color:#fff;font-size:24px;font-weight:800}
+#shelf-discord-preview h3{font-size:clamp(23px,3vw,35px);line-height:1.04;letter-spacing:-.05em}
+#shelf-discord-preview .invite{display:inline-block;margin-top:3px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+#shelf-discord-preview .join{display:inline-block;margin-top:17px;border-radius:12px;padding:9px 14px;background:#5835b3;color:#fff;font-size:14px;font-weight:700;text-decoration:none}
+#shelf-discord-preview .join:hover{text-decoration:underline}
+#shelf-discord-preview .presence{display:flex;flex-wrap:wrap;gap:10px 24px;margin-top:20px}
+#shelf-discord-preview .presence div{display:grid}
+#shelf-discord-preview .presence strong{font-size:29px;letter-spacing:-.045em;line-height:1.15}
+#shelf-discord-preview .presence span,#shelf-discord-preview .details dt,#shelf-discord-preview .metric span{color:var(--muted);font-size:13px}
+#shelf-discord-preview .online strong,#shelf-discord-preview .dot{color:var(--mint)}
+#shelf-discord-preview .section{margin-top:22px}
+#shelf-discord-preview .section h4{font-size:15px;margin:0 0 10px}
+#shelf-discord-preview .details{margin:0;display:grid;gap:9px}
+#shelf-discord-preview .details div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#shelf-discord-preview .details dd{margin:0;text-align:right;font-size:13px;font-weight:650}
+#shelf-discord-preview details{margin-top:22px;color:var(--muted);font-size:13px}
+#shelf-discord-preview summary{cursor:pointer;color:var(--violet);font-weight:650}
+#shelf-discord-preview details p{margin-top:8px}
+#shelf-discord-preview .open-hero{padding:10px 0 0}
+#shelf-discord-preview .open-hero .avatar{background:var(--lilac);color:var(--violet)}
+#shelf-discord-preview .metrics{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:8px;margin-top:20px}
+#shelf-discord-preview .metric{border-radius:17px;background:var(--lilac);padding:12px;min-width:0}
+#shelf-discord-preview .metric:first-child{background:var(--foam);color:var(--mint)}
+#shelf-discord-preview .metric:last-child{background:var(--peach)}
+#shelf-discord-preview .metric strong,#shelf-discord-preview .metric span{display:block}
+#shelf-discord-preview .metric strong{font-size:clamp(24px,4vw,35px);line-height:1.1;letter-spacing:-.06em}
+#shelf-discord-preview .footer{margin-top:22px;font-size:12px;color:var(--muted)}
+</style>
+<div id="shelf-discord-preview" class="viz-carousel" aria-label="Discord Community designs">
+<section data-variant="Tinted hero">
+<div class="page">
+<div class="library">slash-create</div>
+<nav aria-label="Library tabs"><span>Overview</span><span>Health</span><span>Features</span><span aria-current="page">Community</span></nav>
+<header class="hero">
+<div class="identity"><span class="avatar" aria-hidden="true">S</span><div><h3>Snazzah’s Hangout</h3><a class="invite" href="https://discord.gg/77mywNN">discord.gg/77mywNN</a></div></div>
+<div class="presence"><div class="online"><strong>65</strong><span><b class="dot">●</b> Online now</span></div><div><strong>229</strong><span>Members</span></div></div>
+<a class="join" href="https://discord.gg/77mywNN">Join Discord server ↗</a>
+</header>
+<section class="section"><h4>Server details</h4>
+<dl class="details"><div><dt>Invite channel</dt><dd>#general</dd></div><div><dt>Verification</dt><dd>Verified email</dd></div><div><dt>Invite expires</dt><dd>Never</dd></div><div><dt>Server boosts</dt><dd>2</dd></div></dl></section>
+<details><summary>Discord widget</summary><p>The live page would load Discord’s widget here on demand.</p></details>
+<p class="footer">Invite found in the repository’s Discord badge</p>
+</div>
+</section>
+<section data-variant="Colourful stats" hidden>
+<div class="page">
+<div class="library">slash-create</div>
+<nav aria-label="Library tabs"><span>Overview</span><span>Health</span><span>Features</span><span aria-current="page">Community</span></nav>
+<header class="open-hero">
+<div class="identity"><span class="avatar" aria-hidden="true">S</span><div><h3>Snazzah’s Hangout</h3><a class="invite" href="https://discord.gg/77mywNN">discord.gg/77mywNN</a></div></div>
+<a class="join" href="https://discord.gg/77mywNN">Join Discord server ↗</a>
+</header>
+<div class="metrics"><div class="metric"><strong>65</strong><span><b class="dot">●</b> Online now</span></div><div class="metric"><strong>229</strong><span>Members</span></div><div class="metric"><strong>2</strong><span>Boosts</span></div></div>
+<section class="section"><h4>Server details</h4>
+<dl class="details"><div><dt>Invite channel</dt><dd>#general</dd></div><div><dt>Verification</dt><dd>Verified email</dd></div><div><dt>Invite expires</dt><dd>Never</dd></div></dl></section>
+<details><summary>Discord widget</summary><p>The live page would load Discord’s widget here on demand.</p></details>
+<p class="footer">Invite found in the repository’s Discord badge</p>
+</div>
+</section>
+</div>

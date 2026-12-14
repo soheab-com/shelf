@@ -1,0 +1,105 @@
+<div id="shelf-health-demo">
+<style>
+#shelf-health-demo [data-variant]{min-height:696px;padding:12px 0}
+.shp{max-width:404px;margin:auto;padding:20px;box-sizing:border-box;font:14px/1.45 system-ui;color:#172222;background:white;border-radius:22px;box-shadow:0 6px 24px #17254414;--paint:var(--ink);--panel:transparent;--pad:0px;--lift:none}
+.shp *{box-sizing:border-box}
+.shp header,.shp .lead,.shp .fact,.shp summary,.shp .heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shp header{font-size:21px;font-weight:750;letter-spacing:-.7px;margin-bottom:16px}
+.shp button{font:inherit;background:none;color:inherit;border:0;padding:4px;display:inline-grid;place-items:center;vertical-align:middle}
+.shp button[aria-pressed=true] svg{fill:#ffcc45;color:#815000}
+.shp .hero,.shp .facts,.shp .reason,.shp .breakdown{margin-top:14px;border-radius:var(--curve);background:var(--panel);padding:var(--pad);box-shadow:var(--lift)}
+.shp .hero{background:var(--hero,transparent)}
+.shp .lead{justify-content:space-around;flex-wrap:wrap}
+.shp .number{font-size:68px;line-height:1;font-weight:350;letter-spacing:-4px}
+.shp small{font-size:13px;font-weight:500;letter-spacing:0}
+.shp .verdict{font-size:17px;font-weight:700;letter-spacing:-.5px}
+.shp .live{display:block;color:#146538;font-size:13px;letter-spacing:0;margin-bottom:4px}
+.shp .caption{margin-top:10px;text-align:center}
+.shp .rail,.shp .meter{height:6px;border-radius:var(--curve);overflow:hidden;background:#15203412}
+.shp .rail{margin-top:12px}
+.shp .fill{display:block;height:100%;background:var(--paint);border-radius:inherit}
+.shp .fact{padding:5px 0}
+.shp .fact svg{display:none}
+.shp h3,.shp summary{font:700 16px/1.4 system-ui;letter-spacing:-.35px;margin:0 0 4px}
+.shp .hint{display:flex;gap:8px;align-items:baseline}
+.shp .hint>svg{color:#18804a;flex:none;align-self:flex-start;margin-top:3px}
+.shp .warn>svg{color:#b26100}
+.shp .note,.shp .metric p{background:#ffffffeb;color:#354052;border-radius:12px;padding:10px;margin:6px 0;font-size:13px}
+.shp summary{list-style:none;min-height:32px}
+.shp summary::-webkit-details-marker{display:none}
+.shp details[open]>summary>svg{transform:rotate(180deg)}
+.shp .metric summary{font:500 13px system-ui;letter-spacing:0;margin:0;display:grid;grid-template-columns:112px 1fr 22px 14px}
+.shp .metric b{text-align:right}
+.shp .metric p{margin:0;padding:6px 0;background:none}
+.shp.soft{background:#fff8ee;color:#39291f;--hero:#ffedc5;--lift:0 4px 10px #783c1617,inset 0 1px #fff9}
+.shp.soft .hero,.shp.soft .breakdown{padding:14px}
+.shp.soft .breakdown{background:#fffdf9}
+.shp.soft .reason,.shp.soft .facts{box-shadow:none}
+.shp:is(.soft,.hard) .facts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.shp:is(.soft,.hard) .fact{background:#ffe3dc;padding:11px;display:grid;grid-template-columns:auto 1fr;gap:0 9px;border-radius:var(--curve);font-size:12px;box-shadow:var(--lift)}
+.shp:is(.soft,.hard) .fact b{font-size:16px}
+.shp:is(.soft,.hard) .fact:is(:nth-child(2),:nth-child(3)){background:#e8efd9}
+.shp:is(.soft,.hard,.smooth) .fact svg{display:block;grid-row:span 2}
+.shp:is(.soft,.smooth) .number{width:106px;height:106px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle,var(--hero) 57%,transparent 58%),conic-gradient(var(--ink) 86%,#0001 0);font-size:37px;font-weight:750;letter-spacing:-2px;gap:3px}
+.shp:is(.soft,.smooth) .rail{display:none}
+.shp.soft .live,.shp.smooth .live{background:#dcf6da;padding:4px 10px;border-radius:24px;width:fit-content}
+.shp.hard{--hero:#fff342;color:#101013;font-weight:550}
+.shp.hard .hero,.shp.hard .fact{border:2px solid;border-radius:var(--curve);box-shadow:4px 4px #101013;padding:12px}
+.shp.hard .fact{background:#bcffcd;box-shadow:none}
+.shp.hard .facts .fact:nth-child(2),.shp.hard .facts .fact:nth-child(3){background:#e4d7ff}
+.shp.hard .number,.shp.hard h3,.shp.hard header{font-weight:950}
+.shp.hard .meter,.shp.hard .rail{height:12px}
+.shp.hard .rail{mask:repeating-linear-gradient(90deg,black 0 9%,transparent 9% 10%)}
+.shp.smooth{background:radial-gradient(ellipse at right,#e5ceff,transparent 70%),linear-gradient(145deg,#ecf8ff,#bddfff);--panel:#ffffffac;--hero:#f4f6ff;--pad:13px;--lift:0 6px 14px #6263c515,inset 0 1px #fffd;--paint:linear-gradient(90deg,#17aaff,var(--ink));color:#141b43}
+.shp.smooth .fact b{margin-left:auto}
+.shp.smooth .number{background:radial-gradient(circle,var(--hero) 57%,transparent 58%),conic-gradient(from 230deg,#17aaff,var(--ink) 66%,#e0e2fa 66% 78%,transparent 78%)}
+.shp.minimal .reason,.shp.minimal .breakdown,.shp.minimal .facts{margin-top:24px}
+@media(max-width:370px){.shp{padding:12px}.shp .fact svg{display:none!important}.shp .facts .fact{grid-template-columns:1fr}.shp .number{font-size:54px}.shp .verdict{font-size:15px}.shp .metric summary{grid-template-columns:104px 1fr 22px 14px}}
+</style>
+<div class="viz-carousel viz-dotted-background" aria-label="Shelf Health designs">
+<section data-variant="Minimal"></section>
+<section data-variant="Soft" hidden></section>
+<section data-variant="Hard" hidden></section>
+<section data-variant="Smooth" hidden></section>
+</div>
+<template>
+<article class="shp" aria-label="Health page">
+<header><span>discord.py <small> / Health</small></span><button class="cursor-interaction" aria-label="Favorite library" aria-pressed="false"><i data-lucide="star" aria-hidden="true"></i></button></header>
+<div class="hero"><div class="lead"><div class="number">86<small>/100</small></div><div class="verdict"><span class="live">● Active</span>Recommended</div></div><div class="caption">Regular commits and steady releases.</div><div class="rail"><span class="fill" style="width:86%"></span></div></div>
+<div class="facts"></div>
+<div class="reason"><h3>Why use it</h3><div class="hint"><i data-lucide="circle-check" aria-hidden="true"></i><span>#2 of 36 Python libraries by GitHub stars <button class="cursor-interaction" aria-expanded="false" aria-label="About this ranking"><i data-lucide="info" aria-hidden="true"></i></button></span></div>
+<div class="note" hidden>Only one Python library on Shelf has more stars. The 36 include discord.py and exclude forks. Stars contribute to Health. Rank itself has no effect.</div></div>
+<div class="reason"><h3>What to watch</h3><div class="hint warn"><i data-lucide="triangle-alert" aria-hidden="true"></i>Slow issue responses</div></div>
+<details open class="breakdown"><summary class="cursor-interaction">Score breakdown<i data-lucide="chevron-down" aria-hidden="true"></i></summary></details>
+</article>
+</template>
+<script>
+(()=>{
+const root=document.getElementById('shelf-health-demo')
+root.querySelectorAll('[data-variant]').forEach((section,index)=>{
+const page=root.querySelector('template').content.firstElementChild.cloneNode(true)
+page.classList.add(section.dataset.variant.toLowerCase())
+section.append(page)
+const state={radius:[6,19,0,22][index],accent:['#187641','#e17a43','#2439ef','#8944fa'][index]}
+const paint=()=>{page.style.setProperty('--curve',state.radius+'px');page.style.setProperty('--ink',state.accent)}
+paint()
+if(globalThis.Tweak){
+const t=new Tweak({container:page,onChange:paint})
+t.addSlider(state,'radius',{min:0,max:32,label:'Corners',unit:'px'})
+t.addColorPicker(state,'accent',{label:'Score color'})
+}
+for(const [icon,label,value] of [['calendar-days','Future updates','Likely'],['users','Contributors','24'],['package','Releases','Monthly'],['clock','Age','9 years']]){
+page.querySelector('.facts').insertAdjacentHTML('beforeend','<div class="fact"><i aria-hidden="true" data-lucide="'+icon+'"></i><span>'+label+'</span><b>'+value+'</b></div>')
+}
+for(const [name,n,detail] of [['Maintenance',94,'Recent commits and regular releases suggest ongoing work.'],['Adoption',88,'GitHub stars and forks indicate how widely the project is used.'],['Responsiveness',54,'Some recent issues waited several weeks for a reply.']]){
+page.querySelector('.breakdown').insertAdjacentHTML('beforeend','<details class="metric"><summary class="cursor-interaction">'+name+'<span class="meter"><span class="fill" style="width:'+n+'%"></span></span><b>'+n+'</b><i data-lucide="chevron-down" aria-hidden="true"></i></summary><p>'+detail+'</p></details>')
+}
+const info=page.querySelector('[aria-expanded]'),note=page.querySelector('.note')
+info.onclick=()=>{note.hidden=!note.hidden;info.setAttribute('aria-expanded',String(!note.hidden))}
+const star=page.querySelector('[aria-pressed]')
+star.onclick=()=>{const value=star.getAttribute('aria-pressed')!=='true';root.querySelectorAll('.shp header button').forEach(el=>el.setAttribute('aria-pressed',String(value)))}
+})
+globalThis.lucide?.createIcons({attrs:{width:17,height:17}})
+})()
+</script>
+</div>

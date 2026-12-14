@@ -1,0 +1,851 @@
+<style>
+
+#shelf-community-simple *{box-sizing:border-box}
+#shelf-community-simple{color-scheme:light dark;--paper:#fbfaf8;--ink:#221c2e;--muted:#665d72;--lift:#f2eff5;--violet:#5b37b5;--mint:#126850;--hero:#ebe0fc;--glow:#f9edfa;--peach:#f9e3da;--lilac:#ede5fa;--foam:#dcf4e7}
+@media(prefers-color-scheme:dark){#shelf-community-simple{--paper:#191620;--ink:#f5eefb;--muted:#bcb0cb;--lift:#25202f;--violet:#c3a9ff;--mint:#88e7bf;--hero:#352650;--glow:#37253f;--peach:#432d34;--lilac:#352650;--foam:#203c34}}
+#shelf-community-simple .page{margin:0;background:var(--lift);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+#shelf-community-simple main{width:min(1360px,100%);margin:auto;padding:clamp(16px,4vw,48px)}
+#shelf-community-simple h1,#shelf-community-simple h2,#shelf-community-simple h3,#shelf-community-simple p{margin:0}
+#shelf-community-simple h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;margin-bottom:24px}
+#shelf-community-simple .variants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+#shelf-community-simple .variant>h2{font-size:16px;margin-bottom:10px}
+#shelf-community-simple .page{background:var(--paper);border-radius:24px;overflow:hidden;padding:clamp(16px,3vw,30px);min-height:570px}
+#shelf-community-simple .library{font-size:21px;font-weight:750;letter-spacing:-.04em}
+#shelf-community-simple nav{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);margin:8px 0 18px;font-size:13px;font-weight:600}
+#shelf-community-simple nav [aria-current]{color:var(--violet)}
+#shelf-community-simple .hero{padding:clamp(17px,3vw,28px);border-radius:23px;background:radial-gradient(ellipse at 98% 0%,var(--glow),transparent 72%),var(--hero)}
+#shelf-community-simple .identity{display:flex;align-items:center;gap:12px}
+#shelf-community-simple .avatar{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:15px;background:#5636ac;color:#fff;font-size:24px;font-weight:800}
+#shelf-community-simple h3{font-size:clamp(23px,3vw,35px);line-height:1.04;letter-spacing:-.05em}
+#shelf-community-simple .invite{display:inline-block;margin-top:3px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+#shelf-community-simple .join{display:inline-block;margin-top:17px;border-radius:12px;padding:9px 14px;background:#5835b3;color:#fff;font-size:14px;font-weight:700;text-decoration:none}
+#shelf-community-simple .join:hover{text-decoration:underline}
+#shelf-community-simple .presence{display:flex;flex-wrap:wrap;gap:10px 24px;margin-top:20px}
+#shelf-community-simple .presence div{display:grid}
+#shelf-community-simple .presence strong{font-size:29px;letter-spacing:-.045em;line-height:1.15}
+#shelf-community-simple .presence span,#shelf-community-simple .details dt,#shelf-community-simple .metric span{color:var(--muted);font-size:13px}
+#shelf-community-simple .online strong,#shelf-community-simple .dot{color:var(--mint)}
+#shelf-community-simple .section{margin-top:22px}
+#shelf-community-simple .section h4{font-size:15px;margin:0 0 10px}
+#shelf-community-simple .details{margin:0;display:grid;gap:9px}
+#shelf-community-simple .details div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#shelf-community-simple .details dd{margin:0;text-align:right;font-size:13px;font-weight:650}
+#shelf-community-simple details{margin-top:22px;color:var(--muted);font-size:13px}
+#shelf-community-simple summary{cursor:pointer;color:var(--violet);font-weight:650}
+#shelf-community-simple details p{margin-top:8px}
+#shelf-community-simple .open-hero{padding:10px 0 0}
+#shelf-community-simple .open-hero .avatar{background:var(--lilac);color:var(--violet)}
+#shelf-community-simple .metrics{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:8px;margin-top:20px}
+#shelf-community-simple .metric{border-radius:17px;background:var(--lilac);padding:12px;min-width:0}
+#shelf-community-simple .metric:first-child{background:var(--foam);color:var(--mint)}
+#shelf-community-simple .metric:last-child{background:var(--peach)}
+#shelf-community-simple .metric strong,#shelf-community-simple .metric span{display:block}
+#shelf-community-simple .metric strong{font-size:clamp(24px,4vw,35px);line-height:1.1;letter-spacing:-.06em}
+#shelf-community-simple .footer{margin-top:22px;font-size:12px;color:var(--muted)}
+
+#shelf-community-simple .splash{height:clamp(125px,25vw,220px);border-radius:18px;background:#572247 var(--community-splash) center/cover no-repeat;margin-bottom:16px}
+#shelf-community-simple .avatar{object-fit:cover}
+#shelf-community-simple .description{margin-top:5px;color:var(--muted)}
+
+#shelf-community-simple .page{min-height:0}
+#shelf-community-simple .preview-settings{display:flex;justify-content:flex-end;margin-bottom:10px}
+#shelf-community-simple .switch-label{display:flex;align-items:center;gap:8px;font:14px system-ui}
+#shelf-community-simple .switch-label input{appearance:none;display:inline-grid;align-items:center;margin:0;width:38px;height:22px;padding:3px;border-radius:20px;background:light-dark(#d5d0dc,#52475e)}
+#shelf-community-simple .switch-label input::before{content:"";width:16px;height:16px;border-radius:50%;background:white}
+#shelf-community-simple .switch-label input:checked{background:#6340bd}
+#shelf-community-simple .switch-label input:checked::before{justify-self:end}
+#shelf-community-simple .server{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+#shelf-community-simple .invite-actions{display:grid;justify-items:start;gap:4px}
+#shelf-community-simple .join{margin:0}
+#shelf-community-simple .metrics{margin:18px 0;max-width:530px}
+#shelf-community-simple .metrics div{background:none;color:var(--ink);padding:0;display:grid;grid-template-columns:16px 1fr;column-gap:5px;align-items:center}
+#shelf-community-simple .metrics div span:last-child{grid-column:2}
+#shelf-community-simple .metrics div span:first-child{color:var(--stat-tint,var(--muted))}
+#shelf-community-simple:has(input:checked) .active-count{--stat-tint:var(--mint)}
+#shelf-community-simple:has(input:checked) .member-count{--stat-tint:var(--violet)}
+#shelf-community-simple:has(input:checked) .boost-count{--stat-tint:light-dark(#aa4b35,#ffac91)}
+#shelf-community-simple details p{margin-top:5px}
+#shelf-community-simple details dl{margin-top:8px;max-width:530px}
+
+#shelf-community-simple .server{padding:16px;border-radius:17px;background:linear-gradient(125deg,var(--hero),transparent 90%)}
+#shelf-community-simple .metrics{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none;gap:12px;margin:20px 0}
+#shelf-community-simple .metrics div{grid-template-columns:auto 1fr;gap:0 8px}
+#shelf-community-simple .metrics div span.stat-icon{width:34px;height:34px;grid-row:span 2}
+#shelf-community-simple .metrics div span:last-child{font-size:12px}
+#shelf-community-simple .stat-icon,#shelf-community-simple .fact-icon{display:inline-grid;flex:none;place-items:center;width:30px;height:30px;border-radius:9px;color:var(--stat-tint,var(--muted));background:color-mix(in srgb,var(--stat-tint,var(--muted)) 12%,transparent)}
+#shelf-community-simple .stat-icon svg,#shelf-community-simple .fact-icon svg,#shelf-community-simple .widget-link svg{width:16px;height:16px}
+#shelf-community-simple .boost-mark{width:18px;height:20px;background:currentColor;mask:url(data:image/svg+xml;base64,Cgo8c3ZnIGNsYXNzPSJndWlsZEJvb3N0QmFkZ2VfZTBkNzk5IiBhcmlhLWhpZGRlbj0idHJ1ZSIgcm9sZT0iaW1nIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDggMTIiPjxwYXRoIGQ9Ik00IDBMMCA0VjhMNCAxMkw4IDhWNEw0IDBaTTcgNy41OUw0IDEwLjU5TDEgNy41OVY0LjQxTDQgMS40MUw3IDQuNDFWNy41OVoiIGZpbGw9IiNlOGVhZWQiLz48cGF0aCBkPSJNMiA0LjgzVjcuMTdMNCA5LjE3TDYgNy4xN1Y0LjgzTDQgMi44M0wyIDQuODNaIiBmaWxsPSIjZThlYWVkIi8+PC9zdmc+) center/contain no-repeat}
+#shelf-community-simple:has(input:checked) .boost-count,#shelf-community-simple:has(input:checked) .pink{--stat-tint:light-dark(#a63882,#ffa5db)}
+#shelf-community-simple:has(input:checked) .purple{--stat-tint:var(--violet)}
+#shelf-community-simple:has(input:checked) .green{--stat-tint:var(--mint)}
+#shelf-community-simple:has(input:checked) .amber{--stat-tint:light-dark(#925019,#ffc18a)}
+#shelf-community-simple .community-body{display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(16px,4vw,36px)}
+#shelf-community-simple h4{margin:0 0 8px;font-size:15px}
+#shelf-community-simple .facts{margin:0}
+#shelf-community-simple .fact{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:4px 0}
+#shelf-community-simple .fact dt,#shelf-community-simple .activity-row,#shelf-community-simple .widget-link{display:flex;align-items:center;gap:9px}
+#shelf-community-simple .fact dd{margin:0;text-align:right;font-size:13px;font-weight:650}
+#shelf-community-simple .activity-row,#shelf-community-simple .widget-link{padding:5px 0}
+#shelf-community-simple .activity-row small{display:block;color:var(--muted)}
+#shelf-community-simple .widget-link{color:var(--violet);font-size:13px}
+#shelf-community-simple .feature-list{margin-top:20px}
+#shelf-community-simple .feature-list ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+#shelf-community-simple .feature-list li{background:var(--lilac);padding:3px 8px;border-radius:12px;font-size:12px}
+@media(max-width:560px){
+#shelf-community-simple .community-body{grid-template-columns:1fr}
+#shelf-community-simple .metrics div{grid-template-columns:1fr}
+#shelf-community-simple .metrics div span:last-child{grid-column:1}
+}
+
+#shelf-community-simple .raw-api details{margin:8px 0 0 13px}
+#shelf-community-simple .raw-api pre{background:var(--lift);border-radius:11px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;font-size:12px;color:var(--ink)}
+</style>
+<div id="shelf-community-simple" style="--community-splash:url(data:image/webp;base64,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)"><div class="preview-settings"><label class="switch-label"><input type="checkbox" role="switch" checked>Colorful icon accents</label></div><div class="page">
+<div class="library">slash-create</div>
+<nav aria-label="Library tabs"><span>Overview</span><span>Health</span><span>Features</span><span aria-current="page">Community</span></nav>
+<div class="splash" role="img" aria-label="Snazzah’s Hangout invite splash"></div>
+<header class="server">
+  <div class="identity"><img class="avatar" src="data:image/webp;base64,UklGRiYFAABXRUJQVlA4WAoAAAAQAAAAPwAAPwAAQUxQSNUAAAABH9D/iAjAibBLaPQ2mTkKikhYCVhYEzkbkcBJuOZ0RAJIQEIkUFCQDNxX7O7/wkwERPR/Anjz/fvvJd2CWXoqX2Zmv0K04lI7lX4qnVXXUlubSqGWCr2JexaVJWuUKQtKAgaTd+i0FaI2Q6tNcNZGCFoCczJ4/nvP1nlW1xJdF8/ceh6HTc3Ha496+C6eOXqW7qi192yDZ8cDQUtw1kZotAmiNkOnrdBrOxCUBNAoY3ZR5qxXtoxQSxSb2lTqamuJUEpUY2mpccoS4i2YpafC/Xp98WYAVlA4ICoEAADQEwCdASpAAEAAPm00lEekIyIhJAwAgA2JbAC4Y46JlJKrn9j3aNA8IDbWeYz9dP0r95H0j7w56AH6AdbX5VV4S/bcbR1hOblrfLNr0Dx32OdAOoX+rnWI/bcnyFBGlxViEQ9/sdysaCAdPjMJxZGpd77Z24zQFPJt6Z9OThZNc5khNegbXprX0le1+fmz07You4EiHt6NoAaevc7NbVApnVtHrK7C5oD+/uwf5hiU0V7ugNuMokJFjLEL4GOmgBuUpL5+sf/VqXBU1xL9fUGO3BEyE1H4vLv+9+kQ/cvxsU6eFSxnx/Uy99mIJuE90j+64NW8ecNjyZPDo7ionnYD7OzCiRCzbNDsr1WfLxRYReO+cdERTxWatjLdfE92nqVRhJfaF9p6b9i60msI1TxXrppNTyLkzOtjnULecCvEfayjniU8ZpOtGx5vK89Q7gkizL5BlKxWG0fvWuHXbSWqWA39EBU6EKOv8ZfdjZ5vElkzef/GkPjl0GZ3jPjWXWtRTvouuf+tTDYgnMT4qtmJ0r/HSuq3BajH/rPtWOmGbWP+vnMJmaHUPeKmvND/Y3sXp6yPaLvLIWULkT5OklU/o7+PYqNWclHnmO0W07BezdnhNWI+Wz8d6f+5DBcTHliroy/7eDaoBwQhx6THepMbZvNTd0jJVbrphHv51dP/ZRG/V4wMqj0EMILQNR0wbFlUb+Tw78ipPEnScT8Qv/F2ea+SAR5ytd6/WM6mttnIEqtOBpcVVb78C9gWc+1/K173ym5m5OVneCXA0MvArcCGAfdYO8fnSRMfeR96SNcTC/Qv/H9nN3X4peLJWsa7fsl9VPbG+Za/27/kp98Klp48updDxNfPoB1XEVHJNk37ANbahFsiFeURHO0m3dOP9/ioEHq4d146eEWhqlRHKJJCg975w4fC7CUeIbFfV0TUQHeKrD5CUbloUHabF4c2lsRT7LSjaI+uxCpobd/zs5Lrv9OkAuououb2tZODqDYsf7+MogFVI0HJeoAXtTf1zcOkENkbmuiko1ExVrHjJ2TRO5fSYP70gKkXrefnv2g2qoALJ6QgPmZoqkVjE3YRLSPVMBJyrIoByrx6ZpgiWs5ZAnHqXz1IY3pCPjJsDFp+bG57b7OEJXv+zX9lVGoz2Wpdz6s38mWu8Jq6G1UAetFVXyHG1t9BSba4cKaXr8UtdNgZxzHqDahrvP90GgKGERI/zjgksPqHRjDIkkRLdEQNpElclcrbh8Dvvrq1WaynRCIEL9C8Y8RJ/8zf/hFAkhulqqIX9sqB3L/A6+PK72h5+ufOH3Rsub31OHJQwtCKWCYrD+SqWGv12Ypgi/MOlN4Vv8oJXrk4+vZ4Pe3yDPwvJP0vGS8VoBMG3Tbpvqwy+yLVqO6XGZylgdv/QQqovxZnYKZxaUkvxKb4" alt=""><div><h3>Snazzah’s Hangout</h3><p class="description">Snazzah’s server, for things.</p></div></div>
+  <div class="invite-actions"><a class="join" href="https://discord.gg/77mywNN" target="_blank" rel="noopener">Join Discord server ↗</a><a class="invite" href="https://discord.gg/77mywNN" target="_blank" rel="noopener">discord.gg/77mywNN</a></div>
+</header>
+<div class="metrics" aria-label="Server statistics">
+  <div class="active-count"><span class="stat-icon"><i data-lucide="activity" aria-hidden="true"></i></span><strong>63</strong><span>Online</span></div>
+  <div class="member-count"><span class="stat-icon"><i data-lucide="users" aria-hidden="true"></i></span><strong>229</strong><span>Members</span></div>
+  <div class="boost-count"><span class="stat-icon"><i class="boost-mark" aria-hidden="true"></i></span><strong>2</strong><span>Boosts</span></div>
+</div>
+
+<div class="community-body">
+<section aria-labelledby="community-server-facts"><h4 id="community-server-facts">Server details</h4><dl class="facts"><div class="fact purple"><dt><span class="fact-icon"><i data-lucide="hash" aria-hidden="true"></i></span>Invite channel</dt><dd>#general</dd></div><div class="fact amber"><dt><span class="fact-icon"><i data-lucide="calendar-clock" aria-hidden="true"></i></span>Invite expires</dt><dd>Never</dd></div><div class="fact green"><dt><span class="fact-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>Verification</dt><dd>Verified email</dd></div><div class="fact pink"><dt><span class="fact-icon"><i data-lucide="sparkles" aria-hidden="true"></i></span>Boost level</dt><dd>Level 1</dd></div><div class="fact purple"><dt><span class="fact-icon"><i data-lucide="user-round" aria-hidden="true"></i></span>Invite creator</dt><dd>Snazzah</dd></div><div class="fact green"><dt><span class="fact-icon"><i data-lucide="shield" aria-hidden="true"></i></span>Age restriction</dt><dd>None</dd></div></dl></section>
+<section aria-labelledby="community-live"><h4 id="community-live">Discord activity</h4>
+<div class="activity-row purple"><span class="fact-icon"><i data-lucide="volume-2" aria-hidden="true"></i></span><div><strong>General</strong><small>Voice channel</small></div></div>
+<div class="activity-row green"><span class="fact-icon"><i data-lucide="user-round-check" aria-hidden="true"></i></span><div><strong>Online sample</strong><small>Aries, Audrey, blargbot</small></div></div>
+<div class="activity-row amber"><span class="fact-icon"><i data-lucide="moon" aria-hidden="true"></i></span><div><strong>Idle sample</strong><small>Ayeven, Boarbox, Bouma</small></div></div>
+<a class="widget-link purple" href="https://discord.com/widget?id=311027228177727508" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i> Open Discord widget</a></section>
+</div>
+<section class="feature-list" aria-labelledby="community-features"><h4 id="community-features">Server features</h4><ul><li>Community</li><li>Welcome screen</li><li>Server guide</li><li>Announcements</li><li>AutoMod</li><li>Soundboard</li><li>Onboarding</li><li>Server preview</li><li>Animated icon</li></ul></section>
+<details><summary>Discord metadata</summary><dl class="details"><div><dt>Guild ID</dt><dd>311027228177727508</dd></div><div><dt>Invite channel ID</dt><dd>311028171740938242</dd></div><div><dt>Invite source</dt><dd>README badge</dd></div><div><dt>Artwork</dt><dd>Invite splash</dd></div></dl></details>
+</div><details class="raw-api"><summary>Raw Discord API data</summary><p class="description">Snapshot · 2026-12-13 21:08 UTC</p><details><summary>Invite response</summary><pre><code>{
+  &quot;type&quot;: 0,
+  &quot;code&quot;: &quot;77mywNN&quot;,
+  &quot;inviter&quot;: {
+    &quot;id&quot;: &quot;158049329150427136&quot;,
+    &quot;username&quot;: &quot;snazzah&quot;,
+    &quot;avatar&quot;: &quot;f5d07abafb45694b62d33f2a950bde18&quot;,
+    &quot;discriminator&quot;: &quot;0&quot;,
+    &quot;public_flags&quot;: 131072,
+    &quot;flags&quot;: 131072,
+    &quot;banner&quot;: &quot;700cf57de59e5751ba437f9e11d995e8&quot;,
+    &quot;accent_color&quot;: 16525609,
+    &quot;global_name&quot;: &quot;Snazzah&quot;,
+    &quot;avatar_decoration_data&quot;: {
+      &quot;asset&quot;: &quot;a_9034e8f9670d1d1bb773cebba4ecf6ce&quot;,
+      &quot;sku_id&quot;: &quot;1432550258168299651&quot;,
+      &quot;expires_at&quot;: null
+    },
+    &quot;collectibles&quot;: {
+      &quot;nameplate&quot;: {
+        &quot;sku_id&quot;: &quot;1447654090661302343&quot;,
+        &quot;asset&quot;: &quot;nameplates/zodiac/aries/&quot;,
+        &quot;label&quot;: &quot;COLLECTIBLES_ZODIAC_ARIES_NP_A11Y&quot;,
+        &quot;palette&quot;: &quot;crimson&quot;
+      }
+    },
+    &quot;display_name_styles&quot;: {
+      &quot;font_id&quot;: 11,
+      &quot;effect_id&quot;: 7,
+      &quot;colors&quot;: [
+        16525609,
+        16525609,
+        16525609,
+        16525609,
+        14359837
+      ]
+    },
+    &quot;banner_color&quot;: &quot;#fc2929&quot;,
+    &quot;clan&quot;: {
+      &quot;identity_guild_id&quot;: &quot;1317206872763404478&quot;,
+      &quot;identity_enabled&quot;: true,
+      &quot;tag&quot;: &quot;CAP&quot;,
+      &quot;badge&quot;: &quot;ebdff4ff0e6d49275ab44d1f24e758d6&quot;
+    },
+    &quot;primary_guild&quot;: {
+      &quot;identity_guild_id&quot;: &quot;1317206872763404478&quot;,
+      &quot;identity_enabled&quot;: true,
+      &quot;tag&quot;: &quot;CAP&quot;,
+      &quot;badge&quot;: &quot;ebdff4ff0e6d49275ab44d1f24e758d6&quot;
+    }
+  },
+  &quot;expires_at&quot;: null,
+  &quot;id&quot;: 0,
+  &quot;flags&quot;: 2,
+  &quot;guild&quot;: {
+    &quot;id&quot;: &quot;311027228177727508&quot;,
+    &quot;name&quot;: &quot;Snazzah&#x27;s Hangout&quot;,
+    &quot;splash&quot;: &quot;c26899970c7c1df82197be21effa7194&quot;,
+    &quot;banner&quot;: null,
+    &quot;description&quot;: &quot;Snazzah&#x27;s server, for things.&quot;,
+    &quot;icon&quot;: &quot;f5bc94c93fb4847ccb8b94f9e3feba61&quot;,
+    &quot;features&quot;: [
+      &quot;ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE&quot;,
+      &quot;TIERLESS_BOOSTING&quot;,
+      &quot;AUTO_MODERATION&quot;,
+      &quot;GUILD_ONBOARDING&quot;,
+      &quot;THREADS_ENABLED&quot;,
+      &quot;GUILD_ONBOARDING_HAS_PROMPTS&quot;,
+      &quot;ANIMATED_ICON&quot;,
+      &quot;AUDIO_BITRATE_128_KBPS&quot;,
+      &quot;INVITE_SPLASH&quot;,
+      &quot;ROLE_SUBSCRIPTIONS_ENABLED&quot;,
+      &quot;CHANNEL_ICON_EMOJIS_GENERATED&quot;,
+      &quot;WELCOME_SCREEN_ENABLED&quot;,
+      &quot;BYPASS_SLOWMODE_PERMISSION_MIGRATION_COMPLETE&quot;,
+      &quot;CREATOR_STORE_PAGE&quot;,
+      &quot;VIDEO_QUALITY_720_60FPS&quot;,
+      &quot;PREVIEW_ENABLED&quot;,
+      &quot;CREATOR_MONETIZABLE_PROVISIONAL&quot;,
+      &quot;NEW_THREAD_PERMISSIONS&quot;,
+      &quot;PIN_PERMISSION_MIGRATION_COMPLETE&quot;,
+      &quot;VIDEO_BITRATE_ENHANCED&quot;,
+      &quot;CREATOR_ACCEPTED_NEW_TERMS&quot;,
+      &quot;MEMBER_VERIFICATION_GATE_ENABLED&quot;,
+      &quot;GUILD_ONBOARDING_EVER_ENABLED&quot;,
+      &quot;STAGE_CHANNEL_VIEWERS_50&quot;,
+      &quot;NEWS&quot;,
+      &quot;GUILD_SERVER_GUIDE&quot;,
+      &quot;SOUNDBOARD&quot;,
+      &quot;COMMUNITY&quot;,
+      &quot;TIERLESS_BOOSTING_SYSTEM_MESSAGE&quot;
+    ],
+    &quot;verification_level&quot;: 1,
+    &quot;vanity_url_code&quot;: null,
+    &quot;nsfw_level&quot;: 0,
+    &quot;nsfw&quot;: false,
+    &quot;premium_subscription_count&quot;: 2,
+    &quot;premium_tier&quot;: 1
+  },
+  &quot;guild_id&quot;: &quot;311027228177727508&quot;,
+  &quot;channel&quot;: {
+    &quot;id&quot;: &quot;311028171740938242&quot;,
+    &quot;type&quot;: 0,
+    &quot;name&quot;: &quot;general&quot;
+  },
+  &quot;profile&quot;: {
+    &quot;id&quot;: &quot;311027228177727508&quot;,
+    &quot;name&quot;: &quot;Snazzah&#x27;s Hangout&quot;,
+    &quot;icon_hash&quot;: &quot;f5bc94c93fb4847ccb8b94f9e3feba61&quot;,
+    &quot;member_count&quot;: 229,
+    &quot;online_count&quot;: 65,
+    &quot;description&quot;: &quot;Snazzah&#x27;s server, for things.&quot;,
+    &quot;brand_color_primary&quot;: &quot;#e81d1e&quot;,
+    &quot;banner_hash&quot;: null,
+    &quot;game_application_ids&quot;: [],
+    &quot;game_activity&quot;: {},
+    &quot;tag&quot;: null,
+    &quot;badge&quot;: 0,
+    &quot;badge_color_primary&quot;: &quot;#ff0000&quot;,
+    &quot;badge_color_secondary&quot;: &quot;#800000&quot;,
+    &quot;badge_hash&quot;: null,
+    &quot;traits&quot;: [],
+    &quot;features&quot;: [
+      &quot;MEMBER_VERIFICATION_GATE_ENABLED&quot;,
+      &quot;COMMUNITY&quot;
+    ],
+    &quot;visibility&quot;: 2,
+    &quot;custom_banner_hash&quot;: null,
+    &quot;premium_subscription_count&quot;: 2,
+    &quot;premium_tier&quot;: 1
+  },
+  &quot;approximate_member_count&quot;: 229,
+  &quot;approximate_presence_count&quot;: 65
+}</code></pre></details>
+<details><summary>Server widget response</summary><pre><code>{
+  &quot;id&quot;: &quot;311027228177727508&quot;,
+  &quot;name&quot;: &quot;Snazzah&#x27;s Hangout&quot;,
+  &quot;instant_invite&quot;: null,
+  &quot;channels&quot;: [
+    {
+      &quot;id&quot;: &quot;311027228177727509&quot;,
+      &quot;name&quot;: &quot;General&quot;,
+      &quot;position&quot;: 0
+    }
+  ],
+  &quot;members&quot;: [
+    {
+      &quot;id&quot;: &quot;0&quot;,
+      &quot;username&quot;: &quot;Aries&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/wTBlZbr4A0viC3guXjwPkTi7YvtCEhKt-7sX4IYHO0Q/c5h2d570aDkNu1ZpFH1r2kdZ2I8Bwr12s6VT2GS88jhv_BSUbwqtScxGeckQvfGCBbTY4q8PGRYA5P4_qF1b2nhz8HKZp6BxH2zZdm2LO0ypUrU3QJ5WtE0JifaBMqZo1XB6wi_IlsAVrA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;1&quot;,
+      &quot;username&quot;: &quot;Audrey&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/FHGj7xW845n0U_vhi8yOHkCuqTrM7Qew66dx-aVpR_8/lnu_OM4Wcg3u_V_lKFhSXo7YEQ-QhfPG0j5RSJVR_qROM8XnoSqsyxm-QDAigrDlEfEmNuZ7YfFXv-2GOmT4KTThJ7CBeweoYNh_0X7eJ1FHBLATDnh1wz9NO1H0X9ZIaDV1Xy205PQ30PpXpQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;2&quot;,
+      &quot;username&quot;: &quot;Ayeven&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/TNMNv-fHrDVXteZ2Er_KQmfWqZPuOhaObiV-j-AodcA/b4rMqfoA4obwa8vJFq5hTEtMozF4AiCmjFXt8Xf8s5aYOBel38OErEdFmy_JUQ6djV_PGxsMoTH8EhmPJ7u5-lKzSsFYwjvioVbTeyNtsQPq_jqEluTQ0eFNKk32PeNl0ccY4Er51oTJjQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;3&quot;,
+      &quot;username&quot;: &quot;blargbot&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/cifYr8P-LdtWmixXb6lueZJwM3wgjZWFi3a5NvztKFw/-scTaeEM5LNhKhpHTZLHJSl1MR6q4FRKEYesnr-QumFDZa28It1cFHAeGtk883ANlm6h8jVHGpWc9FHJOFUFukhWNQT6bB8ajjiUj6cftbzROB92rnSmzV_ExU7YMpC1nV4e33eAG0MZtQ&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;with a laser pointer!&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;4&quot;,
+      &quot;username&quot;: &quot;Boarbox&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/dH-3b27BTQkhlJB3NtAu9bFEmOOknibiLbHyIEYYCls/cTh-NlxgagMzGSkhkt2SicNKoOn23TpS3ZxU-Dwh3wIbpA3BliTc78gbhhPgcfQAVRbI-fJ4UgtGDgKV-fWCLT6kUhT5SFVK1p7pS3r71r_vxaHhjBZ3DGe3NJjcSx_6OlC-E-JAle9n6A&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;Code&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;5&quot;,
+      &quot;username&quot;: &quot;Bouma&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/f_CBZyB1Vtow_ZyVrsukALzr_S6Juu5eZjmYZzxnDGY/oKEtQzp81k2SNCUo9j960_pEtmDYo7p3tlKDd8pxy6ja8opUCHr0HaEYTAV5zFGqDCb4J4XOg8Tlf5wzquyl-yAJqjNeSKd_oY-GYirYKTP1-WQ6euax1qgx9RRjNldqD4-kgz665yfbhw&quot;
+    },
+    {
+      &quot;id&quot;: &quot;6&quot;,
+      &quot;username&quot;: &quot;Breizh35👻&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/9PUQR27cLtBrN4ksgA7DKuoMFibu38qCYgUZ0c33s3k/bZg6N8v4k8V_icLQr9BzbEj_E7nQj6eeSImzRwViHeg2U6v4ei_ftA5544JYa0F1hv03Pe94tnM-ECP4dcnZ2ASjHFzDFC_N3zDtVaZsRJw7AGCa2Wyaqy1WmFVFAcGw4OHnpCpFzf87DA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;7&quot;,
+      &quot;username&quot;: &quot;Brianna&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/GUEMH4x-QuKBJ2Ybq3IIKwXsJzNq4HmJR9mng6lugeo/lIVLzFT5hGSWp3dNbPCVjzrkIfWDEKbSFbainZmh3-fVVYyRR5M6u0HsdqFPrNVvjoWXDIhFlw7ayvxKwNANeWjEqxP3aJGKJqpdL6As2RdBLZNpl4uk-h7DA6PGa28qHFEwmxwvGtBbgQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;8&quot;,
+      &quot;username&quot;: &quot;c...&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/nM6RsBMqlkBIZqZdk9EIbl_o2fH3Yc0w4nykIFrN9zs/I00SvsTaUW_iUA99cvXUBX4S2Qo1RPALNB-dWs0x3N3PkBM_4zzdnnxZdtSCOH-AgIjsF6Q5sh6lR9N2MakKdxnXtDOcUeXC2psXYrFBUuFJCDEb-UZDlK8FaMUSSApcLlwuUQSe4PZg0Q&quot;
+    },
+    {
+      &quot;id&quot;: &quot;9&quot;,
+      &quot;username&quot;: &quot;Clancey&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/zEIg2meoNDmidpfvjH-7hnY3WNeKSoJhsdeJ93ihd8s/dzlYR4PZVu972s5Qxfegncn8xKilNmkgMrH-Rbbi07ucrbOxvwrGc8IpvBe4D6-dei6XG-v_MlJ0tormgjP5ijn_NSwVVyKqbGpGsKefNWBUpXHST3G16WGA7plJyiJjz8PqFMB21-WV9A&quot;
+    },
+    {
+      &quot;id&quot;: &quot;10&quot;,
+      &quot;username&quot;: &quot;CrazyKidJack&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/h8OfVkZWnfLjIuq_H-dz1L1q2F4SSpvjidOTSb73WVo/gLv78PfEnrShJB7kW8j1bp3xDe3xUx2TKgBfrB6uuiZUlaljO7dDPf6KqdBuCGsTlOiYEqQIhWm2ufxPJh7D4NhEa58l3DLDhaBoqMYUwhbhEaD4Oe4i_xj6T4x_JS3OhCCXgMQOJHM_bQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;11&quot;,
+      &quot;username&quot;: &quot;CSGO&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/RDynjNRtr71hfdMbXcFQlVrTwqKN-AEIEFPqvAVnUpA/-Krt49v74tg8ep7wP44QnqvnAUFS0Ue2CD1qioP_9omvfn6HwcJeDbsDWNR3riFxVUK8cUZoiPbfLVX3TZZbpqFPg-LrDByw1rzjVl97R4SE4gladqlpSf53JMRz3jHIrDXzApaipMQhO7Qe&quot;
+    },
+    {
+      &quot;id&quot;: &quot;12&quot;,
+      &quot;username&quot;: &quot;Dan  xGorishi&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/vPqX-tJ0y6eq5qDsDWdxc1vSoupQIE2FR6lonq38qPA/5aH15GDwCbVZTeUZUKv23pvYIag2-oI7oShu7AI1939T9fEHW_c-yzGwm9EFjPteaMK86Dt_aUHPEzAWVVZ_b5FfmT7QfmUTicDThwUVK2uJPXppjPw6Z-i62yHWLdkOezaEA1e7FVYbfg&quot;
+    },
+    {
+      &quot;id&quot;: &quot;13&quot;,
+      &quot;username&quot;: &quot;en&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/2d7OcBAmZ1DV6nq3EEO_DFm8J4yp4eP1KV1kZOmrWdM/fw87_PaJXyJE8_LJqALVAZv5Uwx1NxSpGi3MKLu14n1SwPPsi_5GrLW1-oK5H6ZY-HdDStwFtm46GetowhHsBtIwPwgYsZ6i-J5DLxh1pcQ-hkfT_jc-RWbk-y73VPzyKQPDL5UOm1uogw&quot;
+    },
+    {
+      &quot;id&quot;: &quot;14&quot;,
+      &quot;username&quot;: &quot;evil&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/-onGP9wRYTdOcNwcZwNd0zc-zzn2TWl1Z4Hpfvk1O2g/9CFiFMIDGr-n_450DIWgj6OnRF1QgTLNXL4EKCKVNtmQYXppY9WcBeYfjyTkPdmDH1kHy_XQDKeNUHs1M_YV7WuW4j_LNwgdcKwmiD_LAGUvx3u88hH8SLBkumWCfRMu9b5GMufFjnVwew&quot;
+    },
+    {
+      &quot;id&quot;: &quot;15&quot;,
+      &quot;username&quot;: &quot;eyks_&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/C9jVK8EV9hz_1BgxQ6VIcWZYbL2PrUkyiTQsIEZk6TI/966sBgi0YwaS5MJLxaICVLl0hm_kKuqHGCSFf7AmkvkH_Nl2KMFjo2BSnKm1uxHXAT0zc1t-cAaWrsp13QcDdDWmHbT7keL6o-B1L90-aK6eCaPbjWLjzpKxGhDhTwXgL1kS70aksA2fFA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;16&quot;,
+      &quot;username&quot;: &quot;Felix&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/h2-bdkggKEPqhNUxQbEUarIeed1JXIVeHykpSi9lDhY/j4w8E4dHFAEIkexunab2h9QvPnamx3s1gzjW9eRCB7kza7msz9D6iP9pWbH7qctg2NsfY0drPFAJdXk1TXLJDgRPwkHls9hofRZMCjb6UCs0xTKb59BfQlJQGvU1OnKHxPf9JDuwL8oPtQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;17&quot;,
+      &quot;username&quot;: &quot;FennecFoxSW&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/ZVOj4phJglVAPMmfhsy2BJRhwMpj-iCf3bR7GW4_GY0/A2iOfHBGeyzi8C6UOn0QSGbRIMzmOXBb3SfEwUEgKFOUE18JKgxroSomnecJQSTgVytIB_hF1vp-5fdftNwY3PG10XepwvdSYqr0LldjcpT0FidsxODukz7KrzcLJpaO5QEllfxy_Rd51g&quot;
+    },
+    {
+      &quot;id&quot;: &quot;18&quot;,
+      &quot;username&quot;: &quot;fossilcept&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/8h0WOGmU75P5oMWy-88O_SEz6gAQWVyPhIVza97mgQA/A-OWHKXd-U5Qb2HwSEKhdjeojNIlP0zSztPIl6QrzTR5gVFMgOY9RhaCPaPf-u8f9q_pzR_nStqXNWcUXYEljmkP5HyY2_Xt4dBnlG74MZil88yAHuELGovvrkbq4XGfT1V88G21IZU6Cg&quot;
+    },
+    {
+      &quot;id&quot;: &quot;19&quot;,
+      &quot;username&quot;: &quot;g...&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/R6YnCgrLFE59Zo4RvXCAq0y7WZ8mk1vuvDOOjLKOSFY/5UDdmabFqBLgBTr0ehb6UHIlwSM4UjatXWzzcuSg3mE3CgHGAELHWM3KRbkHv0KB1bAczLW9sgZnjQzIXZIFYaFZbGO42DjqvQL1ktSZxzh6E-WFsHbKk8MdvZIHJ6AUguCr5BEc183IQh3_&quot;
+    },
+    {
+      &quot;id&quot;: &quot;20&quot;,
+      &quot;username&quot;: &quot;GottZ&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/MYOPB08ee_3BYjkPQfCu2v4Dyvy3lZ1qLtZEsNfO0BI/ISBOKE7i-9496DIFdYipjffqzzrGYIr65Q6TAaRHeHpzLGgbKpQQ3gFPlBGHGyyZysy9wVYdSMzObHnOK2FURmbwv1i8Yue_sZNtP6mdXnypLbrtPfKxaAEBzRIPl8cCu49dv5fLgIk4Vw&quot;
+    },
+    {
+      &quot;id&quot;: &quot;21&quot;,
+      &quot;username&quot;: &quot;invictus&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/--jlwT-WLCDmyuRea3VFd-mUZ8oN3bVibngWqtswR5w/xNng5iZI_56-sXSJHDcpUa6bM10B6WFeJ8Z0ykL5Sg4BTaZWq37oLPHE7cixiGu6DX4QAb0EhzHEhnXvLQdYo2i3kegYf76LjPOekoeCbG8OE5KcSnUgUFBVufCm-7yhFyNtCcyfXjrrcnY&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;Proverbs&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;22&quot;,
+      &quot;username&quot;: &quot;j...&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/k_CoqeyxmkIWNATtX6ERz9J11nVLV2sb_qVQh39BhuM/8rFdHDttx5pYvTIX3fGFkOsh-J5Jh8tktvQ1fmnWmkr_fer3NiH65riIj5e4d2cCmCnSkFxDj40PQgyGelYyo-FNMIUnm9d-0Xbk9WsrlF2obak-kdvEb7n7E5IOR6aqYzNIaJ-vsN6Wi7JA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;23&quot;,
+      &quot;username&quot;: &quot;Junior&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/jC2RC3XpAlRTFatl1EMldJeGxW8lnGhD4CrWC6n1OuE/nLBx0E_wYwJk9T3UecJHzUED5AUyTRS_M4r2U0vR02a_dT6Q-85uHjI2UTXOkGAOMk-mOO_UfiS0daj2UyuOlRZLTm-jRFNHSwiCRDRmuJKgPvbAhQIAQxjJNiPGjo5mcXW6JQi1OnzIrg&quot;
+    },
+    {
+      &quot;id&quot;: &quot;24&quot;,
+      &quot;username&quot;: &quot;Lepterion&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/kgnlP5eQlIT-7IqY5benRo8mTBmBBpRUr0smRGGQbYM/9ZKczll0dsfbHY558C-90a1ZXy8CTy80_PeP7FCU81K-jSps2boCTDMHz6cYjYScmFgv7TgTnhiNEA1G8kQcQuBZKJozYSieVndM0nEv25DGBhavLKkol-WROe3S4lXSRdM1H9WXH6RUew&quot;
+    },
+    {
+      &quot;id&quot;: &quot;25&quot;,
+      &quot;username&quot;: &quot;Lio&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/NJokvM9shjbJKuZKdJFDu6y4nGAzN6RZircKGArADuw/TwmPluYqxwkB84bcpsS_e2HyDhjdlZ9HtKqPUDchsF-u75rl5FixAhuvgWKeQct3OPm4Hz3OhjtknFo0CtTUUZ9qSJwTXXX4iE1HzkqzzUmYwRX_bbModza94LVZXkp0IdgvDdZI_T4Dnptp&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;Deadlock&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;26&quot;,
+      &quot;username&quot;: &quot;Mackan&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/H3a90l-b40JzjtIooYZwz5k4RF8cUmaMTJ6olN8cadw/lqcSb_rrhN9hqH6nGx4dGgvee6KLdVH-XcIfTdaq2EB5tDZFFwG9KYjSfcPWl7DuyIXORTjYk5XDrbmfA0dIb2Vjdpg06-iifoNvm0CPQNSIP-Co7EPnVuQ82BliI4bU0QK-JV9TYLbi_g&quot;
+    },
+    {
+      &quot;id&quot;: &quot;27&quot;,
+      &quot;username&quot;: &quot;Matt | WizardCM&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/RZIkEsZXmS-oSYDBqDgJX4xUm-QYnOHmMeoPkLF7OHA/U_bqwMwO26npK1Acu_a9ZEFj-J4XY8tfHGpwM_jkaIDYA5_hvhj1uRLnBIYusuVtA8REfcJUTlftKIAW1DEx4VyqR9qlBlYriwLV3TrelqzbnNiE_GAq8G-Ao5j_ksZk4SDCjkkyMd3h&quot;
+    },
+    {
+      &quot;id&quot;: &quot;28&quot;,
+      &quot;username&quot;: &quot;MisterE&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/e0ifQlQh0RhBZt8tb-nu0ap1XyK1O1LHxeAtkZPFBLI/mBXuXfUeDdv5RtFF-Vh07QVRzlnwHZYf4UTPeD7EInVAEwr2iMyb5JyzKUM6GvcU1X2_o4IAIPcV71vRyTHXPB2nVgRejjvYnEi35V0Qk27ql-ViBpyHUMgHxOaVlv5z7le_YwNFB78S1g&quot;
+    },
+    {
+      &quot;id&quot;: &quot;29&quot;,
+      &quot;username&quot;: &quot;moritz&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/j3_K_NBgc4QKQzluzg-k_StnjRW8iTWeRVZBsPjw2A4/I_IY6SJS0PtebNz785jtKcvX8igNWHU3_3-INyUXoz-QH2DZTcHM6MTXUsev3WWQ3KZ9amoRTl5Px3bEfyg&quot;
+    },
+    {
+      &quot;id&quot;: &quot;30&quot;,
+      &quot;username&quot;: &quot;Moru Zerinho6&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/VZ1PdGM0RcZHUdNlvmP73EwCwjb6IJp4X3wDjggV-eA/jGBOKP2SriP2u6wS8ZIieeApLe_kvvc4q3eEWXxFGfTooXWcETsHec42EaNFA__LDan2MD9YJwOgQFdqH89r7E3IBVgJe2IdsyxyQ0dUl1daFsMbAIaO30qUtgkNJhjNEjtNUFeOaYQxUQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;31&quot;,
+      &quot;username&quot;: &quot;Mushroom Juice&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/rK1I5381u90INH7Ekkg_uY_r-Xup7RIzBogihmEucV0/p6VUvogYl_s6oO9UUGjgTbAbbEI_8rfqNLUakROxKM2SmHhOxDq8Sr3L6-cnDxNHfuIc2TYxIN_DmPK_H0WPPKPn8hY1_UrWJ8PNw1_miw21rYKHlDg7l7hmkLLQDKlazMQ9HIJSGniOaQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;32&quot;,
+      &quot;username&quot;: &quot;Neppkun&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/WtSaCR-yzgqWFmkFXXDg9UTVptk1MPDk1140NcV-ymE/viNcFdKhX9NYUrag7UAbTgoJ3TGEGRmM2XJhRGq4M-pDCaXFggGCzu4TgoO7yG43jJGnQv3s6uO-zmX4aGhtHVzIYN2nWwLKv3XGd2b0VBX4nXHe-Fr4oIdm8CX2CMZHA1lCLqVY_XXa6w&quot;
+    },
+    {
+      &quot;id&quot;: &quot;33&quot;,
+      &quot;username&quot;: &quot;NERD&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/hgUJ2Z3qAw9eHZyLczj1JBs5T3OiNtpYgd3mpPDy4KQ/nfpvHcU8u2gKI8nwxJSmTzsoUABV62MKd-Qf5Gr-GF4KejEdO5TkA9l3pGY1gjLRcK6jWD6ZirR5Tl5nWEmq-WwoZ_m4ELat1cjPkOxKVeArTztD9ghEFeOziAX1cDLGhAT-_inlpmGTKw&quot;
+    },
+    {
+      &quot;id&quot;: &quot;34&quot;,
+      &quot;username&quot;: &quot;nut&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/ZCwTqQq3Fd0QTMRIx2mJfl-gnAQUgnpJQe1bOdo8Fwg/RW5KmRHQfpyUUqJ2xmQCCm9Vqkj9Iuw-r9WWnHcaZVRahqu6jSycd9fves7q1JPapl3QtI4Pad2Df5R9O5IQiidOShIyZzf34vMZLbILoFAZp9aSgNPU-XvrGvGeOI4rPPwXaAa3-Dk5gw&quot;
+    },
+    {
+      &quot;id&quot;: &quot;35&quot;,
+      &quot;username&quot;: &quot;ozzy&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/i9QV2nja9R-6gb2mgFk2ft6GmgtXu_6LMNIk8dUA-0I/JZF2tbblPtV1SyswcGNiA72Rjn4-2pZlHbee09YiizjYAqj_63J_C4-y46436q2R45j930tMVEtmFX-2yzjyMqcSDJWrKP1mr6np2ynxyjqj5LN5eikMMZ6ewMOB2pWo_MSslLEgsnHYUA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;36&quot;,
+      &quot;username&quot;: &quot;Paillat :3&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/3ZuysLrsWdmIu-VacNwnuFEmvzmRcJHlnYMj-iucEH8/mHGzalrKV7oXBhVDfUCo8cnq-XfwjBIBE9pyjiXm8CZO47He3euhE784N22JwC5VglzX6CrMqJPpAZnavMk1JuDmk_9UH3Sq2r7r1rV5P5SeZ1yfthBaFSMeCRSIrzDDDRjLxBepYS7z-A&quot;
+    },
+    {
+      &quot;id&quot;: &quot;37&quot;,
+      &quot;username&quot;: &quot;PhotoBox&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/is4PovlO7Cxj1_Smz1I98ME76lzcQcFZqDq2YdAsKnA/DqN11aDXIdj7pAbyFujOOuuooeGnUj-QaOxsDvWHM4pInWW4p1c9yA2aY-6E4tp9ciufOeIG6kMbJ0cV-CGXKg8WLL9eo77l4YTEZKaxnZENWThMTLQckKKeIlds909iyWx7-QtW7PjNXw&quot;
+    },
+    {
+      &quot;id&quot;: &quot;38&quot;,
+      &quot;username&quot;: &quot;piki&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/VvRfqKdk498Y6HRsa4x-PkmBiXn8Cjy8OVSSz2B-YDw/8bMGOv14R4I54hwINuPSs_Hs_amMUXJajRHnkx_6KYJSdF_Q6FNn2ahBJy6tRZ69I3hSgJpSzCVEWECzlSY0X4EMgl5L8-jzlmjZu3WjWn2ZuWa2zL3dmkko_GdJbQKYE66hxpoVIOHy5a0&quot;
+    },
+    {
+      &quot;id&quot;: &quot;39&quot;,
+      &quot;username&quot;: &quot;Pooky&#x27;&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/JxvQOOG1lt9uIyiV2C8JnHI2j2P_nlu5WeWKLhNaVXE/2Ntim8EBqqCE2BeXGpWd0lNkar54OotTRpNasUggHy_icvDKsk6XWg0V7yczlpfMOmU9AIe3SNshzOInMH_MhDz0PnHluaCrfor6tFln_Os7QWZD4xe80e1MX0qIRglFq4enhnWsQTWT_Q&quot;
+    },
+    {
+      &quot;id&quot;: &quot;40&quot;,
+      &quot;username&quot;: &quot;RedStone576&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/hgfKdeRfhuyu4SuHdugNnYmqKJvDyXKDNZOR4grbQ4w/FD6Tll3ZAbEA-Ca76ACpHgTnJPTvfQphMYAhu32AIas4jQL2p20mO0iI01GVFhyS9z-yJmFubZnW-OsKKgncOH3AH0oy87fWTnyb717g_dGD8GzuwTGhH1aZJWTeesyO8P17kSLV32NtMA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;41&quot;,
+      &quot;username&quot;: &quot;riley&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/tdZEClRKMJcAaA7KvzZ7tRhNBff3DkXCouzoJ8L9OEA/JYiiWczmb60iLvUb2YU0kb2ghqbPZ_--fqQPms9XA2A5jfy7IZJrZwj-D20KBmTp7miLMbScXnoKdhZJcnr1mhUNwCXYjCOHFSXDs6pEaqp4EhjNzNZ6-PgGiqFJ7VFj4fUK0sivATZ2DA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;42&quot;,
+      &quot;username&quot;: &quot;Sam&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/5fvkXPpdLz0JvPkqgqVfrBd7Z0UMO8p7m8B-nYFCuQU/HI7jgv7Au7EByr9Ku9rAT2kHbRZ-ujbeHTEM_72ZUq7EYuB5Y4fshItjnaAq6dypgxO_6s3sADk30Yrri1pR1jV6Yt-ZXY1mcJ7yQKv31xSrkKOw9fnB5u9MctwfsM0nkz5xvzLWrusCMg&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;VALORANT&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;43&quot;,
+      &quot;username&quot;: &quot;Skullcrab&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/BfL7zg8WSuZyVUo6OoDvWkQruVbMwNAAu1D0_dKKQx0/wzY_lAnyVpKhCxSyp2yUmxUmbidxU-giy4Xk_dispesUautKkGskomGT4aVCkukoypp6Mjp1j6YxIvhKO0I5Y_gHosaGfoXCNfF7H5uZPMyoWDFQ6h-dWdDebJ_Nh2HoZdTHSkHg00lvfQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;44&quot;,
+      &quot;username&quot;: &quot;Snazzah&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/vSerRfk0nrI--DCLle8Zchzptlp7KqpV37qGw4vD-Dk/F3ElBhqPT5bXB5s8MK8NN2aInsrGCi8d3oMDT1DNhcA_2QBYdOqU3No2gOb7uuqL0xLa_Hz4yxCROFpFco7VJjLbKzpfNOqGhy0S4m4PRmimN_nuYQTDAHHHWkcPFiqU05wVp7NkvZysIA&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;Visual Studio Code&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;45&quot;,
+      &quot;username&quot;: &quot;Sob&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/QJLdTUlhuF9W7wrBe1iUzbeF9NHQ31iyFeCHyRThkRo/D0q_snyhPAOYhhO-StKh6jCBADMj84_OvLq4b0O6GY1NYw6hcL35K3uSHuX7LLP1X_nFEec4zsp5oWfBNVDU3rw-vbI1_kMKetuwdVTeIdxXpUe0botVh-yQBKoC4zSeL810GY3ZdVCl6yJs&quot;
+    },
+    {
+      &quot;id&quot;: &quot;46&quot;,
+      &quot;username&quot;: &quot;Sudorfa 2&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/3e3EsL7iMHFRmaGFMldu3qqNMpheD9z_1omSJ6vafV4/ofdg6EwyE0DMzFDUIL7oSuTvL6xT4WA_lUNltS6Y3rRtMn-VVLk0pM9SQJb9YUFyMKqYQcOWcBC3LBe4i9g&quot;
+    },
+    {
+      &quot;id&quot;: &quot;47&quot;,
+      &quot;username&quot;: &quot;Sunkwi&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/Yz42V87syrurqiR7gIW2CP_KWEnj1s0TC5up97gtrEA/54WBquXgUPr1xOFbJZJpfm56FXwHwI7LkXoAOnSeFwXVfjmS8Iv3JUmoLag2QuzwNdxDEPsVbpVZ5f7D8Tc88paWw0fpDuRpw0QdszYJC48uhIGqBnNEOZ1YsOfV45qvSL92oC_uX30jDvEo&quot;
+    },
+    {
+      &quot;id&quot;: &quot;48&quot;,
+      &quot;username&quot;: &quot;supermiller&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/KJSdT3mZjBNxdPcY2j3JqtmDa5ymN5DzCMnlPsiwdMQ/sviKct2Wg0KtTSluCSU2fz8WP9DufOd_3cIYaifYBHNXApdgcVhOTa-cuiwOrSMljJ5ain14XC8-yttHM_e2tDCjJo7z4Ql_WVLJJG_kYWxUS1ibJCRh1msjv2-d19kUTdjyaP9D7eoWsTnT&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;ChatGPT (Beta)&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;49&quot;,
+      &quot;username&quot;: &quot;Suvi&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/E12cAzwJh6DWkNAIO3SZk_v6aocf0GoS1yvF7qmWkrA/usynV3ZKN4IF0fTagVcGa2nGX1ELIYTuJ7QlNSahEMn_5bCTwZNsAeL5QtJrIqNTHxCDgQun_JCGRsqVz-lt1CHbPuuggPl9-X-3bBKoGqeQNOMSTE3i7t6OG8DSW6nP3jLO8I6AOcR9fEvT&quot;
+    },
+    {
+      &quot;id&quot;: &quot;50&quot;,
+      &quot;username&quot;: &quot;Taco&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/zAx-vhYuAbL4fAH8FgTML6cXt7SPRQqC4EYUSx5UqPU/5cszaAEpUSR3mQxZthT1qulcdJfUNH_QRSyG8onadE_mAOX5o31CmcJ9Bo2xA4Pw4gi8jFZtgp_ROjMplFGiEJvN-f64UoOCK7dCVzYfICoY2y7EgRatc_Yfa4bxF0ciExP7_NatVHrPng&quot;
+    },
+    {
+      &quot;id&quot;: &quot;51&quot;,
+      &quot;username&quot;: &quot;TagBot&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/rM5NizVH3Ut59vhg4dm8exvkn7tbrWYIYT7VXCzlitg/yCl-Lt74M7JkFvlpJwQJLE0ZMEic40dgjHiANfPbd1dRZTJftmC0vI2K7ewx2aqvAPQRAx-0VkzjKihm7fDc-attwQ3hBJmksHs3sONjCOpG9PNxrDNGGCP2ijeRN380cxQjVk1TuGcSOw&quot;
+    },
+    {
+      &quot;id&quot;: &quot;52&quot;,
+      &quot;username&quot;: &quot;Tatsu&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/cknsNr1j9ayf5hirlyUYyJ5v64M7d7rt-_cuWbIsN3Y/k79IJ1JGlS0wD4sy2-h9zW3fxl7-JWy5q8bHuHqA9JUQghPXdeiql0s8dbxaLUlzzyQ_dw8LqlanmL-ZZ90aqln1oMf5DrXnN89ItfhojyGM2FZypu6y0uVg2LDri7syofPio6PAhuaxAw&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;https://tatsu.gg&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;53&quot;,
+      &quot;username&quot;: &quot;Top.gg&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/IGfx1ujQplHkGf4zZ9KdvXv_6BuxFWd24jWS8yhiw70/468BAjD1n16l4dKYAwkR4Esl8ldysOJ8gS_HFZzwXzc_0YdvWlbAOP1RkYEnOk9Gy9RUHpDC7QbSszarktmb1v3-24phJ47NNwbBG0oI4DfnfeeGvaLOWk7kFmMAMZJawm0XnVlngIzI2g&quot;
+    },
+    {
+      &quot;id&quot;: &quot;54&quot;,
+      &quot;username&quot;: &quot;Triggr&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/HtJy2pCBkr7_JvrQqWugxC1VFOaeuS7sbLBGWnc-m2E/odkqhMkY9Ml7NehlfHNtb2mVcS9WBKq1XQctdpowTHX7er3x2y82h2pqyVhvBErD-PQddnO2lQg9RHz1kVP61HKACGJUXElb0eO9EjsrPuYdesuLZMF-AJfb22k-ZZAvQjkrAOQVokSK6A&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;CurseForge&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;55&quot;,
+      &quot;username&quot;: &quot;variable.usa();&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/U4wss6FmRGyXlMVhjkxLN2TRJyzR5WjPii0jxmtatjQ/Cm-I9YopuVaukTCSKECiksa0-wRmr7EQkfQ9f4nCvyc7_esSuJ4IO3KD_FLcc85nrynLtDl2w1d3HT2NvlL3mXxonBzZ7L4nJRlJYA90e7t17GLr1lYXnuNXmx0zE0zjQ6ER136HSlEdbOE&quot;
+    },
+    {
+      &quot;id&quot;: &quot;56&quot;,
+      &quot;username&quot;: &quot;Vincent&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/rrpH_1i_q0RGPtBBi0BpYWutp6IxbyrrOLHzlEIRKQA/UAXfw5_k-pB53nxschF_4WEtkvJ4jU_WXhH1nfMbPJUZI9lY9TNke2y0dlu-qMIyj-Tq3jbIlxkNf5gEwE76kfxp3llkhBacstyORJGFULf26AG0Hqys_DlBx0VND71U_MH560RzvI1mEg&quot;
+    },
+    {
+      &quot;id&quot;: &quot;57&quot;,
+      &quot;username&quot;: &quot;Virtus&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/PO-i_XJJgKWaDT9TMJhk2KK32GeoFd5-V-kuHsKyfJ8/HcMgOS7oj7Rz3MuMR9ba9PSJf5zPWI6Uy0ltqrIW9CLzYvJUqcSJr1vKIgTjtPh0HCUJD4ef-RgWlC16BMobkR1gBgiCaMKb_tIqabeJd9baM2RGGvK2uuUHgchH9EkLQGxQgKdIM00Hkg&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;WebStorm&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;58&quot;,
+      &quot;username&quot;: &quot;VoidWhisperer&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/ixU7gTQktg6onw7orQ-FElMgOoGglr8RlEgR5ZcHpbY/zxo9WW10RADt97ieHCMvbNIRTBZxEpt6OMvTp4067ny_uUL8EcU_-ukPVLEQF94-pvfOX4s_9KdtsdzZlozEaypMpGpDwqj9QcTrlRYHihx0972FJHXwTF0JWFV32eb_AAUj3vYeeQMkkQ&quot;
+    },
+    {
+      &quot;id&quot;: &quot;59&quot;,
+      &quot;username&quot;: &quot;VolaSwing&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/jGKwrAlC9QbN5yMdPe3z9MrYCCi76R7NZk2fcZ5HkAY/hYNeWgRunEebLeC-sJr8MrT-Oz_m1RVVpFoIfgufmT80LCTWqxzpKk4ma2BbemAsGR7ZbO1VJ-0WdteOHWT35xHL6rbIkyIrHKLmcW31bq_klfbV_Nw5IWTucD7mkFt2HzqZf9n07dTP0A&quot;
+    },
+    {
+      &quot;id&quot;: &quot;60&quot;,
+      &quot;username&quot;: &quot;Vortex&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/w892IgDaRRs0RPEqft_Zbuw1NzdE4WVJU4KakV98nwM/FnuctiE7kkakZFNMhJR890ErsvWnHK2Jind6p_jBOKDOkL4xgJ4HJxTYFIjdo-0bOJp5hmK6BoZ5jBcquMImmz4ruD7tT_BNLZvdmuw9-fsNDtj1Zjxs-ufzVMAfCNQWsTepWr115AAG8w&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;https://jagrosh.com/vortex&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;61&quot;,
+      &quot;username&quot;: &quot;xelA&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/zBEPcpiF0cdIhZf3UwLc4RC-OKh3LTfcsziwgwjOdUw/YohJGNuV8WWS2qH3us8hQ6utw8C80Tpnus9O_0sggzgP6dl_UofjrDnMzAjR2Nb1ZYKRHTEk0hwCI52_deMhWX-OIPPLna_c1XuvJqMcMJwhlG6KqQq8yHzcWfR9zYTDQ4qSRL3YkxnfAg&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;Watching the logs 📝&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;62&quot;,
+      &quot;username&quot;: &quot;yeg&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;idle&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/laSFUXH1UplLqnSb3Po_6zgjCr42e4a_UvIKdNihlGE/3D-i4G8DuUdKg-SMSnTQzFhSdOw7sBiObH1BYT1ypkFIXVN3XFQ2O5WkkO3Avr1y2nY7tkB4UOe1ZLNr0UQjzh3PquRyYIBGTtj76Z0QJUyogHiBolz6cKxGJruHwwQJC3Qv1Y6fk8OALA&quot;
+    },
+    {
+      &quot;id&quot;: &quot;63&quot;,
+      &quot;username&quot;: &quot;Zira&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;online&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/iD9rraqrv3uNIUTo0381PvDii8k4tEWJhj6Ef1CnB5g/7xHwXCygSXwz99sZoLf6rImQHFyLL2y8qBCkpXM76i_k8el47-BGJQ7fE7OoYjAHT5jku5UeT8wGRow6N4eL1SgT3C_G2wKNVYfiDiChgxeguEG206wO4pdhVDvqvOBCLXcNB6Mn3smRiA&quot;,
+      &quot;activity&quot;: {
+        &quot;name&quot;: &quot;DASHBOARD UPDATE! zira.bot | C21S1324&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;64&quot;,
+      &quot;username&quot;: &quot;🎂 Vauxs&quot;,
+      &quot;discriminator&quot;: &quot;0000&quot;,
+      &quot;avatar&quot;: null,
+      &quot;status&quot;: &quot;dnd&quot;,
+      &quot;avatar_url&quot;: &quot;https://cdn.discordapp.com/widget-avatars/9E_bTrkrK11XAQwL6lJg6Zkd20S9K9tpilHwAwbwDkA/4x5GHltXBLOt225II99lZyQK-lsWKQVrhPMlUN1WcTZPRPsMtXz47FIJII3doIJynhGztwzmRm1-swmbS3U_nJAjpCTT0OrVXCGaSQo754TXGVTCPmnwgtqWtseazyIRSrIpNX7Mfa7PeA&quot;
+    }
+  ],
+  &quot;presence_count&quot;: 65
+}</code></pre></details></details>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("shelf-community-simple");
+  const toggle = root.querySelector("input");
+  function restore(state) {
+    if (typeof state?.privateContent?.colourful === "boolean") {
+      toggle.checked = state.privateContent.colourful;
+    }
+  }
+  restore(window.openai?.widgetState);
+  window.addEventListener("openai:set_globals", event => restore(event.detail?.globals?.widgetState));
+  toggle.addEventListener("change", () => {
+    window.openai?.setWidgetState?.({privateContent:{colourful:toggle.checked}})?.catch(() => {});
+  });
+})();
+</script>

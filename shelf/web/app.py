@@ -18,7 +18,7 @@ from shelf.db.database import database
 from shelf.paths import PROJECT
 from shelf.refresh.scan import is_dev_mode
 from shelf.refresh.scheduler import scheduler
-from shelf.web import assets, edge, feedback, pages, visits
+from shelf.web import assets, edge, error_alerts, feedback, pages, visits
 from shelf.web.controllers import CONTROLLERS
 from shelf.web.controllers.common import assessed_catalog
 
@@ -115,8 +115,7 @@ async def warm_catalog() -> None:
 
 @asynccontextmanager
 async def lifespan(_: Litestar) -> AsyncGenerator[None]:
-    """Open the database and start the scheduler; stop both on shutdown. Listed first, so it is
-    exited last and later lifespans (visitor counts) can still write on the way out."""
+    """Keep the database open until the visitor lifespan finishes writing."""
     await database.open()
     if feedback.enabled():
         await feedback.open_pool()
@@ -152,6 +151,6 @@ application = Litestar(
         engine_callback=configure_templates,
     ),
     debug=False,
-    lifespan=[lifespan, visits.lifespan],
+    lifespan=[error_alerts.lifespan, lifespan, visits.lifespan],
     exception_handlers={500: internal_server_error},
 )

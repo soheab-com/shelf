@@ -1,0 +1,100 @@
+<div id="health-history" class="viz-dotted-background">
+<style>
+#health-history{padding:10px 0}
+#health-history .sheet{--paper:light-dark(#fff,#18191c);--type:light-dark(#19201f,#eeeff1);--quiet:light-dark(#56625f,#b8bec3);--subtle:light-dark(#f4f6f5,#25272b);--track:light-dark(#dde4e2,#3a4042);--positive:light-dark(#117253,#70dbad);--caution:light-dark(#99530e,#ffb966);--wash:light-dark(#e3f6ed,#18382f);--curve:17px;background:var(--paper);color:var(--type);font:14px/1.45 system-ui,sans-serif;max-width:680px;margin:auto;padding:clamp(14px,3vw,24px);border-radius:var(--curve);box-shadow:0 6px 26px #162d3510;container-type:inline-size}
+#health-history .sheet.mono{--positive:var(--type);--caution:var(--type);--wash:var(--subtle)}
+#health-history .sheet *{box-sizing:border-box}
+#health-history :is(header,.toggle,.headline,.line,.metric,.bottom){display:flex;align-items:center;gap:8px}
+#health-history :is(header,.headline,.bottom){justify-content:space-between;flex-wrap:wrap}
+#health-history header{margin-bottom:16px}
+#health-history .repo{font-weight:680;letter-spacing:-.4px;font-size:17px}
+#health-history .repo span{color:var(--quiet);font-weight:400}
+#health-history .toggle{font-size:12px;color:var(--quiet);gap:6px}
+#health-history input{appearance:none;display:block;margin:0;width:34px;height:20px;border-radius:20px;background:var(--quiet);padding:3px;border:0}
+#health-history input:before{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--paper)}
+#health-history input:checked{background:var(--positive)}
+#health-history input:checked:before{transform:translateX(14px)}
+#health-history .hero{background:var(--wash);padding:17px;border-radius:var(--curve);display:flex;align-items:center;gap:18px}
+#health-history .score{border-radius:50%;background:radial-gradient(closest-side,var(--wash) 85%,transparent 86%),conic-gradient(var(--positive) 86%,var(--track) 0);width:92px;aspect-ratio:1;display:grid;place-content:center;text-align:center;flex:none}
+#health-history .score strong{font-size:33px;line-height:1.05;letter-spacing:-1.6px}
+#health-history small,#health-history .detail{font-size:12px;color:var(--quiet)}
+#health-history .active{color:var(--positive);font-size:13px;font-weight:650}
+#health-history h2{font-size:22px;letter-spacing:-.7px;font-weight:700;margin:1px 0 3px;line-height:1.2}
+#health-history .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;padding:18px 4px 20px}
+#health-history .facts b{display:block;font-weight:620;font-size:16px;letter-spacing:-.3px}
+#health-history .reasons{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 4px 19px}
+#health-history h3,#health-history summary{font:650 15px/1.4 system-ui;letter-spacing:-.2px;margin:0}
+#health-history .line{color:var(--positive);gap:6px;margin-bottom:5px}
+#health-history .watch{color:var(--caution)}
+#health-history p{margin:0}
+#health-history button{background:transparent;color:var(--quiet);padding:3px;border:none;display:inline-grid;vertical-align:middle}
+#health-history .explain{background:var(--subtle);padding:10px;margin-top:8px;border-radius:10px;font-size:13px}
+#health-history .breakdown{background:var(--subtle);border-radius:var(--curve);padding:14px 16px}
+#health-history summary{list-style:none;min-height:28px}
+#health-history summary::-webkit-details-marker{display:none}
+#health-history details[open]>summary>svg{transform:rotate(180deg)}
+#health-history .metric{display:grid;grid-template-columns:126px 1fr 26px 15px;font-size:13px;font-weight:480;min-height:35px;letter-spacing:0}
+#health-history .metric b{font-variant-numeric:tabular-nums;text-align:right;font-weight:640}
+#health-history .meter{height:6px;background:var(--track);border-radius:10px;overflow:hidden}
+#health-history .meter i{height:100%;display:block;background:var(--positive);border-radius:10px}
+#health-history .meter .low{background:var(--caution)}
+#health-history .detail{padding:0 0 10px}
+#health-history .bottom{margin-top:13px;color:var(--quiet);font-size:12px}
+@container(max-width:480px){#health-history .facts,#health-history .reasons{grid-template-columns:1fr 1fr}#health-history .reasons{grid-template-columns:1fr;gap:13px}#health-history .hero{padding:13px;gap:12px}#health-history .score{width:72px}#health-history h2{font-size:18px}#health-history .score strong{font-size:26px}#health-history .metric{grid-template-columns:110px 1fr 22px 14px}#health-history .hero p{font-size:13px}}
+</style>
+<style>
+#health-history .sheet .check{display:flex;align-items:center;gap:6px;border-radius:20px;padding:8px 13px;background:var(--subtle);color:var(--type);font:600 13px system-ui}
+#health-history .check:hover{background:var(--wash)}
+#health-history .update{margin:12px 0 20px;display:flex;gap:9px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#health-history .event{padding:10px 0}
+#health-history .event+.event{border-top:1px solid var(--track)}
+#health-history .event summary{display:grid;grid-template-columns:58px 69px 1fr 18px;font-size:14px;align-items:center;gap:10px;min-height:44px}
+#health-history .delta{color:var(--positive);font-variant-numeric:tabular-nums}
+#health-history .loss{color:var(--caution)}
+#health-history .event p{padding:6px 0}
+#health-history .cause{display:flex;justify-content:space-between;gap:8px;background:var(--subtle);padding:9px 12px;border-radius:10px;font-size:13px}
+#health-history .event a{color:var(--positive);display:inline-block;text-decoration:underline;text-underline-offset:3px;margin-top:8px}
+#health-history .headline{padding-bottom:7px}
+@container(max-width:425px){#health-history .event summary{grid-template-columns:56px 1fr 18px;gap:4px}#health-history .event summary span:nth-child(3){grid-column:1/3}#health-history .event summary svg{grid-column:3;grid-row:1/3}}
+</style>
+<article class="sheet" aria-label="Health history">
+<header><div class="repo"><span>discord.py /</span> Health</div><label class="toggle cursor-interaction">Color accents<input class="cursor-interaction" type="checkbox" role="switch" checked></label></header>
+<div class="hero"><div class="score"><strong>82</strong><small>of 100</small></div>
+<div><div class="active">Maintained · Recommended</div><h2>Down 2 points</h2><p>No new commits in the past three months. The previous score was 84.</p></div></div>
+<div class="update"><small role="status">Last checked 18 minutes ago</small><button class="check cursor-interaction"><i data-lucide="refresh-cw" aria-hidden="true"></i>Check for updates</button></div>
+<div class="headline"><h3>Health history</h3><small>Illustrative changes</small></div>
+<details open class="event">
+<summary class="cursor-interaction"><small>13 Dec</small><span class="delta loss">84 → 82</span><span>Less recent activity</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Last activity · 24% of score <b>80 → 72</b></div>
+<p>The last commit is now more than three months old. The score can drop as time passes, even if nothing changes on GitHub.</p>
+<a target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/commits">See commits ↗</a>
+</details>
+<details class="event">
+<summary class="cursor-interaction"><small>21 Nov</small><span class="delta">83 → 84</span><span>More issues closed</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Issue handling · 10% of score <b>87 → 97</b></div>
+<p>The team closed more of the outstanding issues and reviewed several pull requests.</p>
+<a target="_blank" rel="noopener" href="https://shelf.soheab.com/library/Rapptz/discord.py/issues">See issues ↗</a>
+</details>
+<details class="event">
+<summary class="cursor-interaction"><small>02 Nov</small><span class="delta loss">85 → 83</span><span>Longer gap between releases</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+<div class="cause">Releases · 10% of score <b>82 → 62</b></div>
+<p>No new version appeared as the latest release aged. An older version also fell outside the one-year window.</p>
+<a target="_blank" rel="noopener" href="https://github.com/Rapptz/discord.py/tags">See version tags ↗</a>
+</details>
+<div class="bottom"><span>Preview only · Sample history</span><span>Checks use Shelf’s saved data</span></div>
+</article>
+<script>
+(()=>{
+const root=document.getElementById('health-history'),page=root.querySelector('article')
+const toggle=page.querySelector('input'),check=page.querySelector('.check'),status=page.querySelector('[role=status]')
+const apply=v=>{toggle.checked=v;page.classList.toggle('mono',!v)}
+apply(window.openai?.widgetState?.modelContent?.colorAccents??true)
+toggle.onchange=()=>{apply(toggle.checked);window.openai?.setWidgetState?.({modelContent:{colorAccents:toggle.checked},privateContent:null})?.catch(()=>{})}
+window.addEventListener('openai:set_globals',e=>{const v=e.detail?.globals?.widgetState?.modelContent?.colorAccents;if(typeof v==='boolean')apply(v)})
+check.onclick=()=>{check.disabled=true;status.textContent='Checking Shelf…';setTimeout(()=>{status.textContent='Checked just now · Still 82/100';check.disabled=false},550)}
+globalThis.lucide?.createIcons({attrs:{width:16,height:16}})
+const state={radius:17}
+if(globalThis.Tweak){const t=new Tweak({container:page,onChange:()=>page.style.setProperty('--curve',state.radius+'px')});t.addSlider(state,'radius',{min:0,max:28,label:'Corners',unit:'px'})}
+})()
+</script>
+</div>
