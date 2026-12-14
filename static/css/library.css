@@ -3753,24 +3753,20 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
 }
 
 @media (max-width: 639px) {
-    :root:root main .site-header.library-title,
-    :root:root main .library-hero .site-header.library-title {
+    :root:root main .library-subpage-header {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-areas: "avatar actions" "title title";
     }
 
-    .library-title > .language-tile { grid-area: avatar; }
-    .library-title__actions { grid-area: actions; justify-self: end; }
+    .library-subpage-header > .language-tile { grid-area: avatar; }
+    .library-subpage-header .library-title__actions { grid-area: actions; justify-self: end; }
 
-    .library-title__text {
+    .library-subpage-header .library-title__text {
         grid-area: title;
         text-align: center;
         overflow-wrap: anywhere;
     }
-
-    .library-title__row,
-    .library-title__badges { justify-content: center; }
 }
 
 :root:root main .library-subpage-header .site-header__sub a {
