@@ -66,11 +66,11 @@
     .library-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px color-mix(in srgb, var(--tone) 20%, transparent); }
 }
 
-.repo, .lineage, .card-footer, .card-links { font-size: .875rem; color: var(--muted); }
+.repo, .lineage, .card-footer, .card-links { font-size: var(--size-meta); color: var(--muted); }
 
 .group-heading { margin-top: 1.15rem; }
 
-.group-heading a { font-size: .9rem; }
+.group-heading a { font-size: var(--size-summary); }
 
 .filter-panel.bottom-sheet-active { padding: 0 1rem; gap: .45rem; box-shadow: 0 -15px 45px #10162b60; }
 
@@ -96,11 +96,9 @@
     margin: 0; border-radius: 1.35rem; padding: clamp(1rem, 3vw, 2.25rem);
 }
 
-.catalog-header h1 { font-size: clamp(2rem, 4vw, 3.35rem); letter-spacing: -.055em; }
-
 .catalog-header p { margin-top: .5rem; }
 
-.catalog-header .hero-totals { margin-top: .85rem; gap: .35rem 1rem; font-size: .875rem; }
+.catalog-header .hero-totals { margin-top: .85rem; gap: .35rem 1rem; font-size: var(--size-meta); }
 
 .catalog-header .hero-totals strong { font-size: 1rem; }
 
@@ -165,11 +163,11 @@
 
 .card-identity { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .55rem; }
 
-.card-meta { display: grid; gap: .16rem; text-align: right; font-size: .825rem; color: var(--text); }
+.card-meta { display: grid; gap: .16rem; text-align: right; font-size: var(--size-caption); color: var(--text); }
 
 .card-meta > span + span { color: var(--muted); }
 
-.library-card h3 { font-size: clamp(1.65rem, 2.35vw, 2.2rem); letter-spacing: -.055em; line-height: 1.04; }
+.library-card h3 { font-size: var(--size-card); letter-spacing: -.01em; line-height: var(--leading-heading); }
 
 .card-title { display: inline-block; color: var(--text); text-decoration: none; }
 
@@ -187,20 +185,19 @@
     background: color-mix(in srgb, var(--surface) 84%, transparent);
 }
 
-.library-card .description { color: var(--muted); font-size: .92rem; line-height: 1.48; }
+.library-card .description { color: var(--muted); font-size: var(--size-summary); line-height: 1.48; }
 
 .card-links { gap: .4rem; padding-top: .6rem; border-top: 1px solid var(--border); }
 
 @media (max-width: 720px) {
     .catalog-header { gap: .65rem; padding: .85rem; border-radius: .95rem; }
-        .catalog-header h1 { font-size: clamp(1.65rem, 6.4vw, 2.15rem); }
         .catalog-header p { display: none; }
         .catalog-header .hero-totals { margin-top: .35rem; }
         .catalog-header button, .pagination .button { min-height: 2.4rem; }
         .catalog-header .actions { gap: .35rem; }
         .catalog-search { margin: .6rem 0; gap: .4rem; padding-left: .55rem; }
         .browse { flex-wrap: nowrap; overflow-x: auto; gap: .6rem; margin-bottom: .55rem; scrollbar-width: thin; }
-        .results { margin: .65rem 0; font-size: .875rem; }
+        .results { margin: .65rem 0; font-size: var(--size-meta); }
         .card-grid { margin-top: .5rem; gap: .55rem; }
         .card-header { padding: .8rem .9rem; }
         .card-body { padding: .7rem .9rem .8rem; }
@@ -281,7 +278,7 @@
 .catalog-utilities { position: relative; z-index: 2; margin-bottom: .65rem; flex-wrap: wrap; }
 
 .catalog-utilities > .button, .utility-menu > summary {
-    min-height: 2.35rem; padding: .34rem .6rem; font-size: .875rem;
+    min-height: 2.35rem; padding: .34rem .6rem; font-size: var(--size-meta);
 }
 
 .catalog-toolbar { justify-content: space-between; margin-bottom: .6rem; }
@@ -294,16 +291,16 @@
 
 #suggest-library:has(:target) { border-color: var(--link); }
 
-.catalog-header p { display: block; font-size: .9rem; }
+.catalog-header p { display: block; font-size: var(--size-summary); }
 
 @media (max-width: 720px) {
     .catalog-header { padding: .9rem; }
-        .catalog-header p { margin-top: .4rem; font-size: .85rem; }
+        .catalog-header p { margin-top: .4rem; font-size: var(--size-meta); }
         .catalog-header .hero-totals { gap: .25rem .75rem; }
         .catalog-toolbar { gap: .35rem; }
         .catalog-toolbar .browse { gap: .3rem; }
         .catalog-toolbar .browse .button { padding-inline: .48rem; }
-        .catalog-toolbar > button { padding: .35rem .5rem; min-height: 2.3rem; font-size: .875rem; }
+        .catalog-toolbar > button { padding: .35rem .5rem; min-height: 2.3rem; font-size: var(--size-meta); }
         .results > .links > span { display: none; }
 }
 
@@ -352,9 +349,9 @@
 
 .catalog-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow); }
 
-.listing-title { margin: 2rem 0 .25rem; font-size: clamp(1.4rem, 3.6vw, 1.9rem); letter-spacing: -.035em; }
+.listing-title { margin: 2rem 0 .25rem; font-size: var(--size-section); letter-spacing: -.035em; }
 
-.addons .group-heading h3 { display: flex; align-items: center; gap: .45rem; font-size: 1.05rem; color: var(--muted); font-weight: 650; }
+.addons .group-heading h3 { display: flex; align-items: center; gap: .45rem; font-size: var(--size-card); color: var(--muted); font-weight: 650; }
 
 /* "Only this tab" toggle inside the search bar. */
 .catalog-search:has(.search-scope) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; row-gap: .35rem; }
@@ -366,7 +363,7 @@
 
 .filter-pill {
     display: inline-flex; align-items: center; gap: .35rem; min-height: 2rem; padding: .2rem .35rem .2rem .7rem; border-radius: 99rem;
-    font-size: .85rem; font-weight: 650; color: var(--accent-ink); background: var(--accent-soft);
+    font-size: var(--size-meta); font-weight: 650; color: var(--accent-ink); background: var(--accent-soft);
     border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
 }
 
@@ -382,7 +379,7 @@
 
 .filter-pills { align-items: center; }
 
-.filter-pills__label { display: inline-flex; align-items: center; gap: .35rem; margin-right: .15rem; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.filter-pills__label { display: inline-flex; align-items: center; gap: .35rem; margin-right: .15rem; font-size: var(--size-caption); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 
 .filter-pills__label [data-icon] { display: inline-grid; width: .95rem; }
 
@@ -413,11 +410,11 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .filter-pills { margin: 0 0 .35rem; gap: .35rem; }
 
-.filter-pill { min-height: 1.85rem; font-size: .8rem; }
+.filter-pill { min-height: 1.85rem; font-size: var(--size-caption); }
 
 .filter-pills__edit {
     display: inline-flex; align-items: center; gap: .35rem; min-height: 1.85rem; padding: .2rem .75rem; border-radius: 99rem;
-    font-size: .8rem; font-weight: 700; color: var(--on-accent, #fff); background: var(--accent); border: 0;
+    font-size: var(--size-caption); font-weight: 700; color: var(--on-accent, #fff); background: var(--accent); border: 0;
 }
 
 .filter-pills__edit [data-icon] { display: inline-grid; width: .9rem; }
@@ -426,7 +423,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .filter-pills__edit:not([hidden]) + .filter-pills__label { display: none; }
 
-.results { margin: .35rem 0 var(--gap); font-size: .85rem; }
+.results { margin: .35rem 0 var(--gap); font-size: var(--size-meta); }
 
 /* Cards: less padding, calmer title, one line of compact actions */
 .card-grid { gap: var(--gap); margin-top: .5rem; }
@@ -435,30 +432,27 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .card-body { padding: .75rem 1rem .9rem; gap: .55rem; }
 
-.library-card h3 { font-size: clamp(1.35rem, 2vw, 1.6rem); letter-spacing: -.035em; line-height: 1.1; margin-top: .6rem; }
+.library-card h3 { letter-spacing: -.01em; line-height: var(--leading-heading); margin-top: .6rem; }
 
-.card-header .repo { font-size: .8rem; }
+.card-header .repo { font-size: var(--size-caption); }
 
-.library-card .description { font-size: .9rem; line-height: 1.45; }
+.library-card .description { font-size: var(--size-summary); line-height: 1.45; }
 
 .card-links { gap: .3rem; padding-top: .55rem; }
 
-.card-links :is(.button, .version-label) { min-height: 1.9rem; padding: .2rem .65rem; font-size: .8rem; border-radius: 99rem; }
+.card-links :is(.button, .version-label) { min-height: 1.9rem; padding: .2rem .65rem; font-size: var(--size-caption); border-radius: 99rem; }
 
 /* Group headings in add-on / fork / language lists */
 .group-heading { margin-top: 1.25rem; gap: .5rem; }
 
-.group-heading h2 { font-size: 1.15rem; }
-
-.group-heading .button { min-height: 1.85rem; padding: .2rem .7rem; font-size: .8rem; border-radius: 99rem; }
+.group-heading .button { min-height: 1.85rem; padding: .2rem .7rem; font-size: var(--size-caption); border-radius: 99rem; }
 
 .listing-title { margin-top: 1.5rem; }
 
 @media (max-width: 640px) {
     .card-header { padding: .8rem .85rem .65rem; }
         .card-body { padding: .65rem .85rem .8rem; }
-        .library-card h3 { font-size: 1.4rem; }
-}
+        }
 
 .card-links :is(.version-button, .version-label) { gap: .3rem; }
 
@@ -486,9 +480,9 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .card-name { display: grid; gap: .05rem; min-width: 0; }
 
-.library-card h3 { margin: 0; font-size: 1.2rem; letter-spacing: -.025em; line-height: 1.2; overflow-wrap: anywhere; }
+.library-card h3 { margin: 0; font-size: var(--size-card); letter-spacing: -.01em; line-height: var(--leading-heading); overflow-wrap: anywhere; }
 
-.library-card .card-header .repo { margin: 0; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library-card .card-header .repo { margin: 0; font-size: var(--size-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .library-card .card-body { padding: .55rem 1rem 1rem; background: none; gap: .55rem; }
 
@@ -497,8 +491,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 @media (max-width: 640px) {
     .library-card .card-header { padding: .85rem .85rem .2rem; }
     .library-card .card-body { padding: .5rem .85rem .85rem; }
-    .library-card h3 { font-size: 1.15rem; }
-}
+    }
 
 /* Smaller cards. */
 .card-grid { grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: .6rem; }
@@ -507,27 +500,25 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .library-card .card-header .language-tile { width: 2.25rem; height: 2.25rem; }
 
-.library-card h3 { font-size: 1.05rem; }
 
-.library-card .card-header .repo { font-size: .75rem; }
+.library-card .card-header .repo { font-size: var(--size-compact); }
 
 .library-card .card-body { padding: .45rem .8rem .75rem; gap: .45rem; }
 
-.library-card .description { font-size: .85rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.library-card .description { font-size: var(--size-summary); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .card-links { padding-top: .45rem; gap: .25rem; }
 
-.card-links :is(.button, .version-label) { min-height: 1.7rem; padding: .1rem .55rem; font-size: .75rem; }
+.card-links :is(.button, .version-label) { min-height: 1.7rem; padding: .1rem .55rem; font-size: var(--size-compact); }
 
 @media (max-width: 640px) {
     .library-card .card-header { padding: .7rem .75rem .1rem; }
     .library-card .card-body { padding: .4rem .75rem .7rem; }
-    .library-card h3 { font-size: 1.05rem; }
-}
+    }
 
 .library-card .card-header .card-name { flex: 1; }
 
-.library-card .card-header .language-pill { flex: none; align-self: flex-start; margin: .1rem 0 0 auto; font-size: .7rem; padding: .1rem .45rem; }
+.library-card .card-header .language-pill { flex: none; align-self: flex-start; margin: .1rem 0 0 auto; font-size: var(--size-compact); padding: .1rem .45rem; }
 
 .library-card .card-header .language-pill { align-self: center; margin: 0 0 0 auto; }
 
@@ -570,7 +561,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 /* Home: quiet badges and links on library cards */
 :root main .library-card :is(.language-pill, .kind-badge) {
     background: none; border: 0; padding: 0; min-height: 0; box-shadow: none;
-    color: var(--muted); font-size: .8rem; font-weight: 600; gap: .3rem;
+    color: var(--muted); font-size: var(--size-caption); font-weight: 600; gap: .3rem;
 }
 
 :root main .library-card .language-pill [data-language-icon] { color: var(--text); }
@@ -771,11 +762,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root :is(main.catalog-home, .card-preview) .library-card::before, :root:root :is(main.catalog-home, .card-preview) .library-card::after { content: none; }
 
-:root:root main.catalog-home .library-card {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 240px;
-}
-
 :root:root :is(main.catalog-home, .card-preview) .library-card > .banner-frame {
     display: block;
     flex: none;
@@ -840,7 +826,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .card-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
 
-:root:root :is(main.catalog-home, .card-preview) .card-title-line h3 { margin: 0; min-width: 0; font-size: var(--size-card); font-weight: 650; letter-spacing: -.01em; line-height: 1.25; }
+:root:root :is(main.catalog-home, .card-preview) .card-title-line h3 { margin: 0; min-width: 0; font-size: var(--size-card); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
 
 :root:root :is(main.catalog-home, .card-preview) .card-title { color: var(--c-text); text-decoration: none; overflow-wrap: anywhere; }
 
@@ -852,7 +838,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root :is(main.catalog-home, .card-preview) .library-card:has(.card-title:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
-:root:root :is(main.catalog-home, .card-preview) .card-name .repo { margin: 0; font-size: var(--size-meta); color: var(--c-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root :is(main.catalog-home, .card-preview) .card-name .repo { margin: 0; font-size: var(--size-caption); color: var(--c-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 :root:root :is(main.catalog-home, .card-preview) .language-badge {
     display: inline-flex; align-items: center; gap: var(--space-1); height: var(--space-6); padding: 0 var(--space-2);
@@ -863,7 +849,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 :root:root :is(main.catalog-home, .card-preview) .language-badge [data-language-icon] { display: inline-grid; width: var(--icon-sm); }
 
 :root:root :is(main.catalog-home, .card-preview) .library-card .description {
-    margin: 0; font-size: var(--size-body); line-height: 1.45; color: var(--c-text);
+    margin: 0; font-size: var(--size-summary); line-height: 1.45; color: var(--c-text);
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 
@@ -965,12 +951,13 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root main.catalog-home .catalog-listing .card-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 1fr;
+    /* Size each row independently so a tall card only affects its neighbours. */
+    grid-auto-rows: auto;
     align-items: stretch;
     gap: .75rem;
 }
 
-@container (min-width: 34rem) {
+@container (min-width: 46rem) {
     :root:root main.catalog-home .catalog-listing .card-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -983,7 +970,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 }
 
 :root:root main.catalog-home .catalog-listing .library-card {
-    contain-intrinsic-size: auto 9.5rem;
     gap: .55rem;
     padding: .8rem;
 }
@@ -1085,7 +1071,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     padding: 0;
     margin-bottom: var(--space-2);
     color: var(--c-text);
-    font-size: .79rem;
+    font-size: var(--size-caption);
     font-weight: 700;
 }
 
@@ -1105,7 +1091,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 #catalog-filters .filter-grid label {
     color: var(--c-secondary);
-    font-size: .77rem;
+    font-size: var(--size-caption);
     font-weight: 540;
     line-height: 1.3;
 }
@@ -1116,7 +1102,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     min-height: 2rem;
     margin-top: .2rem;
     padding: .22rem .55rem;
-    font-size: .81rem;
+    font-size: var(--size-caption);
     border-radius: var(--radius-inner, .45rem);
     background-color: var(--c-bg);
 }
@@ -1155,7 +1141,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     border-radius: 999px;
     background: color-mix(in srgb, var(--c-accent) 10%, transparent);
     color: var(--c-accent-text, var(--c-link));
-    font-size: .78rem;
+    font-size: var(--size-caption);
     font-weight: 620;
     line-height: 1.2;
     text-decoration: none;
@@ -1172,7 +1158,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 :root:root main.catalog-home #catalog-filters .filter-panel__actions .primary {
     min-height: 2rem;
     padding: .3rem .6rem;
-    font-size: .79rem;
+    font-size: var(--size-caption);
     border-radius: .55rem;
 }
 
@@ -1185,6 +1171,17 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     min-height: var(--control-height); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-capsule);
     background: var(--c-accent-fill); color: var(--c-on-accent); font: 600 var(--size-body)/1 var(--catalog-font, var(--font-system));
 }
+
+.catalog-font-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-block-end: var(--space-3);
+    font-size: var(--size-meta);
+}
+.catalog-font-preview select { width: auto; }
 
 .catalog-suggest-link { margin: auto 0 0; padding: var(--space-6) var(--space-1) 0; font-size: var(--size-body); color: var(--c-secondary); }
 
@@ -1373,9 +1370,9 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .card-health .health-gauge { width: 28px; }
 
-.card-health .health-gauge strong { font-size: .7rem; }
+.card-health .health-gauge strong { font-size: var(--size-compact); }
 
-.card-health-score__minimal { display: none; color: var(--c-secondary); font-size: .875rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card-health-score__minimal { display: none; color: var(--c-secondary); font-size: var(--size-meta); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .card-health-score__minimal small { font-size: .7em; font-weight: 400; }
 
@@ -1411,7 +1408,7 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     position: fixed; inset: auto; margin: 0; width: min(19rem, calc(100vw - 16px)); padding: .9rem 1rem;
     border: 1px solid var(--c-separator); border-radius: 14px; color: var(--c-text);
     background: var(--glass-solid, var(--c-surface)); box-shadow: 0 12px 32px var(--glass-shadow, #0003);
-    font-size: .88rem; line-height: 1.4;
+    font-size: var(--size-meta); line-height: 1.4;
 }
 
 .health-peek:popover-open { display: grid; gap: .45rem; }
@@ -1452,9 +1449,9 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
 
 .health-intro__icon svg { width: 100%; height: 100%; }
 
-.health-intro__copy { display: grid; gap: .45rem; font-size: .9rem; line-height: 1.45; }
+.health-intro__copy { display: grid; gap: .45rem; font-size: var(--size-summary); line-height: 1.45; }
 
-.health-intro__copy h2 { font-size: 1.05rem; letter-spacing: -.01em; }
+.health-intro__copy h2 { font-size: var(--size-card); letter-spacing: -.01em; }
 
 .health-intro__copy p { color: var(--c-secondary); text-wrap: pretty; }
 
@@ -1668,7 +1665,7 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     position: relative; z-index: 1; align-self: start; justify-self: start;
     display: inline-flex; max-width: 100%; padding: .2rem .55rem;
     border: 1px solid var(--border); border-radius: 999px;
-    color: var(--text); text-decoration: none; font-size: .8rem; font-variant-numeric: tabular-nums;
+    color: var(--text); text-decoration: none; font-size: var(--size-caption); font-variant-numeric: tabular-nums;
 }
 .card-review:hover { border-color: var(--accent); color: var(--link); }
 .card-review__compact, .card-review__stars { display: inline-flex; align-items: center; gap: .3rem; }
@@ -1711,3 +1708,326 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     box-shadow: 0 1px 2px color-mix(in oklab, var(--lang-mark) 25%, transparent);
 }
 :root:root :is(main.catalog-home, .card-preview) .language-badge[style*="--language-color"] [data-language-icon] { color: var(--lang-mark); }
+
+/* Catalog display preferences share the same repository links and card controls. */
+:root:root main.catalog-home .results { flex-wrap: wrap; align-items: center; }
+.catalog-view-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-inline-start: auto;
+}
+.catalog-view-controls label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--size-meta);
+    color: var(--c-secondary);
+}
+.catalog-view-controls select {
+    width: auto;
+    max-width: 100%;
+    min-height: 36px;
+    padding-block: .25rem;
+    color: var(--c-text);
+    font-size: var(--size-meta);
+}
+
+:root[data-catalog-grid-columns="1"] { --catalog-requested-columns: 1; }
+:root[data-catalog-grid-columns="2"] { --catalog-requested-columns: 2; }
+:root[data-catalog-grid-columns="3"] { --catalog-requested-columns: 3; }
+:root[data-catalog-grid-columns="4"] { --catalog-requested-columns: 4; }
+
+:root:root:is([data-catalog-grid-columns], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .card-grid {
+    grid-template-columns: repeat(min(var(--catalog-requested-columns, 4), var(--catalog-fitting-columns, 1)), minmax(0, 1fr));
+}
+
+@container (min-width: 21rem) {
+    .catalog-listing .card-grid { --catalog-fitting-columns: 2; }
+}
+
+@container (min-width: 48rem) {
+    .catalog-listing .card-grid { --catalog-fitting-columns: 3; }
+}
+
+@container (min-width: 64rem) {
+    .catalog-listing .card-grid { --catalog-fitting-columns: 4; }
+}
+
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .card-grid,
+:root:root[data-catalog-result-view="strips"] main.catalog-home .catalog-listing .card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+}
+
+:root:root[data-catalog-result-view="strips"] main.catalog-home .catalog-listing .card-grid {
+    gap: var(--space-2);
+}
+
+:root:root:is([data-catalog-result-view="list"], [data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .library-card {
+    --avatar-size: 34px;
+    align-items: center;
+}
+
+:root:root:is([data-catalog-result-view="list"], [data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .library-card > .banner-frame,
+:root:root:is([data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .library-card > :is(.description, .card-review),
+:root:root:is([data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .library-card :is(.card-relation, .card-meta > .meta-item),
+:root:root:is([data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .card-meta:not(:has(.favorite-form)),
+:root:root[data-card-favorites="off"]:is([data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .card-meta {
+    display: none;
+}
+
+:root:root:is([data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .library-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    padding: .55rem .7rem;
+}
+
+:root:root:not([data-card-favorites="off"]):is([data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .library-card:has(.favorite-form) {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .card-head {
+    display: flex;
+    gap: var(--space-2);
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .card-head > .language-tile {
+    flex: none;
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .card-name {
+    flex: 1;
+    text-align: start;
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .card-title-line {
+    flex-wrap: nowrap;
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .card-title-line h3 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .card-health {
+    flex: none;
+}
+
+:root:root[data-catalog-result-view="strips"] main.catalog-home .catalog-listing .language-badge {
+    flex: 0 1 auto;
+    height: auto;
+    min-width: 0;
+    max-width: 40%;
+    font-size: var(--size-caption);
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .language-badge [data-language-icon] {
+    flex: none;
+}
+
+:root[data-catalog-result-view="strips"] .catalog-listing .language-badge__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+:root:root:is([data-catalog-result-view="strips"], [data-catalog-result-view="tiles"]) main.catalog-home .catalog-listing .library-card .card-meta {
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card > .description {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+@container (min-width: 43rem) {
+    :root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+        column-gap: var(--space-4);
+    }
+
+    :root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card > .card-meta {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (max-width: 34rem) {
+    :root:not([data-card-avatar="off"]):is([data-catalog-grid-columns="2"], [data-catalog-grid-columns="3"], [data-catalog-grid-columns="4"], [data-catalog-result-view="tiles"]):not([data-catalog-result-view="list"], [data-catalog-result-view="strips"]) main.catalog-home .catalog-listing .card-head {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--space-2);
+    }
+    :root:is([data-catalog-grid-columns="2"], [data-catalog-grid-columns="3"], [data-catalog-grid-columns="4"], [data-catalog-result-view="tiles"]):not([data-catalog-result-view="list"], [data-catalog-result-view="strips"]) main.catalog-home .catalog-listing .card-head > .language-badge {
+        grid-column: 1 / -1;
+        justify-self: start;
+        height: auto;
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 26rem) {
+    /* The linked heading already opens the full releases page. */
+    .news-teaser__head .news-teaser__all { display: none; }
+    .news-teaser__head { gap: var(--space-1); }
+    .news-teaser__actions { margin-inline-start: auto; }
+    :root:root main.catalog-home #catalog-controls .catalog-controls__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+@media (max-width: 23rem) {
+    :root:root .news-teaser__title .news-teaser__icon[data-icon] { display: none; }
+    .catalog-view-controls label { flex-direction: column; align-items: flex-start; }
+    :root:not([data-catalog-result-view="strips"]):not([data-card-avatar="off"]) main.catalog-home .catalog-listing .card-head {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--space-2);
+    }
+    :root:not([data-catalog-result-view="strips"]) main.catalog-home .catalog-listing .card-head > .language-badge {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+
+/* Give tile names their own row and keep the compact actions together. */
+:root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .library-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .55rem;
+}
+:root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .card-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .5rem;
+}
+:root:root[data-catalog-result-view="tiles"][data-card-avatar="off"] main.catalog-home .catalog-listing .card-head {
+    grid-template-columns: minmax(0, 1fr);
+}
+:root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .card-head > .language-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: 100%;
+}
+:root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .card-title-line h3 {
+    overflow-wrap: normal;
+    word-break: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+:root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .card-meta {
+    align-self: flex-end;
+    margin-top: auto;
+}
+
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card {
+    align-items: stretch;
+}
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .card-head {
+    width: 100%;
+    min-width: 0;
+    text-align: start;
+}
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .card-meta {
+    width: 100%;
+}
+
+/* List view reads as one continuous set of rows. */
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .card-grid {
+    gap: 0;
+    border-block: 1px solid var(--c-separator);
+}
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .35rem;
+    padding: .8rem .25rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--c-separator);
+    border-radius: 0;
+    overflow: visible;
+}
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card:last-child { border-bottom: 0; }
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .card-meta {
+    border: 0;
+    padding-top: .15rem;
+    margin: 0;
+}
+:root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .description {
+    color: var(--c-secondary);
+}
+@container (min-width: 43rem) {
+    :root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card {
+        grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.5fr);
+        align-items: center;
+        column-gap: 1.5rem;
+    }
+}
+
+/* A chosen column count is exact. Auto continues to fit the available width. */
+:root:root[data-catalog-grid-columns]:not([data-catalog-result-view="list"]):not([data-catalog-result-view="strips"]) main.catalog-home .catalog-listing .card-grid {
+    grid-template-columns: repeat(var(--catalog-requested-columns), minmax(0, 1fr));
+}
+:root:root:is([data-catalog-grid-columns="3"], [data-catalog-grid-columns="4"]) main.catalog-home .catalog-listing .library-card {
+    container-type: inline-size;
+    min-width: 0;
+}
+@container (max-width: 12rem) {
+    :root:root main.catalog-home .catalog-listing .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; }
+    :root:root main.catalog-home .catalog-listing .card-name { flex: 1 1 100%; min-width: 0; }
+    :root:root main.catalog-home .catalog-listing .card-title-line h3 { overflow-wrap: anywhere; word-break: normal; }
+    :root:root main.catalog-home .catalog-listing .language-badge { max-width: 100%; overflow: hidden; }
+    :root:root main.catalog-home .catalog-listing .language-badge__name { overflow: hidden; text-overflow: ellipsis; }
+    :root:root main.catalog-home .catalog-listing .card-meta { flex-wrap: wrap; }
+}
+
+/* Compact columns retain the identity and primary action. */
+@container (max-width: 12rem) {
+    :root:root main.catalog-home .catalog-listing .library-card > :is(.description, .banner-frame, .card-review),
+    :root:root main.catalog-home .catalog-listing .card-head > .language-badge,
+    :root:root main.catalog-home .catalog-listing .card-name .repo,
+    :root:root main.catalog-home .catalog-listing .card-health,
+    :root:root main.catalog-home .catalog-listing .card-meta > .meta-item,
+    :root:root main.catalog-home .catalog-listing .card-relation { display: none; }
+    :root:root main.catalog-home .catalog-listing .library-card { gap: .4rem; padding: .6rem; }
+    :root:root main.catalog-home .catalog-listing .card-head { gap: .35rem; }
+    :root:root main.catalog-home .catalog-listing .card-meta { border: 0; padding: 0; }
+    :root:root main.catalog-home .catalog-listing .card-title-line h3 {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+}
+
+/* Project names remain readable at every column count. */
+:root:root main.catalog-home .catalog-listing .card-title-line { flex-wrap: wrap; }
+:root:root main.catalog-home .catalog-listing .card-title-line h3 {
+    display: block;
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+}
+:root:root:is([data-catalog-result-view], :not([data-catalog-result-view])) main.catalog-home .catalog-listing .card-title-line h3 {
+    display: block;
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+}

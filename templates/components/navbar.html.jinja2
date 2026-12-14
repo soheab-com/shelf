@@ -3,7 +3,7 @@
 {% set on_settings = nav_section == 'settings' %}
 {% set on_admin = nav_section == 'admin' %}
 {% set owner_row = owner and (on_settings or on_admin) %}
-{% set has_page_tabs = selected or on_admin or nav_section == 'news' or (nav_section == 'about' and about_tabs) %}
+{% set has_page_tabs = selected or on_settings or on_admin or nav_section == 'news' or (nav_section == 'about' and about_tabs) %}
 <div class="catalog-floating-navigation">
     {% if static_url is defined %}
     <a class="catalog-nav-brand" href="{{ route_url('catalog-home') }}" aria-label="Shelf home">
@@ -43,8 +43,10 @@
         </div>
     </nav>
     {% if has_page_tabs %}
-    <nav id="page-navigation" class="shelf-nav page-navigation" data-catalog-navbar data-filter-strip aria-label="{{ 'Repository activity' if on_activity else 'Repository tabs' if selected else 'Page sections' }}">
-        {% if nav_section == 'admin' %}
+    <nav id="page-navigation" class="shelf-nav page-navigation" data-catalog-navbar data-filter-strip aria-label="{{ 'Settings sections' if on_settings else 'Repository activity' if on_activity else 'Repository tabs' if selected else 'Page sections' }}">
+        {% if on_settings %}
+        {% include "components/settings-navigation.html.jinja2" %}
+        {% elif nav_section == 'admin' %}
         {% include "components/admin-tabs.html.jinja2" %}
         {% elif on_activity %}
         <div role="group" data-navbar-section data-navbar-key="library-back" aria-label="Back">

@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path
 
 import pytest
@@ -18,11 +17,16 @@ def test_home_link_uses_catalog_route(mount: str) -> None:
     templates = Environment(
         loader=FileSystemLoader(Path(__file__).parents[1] / "templates")
     )
+    def navbar_route(name: str) -> str:
+        if name == "catalog-home":
+            return route_url(app, name)
+        return mount.rstrip('/') + '/settings/' + name.removeprefix('settings-')
+
     html = templates.get_template("components/navbar.html.jinja2").render(
         nav_section="settings",
         settings="look",
         page=mount.rstrip("/"),
-        route_url=partial(route_url, app),
+        route_url=navbar_route,
     )
     assert f'href="{mount}" aria-label="Home"' in html
 

@@ -22,6 +22,15 @@ FILES = (
     "/css/sharing.css", "/js/discord-library-catalog.js", "/js/feature-sheet.js", "/favicon.svg", "/shelf-banner.png",
     "/shelf-banner.webp",
 )
+PREVIEW_FONTS = (
+    "/fonts/dm-sans-latin.woff2", "/fonts/dm-sans-latin-ext.woff2",
+    "/fonts/inter-latin.woff2", "/fonts/inter-latin-ext.woff2",
+    "/fonts/manrope-latin.woff2", "/fonts/manrope-latin-ext.woff2",
+    "/fonts/nunito-latin.woff2", "/fonts/nunito-latin-ext.woff2",
+    "/fonts/plus-jakarta-sans-latin.woff2", "/fonts/plus-jakarta-sans-latin-ext.woff2",
+    "/fonts/atkinson-hyperlegible-next-latin.woff2", "/fonts/atkinson-hyperlegible-next-latin-ext.woff2",
+    "/fonts/saira-latin.woff2", "/fonts/saira-latin-ext.woff2", "/fonts/saira-vietnamese.woff2",
+)
 # Link previews point at these, so their addresses stay the same across builds.
 STABLE = ("/shelf-banner.png", "/shelf-banner.webp")
 TEXT = frozenset({".css", ".js", ".svg"})
@@ -43,7 +52,8 @@ def publish() -> None:
     FOLDER.mkdir(parents=True, exist_ok=True)
     prefix = config.url_prefix()
     keep: set[str] = set()
-    for path in FILES:
+    files = FILES + PREVIEW_FONTS if config.flag("FONT_PREVIEW") else FILES
+    for path in files:
         source = STATIC / path.lstrip("/")
         body = source.read_bytes()
         name = f"{source.stem}.{hashlib.sha256(body).hexdigest()[:12]}{source.suffix}"

@@ -2,14 +2,11 @@ import { renderIcons } from './catalog-icons.js';
 
 export interface ShelfNavbarOptions {
   overflow?: boolean;
-  moreLabel?: boolean;
-  scrollCompact?: boolean;
 }
 
 export interface ShelfNavbar {
   sync(): void;
   update(next: HTMLElement): void;
-  setScrollCompact(enabled: boolean): void;
   setOverflow(enabled: boolean): void;
   setItemHidden(item: HTMLElement, hidden: boolean): void;
   destroy(): void;
@@ -32,8 +29,6 @@ const isSidePosition = (): boolean => {
 
 export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOptions = {}): ShelfNavbar {
   let overflowEnabled = initialOptions.overflow ?? true;
-  const showMoreLabel = initialOptions.moreLabel ?? true;
-  let scrollCompactEnabled = initialOptions.scrollCompact ?? false;
 
   const controller = new AbortController();
   const { signal } = controller;
@@ -62,9 +57,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   moreBtn.setAttribute('aria-expanded', 'false');
   moreBtn.setAttribute('aria-label', 'More navigation links');
   moreBtn.dataset.navbarGenerated = '1';
-  moreBtn.innerHTML = showMoreLabel
-    ? '<span data-navbar-icon data-icon="ellipsis"></span><span data-navbar-label>More</span>'
-    : '<span data-navbar-icon data-icon="ellipsis"></span><span class="sr-only">More</span>';
+  moreBtn.innerHTML = '<span data-navbar-icon data-icon="ellipsis"></span><span data-navbar-label>More</span>';
   moreWrap.append(moreBtn);
 
   const menu = document.createElement('div');
@@ -354,40 +347,24 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     }
   }, { signal });
 
-  // Passive scroll-compact for mobile bottom bar
-  let lastY = scrollY;
-  let compact = false;
-  let scrollTicking = false;
-  const onScroll = (): void => {
-    if (!scrollCompactEnabled || scrollTicking) return;
-    scrollTicking = true;
-    requestAnimationFrame(() => {
-      scrollTicking = false;
-      const y = scrollY;
-      const delta = y - lastY;
-      if (y < 48) {
-        if (compact) { compact = false; nav.classList.remove('shelf-nav--compact'); }
-        lastY = y;
-      } else if (delta > 36) {
-        if (!compact) { compact = true; nav.classList.add('shelf-nav--compact'); closeMenu(); }
-        lastY = y;
-      } else if (delta < -24) {
-        if (compact) { compact = false; nav.classList.remove('shelf-nav--compact'); }
-        lastY = y;
-      }
-    });
-  };
-  addEventListener('scroll', onScroll, { passive: true, signal });
-
-  // Responsive relayout on viewport resize
+  // Mobile browser chrome can change only the height while scrolling.
+  // Keep the tab layout and any open menu stable in that case.
+  let measuredViewportWidth = innerWidth;
   let resizeFrame = 0;
   addEventListener('resize', () => {
     if (resizeFrame) return;
     resizeFrame = requestAnimationFrame(() => {
       resizeFrame = 0;
-      layout();
+      if (measuredViewportWidth !== innerWidth) {
+        measuredViewportWidth = innerWidth;
+        layout();
+      } else if (menuOpen) {
+        positionMenu();
+      }
     });
   }, { passive: true, signal });
+
+  document.fonts.addEventListener('loadingdone', layout, { signal });
 
   // Keep indicator aligned if fonts or icons finish loading after initial mount
   const navResizeObserver = new ResizeObserver(() => {
@@ -417,13 +394,6 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       collectItems();
       layout();
     },
-    setScrollCompact(enabled: boolean) {
-      scrollCompactEnabled = enabled;
-      if (!enabled && compact) {
-        compact = false;
-        nav.classList.remove('shelf-nav--compact');
-      }
-    },
     setOverflow(enabled: boolean) {
       overflowEnabled = enabled;
       layout();
@@ -444,7 +414,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       indicator.remove();
       moreWrap.remove();
       menu.remove();
-      nav.classList.remove('shelf-nav--ready', 'shelf-nav--compact');
+      nav.classList.remove('shelf-nav--ready');
     },
   };
 }

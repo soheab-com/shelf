@@ -3,7 +3,7 @@
 /* What's new */
 :root:root main .news-page { gap: var(--space-6); }
 
-.news-intro { margin: 0; padding: 0; font-size: var(--size-meta); color: var(--c-secondary); line-height: 1.5; }
+.news-intro { margin: 0; padding: 0; font-size: var(--size-body); color: var(--c-secondary); line-height: 1.5; }
 
 :root:root main .news-list { list-style: none; margin: 0; padding: var(--space-1) var(--space-4); }
 
@@ -38,7 +38,7 @@
 
 .news-change + .news-change::before { content: "·"; margin-inline-end: var(--space-1); }
 
-.news-note { margin: 0; padding: 0; font-size: var(--size-meta); color: var(--c-secondary); }
+.news-note { margin: 0; padding: 0; font-size: var(--size-caption); color: var(--c-secondary); }
 
 .news-block .news-note { padding: var(--space-2) 0 var(--space-1); }
 

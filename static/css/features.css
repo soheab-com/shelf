@@ -43,7 +43,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 0.84rem;
+    font-size: var(--size-meta);
     font-weight: 600;
     color: var(--c-secondary);
     text-decoration: none;
@@ -84,7 +84,7 @@
     border-radius: 999px;
     background: var(--c-accent-soft);
     color: var(--c-accent-text, var(--c-accent));
-    font-size: 0.75rem;
+    font-size: var(--size-caption);
     font-weight: 680;
 }
 
@@ -100,7 +100,7 @@
     min-height: 2.3rem;
     padding: 0.35rem 0.95rem;
     border-radius: 999px;
-    font-size: 0.86rem;
+    font-size: var(--size-meta);
 }
 
 /* Index toolbar: flat solid surface by default; gradient only when enabled */
@@ -139,14 +139,14 @@
     border: 1px solid var(--c-separator);
     background: var(--c-bg);
     color: var(--c-secondary);
-    font-size: 0.82rem;
+    font-size: var(--size-caption);
     font-weight: 600;
     text-decoration: none;
     transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
 .gf-cat-pill span {
-    font-size: 0.74rem;
+    font-size: var(--size-caption);
     opacity: 0.78;
     font-variant-numeric: tabular-nums;
 }
@@ -171,7 +171,7 @@
     padding: 0;
     list-style: none;
     color: var(--c-secondary);
-    font-size: 0.8rem;
+    font-size: var(--size-caption);
 }
 
 .gf-legend li {
@@ -236,14 +236,16 @@
 
 .gf-fcard__top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.8rem;
 }
 
 .gf-fcard__title {
-    flex: 1;
+    flex: 1 1 10ch;
+    overflow-wrap: anywhere;
     min-inline-size: 0;
-    font-size: 1.06rem;
+    font-size: var(--size-card);
     font-weight: 720;
     letter-spacing: -0.015em;
     line-height: 1.28;
@@ -260,7 +262,7 @@
 }
 
 .gf-fcard__ring strong {
-    font-size: 0.72rem;
+    font-size: var(--size-compact);
 }
 
 .gf-fcard__meta {
@@ -269,7 +271,7 @@
     align-items: center;
     gap: 0.35rem 0.55rem;
     color: var(--c-secondary);
-    font-size: 0.8rem;
+    font-size: var(--size-caption);
 }
 
 :root[data-color-accents="off"] .gf-fcard__cat {
@@ -282,7 +284,7 @@
     border-radius: 999px;
     background: var(--c-accent-soft);
     color: var(--c-accent-text, var(--c-accent));
-    font-size: 0.74rem;
+    font-size: var(--size-caption);
     font-weight: 650;
 }
 
@@ -292,7 +294,7 @@
 
 .gf-fcard__count {
     color: var(--c-secondary);
-    font-size: 0.82rem;
+    font-size: var(--size-caption);
     font-variant-numeric: tabular-nums;
 }
 
@@ -317,7 +319,7 @@
 }
 
 .gf-fcard__links .feature-detail__link {
-    font-size: 0.78rem;
+    font-size: var(--size-caption);
     padding-block: 0.28rem;
 }
 
@@ -325,7 +327,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
-    font-size: 0.8rem;
+    font-size: var(--size-caption);
     font-weight: 620;
     color: var(--c-accent-text, var(--c-accent));
     text-decoration: none;
@@ -380,13 +382,13 @@
 }
 
 .gf-summary__text strong {
-    font-size: 1.18rem;
+    font-size: var(--size-section);
     letter-spacing: -0.02em;
 }
 
 .gf-summary__text span {
     color: var(--c-secondary);
-    font-size: 0.9rem;
+    font-size: var(--size-summary);
 }
 
 .gf-summary__bar {
@@ -492,7 +494,7 @@
 }
 
 .gf-media-caption {
-    font-size: 0.8rem;
+    font-size: var(--size-caption);
     color: var(--c-secondary);
 }
 
@@ -557,7 +559,7 @@
     border-radius: 999px;
     background: var(--c-muted-tint);
     color: var(--c-secondary);
-    font-size: 0.78rem;
+    font-size: var(--size-caption);
     font-weight: 650;
     font-variant-numeric: tabular-nums;
 }
@@ -644,7 +646,7 @@ a.gf-tile:hover .gf-tile__name {
 }
 
 .gf-tile__name {
-    font-size: 0.92rem;
+    font-size: var(--size-summary);
     font-weight: 660;
     line-height: 1.25;
     overflow: hidden;
@@ -660,7 +662,7 @@ a.gf-tile:hover .gf-tile__name {
 }
 
 .gf-tile__lang {
-    font-size: 0.78rem;
+    font-size: var(--size-caption);
     color: var(--c-secondary);
     overflow: hidden;
     text-overflow: ellipsis;

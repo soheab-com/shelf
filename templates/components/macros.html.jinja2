@@ -75,7 +75,7 @@
                 {% if added %}<p class="repo">Added <time datetime="{{ added }}">{{ day(added, now_iso, show_year=true) }}</time></p>{% endif %}
                 {% endif %}
             </div>
-            {% if row.language %}<a class="language-badge language-pill" data-card-part="language" href="/?language={{ row.language | urlencode }}" title="Show {{ row.language }} libraries"><span data-card-part="language-icon" data-language-icon="{{ row.language }}"></span>{{ row.language }}</a>{% endif %}
+            {% if row.language %}<a class="language-badge language-pill" data-card-part="language" href="/?language={{ row.language | urlencode }}" title="Show {{ row.language }} libraries"><span data-card-part="language-icon" data-language-icon="{{ row.language }}"></span><span class="language-badge__name">{{ row.language }}</span></a>{% endif %}
                 {% if not relation %}{% elif row.parents %}{% set host = by_repository.get(row.parents[0] | lower) %}<p data-card-part="relationship" class="card-relation" title="Works with {{ row.parents | join(', ') }}"><span data-icon="blocks"></span>Add-on for {{ host.name if host else row.parents[0].split('/')[-1] }}{% if row.parents | length > 1 %} +{{ row.parents | length - 1 }}{% endif %}</p>
                 {% elif row.fork %}{% set origin = by_repository.get((row.fork_parent or '') | lower) %}<p data-card-part="relationship" class="card-relation card-relation--fork"{% if row.fork_parent %} title="Fork of {{ row.fork_parent }}"{% endif %}><span data-icon="git-fork"></span>{% if row.fork_parent %}Fork of {{ origin.name if origin else row.fork_parent.split('/')[-1] }}{% else %}Fork{% endif %}</p>{% endif %}
         </div>

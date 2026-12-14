@@ -1,6 +1,8 @@
 {% extends "base.html.jinja2" %}
 {% from "components/style_preview.html.jinja2" import catalog_styles, style_preview %}
 
+{% from "components/catalog-font-select.html.jinja2" import font_select %}
+
 {% block title %}Appearance · Shelf{% endblock %}
 
 {% block styles %}
@@ -11,7 +13,7 @@
     <header class="site-header settings-header appearance-header">
         <div>
             <h1 class="site-header__title">Appearance</h1>
-            <p class="appearance-header__sub">Personalize how Shelf looks and where navigation sits on this browser.</p>
+            <p class="site-header__sub">Personalize how Shelf looks and where navigation sits on this browser.</p>
         </div>
         <button type="button" class="button appearance-reset-btn" data-appearance-reset>
             <span data-icon="rotate-ccw" aria-hidden="true"></span>Reset defaults
@@ -21,6 +23,30 @@
 
 {% block content %}
     <div class="settings-stack settings-page appearance-page" data-detail-content="settings">
+        <div class="appearance-save-bar" data-appearance-save-bar hidden><span>Unsaved changes</span><button type="button" class="button primary" data-appearance-apply>Apply changes</button></div>
+        <div class="appearance-applied" role="status" data-appearance-status hidden></div>
+        <details class="appearance-preview" open>
+            <summary class="appearance-preview__heading">Live preview</summary>
+            <p class="appearance-preview__selection" data-appearance-selection aria-live="polite"></p>
+
+            <div class="appearance-preview__chrome">
+                <div class="appearance-preview__bar" aria-hidden="true">
+                    <span class="appearance-preview__pill appearance-preview__pill--active">Overview</span>
+                    <span class="appearance-preview__pill">Libraries</span>
+                </div>
+                <div class="appearance-preview__cards card-preview">
+                    <article class="appearance-preview__card library-card">
+                        <div class="card-head">
+                            <span class="language-tile" aria-hidden="true">S</span>
+                            <div class="card-name"><div class="card-title-line"><h3>Example library</h3></div><p class="repo">example/library</p></div>
+                            <span class="language-badge">TypeScript</span>
+                        </div>
+                        <p class="description">A preview of your chosen appearance and text.</p>
+                        <div class="card-meta"><span>★ 1,234</span><span>Updated recently</span></div>
+                    </article>
+                </div>
+            </div>
+        </details>
         <div class="appearance-grid">
             <section class="settings-group" aria-labelledby="settings-appearance">
                 <h2 class="settings-group__title" id="settings-appearance">Color mode</h2>
@@ -51,6 +77,27 @@
             </section>
         </div>
 
+        {% if font_preview %}
+        <section class="settings-group" aria-labelledby="settings-typography">
+            <h2 class="settings-group__title" id="settings-typography">Typography</h2>
+            <div class="settings-card appearance-card">
+                <div class="setting-row">
+                    <label for="catalog-settings-font"><strong>Font</strong></label>
+                    {{ font_select("catalog-settings-font") }}
+                </div>
+                <div class="setting-row">
+                    <label for="catalog-settings-font-size"><strong>Text size</strong></label>
+                    <select name="catalog-font-size" id="catalog-settings-font-size">
+                        <option value="small">Small</option>
+                        <option value="default" selected>Default</option>
+                        <option value="large">Large</option>
+                        <option value="extra-large">Extra large</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        {% endif %}
         <section class="settings-group" aria-labelledby="settings-style">
             <h2 class="settings-group__title" id="settings-style">Visual style</h2>
             <div class="settings-card appearance-card">
@@ -74,7 +121,8 @@
             <section class="settings-group" aria-labelledby="settings-corners">
                 <h2 class="settings-group__title" id="settings-corners">Corner radius</h2>
                 <div class="settings-card appearance-card">
-                    <div class="segmented segmented--four" role="radiogroup" aria-label="Corner radius">
+                    <div class="segmented segmented--five" role="radiogroup" aria-label="Corner radius">
+                        <label><input type="radio" name="catalog-corners" value="square">Square</label>
                         <label><input type="radio" name="catalog-corners" value="sharp">Sharp</label>
                         <label><input type="radio" name="catalog-corners" value="default" checked>Default</label>
                         <label><input type="radio" name="catalog-corners" value="round">Round</label>
@@ -91,8 +139,14 @@
                         <label><input type="radio" name="catalog-borders" value="off">None</label>
                         <label><input type="radio" name="catalog-borders" value="subtle" checked>Subtle</label>
                         <label><input type="radio" name="catalog-borders" value="crisp">Crisp</label>
+                        <label><input type="radio" name="catalog-borders" value="bold">Bold</label>
+                        <label><input type="radio" name="catalog-borders" value="accent">Accent</label>
                     </div>
-                    <p class="settings-group__hint">Switch between borderless containers, soft outlines, or crisp edges site-wide.</p>
+                    <p class="settings-group__hint">Choose how strongly cards and panels are outlined.</p>
+                    <div class="setting-row">
+                        <label for="catalog-shadow"><strong>Card shadows</strong><span>Adjust depth around cards and panels.</span></label>
+                        <select name="catalog-shadow" id="catalog-shadow"><option value="default">Style default</option><option value="off">None</option><option value="soft">Soft</option><option value="strong">Strong</option></select>
+                    </div>
                 </div>
             </section>
         </div>

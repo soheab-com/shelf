@@ -56,6 +56,7 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
     engine.engine.trim_blocks = True
     engine.engine.lstrip_blocks = True
     engine.engine.globals["static_url"] = assets.url
+    engine.engine.globals["font_preview"] = config.flag("FONT_PREVIEW")
     engine.engine.filters["card_avatar"] = card_avatar
     engine.engine.filters["as_datetime"] = datetime.fromisoformat
     # Monorepo tags read "package@1.2.0"; the library's own name already says which package it is.

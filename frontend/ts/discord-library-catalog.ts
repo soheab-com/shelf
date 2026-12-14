@@ -73,12 +73,33 @@ function springSegmented(root: ParentNode = document): void {
 const colorScheme = matchMedia('(prefers-color-scheme: dark)');
 const floatingNav = document.querySelector<HTMLElement>('.catalog-floating-navigation');
 
+const appearanceKeys = new Set(['discord-libraries-mode', 'discord-libraries-accent', 'catalog-style', 'catalog-style-gradient', 'catalog-font', 'catalog-font-size', 'catalog-corners', 'catalog-borders', 'catalog-shadow', 'catalog-color-accents', 'catalog-navbar-position', 'catalog-navbar-sticky', 'catalog-remember-scroll', 'catalog-news-teaser']);
+const pendingAppearance = new Map<string, string | null>();
+function choiceValue(key: string): string | null {
+  if (pendingAppearance.has(key)) return pendingAppearance.get(key) ?? null;
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function updateAppearanceApply(): void {
+  const selection = document.querySelector<HTMLElement>('[data-appearance-selection]');
+  if (selection) {
+    const checkedLabel = (name: string): string => {
+      const input = document.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
+      return input?.closest('label')?.textContent?.trim() ?? '';
+    };
+    selection.textContent = [checkedLabel('catalog-corners'), checkedLabel('catalog-borders'), document.querySelector<HTMLSelectElement>('#catalog-shadow')?.selectedOptions[0]?.textContent?.trim()].filter(Boolean).join(' · ');
+  }
+  const button = document.querySelector<HTMLButtonElement>('[data-appearance-apply]');
+  if (button) button.disabled = pendingAppearance.size === 0;
+  const bar = document.querySelector<HTMLElement>('[data-appearance-save-bar]');
+  if (bar) bar.hidden = pendingAppearance.size === 0;
+}
+
 type Mode = 'device' | 'light' | 'dark';
 const modes: Mode[] = ['device', 'light', 'dark'];
 
 function stored<T extends string>(key: string, choices: T[], fallback: T): T {
   try {
-    const value = localStorage.getItem(key) as T | null;
+    const value = choiceValue(key) as T | null;
     return value && choices.includes(value) ? value : fallback;
   } catch {
     return fallback;
@@ -88,7 +109,7 @@ const currentMode = (): Mode => stored('discord-libraries-mode', modes, 'device'
 
 // Options that Settings no longer offers: drop what older versions saved so nothing sticks.
 try {
-  for (const key of ['discord-libraries-palette', 'catalog-font', 'catalog-keep-position']) localStorage.removeItem(key);
+  for (const key of ['discord-libraries-palette', 'catalog-keep-position']) localStorage.removeItem(key);
 } catch { /* Nothing saved to clear. */ }
 
 /** Mirrors the inline script in the page head, which applies the same choice before first paint. */
@@ -101,8 +122,6 @@ function applyTheme(): void {
     root.dataset.theme = mode;
   }
   if ('palette' in root.dataset) delete root.dataset.palette;
-  if ('corners' in root.dataset) delete root.dataset.corners;
-  if (root.dataset.catalogFont !== 'system') root.dataset.catalogFont = 'system';
   applyAccent();
 }
 
@@ -113,7 +132,7 @@ const STYLES = ['matte','discord','nord','solarized','rose-pine','midnight','bur
 const ACCENTS = ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'];
 function currentAccent(): string {
   try {
-    const value = (localStorage.getItem('discord-libraries-accent') ?? '').toLowerCase();
+    const value = (choiceValue('discord-libraries-accent') ?? '').toLowerCase();
     return ACCENTS.includes(value) ? value : '';
   } catch {
     return '';
@@ -156,7 +175,25 @@ function applyNavbarPosition(position: NavbarEdge): void {
   else document.documentElement.dataset.navbarPosition = position;
 }
 
+function syncCatalogView(): void {
+  const controls = document.querySelector<HTMLElement>('[data-catalog-view-controls]');
+  if (!controls) return;
+  const { catalogResultView = 'cards', catalogGridColumns = 'auto' } = document.documentElement.dataset;
+  controls.querySelector<HTMLSelectElement>('#catalog-result-view')!.value = catalogResultView;
+  controls.querySelector<HTMLSelectElement>('#catalog-grid-columns')!.value = catalogGridColumns;
+  controls.querySelector<HTMLElement>('[data-catalog-column-control]')!.hidden =
+    catalogResultView === 'list' || catalogResultView === 'strips';
+  controls.hidden = false;
+}
+
 function syncThemeControl(): void {
+  syncCatalogView();
+  const { catalogFont = 'dm-sans', catalogFontSize = 'default' } = document.documentElement.dataset;
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[name="catalog-font"]')) {
+    select.value = catalogFont;
+  }
+  const fontSize = document.querySelector<HTMLSelectElement>('select[name="catalog-font-size"]');
+  if (fontSize) fontSize.value = catalogFontSize;
   const accent = currentAccent();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
@@ -178,6 +215,8 @@ function syncThemeControl(): void {
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-borders"]')) {
     radio.checked = radio.value === borders;
   }
+  const shadow = document.querySelector<HTMLSelectElement>('#catalog-shadow');
+  if (shadow) shadow.value = document.documentElement.dataset.shadow ?? 'default';
   const colorAccents = document.querySelector<HTMLInputElement>('input[name="catalog-color-accents"]');
   if (colorAccents) colorAccents.checked = document.documentElement.dataset.colorAccents !== 'off';
 }
@@ -207,6 +246,15 @@ function renderRelativeTimes(root: ParentNode = document): void {
 }
 
 function saveChoice(key: string, value: string, fallback: string): void {
+  if (document.querySelector('.appearance-page') && appearanceKeys.has(key)) {
+    const next = value === fallback ? null : value;
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(key); } catch { /* Storage is unavailable. */ }
+    if (saved === next) pendingAppearance.delete(key);
+    else pendingAppearance.set(key, next);
+    updateAppearanceApply();
+    return;
+  }
   try {
     if (value === fallback) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
@@ -216,19 +264,6 @@ function saveChoice(key: string, value: string, fallback: string): void {
 colorScheme.addEventListener('change', applyTheme);
 // Changing a filter, tab or sort keeps your place in the list.
 const keepsPosition = (): boolean => true;
-
-// Only compact bottom bars on scroll; top and side bars stay steady so nothing shifts or uncompacts mid-scroll.
-const navbarScrollCompact = (): boolean => currentNavbarPosition() === 'bottom';
-
-let lastScrollCompactEnabled: boolean | null = null;
-function syncNavbarScrollCompact(): void {
-  const enabled = navbarScrollCompact();
-  if (lastScrollCompactEnabled === enabled) return;
-  lastScrollCompactEnabled = enabled;
-  for (const [element, navbar] of navbars) {
-    if (!element.hasAttribute('data-settings-nav')) navbar.setScrollCompact(enabled);
-  }
-}
 
 const sideNavbar = (): boolean => ['left', 'right'].includes(document.documentElement.dataset.navbarPosition ?? '');
 const barsCollapsed = (): boolean => stored('catalog-bars', ['open', 'collapsed'], 'open') === 'collapsed';
@@ -321,6 +356,35 @@ document.addEventListener('change', event => {
 });
 document.addEventListener('change', event => {
   const target = event.target;
+  if (target instanceof HTMLSelectElement && ['catalog-result-view', 'catalog-grid-columns'].includes(target.name)) {
+    const isView = target.name === 'catalog-result-view';
+    const fallback = isView ? 'cards' : 'auto';
+    const setting = isView ? 'catalogResultView' : 'catalogGridColumns';
+    const root = document.documentElement;
+    saveChoice(target.name, target.value, fallback);
+    if (target.value === fallback) delete root.dataset[setting];
+    else root.dataset[setting] = target.value;
+    syncCatalogView();
+    return;
+  }
+  if (target instanceof HTMLSelectElement && target.name === 'catalog-shadow') {
+    saveChoice('catalog-shadow', target.value, 'default');
+    if (['off', 'soft', 'strong'].includes(target.value)) document.documentElement.dataset.shadow = target.value;
+    else delete document.documentElement.dataset.shadow;
+    return;
+  }
+  if (target instanceof HTMLSelectElement && ['catalog-font', 'catalog-font-size'].includes(target.name)) {
+    const isFont = target.name === 'catalog-font';
+    const fallback = isFont ? 'dm-sans' : 'default';
+    const setting = isFont ? 'catalogFont' : 'catalogFontSize';
+    const root = document.documentElement;
+    saveChoice(target.name, target.value, fallback);
+    if (target.value === fallback) delete root.dataset[setting];
+    else root.dataset[setting] = target.value;
+    for (const navbar of navbars.values()) navbar.sync();
+    syncThemeControl();
+    return;
+  }
   if (target instanceof HTMLInputElement && target.name === 'catalog-accent') {
     saveChoice('discord-libraries-accent', target.value, '');
     applyAccent();
@@ -342,7 +406,6 @@ document.addEventListener('change', event => {
     saveChoice('catalog-navbar-sticky', target.checked ? 'on' : 'off', 'on');
     if (target.checked) delete document.documentElement.dataset.navbarSticky;
     else document.documentElement.dataset.navbarSticky = 'off';
-    syncNavbarScrollCompact();
     return;
   }
   if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
@@ -350,7 +413,6 @@ document.addEventListener('change', event => {
     const pos = target.value as NavbarEdge;
     saveChoice('catalog-navbar-position', pos, '');
     applyNavbarPosition(pos);
-    syncNavbarScrollCompact();
     for (const [element, navbar] of navbars) {
       applyPhoneCaps(element);
       navbar.setOverflow(!sideNavbar());
@@ -361,13 +423,13 @@ document.addEventListener('change', event => {
   }
   if (target.name === 'catalog-corners') {
     saveChoice('catalog-corners', target.value, 'default');
-    if (['sharp', 'round', 'extra'].includes(target.value)) document.documentElement.dataset.corners = target.value;
+    if (['square', 'sharp', 'round', 'extra'].includes(target.value)) document.documentElement.dataset.corners = target.value;
     else delete document.documentElement.dataset.corners;
     return;
   }
   if (target.name === 'catalog-borders') {
     saveChoice('catalog-borders', target.value, 'subtle');
-    if (['off', 'subtle', 'crisp'].includes(target.value)) document.documentElement.dataset.borders = target.value;
+    if (['off', 'subtle', 'crisp', 'bold', 'accent'].includes(target.value)) document.documentElement.dataset.borders = target.value;
     else delete document.documentElement.dataset.borders;
     return;
   }
@@ -680,16 +742,11 @@ function mountNavbars(root: ParentNode): void {
     if (element.hasAttribute('data-settings-nav')) {
       navbar = mountShelfNavbar(element, { overflow: false });
     } else if (element.hasAttribute('data-filter-strip')) {
-      navbar = mountShelfNavbar(element, {
-        scrollCompact: navbarScrollCompact(),
-        overflow: true,
-        moreLabel: false,
-      });
+      navbar = mountShelfNavbar(element);
       element.hidden = barsCollapsed();
     } else {
       applyPhoneCaps(element);
       navbar = mountShelfNavbar(element, {
-        scrollCompact: navbarScrollCompact(),
         overflow: !sideNavbar(),
       });
     }
@@ -703,8 +760,7 @@ if (floatingNav) {
   new ResizeObserver(() => {
     const h = floatingNav.offsetHeight;
     if (h <= 0) return;
-    const isCompacting = Boolean(floatingNav.querySelector('.shelf-nav--compact'));
-    if (h !== stableNavHeight && (!isCompacting || stableNavHeight === 0)) {
+    if (h !== stableNavHeight) {
       const first = stableNavHeight === 0;
       stableNavHeight = h;
       const space = h + 18;
@@ -980,6 +1036,33 @@ function initializePage(): void {
   configureNavbarOrder(listeners.signal);
   syncThemeControl();
   renderRelativeTimes();
+  document.querySelector('.appearance-page')?.addEventListener('change', () => {
+    queueMicrotask(updateAppearanceApply);
+  }, { signal: listeners.signal });
+  const applyAppearance = document.querySelector<HTMLButtonElement>('[data-appearance-apply]');
+  updateAppearanceApply();
+  applyAppearance?.addEventListener('click', () => {
+    try {
+      for (const [key, value] of pendingAppearance) {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      pendingAppearance.clear();
+      updateAppearanceApply();
+      const status = document.querySelector<HTMLElement>('[data-appearance-status]');
+      if (status) {
+        status.textContent = 'Changes applied';
+        status.hidden = false;
+        window.setTimeout(() => { status.hidden = true; }, 3000);
+      }
+    } catch {
+      const status = document.querySelector<HTMLElement>('[data-appearance-status]');
+      if (status) {
+        status.textContent = 'Settings could not be saved in this browser.';
+        status.hidden = false;
+      }
+    }
+  }, { signal: listeners.signal });
   const resetAppearance = document.querySelector<HTMLButtonElement>('[data-appearance-reset]');
   resetAppearance?.addEventListener('click', () => {
     for (const key of [
@@ -987,25 +1070,30 @@ function initializePage(): void {
       'discord-libraries-accent',
       'catalog-style',
       'catalog-style-gradient',
+      'catalog-font',
+      'catalog-font-size',
       'catalog-corners',
       'catalog-borders',
+      'catalog-shadow',
       'catalog-color-accents',
       'catalog-navbar-position',
       'catalog-navbar-sticky',
     ]) {
-      try { localStorage.removeItem(key); } catch { /* ignore */ }
+      saveChoice(key, '', '');
     }
     const root = document.documentElement;
     delete root.dataset.theme;
+    delete root.dataset.catalogFont;
+    delete root.dataset.catalogFontSize;
     delete root.dataset.style;
     delete root.dataset.corners;
     delete root.dataset.borders;
+    delete root.dataset.shadow;
     delete root.dataset.colorAccents;
     root.removeAttribute('data-style-gradient');
     delete root.dataset.navbarSticky;
     applyNavbarPosition(defaultNavbarPosition());
     applyTheme();
-    syncNavbarScrollCompact();
     for (const [element, navbar] of navbars) {
       applyPhoneCaps(element);
       navbar.setOverflow(!sideNavbar());
@@ -1144,6 +1232,7 @@ function initializePage(): void {
 
         const nextListing = document.importNode(incomingListing, true);
         currentListing.replaceWith(nextListing);
+        syncCatalogView();
         renderIcons(nextListing);
 
         if (document.documentElement.dataset.cardBanner !== 'off' && !('saveData' in document.documentElement.dataset)) {
@@ -2220,7 +2309,36 @@ function restoreAfterReload(): void {
   // Late images and fonts can shift the page; align once more when everything has loaded.
   if (document.readyState !== 'complete') addEventListener('load', () => restorePagePosition(position), { once: true });
 }
-window.addEventListener('popstate', () => void visit(new URL(location.href), 'pop'));
+window.addEventListener('beforeunload', event => {
+  if (!pendingAppearance.size) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+document.addEventListener('click', event => {
+  if (!pendingAppearance.size || !document.querySelector('.appearance-page')) return;
+  const anchor = (event.target instanceof Element) ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+  if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+  const destination = new URL(anchor.href, location.href);
+  if (destination.origin === location.origin && destination.pathname === location.pathname && destination.search === location.search) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (confirm('You have unsaved appearance changes. Leave without applying them?')) {
+    pendingAppearance.clear();
+    location.assign(destination.href);
+  }
+}, true);
+window.addEventListener('popstate', () => {
+  if (pendingAppearance.size && document.querySelector('.appearance-page')) {
+    if (!confirm('You have unsaved appearance changes. Leave without applying them?')) {
+      history.pushState({ catalogVisit: true }, '', renderedUrl);
+      return;
+    }
+    pendingAppearance.clear();
+    location.reload();
+    return;
+  }
+  void visit(new URL(location.href), 'pop');
+});
 const initialPage = new URL(location.href);
 if (listingSnapshotKey(initialPage)) rememberListing(initialPage, document, document.documentElement.outerHTML);
 rememberActivityTab(document);

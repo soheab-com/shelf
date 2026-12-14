@@ -10,7 +10,7 @@
     <header class="site-header settings-header">
         <div>
             <h1 class="site-header__title">Admin</h1>
-            <p class="site-header__subtitle">{{ refresh_waiting | length }} refresh request{{ '' if refresh_waiting | length == 1 else 's' }} and {{ suggestions | length }} suggestion{{ '' if suggestions | length == 1 else 's' }} waiting{% if busy %} · approving suggestions is paused while GitHub is being scanned{% endif %}</p>
+            <p class="site-header__sub">{{ refresh_waiting | length }} refresh request{{ '' if refresh_waiting | length == 1 else 's' }} and {{ suggestions | length }} suggestion{{ '' if suggestions | length == 1 else 's' }} waiting{% if busy %} · approving suggestions is paused while GitHub is being scanned{% endif %}</p>
         </div>
     </header>
 {% endblock %}

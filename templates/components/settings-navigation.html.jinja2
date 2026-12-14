@@ -1,4 +1,4 @@
-<nav class="settings-navigation" aria-label="Settings">
+<div role="group" data-navbar-section data-navbar-key="settings-tabs" aria-label="Settings sections">
     {% set links = [
         ('look', 'Appearance', 'palette'),
         ('navbar', 'Navigation', 'list-filter'),
@@ -10,8 +10,8 @@
         ('features', 'What’s new', 'sparkles'),
     ] %}
     {% for key, label, icon in links %}
-    <a href="{{ route_url('settings-' ~ key) }}"{% if settings == key %} aria-current="page"{% endif %}>
-        <span data-icon="{{ icon }}" aria-hidden="true"></span><span>{{ label }}</span>
+    <a href="{{ route_url('settings-' ~ key) }}" data-catalog-destination="settings-{{ key }}" data-navbar-overflow="{{ 'never' if settings == key else 'auto' }}"{% if settings == key %} aria-current="page"{% endif %}>
+        <span data-navbar-icon data-icon="{{ icon }}" aria-hidden="true"></span><span data-navbar-label>{{ label }}</span>
     </a>
     {% endfor %}
-</nav>
+</div>
