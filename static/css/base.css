@@ -732,6 +732,14 @@ main { margin-top: 1.25rem; }
 
 .site-header__title { color: var(--text); }
 
+@media (max-width: 639px) {
+    .site-header:not(.library-title) > :is(h1.site-header__title, div:has(> h1.site-header__title)) {
+        flex-basis: 100%;
+        text-align: center;
+    }
+}
+
+
 .site-header__sub, .site-header__fresh {
     margin: .3rem 0 0;
     max-width: 70ch;

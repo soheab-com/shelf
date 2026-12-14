@@ -42,21 +42,17 @@
 {% endblock %}
 
 {% block content %}
-    {% set surprise_pool = 'fork' if filters.fork == 'fork' else 'add-on' if filters.kind == 'addon' else 'library' if filters.kind == 'wrapper' else 'result' %}
     <div class="catalog-workspace">
     <div class="catalog-controls" id="catalog-controls">
-        <div class="catalog-controls__row">
-            <form class="catalog-search glass glass--field" role="search" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
-                {% for key, value in search_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <form class="catalog-controls__row" role="search" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
+            {% for key, value in search_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+            <div class="catalog-search glass glass--field">
                 <span data-icon="search" aria-hidden="true"></span>
                 <label class="sr-only" for="catalog-search-input">Search repositories</label>
-                <input id="catalog-search-input" name="q" type="search" value="{{ filters.q }}" placeholder="Search names, languages, features…" autocomplete="off">
-                <button class="glass--primary" type="submit">Search</button>
-            </form>
-            <div class="catalog-controls__actions catalog-search-actions">
-                {% if surprise_count %}<a class="glass glass--button catalog-random-btn" href="{{ url(surprise='true') }}" target="_self" aria-label="Random {{ 'repository' if surprise_pool == 'result' else surprise_pool }}"><span data-icon="shuffle"></span><span class="glass__label">Random</span></a>{% endif %}
+                <input id="catalog-search-input" name="q" type="search" value="{{ filters.q }}" placeholder="Search repositories" autocomplete="off">
             </div>
-        </div>
+            <button class="glass--primary" type="submit">Search</button>
+        </form>
     </div>
     {% set active_filters = [filters.kind, filters.fork, filters.language, filters.parent, filters.upstream, filters.health, filters.min_health, filters.status, filters.activity, filters.license, filters.feature, filters.resources, filters.dependency, filters.min_stars, group, view != 'catalog'] | select | list | length %}
     <aside class="catalog-refine" aria-label="Filter and sort results">

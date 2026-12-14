@@ -699,6 +699,11 @@ a.gf-tile:hover .gf-tile__go {
     margin-block-start: 1.25rem;
 }
 
+@media (max-width: 639px) {
+    .gf-head__eyebrow,
+    .gf-head__actions { justify-content: center; }
+}
+
 @media (max-width: 640px) {
     .gf-head__actions {
         width: 100%;

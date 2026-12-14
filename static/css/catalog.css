@@ -629,12 +629,10 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     margin: 0 0 var(--space-3); padding: 0; background: none; border: 0; box-shadow: none;
 }
 
-.catalog-controls__row { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-
 :root:root main.catalog-home .catalog-search {
     position: relative; flex: 1 1 auto; min-width: 0;
     display: flex; align-items: center; gap: var(--space-2);
-    height: var(--control-height); padding: 0 var(--space-1) 0 var(--space-4); margin: 0;
+    height: var(--control-height); padding: 0 var(--space-4); margin: 0;
     border-radius: var(--radius-capsule);
     transition: flex-basis .4s var(--ease-spring), padding .4s var(--ease-spring);
 }
@@ -652,9 +650,8 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root main.catalog-home .catalog-search input:focus { outline: none; box-shadow: none; }
 
-/* Primary action: accent capsule. It sits inside the glass field, so it's a solid tint, not more glass. */
 :root:root main.catalog-home .glass--primary {
-    flex: none; height: var(--chip-height); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-capsule);
+    min-height: 0; height: var(--control-height); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-capsule);
     background: var(--c-accent-fill); color: var(--c-on-accent); box-shadow: none;
     font: 600 var(--size-body)/1 var(--catalog-font, var(--font-system));
     transition: transform .35s var(--ease-spring);
@@ -879,8 +876,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 @media (min-width: 900px) {
     :root:root main.catalog-home .catalog-controls { order: -1; margin-bottom: var(--space-2); }
-    :root:root main.catalog-home .catalog-controls__row { min-height: 60px; }
-    :root:root main.catalog-home .catalog-search { max-width: 520px; }
     :root:root main.catalog-home .catalog-title { padding-top: var(--space-6); }
 }
 
@@ -927,8 +922,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 :root:root main.catalog-home .catalog-search input::placeholder { color: color-mix(in oklab, var(--text) 90%, var(--surface)); }
 
 :root:root main.catalog-home .catalog-search input::placeholder { color: var(--text); opacity: 1; }
-
-:root:root main.catalog-home .glass--primary { min-height: 0; height: calc(var(--control-height) - 2 * var(--space-1)); }
 
 :root:root main.catalog-home #catalog-filters {
     padding: 0;
@@ -982,17 +975,8 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 :root:root main.catalog-home .catalog-workspace > .catalog-controls { margin-bottom: 0; }
 :root:root main.catalog-home .catalog-refine .catalog-controls__actions { margin-bottom: var(--space-2); }
 
-.catalog-search-actions:not(:has(a)) { display: none; }
-
 @media (max-width: 639px) {
-    :root:root main.catalog-home .catalog-controls__row .catalog-search-actions { width: auto; display: flex; }
-    :root:root main.catalog-home .catalog-controls__row .catalog-search { flex-basis: 0; }
-    :root:root main.catalog-home .catalog-search-actions:not(:has(a)) { display: none; }
     :root:root main.catalog-home .catalog-refine .catalog-controls__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-@media (max-width: 479px) {
-    .catalog-search-actions .catalog-random-btn .glass__label { display: none; }
 }
 
 .filter-score { grid-column: 1 / -1; }
@@ -1515,30 +1499,11 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     min-height: 0;
 }
 
-:root:root main.catalog-home .catalog-controls__row {
-    min-height: 0;
-    flex-wrap: wrap;
-}
-
-:root:root main.catalog-home .catalog-controls__row .catalog-search {
-    flex: 1 1 16rem;
-}
-
-:root:root main.catalog-home .catalog-controls__row .glass--button {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    text-decoration: none;
-}
-
 @media (min-width: 900px) {
     :root:root main.catalog-home .catalog-controls {
         order: 0;
         min-height: 0;
         margin-bottom: var(--space-2);
-    }
-    :root:root main.catalog-home .catalog-controls__row {
-        min-height: 0;
-        flex-wrap: nowrap;
     }
     :root:root main.catalog-home .catalog-title {
         padding-top: .15rem;
@@ -1546,9 +1511,6 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     }
     :root:root main.catalog-home .results {
         margin: .35rem 0 .45rem;
-    }
-    :root:root main.catalog-home .catalog-search {
-        max-width: none;
     }
 
 }
@@ -1878,7 +1840,6 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
     .news-teaser__head .news-teaser__all { display: none; }
     .news-teaser__head { gap: var(--space-1); }
     .news-teaser__actions { margin-inline-start: auto; }
-    :root:root main.catalog-home #catalog-controls .catalog-controls__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 }
 
 @media (max-width: 23rem) {

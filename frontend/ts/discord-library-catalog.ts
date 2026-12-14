@@ -1186,7 +1186,7 @@ function initializePage(): void {
   }
 
   const searchInput = document.querySelector<HTMLInputElement>('#catalog-search-input');
-  const searchForm = searchInput?.closest<HTMLFormElement>('form.catalog-search');
+  const searchForm = searchInput?.form;
   if (searchInput && searchForm) {
     let pending: AbortController | undefined;
     let timer: number | undefined;
