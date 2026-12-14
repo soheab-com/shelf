@@ -6,6 +6,41 @@ from datetime import date, timedelta
 
 FEATURES: list[dict[str, object]] = [
     {
+        "date": "2026-12-14",
+        "title": "A fresh look and four ways to browse Shelf",
+        "slides": [
+            {
+                "title": "DM Sans is Shelf’s new default font",
+                "mockup": "font-settings",
+                "description": "Meet DM Sans, Shelf’s new default font. Want to make it your own? Try Saira or Atkinson Hyperlegible Next and find a text size that feels right in Typography.",
+            },
+            {
+                "title": "Four ways to view the catalog",
+                "mockup": "catalog-layouts",
+                "description": "Try Cards for the full picture, List for details in a single column, Strips for a quick scan, or Tiles for a compact grid. Pick a view above the results, then set the column count in Cards or Tiles.",
+            },
+            {
+                "title": "Preview your appearance changes",
+                "mockup": "appearance-live-preview",
+                "description": "Now you can see your choices on a sample card as you go. Try square corners, bold or accent-colored borders, and different shadows. Found a look you love? Choose Apply changes.",
+            },
+            {
+                "title": "Page titles are centered on phones",
+                "mockup": "mobile-page-titles",
+                "description": "Titles like Overview now sit in the center at the top of the page on phones.",
+            },
+            {
+                "title": "A clearer look at Discord communities",
+                "mockup": "community-activity",
+                "description": "The Community tab puts server details, features, and Discord activity in sections you can expand. If the server shares activity publicly, you can browse Discord’s member sample and tap a member to see their status and available activity.",
+            },
+        ],
+        "items": [
+            "Settings now has its own navigation for jumping between Appearance, Cards, Health, and the other settings pages.",
+            "Repository refresh requests now show that they’re queued for the next scheduled refresh.",
+        ],
+    },
+    {
         "date": "2026-12-13",
         "title": "Health history, brand colors, and keeping your place",
         "slides": [

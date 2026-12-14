@@ -39,6 +39,7 @@ from shelf.web.controllers.common import (
     repository_kind,
     scan_busy,
     tour_library_for,
+    tour_examples,
     tour_people_library_for,
 )
 
@@ -78,10 +79,11 @@ class CatalogController(Controller):
         active = [row for row in rows if row["id"] not in excluded]
         return Template(
             "components/whats_new_tour.html.jinja2",
-            headers=HEADERS,
+            headers={**HEADERS, "Cache-Control": "no-store"},
             context={
                 **await base_context(request, nav_section="catalog", owner=False, busy=False),
                 "tour_library": tour_library_for(active),
+                **tour_examples(active),
                 "tour_people_library": tour_people_library_for(active),
             },
         )

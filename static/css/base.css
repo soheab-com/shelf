@@ -236,20 +236,20 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
         var(--background);
 }
 
-:root { --catalog-font: "DM Sans", var(--font-system); }
+:root, [data-sample-font="dm-sans"] { --catalog-font: "DM Sans", var(--font-system); }
 
-:root[data-catalog-font="inter"] { --catalog-font: "Inter", var(--font-system); }
-:root[data-catalog-font="manrope"] { --catalog-font: "Manrope", var(--font-system); }
-:root[data-catalog-font="nunito"] { --catalog-font: "Nunito", var(--font-system); }
-:root[data-catalog-font="plus-jakarta-sans"] { --catalog-font: "Plus Jakarta Sans", var(--font-system); }
-:root[data-catalog-font="atkinson-hyperlegible-next"] { --catalog-font: "Atkinson Hyperlegible Next", var(--font-system); }
-:root[data-catalog-font="saira"] { --catalog-font: "Saira", var(--font-system); }
+:root[data-catalog-font="inter"], [data-sample-font="inter"] { --catalog-font: "Inter", var(--font-system); }
+:root[data-catalog-font="manrope"], [data-sample-font="manrope"] { --catalog-font: "Manrope", var(--font-system); }
+:root[data-catalog-font="nunito"], [data-sample-font="nunito"] { --catalog-font: "Nunito", var(--font-system); }
+:root[data-catalog-font="plus-jakarta-sans"], [data-sample-font="plus-jakarta-sans"] { --catalog-font: "Plus Jakarta Sans", var(--font-system); }
+:root[data-catalog-font="atkinson-hyperlegible-next"], [data-sample-font="atkinson-hyperlegible-next"] { --catalog-font: "Atkinson Hyperlegible Next", var(--font-system); }
+:root[data-catalog-font="saira"], [data-sample-font="saira"] { --catalog-font: "Saira", var(--font-system); }
 
-:root[data-catalog-font-size="small"] { --shelf-text-scale: .875; }
-:root[data-catalog-font-size="large"] { --shelf-text-scale: 1.125; }
-:root[data-catalog-font-size="extra-large"] { --shelf-text-scale: 1.25; }
+:root[data-catalog-font-size="small"], [data-sample-size="small"] { --shelf-text-scale: .875; }
+:root[data-catalog-font-size="large"], [data-sample-size="large"] { --shelf-text-scale: 1.125; }
+:root[data-catalog-font-size="extra-large"], [data-sample-size="extra-large"] { --shelf-text-scale: 1.25; }
 
-:root[data-catalog-font="serif"] { --catalog-font: Georgia, Cambria, serif; }
+:root[data-catalog-font="serif"], [data-sample-font="serif"] { --catalog-font: Georgia, Cambria, serif; }
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) { --glass-inset: inset 0 1px 0 #b7c7fd32, inset 0 -1px 0 #07081766; }
@@ -428,13 +428,13 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 :root[data-theme="dark"] { --lg-popover-background: #1f2a40; --lg-popover-color: #e6ecfa; }
 
 /* Extra fonts use what the device already has; nothing is downloaded. */
-:root[data-catalog-font="rounded"] { --catalog-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif; }
+:root[data-catalog-font="rounded"], [data-sample-font="rounded"] { --catalog-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif; }
 
-:root[data-catalog-font="humanist"] { --catalog-font: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", source-sans-pro, sans-serif; }
+:root[data-catalog-font="humanist"], [data-sample-font="humanist"] { --catalog-font: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", source-sans-pro, sans-serif; }
 
-:root[data-catalog-font="geometric"] { --catalog-font: Avenir, Montserrat, Corbel, "URW Gothic", source-sans-pro, sans-serif; }
+:root[data-catalog-font="geometric"], [data-sample-font="geometric"] { --catalog-font: Avenir, Montserrat, Corbel, "URW Gothic", source-sans-pro, sans-serif; }
 
-:root[data-catalog-font="mono"] { --catalog-font: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+:root[data-catalog-font="mono"], [data-sample-font="mono"] { --catalog-font: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
 
 :root[data-catalog-font="mono"] h1 { letter-spacing: -.04em; }
 
@@ -890,7 +890,8 @@ main .site-header:not(.surface) + * { margin-top: 0; }
     --radius-capsule: 999px;
     /* Type scale */
     --shelf-text-scale: 1;
-    --size-body: calc(1rem * var(--shelf-text-scale));
+    --body-base: 1rem;
+    --size-body: calc(var(--body-base) * var(--shelf-text-scale));
     --size-title: calc(clamp(1.75rem, 1.55rem + .8vw, 2.375rem) * var(--shelf-text-scale));
     --size-section: calc(1.25 * var(--size-body));
     --size-card: calc(1.0625 * var(--size-body));
@@ -935,7 +936,7 @@ main .site-header:not(.surface) + * { margin-top: 0; }
     --ease-spring: cubic-bezier(.32, 1.25, .5, 1);
 }
 
-:root[data-catalog-font="system"] { --catalog-font: var(--font-system); }
+:root[data-catalog-font="system"], [data-sample-font="system"] { --catalog-font: var(--font-system); }
 
 /* Default theme: Apple-style neutral greys with Discord blurple as the one accent */
 :root:not([data-palette]):not([data-theme^="discord"]) {
@@ -2080,7 +2081,7 @@ a.language-pill:hover, a.info-language:hover { filter: brightness(.95) saturate(
 /* Match the default iOS body size without scaling up Larger Text twice. */
 @media (max-width: 48rem) {
     :root {
-        --size-body: calc(max(17px, 1rem) * var(--shelf-text-scale));
+        --body-base: max(17px, 1rem);
         --size-caption: calc(.825 * var(--size-body));
         --size-compact: calc(.8 * var(--size-body));
         --size-dock: calc(.765 * var(--size-body));

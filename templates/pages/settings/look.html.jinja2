@@ -1,7 +1,7 @@
 {% extends "base.html.jinja2" %}
 {% from "components/style_preview.html.jinja2" import catalog_styles, style_preview %}
 
-{% from "components/catalog-font-select.html.jinja2" import font_select %}
+{% from "components/catalog-font-select.html.jinja2" import font_picker, text_size_picker %}
 
 {% block title %}Appearance · Shelf{% endblock %}
 
@@ -77,23 +77,10 @@
             </section>
         </div>
 
-        <section class="settings-group" aria-labelledby="settings-typography">
+        <section class="settings-group typography-settings" aria-labelledby="settings-typography">
             <h2 class="settings-group__title" id="settings-typography">Typography</h2>
-            <div class="settings-card appearance-card">
-                <div class="setting-row">
-                    <label for="catalog-settings-font"><strong>Font</strong></label>
-                    {{ font_select("catalog-settings-font") }}
-                </div>
-                <div class="setting-row">
-                    <label for="catalog-settings-font-size"><strong>Text size</strong></label>
-                    <select name="catalog-font-size" id="catalog-settings-font-size">
-                        <option value="small">Small</option>
-                        <option value="default" selected>Default</option>
-                        <option value="large">Large</option>
-                        <option value="extra-large">Extra large</option>
-                    </select>
-                </div>
-            </div>
+            {{ font_picker() }}
+            {{ text_size_picker() }}
         </section>
 
         <section class="settings-group" aria-labelledby="settings-style">

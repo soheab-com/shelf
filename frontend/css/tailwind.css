@@ -1414,6 +1414,13 @@
   top: calc(var(--catalog-navbar-top, 0px) + max(.5rem, env(safe-area-inset-top)) + 4.5rem);
 }
 
+@media (max-width: 639px) {
+  :root:root main .appearance-preview {
+    position: static;
+    box-shadow: none;
+  }
+}
+
 .appearance-preview__selection { margin: 0 0 .4rem; color: var(--c-secondary); font-size: var(--size-caption); }
 :root:root main .appearance-preview .library-card {
   transition: none;

@@ -51,11 +51,11 @@ PERSONAL_COOKIES = re.compile(
     rb"(?:^|;\s*)catalog-health-(?:views|reviews)=off"
 )
 PAGE_PATHS = re.compile(
-    r"^/(?:|about(?:/[a-z]+)?|news|features(?:/[^/]+)?|favorites|suggest|whats-new/tour"
-    r"|settings/(?:look|cards|health|features|navbar)"
+    r"^/(?:|about(?:/[a-z]+)?|news|features(?:/[^/]+)?|favorites|suggest"
+    r"|settings/(?:look|cards|health|navbar)"
     r"|library/[\w.-]+/[\w.-]+(?:/features/[^/]+|/[a-z-]+)?)$"
 )
-PREWARM = ("/", "/about", "/news", "/features", "/favorites", "/whats-new/tour")
+PREWARM = ("/", "/about", "/news", "/features", "/favorites")
 PREWARM_LIBRARIES = 40
 # A new code version gets new epochs even when the data hasn't changed.
 _BOOT = secrets.token_hex(4)

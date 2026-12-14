@@ -7,7 +7,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from random import choice
+from random import choice, sample
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -286,6 +286,23 @@ def tour_library_for(active_rows: list[dict[str, Any]]) -> dict[str, Any] | None
         candidates or active_rows, key=lambda row: row["stars"], reverse=True
     )[:20]
     return choice(pool) if pool else None
+
+
+def tour_examples(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    libraries = [
+        row for row in rows
+        if not (row["fork"] or row["parents"] or row["archived"])
+    ]
+    layouts = [row for row in libraries if row["description"] and row["language"]]
+    if len(layouts) < 2:
+        layouts = libraries or rows
+    search = [row for row in rows if "discord" in row["repository"].lower()]
+    communities = [row for row in libraries if row.get("discord_invite")]
+    return {
+        "layout_examples": sample(layouts, min(2, len(layouts))),
+        "search_examples": sample(search, min(4, len(search))),
+        "community_example": choice(communities) if communities else None,
+    }
 
 
 def tour_people_library_for(rows: list[dict[str, Any]]) -> dict[str, Any] | None:

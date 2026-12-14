@@ -27,20 +27,22 @@
         <div class="wn-hero-preview__body">
             <div class="wn-hero-preview__head">
                 {% if repo and repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
-                <span class="wn-lines"><b>{{ repo.name if repo else 'discord.js' }}</b><i>{{ repo.repository if repo else 'discordjs/discord.js' }}</i></span>
-                <span class="wn-chip">{{ repo.language if repo and repo.language else 'TypeScript' }}</span>
+                <span class="wn-lines"><b>{{ repo.name if repo else 'Library overview' }}</b><i>{{ repo.repository if repo else '' }}</i></span>
+                {% if repo and repo.language %}<span class="wn-chip">{{ repo.language }}</span>{% endif %}
             </div>
             <div class="wn-chips">
                 <span class="wn-chip wn-chip--on"><span data-icon="github"></span> GitHub</span>
                 <span class="wn-chip"><span data-icon="book-open"></span> Docs</span>
                 <span class="wn-chip"><span data-icon="discord"></span> Discord</span>
             </div>
+            {% if repo %}
             <div class="wn-hero-preview__stats">
-                <span><b class="wn-tint--amber"><span data-icon="star"></span></b> 26.8k</span>
-                <span><b class="wn-tint--sky"><span data-icon="git-fork"></span></b> 4.0k</span>
-                <span><b class="wn-tint--violet"><span data-icon="circle-dot"></span></b> 141</span>
-                <span><b class="wn-tint--emerald"><span data-icon="package"></span></b> 14.28</span>
+                <span><b class="wn-tint--amber"><span data-icon="star"></span></b> {{ "{:,}".format(repo.stars) }}</span>
+                {% if repo.fork_count is not none %}<span><b class="wn-tint--sky"><span data-icon="git-fork"></span></b> {{ "{:,}".format(repo.fork_count) }}</span>{% endif %}
+                {% if repo.open_items is not none %}<span><b class="wn-tint--violet"><span data-icon="circle-dot"></span></b> {{ "{:,}".format(repo.open_items) }}</span>{% endif %}
+                {% if repo.release %}<span><b class="wn-tint--emerald"><span data-icon="package"></span></b> {{ repo.release | bare_version }}</span>{% endif %}
             </div>
+            {% endif %}
         </div>
     </div>
     {% elif kind == 'features-redesign' %}
@@ -60,18 +62,73 @@
             </div>
         </div>
         <div class="wn-bento-tiles">
-            <span class="wn-bento-tile"><i class="wn-dot wn-dot--green"></i> discord.js</span>
-            <span class="wn-bento-tile"><i class="wn-dot wn-dot--green"></i> DisCatSharp</span>
-            <span class="wn-bento-tile"><i class="wn-dot wn-dot--sky"></i> Carbon</span>
+            {% for row in layout_examples %}
+            <span class="wn-bento-tile"><span data-language-icon="{{ row.language }}"></span> {{ row.name }}</span>
+            {% endfor %}
         </div>
+    </div>
+    {% elif kind == 'mobile-page-titles' %}
+    <div class="wn-title-comparison">
+        {% for label in ('Before', 'After') %}
+        <div>
+            <span class="wn-seg-label">{{ label }}</span>
+            <div class="wn-card wn-mobile-title{% if loop.last %} wn-mobile-title--centered{% endif %}">
+                <b>Overview</b>
+                <span class="wn-mobile-title__field"><span data-icon="search"></span>Search repositories</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'font-settings' %}
+    <div class="wn-font-specimens">
+        {% for font, name in [('dm-sans', 'DM Sans'), ('saira', 'Saira'), ('atkinson', 'Atkinson Hyperlegible Next')] %}
+        <div class="wn-card wn-font-specimen">
+            <div class="wn-font-specimen__label"><b>{{ name }}</b>{% if loop.first %}<span class="wn-chip">Default</span>{% endif %}</div>
+            <span class="wn-font-specimen__sample wn-font-specimen__sample--{{ font }}">Find your next Discord library</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'catalog-layouts' and layout_examples %}
+    <div class="wn-layout-comparison">
+        {% for view in ('Cards', 'List', 'Strips', 'Tiles') %}
+        <div class="wn-layout-example">
+            <b class="wn-layout-example__label">{{ view }}</b>
+            <div class="wn-layout-results wn-layout-results--{{ view | lower }}">
+                {% for row in layout_examples %}
+                <div class="wn-layout-result">
+                    <div class="wn-layout-result__identity">
+                        <span class="wn-layout-result__icon" data-language-icon="{{ row.language }}"></span>
+                        <b>{{ row.name }}</b>
+                    </div>
+                    <i class="wn-layout-result__language">{{ row.language }}</i>
+                    {% if view in ('Cards', 'List') %}
+                    <span class="wn-layout-result__description">{{ row.description | truncate(95) }}</span>
+                    <i><span data-icon="star"></span> {{ "{:,}".format(row.stars) }}</i>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'appearance-live-preview' %}
+    <div class="wn-feature-preview">
+        <span class="wn-seg-label">Live preview</span>
+        {{ tour_row('code', repo.name, repo.language or repo.repository) if repo else tour_row('code', 'Library preview', 'Appearance sample') }}
+        <div class="wn-chips"><span class="wn-chip">Accent border</span><span class="wn-chip">Soft shadow</span><span class="wn-chip wn-chip--on">Apply changes</span></div>
+    </div>
+    {% elif kind == 'community-activity' %}
+    <div class="wn-feature-preview">
+        {% if community_example %}{{ tour_row('discord', community_example.name, 'Community') }}{% endif %}
+        {{ tour_row('shield-check', 'Server details', 'Invite and verification') }}
+        {{ tour_row('users', 'Discord activity', 'Voice channels and member sample') }}
     </div>
     {% elif kind == 'live-search' %}
     <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>discord</i><span class="wn-glass__button">Search</span></div>
     <div class="wn-live-grid">
-        <div class="wn-card wn-live-card"><b>discord.js</b><i>TypeScript · 26.8k ★</i></div>
-        <div class="wn-card wn-live-card"><b>discord.py</b><i>Python · 16.4k ★</i></div>
-        <div class="wn-card wn-live-card"><b>DisCatSharp</b><i>C# · 1.2k ★</i></div>
-        <div class="wn-card wn-live-card"><b>twilight</b><i>Rust · 900 ★</i></div>
+        {% for row in search_examples %}
+        <div class="wn-card wn-live-card"><b>{{ row.name }}</b><i>{{ row.language }} · {{ "{:,}".format(row.stars) }} ★</i></div>
+        {% endfor %}
     </div>
     {% elif kind == 'health-history' %}
     <div class="wn-feature-preview">
@@ -116,7 +173,7 @@
     {% elif kind == 'favorites' %}
     <div class="wn-feature-preview">
         <div class="wn-feature-preview__header"><strong><span data-icon="star"></span> Favorites</strong></div>
-        {{ tour_row('star', 'Repository saved', 'Find it in your Favorites tab') }}
+        {{ tour_row('star', repo.name ~ ' saved' if repo else 'Repository saved', 'Find it in your Favorites tab') }}
     </div>
     {% elif kind == 'discord-features' %}
     <div class="wn-feature-preview">
@@ -238,10 +295,10 @@
     {% elif kind == 'catalog-search' %}
     <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>discord</i><span class="wn-glass__button">Search</span></div>
     <div class="wn-card wn-search-results">
-        {% for name, path, language, kind, color in [('discord.js', 'discordjs/discord.js', 'TypeScript', '', '#3478bf'), ('discord.py', 'Rapptz/discord.py', 'Python', '', '#926b12'), ('discord-ext-voice-recv', 'imayhaveborkedit/discord-ext-voice-recv', 'Python', 'Add-on', '#926b12')] %}
+        {% for row in search_examples[:3] %}
         <div class="wn-search-result">
-            <img class="wn-avatar wn-avatar--img" src="https://github.com/{{ path.split('/')[0] }}.png?size=64" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">
-            <span class="wn-lines"><span class="wn-search-result__name"><b>{{ name }}</b><span class="wn-chip wn-search-result__language" style="--mock-language: {{ color }}">{{ language }}</span>{% if kind %}<span class="wn-chip">{{ kind }}</span>{% endif %}</span><i>{{ path }}</i></span>
+            {% if row.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ row.avatar }}" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+            <span class="wn-lines"><span class="wn-search-result__name"><b>{{ row.name }}</b>{% if row.language %}<span class="wn-chip">{{ row.language }}</span>{% endif %}{% if row.fork or row.parents %}<span class="wn-chip">{{ 'Fork' if row.fork else 'Add-on' }}</span>{% endif %}</span><i>{{ row.repository }}</i></span>
         </div>
         {% endfor %}
     </div>
@@ -269,8 +326,8 @@
     {% if repo %}{{ tour_repo(repo) }}{% endif %}
     <div class="wn-ft-card">
         <div class="wn-ft-card__head">
-            <b>Components V2</b>
-            <span class="wn-ft-badge">Supported</span>
+            <b>{{ repo.features | first if repo and repo.features else 'Discord feature tracking' }}</b>
+            {% if repo and repo.features %}<span class="wn-ft-badge">Supported</span>{% endif %}
         </div>
         <div class="wn-ft-card__date">Discord · Mar 2025</div>
         <div class="wn-ft-card__actions">
@@ -280,6 +337,7 @@
         </div>
     </div>
     {% elif kind == 'community' %}
+    {% set repo = community_example %}
     <div class="wn-comm-card">
         {% if repo and repo.banner %}
         <div class="wn-comm-card__banner wn-comm-card__banner--img"><img src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
@@ -364,6 +422,16 @@
         {% set href, label = (library_url(repo.id), 'Open ' ~ repo.name) if repo else (route_url('catalog-home'), 'Browse libraries') %}
     {% elif kind == 'features-redesign' %}
         {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
+    {% elif kind == 'catalog-layouts' %}
+        {% set href, label = route_url('catalog-home', fragment='results'), 'Open catalog results' %}
+    {% elif kind == 'mobile-page-titles' %}
+        {% set href, label = route_url('catalog-home'), 'Open Overview' %}
+    {% elif kind == 'font-settings' %}
+        {% set href, label = route_url('settings-look', fragment='settings-typography'), 'Open Typography settings' %}
+    {% elif kind == 'appearance-live-preview' %}
+        {% set href, label = route_url('settings-look'), 'Open Appearance settings' %}
+    {% elif kind in ('community-activity', 'community') and community_example %}
+        {% set href, label = library_url(community_example.id, 'community'), 'See the ' ~ community_example.name ~ ' Community tab' %}
     {% elif kind == 'live-search' %}
         {% set href, label = route_url('catalog-home'), 'Try live search' %}
     {% elif kind == 'health-history' %}

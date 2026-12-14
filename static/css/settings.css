@@ -1159,3 +1159,111 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 @media (min-width: 900px) {
     :root:root main.settings-workspace { grid-template-columns: minmax(0, 1fr); }
 }
+
+.typography-settings > h2 {
+    scroll-margin-top: calc(var(--catalog-navbar-top, 0px) + 1rem);
+}
+
+.font-picker {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.font-picker legend { padding: 0; font-weight: 700; }
+
+.font-picker__options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+    gap: .45rem;
+    margin-block-start: .35rem;
+}
+
+.font-picker__option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: .35rem;
+    padding: .55rem .65rem;
+    border: 1px solid var(--c-separator);
+    border-radius: var(--radius-inner, .65rem);
+    background: var(--c-surface);
+    cursor: pointer;
+}
+
+.font-picker__option:has(:checked) {
+    border-color: var(--c-accent);
+    background: var(--c-accent-soft);
+}
+
+.font-picker__option:has(:focus-visible) {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+}
+
+.font-picker__choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-width: 0;
+}
+
+.font-picker__choice > input {
+    flex: none;
+    inline-size: .9rem;
+    block-size: .9rem;
+    min-block-size: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.font-picker__label {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: .1rem .3rem;
+    min-width: 0;
+    text-align: center;
+    font-weight: 650;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.font-picker__label small { color: var(--c-secondary); font-weight: 500; }
+
+.font-picker__sample {
+    display: grid;
+    gap: .25rem;
+    text-align: center;
+    font: 400 1rem/1.3 var(--catalog-font);
+    overflow-wrap: anywhere;
+}
+
+.font-picker__glyphs {
+    font-size: 2rem;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: .015em;
+}
+
+.font-picker__sample[data-sample-size="default"] { --shelf-text-scale: 1; }
+
+.font-picker__sample[data-sample-size] {
+    font-size: calc(var(--body-base) * var(--shelf-text-scale));
+}
+
+.font-picker__sample strong { font-size: 1.25em; line-height: 1.2; }
+.font-picker--sizes { margin-block-start: .65rem; }
+
+.font-picker--sizes .font-picker__options {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+@media (min-width: 22rem) and (max-width: 39.99rem) {
+    .font-picker:not(.font-picker--sizes) .font-picker__options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

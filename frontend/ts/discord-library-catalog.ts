@@ -189,11 +189,12 @@ function syncCatalogView(): void {
 function syncThemeControl(): void {
   syncCatalogView();
   const { catalogFont = 'dm-sans', catalogFontSize = 'default' } = document.documentElement.dataset;
-  for (const select of document.querySelectorAll<HTMLSelectElement>('select[name="catalog-font"]')) {
-    select.value = catalogFont;
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-font"]')) {
+    radio.checked = radio.value === catalogFont;
   }
-  const fontSize = document.querySelector<HTMLSelectElement>('select[name="catalog-font-size"]');
-  if (fontSize) fontSize.value = catalogFontSize;
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-font-size"]')) {
+    radio.checked = radio.value === catalogFontSize;
+  }
   const accent = currentAccent();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
@@ -373,7 +374,8 @@ document.addEventListener('change', event => {
     else delete document.documentElement.dataset.shadow;
     return;
   }
-  if (target instanceof HTMLSelectElement && ['catalog-font', 'catalog-font-size'].includes(target.name)) {
+  if (target instanceof HTMLInputElement && target.checked &&
+      ['catalog-font', 'catalog-font-size'].includes(target.name)) {
     const isFont = target.name === 'catalog-font';
     const fallback = isFont ? 'dm-sans' : 'default';
     const setting = isFont ? 'catalogFont' : 'catalogFontSize';

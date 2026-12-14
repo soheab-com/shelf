@@ -13,6 +13,7 @@ from shelf.web.controllers.common import (
     is_owner,
     scan_busy,
     tour_library_for,
+    tour_examples,
     tour_people_library_for,
 )
 
@@ -119,7 +120,7 @@ class SettingsController(Controller):
         active_rows = [row for row in all_rows if row["id"] not in excluded_ids]
         return Template(
             template_name="pages/settings/features.html.jinja2",
-            headers=HEADERS,
+            headers={**HEADERS, "Cache-Control": "no-store"},
             context={
                 **await base_context(
                     request,
@@ -131,6 +132,7 @@ class SettingsController(Controller):
                 ),
                 "tour_people_library": tour_people_library_for(active_rows),
                 "tour_library": tour_library_for(active_rows),
+                **tour_examples(active_rows),
             },
         )
 

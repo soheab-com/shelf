@@ -1,13 +1,53 @@
-{% macro font_select(id) -%}
-<select name="catalog-font" id="{{ id }}">
-    <option value="dm-sans">DM Sans</option>
-    <option value="saira">Saira</option>
-    <option value="inter">Inter</option>
-    <option value="manrope">Manrope</option>
-    <option value="nunito">Nunito</option>
-    <option value="plus-jakarta-sans">Plus Jakarta Sans</option>
-    <option value="atkinson-hyperlegible-next">Atkinson Hyperlegible Next</option>
-    <option value="system">System</option>
-    <option value="serif">Serif</option>
-</select>
+{% macro font_picker() -%}
+{% set fonts = [
+    ('dm-sans', 'DM Sans'),
+    ('saira', 'Saira'),
+    ('inter', 'Inter'),
+    ('manrope', 'Manrope'),
+    ('nunito', 'Nunito'),
+    ('plus-jakarta-sans', 'Plus Jakarta Sans'),
+    ('atkinson-hyperlegible-next', 'Atkinson Hyperlegible Next'),
+    ('system', 'System'),
+    ('serif', 'Serif'),
+] %}
+{{ specimen_picker('Font', 'catalog-font', fonts) }}
+{%- endmacro %}
+
+{% macro text_size_picker() -%}
+{% set sizes = [
+    ('small', 'Small'),
+    ('default', 'Default'),
+    ('large', 'Large'),
+    ('extra-large', 'Extra large'),
+] %}
+{{ specimen_picker('Text size', 'catalog-font-size', sizes) }}
+{%- endmacro %}
+
+{% macro specimen_picker(legend, name, choices) -%}
+{% set is_font = name == 'catalog-font' %}
+{% set default = 'dm-sans' if is_font else 'default' %}
+<fieldset class="font-picker{% if not is_font %} font-picker--sizes{% endif %}">
+    <legend>{{ legend }}</legend>
+    <div class="font-picker__options">
+        {% for value, label in choices %}
+        <label class="font-picker__option">
+            <span class="font-picker__choice">
+                <input type="radio" name="{{ name }}" value="{{ value }}"{% if value == default %} checked{% endif %}>
+                <span class="font-picker__label"><span>{{ label }}</span>{% if is_font and value == default %}<small>Default</small>{% endif %}</span>
+            </span>
+            {% if is_font %}
+            <span class="font-picker__sample" data-sample-font="{{ value }}" aria-hidden="true">
+                <span class="font-picker__glyphs">Ag 1Il</span>
+                <span>Quick brown fox</span>
+            </span>
+            {% else %}
+            <span class="font-picker__sample" data-sample-size="{{ value }}" aria-hidden="true">
+                <strong>Library updates</strong>
+                <span>Explore new releases</span>
+            </span>
+            {% endif %}
+        </label>
+        {% endfor %}
+    </div>
+</fieldset>
 {%- endmacro %}
