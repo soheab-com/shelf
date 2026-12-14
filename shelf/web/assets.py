@@ -22,7 +22,7 @@ FILES = (
     "/css/sharing.css", "/js/discord-library-catalog.js", "/js/feature-sheet.js", "/favicon.svg", "/shelf-banner.png",
     "/shelf-banner.webp",
 )
-PREVIEW_FONTS = (
+FONTS = (
     "/fonts/dm-sans-latin.woff2", "/fonts/dm-sans-latin-ext.woff2",
     "/fonts/inter-latin.woff2", "/fonts/inter-latin-ext.woff2",
     "/fonts/manrope-latin.woff2", "/fonts/manrope-latin-ext.woff2",
@@ -52,7 +52,7 @@ def publish() -> None:
     FOLDER.mkdir(parents=True, exist_ok=True)
     prefix = config.url_prefix()
     keep: set[str] = set()
-    files = FILES + PREVIEW_FONTS if config.flag("FONT_PREVIEW") else FILES
+    files = FILES + FONTS
     for path in files:
         source = STATIC / path.lstrip("/")
         body = source.read_bytes()

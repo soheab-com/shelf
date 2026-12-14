@@ -8,17 +8,9 @@
 
 {% block main_attrs %} class="catalog-home"{% endblock %}
 
-{% from "components/catalog-font-select.html.jinja2" import font_select %}
-
 {% block header %}
     {% set auto_tour = not (preview_tools and request.query_params.get('review-preview') in ('card', 'split', 'repository')) %}
     {% include "components/tour-source.html.jinja2" %}
-    {% if font_preview %}
-    <div class="catalog-font-preview">
-        <label for="catalog-preview-font">Preview font</label>
-        {{ font_select("catalog-preview-font") }}
-    </div>
-    {% endif %}
     <header class="site-header catalog-title">
         <h1 class="site-header__title">{{ 'Search results' if filters.q else 'Libraries' if filters.kind == 'wrapper' else 'Add-ons' if filters.kind == 'addon' else 'Forks' if filters.fork == 'fork' else 'Languages' if view == 'language' else 'Overview' }}</h1>
         {% if recent_releases and recent_releases.rows %}

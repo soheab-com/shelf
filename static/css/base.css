@@ -236,7 +236,7 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
         var(--background);
 }
 
-:root[data-font-preview] { --catalog-font: "DM Sans", var(--font-system); }
+:root { --catalog-font: "DM Sans", var(--font-system); }
 
 :root[data-catalog-font="inter"] { --catalog-font: "Inter", var(--font-system); }
 :root[data-catalog-font="manrope"] { --catalog-font: "Manrope", var(--font-system); }

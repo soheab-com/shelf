@@ -69,6 +69,13 @@ def test_contact_page_renders_and_accepts_feedback() -> None:
         assert post_res.status_code == 303
         assert "sent=true" in post_res.headers["location"]
 
+        look = client.get("/settings/look")
+        assert look.status_code == 200
+        assert 'id="catalog-settings-font"' in look.text
+        assert 'id="catalog-settings-font-size"' in look.text
+        assert "@font-face" in look.text
+        assert 'name="text-scale"' in look.text
+
         wn_res = client.get("/settings/features")
         assert wn_res.status_code == 200
         assert "A fresh layout, live search, and faster pages" in wn_res.text
