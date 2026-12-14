@@ -243,3 +243,67 @@ async def test_each_refresh_is_saved_before_it_counts_as_done():
     async with database.catalog_transaction() as conn:
         rows = await conn.fetchall("SELECT id FROM repositories ORDER BY id")
     assert [r[0] for r in rows] == [1, 2]
+
+
+async def test_quiet_refreshes_back_off_until_meaningful_change(monkeypatch):
+    catalog = make_catalog([make_library(1), make_library(2)])
+    catalog.intervals = {**catalog.intervals, "library": [6, 20]}
+    repo_id = 2
+    now = datetime.now(UTC)
+    await refresher.rescore(catalog, now, signals(catalog))
+    github = FakeGitHub()
+
+    async def refresh_once():
+        await refresher.queue_now(repo_id, now)
+        run = ScanRun(action="refresh-due:library", trigger="auto", started="")
+        await refresher.run_due(github, catalog, "library", 4, Log(), run, {})
+        assert run.refreshed == 1
+        state = await refresher.get(repo_id)
+        assert datetime.fromisoformat(state.next_due) - datetime.fromisoformat(
+            state.last_refreshed
+        ) == timedelta(hours=state.interval_hours)
+        return state
+
+    async def gain_one_star(library, *, slim=False):
+        github.http.calls += 4
+        return make_library(library.id, stars=library.stars + 1)
+
+    monkeypatch.setattr(github, "refresh", gain_one_star)
+    # Keep the other repo out of this run.
+    await refresher.update(1, next_due=(now + timedelta(days=1)).isoformat())
+    first = await refresh_once()
+    assert first.interval_hours == 12
+
+    # A quiet repo within the pull-ahead window stays scheduled even with spare budget.
+    await refresher.update(
+        repo_id, next_due=(now + timedelta(hours=11)).isoformat()
+    )
+    github.http.limits["graphql"] = ratelimits.Limit(
+        5000, 4900, int(now.timestamp()) + 1800, ""
+    )
+    run = ScanRun(action="refresh-due:library", trigger="auto", started="")
+    await refresher.run_due(github, catalog, "library", 4, Log(), run, {})
+    assert run.refreshed == 0
+    assert github.http.calls == 4
+
+    for expected in [20, 20]:
+        state = await refresh_once()
+        assert state.interval_hours == expected
+
+    await refresher.rescore(catalog, datetime.now(UTC), signals(catalog))
+    rescored = await refresher.get(repo_id)
+    assert rescored.quiet_refreshes == 3
+    assert rescored.next_due == state.next_due
+
+    async def change_description(library, *, slim=False):
+        github.http.calls += 4
+        return make_library(library.id, stars=library.stars, description="New description")
+
+    monkeypatch.setattr(github, "refresh", change_description)
+    state = await refresh_once()
+    assert state.quiet_refreshes == 0
+    assert state.interval_hours == 6
+
+    await refresher.update(repo_id, pinned_hours=3)
+    state = await refresh_once()
+    assert state.interval_hours == 3

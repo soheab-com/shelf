@@ -54,8 +54,8 @@ class RunLog:
         )
 
 
-def compare(before: Library, after: Library, run: ScanRun) -> None:
-    """Count what a refresh changed for one library."""
+def compare(before: Library, after: Library, run: ScanRun) -> bool:
+    """Record changes and report whether they warrant keeping the normal refresh cadence."""
     run.star_change += after.stars - before.stars
     commit_before = before.latest_commit.sha if before.latest_commit else ""
     commit_after = after.latest_commit.sha if after.latest_commit else ""
@@ -109,17 +109,20 @@ def compare(before: Library, after: Library, run: ScanRun) -> None:
         items.append(
             f"Open issues and PRs {before.open_items:,} → {after.open_items:,}"
         )
+    meaningful_change = bool(items)
     if (
         before.fork_count is not None
         and after.fork_count is not None
         and after.fork_count != before.fork_count
     ):
         diff = after.fork_count - before.fork_count
+        meaningful_change |= abs(diff) > 1
         items.append(f"{diff:+,} fork{'s' if abs(diff) != 1 else ''}")
     if after.pushed != before.pushed and not (
         commit_after and commit_after != commit_before
     ):
         items.append("Pushed to a branch")
+        meaningful_change = True
     stars = after.stars - before.stars
     if stars:
         items.append(f"{stars:+,} star{'s' if abs(stars) != 1 else ''}")
@@ -134,6 +137,8 @@ def compare(before: Library, after: Library, run: ScanRun) -> None:
                 release=release,
             )
         )
+
+    return meaningful_change or abs(stars) > 1
 
 
 def record_health_changes(
@@ -368,12 +373,13 @@ async def run_scan(
                         )
                         for before, result in zip(targets, results):
                             if isinstance(result, Library):
-                                compare(before, result, run)
+                                meaningful_change = compare(before, result, run)
                                 health_before[result.id] = before.health_snapshot
                                 catalog.libraries[result.id] = result
                                 run.refreshed += 1
                                 await refresher.mark_refreshed(
-                                    result.id, datetime.now(UTC), 0
+                                    catalog, result, datetime.now(UTC), 0,
+                                    meaningful_change=meaningful_change,
                                 )
                             elif result is None:
                                 run.gone.append(before.repository)
