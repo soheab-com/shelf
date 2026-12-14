@@ -89,32 +89,26 @@
         {% endfor %}
     </div>
     {% elif kind == 'catalog-layouts' and layout_examples %}
-    {% set examples = [
-        ('Discord Bot', layout_examples[0].language, 'A flexible toolkit for building Discord bots.', '1,240'),
-        ('Chat Tools', layout_examples[1].language, 'Simple tools for commands and conversations.', '860'),
-    ] %}
     <div class="wn-layout-comparison">
         {% for view in ('Cards', 'List', 'Strips', 'Tiles') %}
-        <section class="wn-layout-example" aria-label="{{ view }} view">
+        <div class="wn-layout-example">
             <b class="wn-layout-example__label">{{ view }}</b>
             <div class="wn-layout-results wn-layout-results--{{ view | lower }}">
-                {% for name, language, description, stars in examples %}
-                <article class="wn-layout-result">
+                {% for row in layout_examples %}
+                <div class="wn-layout-result">
                     <div class="wn-layout-result__identity">
-                        <span class="wn-layout-result__icon" data-language-icon="{{ language }}"></span>
-                        <b>{{ name }}</b>
+                        <span class="wn-layout-result__icon" data-language-icon="{{ row.language }}"></span>
+                        <b>{{ row.name }}</b>
                     </div>
-                    {% if view in ('cards', 'list') %}
-                    <span class="wn-layout-result__language">{{ language }}</span>
-                    <span class="wn-layout-result__description">{{ description }}</span>
-                    <span class="wn-layout-result__stars"><span data-icon="star"></span> {{ stars }}</span>
-                    {% elif view == 'strips' %}
-                    <span class="wn-layout-result__language">{{ language }}</span>
+                    <i class="wn-layout-result__language">{{ row.language }}</i>
+                    {% if view in ('Cards', 'List') %}
+                    <span class="wn-layout-result__description">{{ row.description | truncate(95) }}</span>
+                    <i><span data-icon="star"></span> {{ "{:,}".format(row.stars) }}</i>
                     {% endif %}
-                </article>
+                </div>
                 {% endfor %}
             </div>
-        </section>
+        </div>
         {% endfor %}
     </div>
     {% elif kind == 'appearance-live-preview' %}
