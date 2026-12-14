@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from shelf.catalog.store import acquire, load_settings, now
 from shelf.db.database import database
 from shelf.models import Catalog
+from shelf.refresh.refresher import PERIODS
 from shelf.refresh.scan import is_dev_mode, publish_snapshot, run_scan
 
 log = logging.getLogger(__name__)
@@ -57,9 +58,10 @@ def next_runs(catalog: Catalog) -> dict[str, str]:
         + timedelta(hours=4, minutes=10)
     ).isoformat()
     return {
-        "refresh-due:library": due(("refresh-due:library",), timedelta(minutes=15)),
-        "refresh-due:addon": due(("refresh-due:addon",), timedelta(hours=6)),
-        "refresh-due:fork": due(("refresh-due:fork",), timedelta(hours=6)),
+        **{
+            f"refresh-due:{kind}": due((f"refresh-due:{kind}",), timedelta(seconds=period))
+            for kind, period in PERIODS.items()
+        },
         # A paused stars run tries again after 15 minutes, not every minute.
         "stars": max(
             stars_next,

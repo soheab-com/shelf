@@ -2,7 +2,7 @@
 
 A request is approved automatically when every rule holds; otherwise it waits for the owner with
 the first rule that failed as its reason. Approving moves the repo to the front of the refresh
-queue; the runner picks it up within 15 minutes.
+queue; the runner picks it up when it next processes due repositories.
 """
 
 from __future__ import annotations

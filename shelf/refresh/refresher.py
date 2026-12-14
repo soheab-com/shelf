@@ -278,7 +278,7 @@ async def queue_now(repository_id: int, now: datetime | None = None) -> None:
     await update(repository_id, next_due=now.isoformat())
 
 
-PERIODS = {"library": 15 * 60, "addon": 6 * 3600, "fork": 6 * 3600}
+PERIODS = {"library": 3600, "addon": 6 * 3600, "fork": 6 * 3600}
 RUN_CAP = 400
 
 

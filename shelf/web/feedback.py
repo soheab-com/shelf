@@ -259,7 +259,7 @@ async def health_inputs(
 
 async def queue_if_on_demand(library: int) -> None:
     """In on-demand mode, a view of a repo older than its kind's shortest interval queues a refresh.
-    The page itself never waits; the runner picks it up within 15 minutes."""
+    The page itself never waits; the runner picks it up when it next processes due repositories."""
     from shelf.db.database import database as catalog_db
     from shelf.refresh import refresher
 

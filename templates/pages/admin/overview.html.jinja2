@@ -8,7 +8,7 @@
     {% for g in data.gauges if g.low %}<p class="notice">GitHub’s {{ g.label }} limit is below the reserve. Scheduled runs and automatic approval wait until it resets at {{ g.reset_clock }} UTC.</p>{% endfor %}
     <div class="tiles">
         <div class="tile"><span>Scheduler</span><b><span class="badge {{ 'badge-warn' if catalog.paused else 'badge-mint' }}">{{ 'Paused' if catalog.paused else ('Running' if busy else 'Active') }}</span></b><small>Mode: {{ {'score': 'priority score', 'groups': 'groups', 'on_demand': 'on demand'}[catalog.refresh_mode] }}</small></div>
-        <div class="tile"><span>Due now</span><b>{{ data.due_now }}</b><small>Libraries run every 15 minutes</small></div>
+        <div class="tile"><span>Due now</span><b>{{ data.due_now }}</b><small>The library queue runs hourly</small></div>
         <div class="tile"><span>Refreshed today</span><b>{{ data.refreshed_today }}</b><small>of {{ data.total }} repos</small></div>
         <div class="tile"><span>Waiting for you</span><b>{{ admin_counts.requests }}</b><small><a href="{{ page }}/admin/requests">Requests and suggestions</a></small></div>
     </div>

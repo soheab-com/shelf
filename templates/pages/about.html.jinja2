@@ -246,7 +246,7 @@
             <h3>How refreshing works</h3>
             <p>Each repo has its own schedule. The more people look at a library, and the more recently it was pushed to, released or starred, the sooner it's refreshed again. Popular libraries come up every few hours and quiet ones every few days. Add-ons and forks are checked once a week or less, and archived repos only when someone asks. Stars and the last push date for every repo are updated once a day, so sorting and star charts stay current.</p>
             {% if catalog.public_refresh == 'full' %}<p>Each library's overview shows its priority and what added to it.</p>{% endif %}
-            <p>If a page looks out of date, open its overview and choose “Request refresh”. You need to be signed in with Discord. Most requests go through straight away and the page updates within about 15 minutes. Some wait for a quick check first, for example when the repo was refreshed in the last few hours.</p>
+            <p>If a page looks out of date, open its overview and choose “Request refresh”. You need to be signed in with Discord. Most requests are approved automatically and queued for the next scheduled refresh. Some wait for a quick check first, for example when the repo was refreshed in the last few hours.</p>
             <h3>Runs</h3>
             <ul>
                 <li><strong>Refresh</strong> re-reads the repos that are due. If GitHub no longer has a repository, it’s reported as “gone”. If a repo fails, it keeps its previous data and is tried again an hour later.</li>

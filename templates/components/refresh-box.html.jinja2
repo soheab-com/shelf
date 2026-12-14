@@ -3,7 +3,7 @@
 {% set r = refresh_box %}
 <section class="info-group" id="refresh" aria-labelledby="refresh-title">
     <h2 class="info-title" id="refresh-title"><span data-icon="refresh-cw"></span>Freshness</h2>
-    {% if refresh_result == 'auto' %}<p class="settings-note">Thanks, it’s queued. This page will have the latest from GitHub within about 15 minutes.</p>
+    {% if refresh_result == 'auto' %}<p class="settings-note">Thanks, it’s queued for the next scheduled refresh.</p>
     {% elif refresh_result == 'pending' %}<p class="settings-note">Thanks. Your request is waiting for a quick check before it runs.</p>
     {% elif refresh_result == 'error' %}<p class="settings-note">{% if refresh_sign_in %}<a href="{{ refresh_sign_in }}">Sign in with Discord</a> to request a refresh.{% else %}{{ refresh_error or 'That didn’t work. Try again later.' }}{% endif %}</p>{% endif %}
     <dl class="info-list">
