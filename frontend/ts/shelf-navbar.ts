@@ -229,6 +229,8 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
         ? parseFloat(getComputedStyle(wrapper).paddingLeft) + parseFloat(getComputedStyle(wrapper).paddingRight)
         : 0;
       const maxBarWidth = Math.min(innerWidth - 20, (wrapper?.clientWidth ?? innerWidth) - wrapperPadding - brandSpace);
+      // CSS can cap the bar narrower than maxBarWidth, so the bar's own box counts as overflowing too.
+      const tooWide = (): boolean => nav.scrollWidth > Math.min(maxBarWidth, nav.clientWidth + 1);
       const spillable = (): ManagedItem[] => {
         const candidates = managed.filter(
           item => !hiddenItems.has(item.el) && item.el.parentElement !== menu && !item.neverOverflow,
@@ -241,11 +243,11 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
 
       // Reserve space for More button once we spill anything
       const candidates = spillable();
-      if (nav.scrollWidth > maxBarWidth && candidates.length) {
+      if (tooWide() && candidates.length) {
         moreWrap.hidden = false;
         const spilled: ManagedItem[] = [];
         for (const item of candidates) {
-          if (nav.scrollWidth <= maxBarWidth) break;
+          if (!tooWide()) break;
           moveToMenu(item);
           spilled.push(item);
           refreshEmptySections();

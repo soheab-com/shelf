@@ -1267,3 +1267,13 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* Link-based segmented controls (admin periods): one row, styled like the radio options. */
+.segmented:has(> a) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; width: fit-content; min-width: min(100%, 26rem); }
+.segmented > a {
+    display: grid; place-items: center; padding: .55rem clamp(.4rem, 2vw, .9rem); border-radius: .75rem; white-space: nowrap; min-width: 0;
+    font-size: var(--size-summary); font-weight: 650; color: var(--muted); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+}
+.segmented > a:hover { color: var(--text); }
+.segmented > a[aria-current="page"] { background: var(--surface); color: var(--accent-ink); box-shadow: 0 2px 8px #0000001f; }
