@@ -526,7 +526,6 @@ def news_feed(
         or run["bulk_added"]
         or run["gone"]
         or run["changes"]
-        or run["updated"]
         or run["partial"]
     ]
     releases = sorted(

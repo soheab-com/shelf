@@ -43,7 +43,7 @@
         <p class="news-intro">What changed each time Shelf checked GitHub.</p>
         {% for run in news.runs %}
         <section class="settings-group">
-            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action in ('discover', 'discover-popular') %}Searched GitHub{% elif run.action == 'stars' %}Star counts{% else %}{{ run.updated or (run.changes | length) }} updated{% endif %}</h2>
+            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action in ('discover', 'discover-popular') %}Searched GitHub{% elif run.action == 'stars' %}Star counts{% else %}{% if run.changes %}{{ run.changes | length }} updated{% else %}Nothing new{% endif %}{% endif %}</h2>
             {% if run.action in ('discover', 'discover-popular') %}
             <a class="news-card" href="{{ page }}/news?section=catalog"><span class="language-tile news-avatar"><span class="language-fallback" data-icon="plus"></span></span><span class="news-card__body"><span class="news-card__name">{% if run.added or run.bulk_added %}Found {{ (run.added | length) or run.bulk_added }} new librar{{ 'y' if ((run.added | length) or run.bulk_added) == 1 else 'ies' }}{% else %}No new libraries found{% endif %}</span><span class="news-card__meta">See them under New</span></span><span class="news-teaser__go" data-icon="chevron-right"></span></a>
             {% elif run.changes %}
@@ -59,8 +59,6 @@
                 </a></li>
                 {% endfor %}
             </ul>
-            {% elif run.updated %}
-            <p class="settings-card news-plain">{{ run.updated }} libraries changed{% if run.new_releases %}, including {{ release_text(run.new_releases | unique | join(', ')) }}{% endif %}. Details are recorded for newer checks.</p>
             {% endif %}
             {% if run.partial %}<p class="news-note">Checked {{ run.refreshed }} of {{ run.total }} libraries; GitHub limited the rest, so they're checked next time.</p>{% endif %}
         </section>
