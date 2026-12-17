@@ -677,8 +677,11 @@ main .library-heading .stat-strip { padding-top: var(--card-pad); }
     :root main .health-signals {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: row dense;
         gap: 0.65rem 1.25rem;
     }
+    /* An open factor takes the full row, so its neighbour isn't left above an empty gap. */
+    :root main .health-signals > li:has(> details[open]) { grid-column: 1 / -1; }
     :root main .library-page .fork-list {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
