@@ -3383,17 +3383,11 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
     overflow: hidden;
 }
 
-.library-hero__banner::after {
-    content: none;
-}
-
-:root[data-style-gradient] .library-hero__banner::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 3.5rem;
-    background: linear-gradient(to bottom, transparent, var(--c-surface));
-    pointer-events: none;
+:root[data-style-gradient] .library-hero__banner {
+    background-image: linear-gradient(to bottom, transparent, var(--c-surface));
+    background-position: bottom;
+    background-repeat: no-repeat;
+    background-size: 100% 3.5rem;
 }
 
 .library-hero__banner .library-banner {
@@ -3402,7 +3396,7 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
     max-width: none;
     height: clamp(8.5rem, 18vw, 14.5rem);
     max-height: none;
-    object-fit: cover;
+    object-fit: contain;
     object-position: center;
     border-radius: 0;
     margin: 0;
