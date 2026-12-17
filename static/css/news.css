@@ -109,7 +109,7 @@ a.news-card:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 
 :root:root main .news-card .news-avatar { width: 40px; height: 40px; }
 
 .news-version {
-    max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    max-width: 12rem; overflow-wrap: anywhere; text-align: center;
     padding: var(--space-1) var(--space-3); border-radius: var(--radius-capsule);
     background: var(--c-accent-soft); color: var(--c-accent-text); font-size: var(--size-meta); font-weight: 700; font-variant-numeric: tabular-nums;
 }

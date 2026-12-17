@@ -518,7 +518,8 @@ def news_feed(
                 "total": run.total,
                 "partial": run.action != "discover"
                 and run.total > 0
-                and run.refreshed < run.total,
+                and run.refreshed + len(run.gone) + run.failed < run.total,
+                "failed": run.failed,
             }
         )
     runs = [
@@ -529,6 +530,7 @@ def news_feed(
         or run["gone"]
         or run["changes"]
         or run["partial"]
+        or run["failed"]
     ]
     releases = sorted(
         (

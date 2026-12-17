@@ -43,7 +43,7 @@
         <p class="news-intro">What changed each time Shelf checked GitHub.</p>
         {% for run in news.runs %}
         <section class="settings-group">
-            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action in ('discover', 'discover-popular') %}Searched GitHub{% elif run.action == 'stars' %}Star counts{% else %}{% if run.changes %}{{ run.changes | length }} updated{% else %}Nothing new{% endif %}{% endif %}</h2>
+            <h2 class="settings-group__title"><time datetime="{{ run.when }}" data-relative-time>{{ day(run.when, now_iso) }}</time> · {% if run.action in ('discover', 'discover-popular') %}Searched GitHub{% elif run.action == 'stars' %}Star counts{% else %}{% if run.changes %}{{ run.changes | length }} updated{% elif run.gone %}{{ run.gone | length }} removed{% else %}Nothing new{% endif %}{% endif %}</h2>
             {% if run.action in ('discover', 'discover-popular') %}
             <a class="news-card" href="{{ page }}/news?section=catalog"><span class="language-tile news-avatar"><span class="language-fallback" data-icon="plus"></span></span><span class="news-card__body"><span class="news-card__name">{% if run.added or run.bulk_added %}Found {{ (run.added | length) or run.bulk_added }} new librar{{ 'y' if ((run.added | length) or run.bulk_added) == 1 else 'ies' }}{% else %}No new libraries found{% endif %}</span><span class="news-card__meta">See them under New</span></span><span class="news-teaser__go" data-icon="chevron-right"></span></a>
             {% elif run.changes %}
@@ -60,7 +60,9 @@
                 {% endfor %}
             </ul>
             {% endif %}
-            {% if run.partial %}<p class="news-note">Checked {{ run.refreshed }} of {{ run.total }} libraries; GitHub limited the rest, so they're checked next time.</p>{% endif %}
+            {% for repository in run.gone %}<p class="news-note">{{ repository }} is gone from GitHub (deleted, made private or renamed), so it was removed.</p>{% endfor %}
+            {% if run.failed %}<p class="news-note">{{ run.failed }} couldn't be refreshed this time and will be tried again.</p>{% endif %}
+            {% if run.partial %}<p class="news-note">Checked {{ run.refreshed }} of {{ run.total }}. Shelf ran out of its GitHub request budget for this hour, so the rest are checked next time.</p>{% endif %}
         </section>
         {% else %}<p class="settings-card">No checks recorded yet.</p>{% endfor %}
 

@@ -1302,7 +1302,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .news-teaser__name { font-size: var(--size-meta); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.news-teaser__meta { font-size: var(--size-caption, .75rem); color: var(--c-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news-teaser__meta { font-size: var(--size-caption, .75rem); color: var(--c-secondary); overflow-wrap: anywhere; }
 
 .news-teaser__version { font-variant-numeric: tabular-nums; color: var(--c-text); }
 

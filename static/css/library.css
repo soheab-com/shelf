@@ -3647,9 +3647,7 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
     letter-spacing: -0.025em;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 :root:root main .library-hero .stat-strip span:last-child {
