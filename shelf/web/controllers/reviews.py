@@ -20,6 +20,7 @@ from shelf.db.database import database
 from shelf.web.visitors import review_context, signed_in
 from shelf.web.controllers.common import HEADERS, base_context, is_owner, require_owner
 from shelf.web import events
+from shelf.web.feedback import require_site_reviews
 
 NO_STORE = HEADERS
 log = logging.getLogger("uvicorn.error").getChild("site_reviews")
@@ -114,7 +115,7 @@ class SiteRating(msgspec.Struct):
 
 
 class ReviewsController(Controller):
-    @get("/review", name="catalog-site-review")
+    @get("/review", name="catalog-site-review", guards=[require_site_reviews])
     async def page(self, request: Request) -> Template:
         context = await base_context(
             request,
@@ -140,7 +141,7 @@ class ReviewsController(Controller):
             },
         )
 
-    @post("/review", status_code=303, request_max_body_size=32768)
+    @post("/review", status_code=303, request_max_body_size=32768, guards=[require_site_reviews])
     async def submit(
         self,
         request: Request,
@@ -197,7 +198,7 @@ class ReviewsController(Controller):
         )
         return Redirect(f"{path}?sent=1", status_code=303, headers=NO_STORE, cookies=visitor_cookies(request, True))
 
-    @post("/review/events", status_code=204, request_max_body_size=1024)
+    @post("/review/events", status_code=204, request_max_body_size=1024, guards=[require_site_reviews])
     async def event(
         self,
         request: Request,

@@ -362,7 +362,8 @@ async def base_context(
             if library.id not in excluded
         )
     reviews_enabled = await feedback.reviews_enabled(request)
-    updates = feature_updates(reviews_enabled)
+    switches = await feedback.switches(request)
+    updates = feature_updates(reviews_enabled, switches["favorites_enabled"])
     latest = updates[0]
     admin_counts = {}
     if admin:
@@ -396,6 +397,8 @@ async def base_context(
             if key != "reviews" or reviews_enabled
         },
         "feedback_preview": reviews_enabled,
+        "favorites_enabled": switches["favorites_enabled"],
+        "site_reviews_enabled": switches["site_reviews_enabled"],
         "catalog_views_enabled": feedback.enabled(),
         "feedback_samples": reviews_enabled and not feedback.PRODUCTION,
         "has_feature_tracking": has_feature_tracking,

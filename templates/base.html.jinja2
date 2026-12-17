@@ -60,7 +60,7 @@
     {% endif %}
     {% endblock %}
     {% block content %}{% endblock %}
-    {% include "components/review-invitation.html.jinja2" %}
+    {% if site_reviews_enabled %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
     {% if nav_section == 'settings' %}</div>{% endif %}
 </main>
 <footer class="site-footer">
@@ -87,14 +87,14 @@
         <ul>
             <li><a href="{{ page }}/about"{% if nav_section == 'about' %} aria-current="page"{% endif %}>About</a></li>
             <li><a href="{{ page }}/suggest"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}>Suggest a library</a></li>
-            <li><a href="{{ page }}/review"{% if nav_section == 'review' %} aria-current="page"{% endif %}>Review the site</a></li>
+            {% if site_reviews_enabled %}<li><a href="{{ page }}/review"{% if nav_section == 'review' %} aria-current="page"{% endif %}>Review the site</a></li>{% endif %}
             <li><a href="{{ page }}/contact"{% if nav_section == 'contact' %} aria-current="page"{% endif %}>Contact &amp; feedback</a></li>
             <li><a href="{{ page }}/settings/features"{% if nav_section == 'settings' and settings == 'features' %} aria-current="page"{% endif %}>What's new</a></li>
             <li><a href="{{ page }}/settings/look"{% if nav_section == 'settings' and settings != 'features' %} aria-current="page"{% endif %}>Settings</a></li>
         </ul>
     </nav>
 </footer>
-<div class="favorite-notice" data-favorite-notice data-favorites-url="{{ route_url('catalog-favorites') }}" role="status"></div>
+{% if favorites_enabled %}<div class="favorite-notice" data-favorite-notice data-favorites-url="{{ route_url('catalog-favorites') }}" role="status"></div>{% endif %}
 <dialog class="media-lightbox" data-media-lightbox aria-label="Image viewer">
     <div class="media-lightbox__frame">
         <div class="media-lightbox__bar">

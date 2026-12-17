@@ -267,6 +267,25 @@ class Database:
                 ("1" if enabled else "0",),
             )
 
+    async def site_switches(self) -> dict[str, bool]:
+        """Site-wide on/off settings for features the admin can turn off for everyone (on unless
+        set to off)."""
+        async with self.catalog_connection() as conn:
+            rows = await conn.fetchall(
+                "SELECT key, value FROM site_settings WHERE key IN ('favorites_enabled', 'site_reviews_enabled')"
+            )
+        saved = {key: value == "1" for key, value in rows}
+        return {key: saved.get(key, True) for key in ("favorites_enabled", "site_reviews_enabled")}
+
+    async def set_site_switch(self, key: str, enabled: bool) -> None:
+        async with self.catalog_transaction(immediate=True) as conn:
+            await conn.execute(
+                "INSERT OR REPLACE INTO site_settings VALUES (?, ?)", (key, "1" if enabled else "0")
+            )
+            # Pre-rendered pages show or hide these features, so they need a new epoch.
+            await self.mark_catalog_changed(conn)
+        self.forget_revision()
+
     async def has_libraries(self) -> bool:
         async with self.catalog_connection() as conn:
             return await conn.fetchone("SELECT 1 FROM repositories LIMIT 1") is not None

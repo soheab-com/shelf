@@ -12,7 +12,7 @@ from litestar.response import Redirect, Response, Template
 
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
-from shelf.web.feedback import main_site_identity, page_identity, sign_in_url
+from shelf.web.feedback import main_site_identity, page_identity, require_favorites, sign_in_url
 from shelf.web.visitors import signed_in
 from shelf.web.controllers.common import (
     HEADERS,
@@ -33,6 +33,10 @@ async def saved_repositories(discord_id: str) -> list[int]:
 
 
 async def favorite_ids(request: Request) -> set[int]:
+    from shelf.web.feedback import switches
+
+    if not (await switches(request))["favorites_enabled"]:
+        return set()
     identity = await signed_in(request)
     return set(await saved_repositories(identity[0])) if identity else set()
 
@@ -45,6 +49,7 @@ class FavoriteForm(msgspec.Struct):
 
 class FavoritesController(Controller):
     path = "/favorites"
+    guards = [require_favorites]
 
     @get("/", name="catalog-favorites")
     async def page(self, request: Request) -> Template:

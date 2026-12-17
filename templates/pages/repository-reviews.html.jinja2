@@ -17,13 +17,13 @@
             <p>Find any active repository on Shelf, open its <strong>Reviews</strong> tab, and sign in with Discord to post. Other visitors can read and vote on repository reviews.</p>
             <div class="row-actions">
                 <a class="button primary" href="{{ route_url('catalog-home') }}">Find a repository</a>
-                <a class="button" href="{{ page }}/review">Leave feedback about the site</a>
+                {% if site_reviews_enabled %}<a class="button" href="{{ page }}/review">Leave feedback about the site</a>{% endif %}
             </div>
             {% else %}
             <h2>Reviews are paused</h2>
             <p>When community reviews are enabled, you’ll find a Reviews tab on each repository’s page.</p>
             <div class="row-actions">
-                <a class="button primary" href="{{ page }}/review">Leave feedback about the site</a>
+                {% if site_reviews_enabled %}<a class="button primary" href="{{ page }}/review">Leave feedback about the site</a>{% endif %}
             </div>
             {% endif %}
         </div>

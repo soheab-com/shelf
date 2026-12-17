@@ -29,6 +29,21 @@
             </form>
         </section>
         {% endif %}
+        <section class="settings-card" id="site-switches">
+            <h2>Features</h2>
+            <form method="post" action="{{ page }}/manage">
+                <input type="hidden" name="action" value="set-switches">
+                <div class="setting-row">
+                    <label for="admin-favorites-enabled"><strong>Favorites</strong><span>Star buttons, the Favorites page and tab, and favorites in account settings. Turning this off hides it all for everyone; saved favorites stay stored.</span></label>
+                    <input type="checkbox" class="switch" id="admin-favorites-enabled" name="favorites_enabled" role="switch"{% if favorites_enabled %} checked{% endif %}>
+                </div>
+                <div class="setting-row">
+                    <label for="admin-site-reviews-enabled"><strong>Site reviews</strong><span>The “How’s the site working for you?” popup, the Review the site page and its links. Turning this off hides it all for everyone; past reviews stay under Admin → Reviews.</span></label>
+                    <input type="checkbox" class="switch" id="admin-site-reviews-enabled" name="site_reviews_enabled" role="switch"{% if site_reviews_enabled %} checked{% endif %}>
+                </div>
+                <div class="actions"><button class="primary" type="submit">Save</button></div>
+            </form>
+        </section>
         <section class="settings-card">
             <h2>Run now</h2>
             <p class="settings-note">Discover popular checks recent matches and resumes its crawl from where it left off at the selected minimum star count.</p>

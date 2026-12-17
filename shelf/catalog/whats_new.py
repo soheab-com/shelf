@@ -424,21 +424,32 @@ FEATURES: list[dict[str, object]] = [
 ]
 
 
-def feature_updates(reviews_enabled: bool) -> list[dict[str, object]]:
-    if reviews_enabled:
-        return FEATURES
-    return [
-        {
-            "date": entry["date"],
-            "title": entry["title_without_reviews"],
-            "slides": [
-                slide for slide in entry["slides"] if slide["mockup"] != "library-reviews"
-            ],
-        }
-        if "title_without_reviews" in entry
-        else entry
-        for entry in FEATURES
-    ]
+def feature_updates(reviews_enabled: bool, favorites_enabled: bool = True) -> list[dict[str, object]]:
+    """FEATURES without what's turned off: library reviews, and favorites (Admin → Tools)."""
+    updates = FEATURES
+    if not reviews_enabled:
+        updates = [
+            {
+                "date": entry["date"],
+                "title": entry["title_without_reviews"],
+                "slides": [
+                    slide for slide in entry["slides"] if slide["mockup"] != "library-reviews"
+                ],
+            }
+            if "title_without_reviews" in entry
+            else entry
+            for entry in updates
+        ]
+    if not favorites_enabled:
+        updates = [
+            {
+                **entry,
+                **({"slides": [s for s in entry["slides"] if s["mockup"] != "favorites"]} if "slides" in entry else {}),
+                **({"items": [item for item in entry["items"] if "favorite" not in item.lower()]} if "items" in entry else {}),
+            }
+            for entry in updates
+        ]
+    return updates
 
 
 def weeks(today: date, updates: list[dict[str, object]]) -> list[dict[str, object]]:

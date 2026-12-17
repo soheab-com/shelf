@@ -34,9 +34,11 @@
             <a href="{{ page }}/features" data-navbar-overflow="{{ 'never' if nav_section == 'features' else 'auto' }}" data-catalog-destination="discord-features" data-navbar-priority="low"{% if nav_section == 'features' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="discord"></span><span data-navbar-label>Features</span></a>
         </div>
 
+        {% if favorites_enabled %}
         <div role="group" data-navbar-section data-navbar-key="favorites" aria-label="Favorites" data-navbar-row="2">
             <a href="{{ page }}/favorites" data-catalog-destination="favorites" data-navbar-overflow="{{ 'never' if nav_section == 'favorites' else 'auto' }}"{% if nav_section == 'favorites' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="star"></span><span data-navbar-label>Favorites</span></a>
         </div>
+        {% endif %}
 
         <div role="group" data-navbar-section data-navbar-key="site-settings" data-navbar-row="2" aria-label="Settings">
             <a href="{{ page }}/settings/look" data-catalog-destination="settings" data-navbar-overflow="never"{% if on_settings %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>

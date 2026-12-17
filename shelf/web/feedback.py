@@ -108,6 +108,23 @@ async def reviews_enabled(connection: ASGIConnection) -> bool:
     return connection.state.reviews_enabled
 
 
+async def switches(connection: ASGIConnection) -> dict[str, bool]:
+    """Favorites and site reviews on or off for everyone, as set on Admin → Tools."""
+    if "site_switches" not in connection.state:
+        connection.state.site_switches = await catalog_database.site_switches()
+    return connection.state.site_switches
+
+
+async def require_favorites(connection: ASGIConnection, _: BaseRouteHandler) -> None:
+    if not (await switches(connection))["favorites_enabled"]:
+        raise NotFoundException()
+
+
+async def require_site_reviews(connection: ASGIConnection, _: BaseRouteHandler) -> None:
+    if not (await switches(connection))["site_reviews_enabled"]:
+        raise NotFoundException()
+
+
 async def require_reviews(connection: ASGIConnection, _: BaseRouteHandler) -> None:
     if not await reviews_enabled(connection):
         raise NotFoundException()

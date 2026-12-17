@@ -92,12 +92,14 @@
                             <span>Submit a missing Discord library, add-on, or fork.</span>
                         </a>
                     </li>
+                    {% if site_reviews_enabled %}
                     <li>
                         <a href="{{ page }}/review">
                             <strong>Review the site</strong>
                             <span>Leave a quick star rating for Shelf.</span>
                         </a>
                     </li>
+                    {% endif %}
                     <li>
                         <a href="{{ page }}/about">
                             <strong>About Shelf</strong>

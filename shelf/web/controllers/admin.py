@@ -519,6 +519,14 @@ class ManageController(Controller):
         app = request.app
         form = await request.form()
         action = form.get("action")
+        if action == "set-switches":
+            for key in ("favorites_enabled", "site_reviews_enabled"):
+                await database.set_site_switch(key, form.get(key) == "on")
+            return Redirect(
+                route_url(app, "admin-tools", fragment="site-switches"),
+                status_code=303,
+                headers=HEADERS,
+            )
         if action == "set-reviews":
             await database.set_reviews_enabled(form.get("reviews_enabled") == "on")
             return Redirect(
