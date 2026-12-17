@@ -142,6 +142,7 @@ class Counter_:
         self.salt = b""
         self.views: Counter[tuple] = Counter()
         self.first: Counter[tuple] = Counter()
+        self.hourly: Counter[tuple[str, int]] = Counter()
         # Every buffered key carries its day, so a flush after midnight writes yesterday's counts
         # under yesterday.
         self.hashes: set[tuple[str, str]] = set()
@@ -175,6 +176,9 @@ def record(visit: Visit) -> None:
         state.seen.add(visit.hash)
         state.hashes.add((visit.day, visit.hash))
         state.first[row] += 1
+        if not visit.bot:
+            hour = datetime.fromtimestamp(visit.ts, UTC).hour if visit.ts else datetime.now(UTC).hour
+            state.hourly[visit.day, hour] += 1
     if visit.term and not visit.bot:
         state.terms[visit.day, visit.term] += 1
         state.term_hashes.add((visit.day, visit.term, visit.hash))
@@ -317,7 +321,8 @@ async def flush() -> None:
             await database.save_discovery_state(reader.position(), POSITION_KEY)
             state.saved_position = reader.position()
         return
-    views, first, hashes = state.views, state.first, state.hashes
+    views, first, hashes, hourly = state.views, state.first, state.hashes, state.hourly
+    state.hourly = Counter()
     terms, term_hashes, clicks = state.terms, state.term_hashes, state.clicks
     state.views, state.first, state.hashes = Counter(), Counter(), set()
     state.terms, state.term_hashes, state.clicks = Counter(), set(), Counter()
@@ -331,6 +336,11 @@ async def flush() -> None:
                     visitors = visitors + excluded.visitors
                 """,
                 [(*row, count, first.get(row, 0)) for row, count in views.items()],
+            )
+            await conn.executemany(
+                "INSERT INTO visits_hourly VALUES (?, ?, ?)"
+                " ON CONFLICT DO UPDATE SET visitors = visitors + excluded.visitors",
+                [(day, hour, count) for (day, hour), count in hourly.items()],
             )
             await conn.executemany("INSERT OR IGNORE INTO visitor_days VALUES (?, ?)", list(hashes))
             new_term_visitors: Counter[tuple[str, str]] = Counter()
@@ -355,12 +365,14 @@ async def flush() -> None:
             cutoff = (datetime.now(UTC).date() - timedelta(days=KEEP_DAYS)).isoformat()
             await conn.execute("DELETE FROM visits_daily WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM visit_terms WHERE day < ?", (cutoff,))
+            await conn.execute("DELETE FROM visits_hourly WHERE day < ?", (cutoff,))
             await conn.execute("INSERT OR REPLACE INTO scan_state VALUES (?, ?)", (POSITION_KEY, reader.position()))
         state.saved_position = reader.position()
     except Exception:
         # Put the counts back so the next flush tries again.
         state.views.update(views)
         state.first.update(first)
+        state.hourly.update(hourly)
         state.hashes |= hashes
         state.terms.update(terms)
         state.term_hashes |= term_hashes
@@ -592,6 +604,9 @@ async def report(days: int) -> Report:
         bots = await conn.fetchone(
             "SELECT coalesce(sum(views), 0) FROM visits_daily WHERE bot = 1 AND day >= ?", (start,)
         )
+        hourly = dict(
+            await conn.fetchall("SELECT hour, visitors FROM visits_hourly WHERE day = ?", (start,))
+        ) if days == 1 else {}
         per_day = dict(
             await conn.fetchall(
                 f"SELECT day, sum(visitors) FROM visits_daily WHERE {humans} GROUP BY day", (start,)
@@ -616,6 +631,8 @@ async def report(days: int) -> Report:
             "change": round(100 * (totals[0] - previous[0]) / previous[0]) if previous[0] else None,
             "bots": bots[0],
             "per_day": [
+                (f"{hour:02}:00", hourly.get(hour, 0)) for hour in range(24)
+            ] if days == 1 else [
                 ((today - timedelta(days=days - 1 - i)).isoformat(), per_day.get((today - timedelta(days=days - 1 - i)).isoformat(), 0))
                 for i in range(days)
             ],

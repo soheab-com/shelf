@@ -15,7 +15,7 @@
         <div class="tile"><span>Bots</span><b>{{ '{:,}'.format(data.bots) }}</b><small>page views, left out of everything else</small></div>
     </div>
     <section class="settings-group">
-        <h2 class="settings-group__title">Visitors per day</h2>
+        <h2 class="settings-group__title">{{ 'Visitors per hour (UTC), by first visit' if range == 'today' else 'Visitors per day' }}</h2>
         <div class="settings-card">{{ bars(data.per_day, 'visitors') }}</div>
     </section>
     <div class="two-col">

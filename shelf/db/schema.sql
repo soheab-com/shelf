@@ -117,6 +117,15 @@ CREATE TABLE IF NOT EXISTS visits_daily (
     PRIMARY KEY (day, page, library, referrer, country, browser, device, repeat, bot)
 ) WITHOUT ROWID;
 
+-- Human visitors per UTC hour, for the admin's Today chart. A visitor counts in the hour they
+-- were first seen that day, so the hours add up to the day's total.
+CREATE TABLE IF NOT EXISTS visits_hourly (
+    day TEXT NOT NULL,
+    hour INTEGER NOT NULL,
+    visitors INTEGER NOT NULL,
+    PRIMARY KEY (day, hour)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS visitor_days (
     day TEXT NOT NULL,
     hash TEXT NOT NULL,
