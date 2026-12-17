@@ -142,7 +142,12 @@ class SuggestController(Controller):
                 headers=HEADERS,
             )
 
-        events.log("Suggestion sent", kind=kind, library=library_url(request.app, library_id) if library_id else None)
+        events.log(
+            "Suggestion sent", request=request, emoji="💡", colour=events.YELLOW,
+            type="Health report" if kind == "health" else "Correction" if kind == "edit" else kind,
+            repository=f"`{repository}`" if library_id else None, field=field, value=f"`{str(value)[:300]}`",
+            body=note, links=[("Library", library_url(request.app, library_id))] if library_id else (),
+        )
         back = "health" if kind == "health" else "edit"
         if library_id:
             return Redirect(

@@ -778,5 +778,15 @@ async def submit(request: Request) -> Response[Any]:
                                     body, rating, stamp.isoformat()))
                         result = "posted"
     if result in ("posted", "edited", "deleted"):
-        events.log(f"Repository review {result}", repository=library_path(PAGE, library), by=user["username"] if user else None)
+        page = library_path(PAGE, library, "reviews" if kind == "review" else "")
+        stars = f"{rating:g}/5 ⭐" if result != "deleted" and rating is not None else None
+        events.log(
+            f"Repository {kind} {result}", request=request,
+            emoji={"posted": "📝", "edited": "✏️", "deleted": "🗑️"}[result],
+            colour=events.RED if result == "deleted" else events.GREEN,
+            repository=f"`{page.rsplit('/library/', 1)[-1].removesuffix('/reviews')}`",
+            rating=stars, by=f"{user['global_name'] or user['username']} (@{user['username']})" if user else None,
+            body="" if result == "deleted" else body,
+            links=[("Open on Shelf", page)],
+        )
     return Redirect(destination(library, kind, result), status_code=303, headers=response_headers)

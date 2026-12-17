@@ -154,6 +154,7 @@ class Counter_:
         self.saved_position = ""
         # Real (non-bot) visits since the last webhook post.
         self.recent: list[Visit] = []
+        self.recent_bots: Counter[str] = Counter()
 
     def salted(self, day: str, key: str) -> str:
         if day != self.day:
@@ -304,7 +305,9 @@ async def ingest() -> None:
             continue
         if visit is not None:
             record(visit)
-            if not visit.bot:
+            if visit.bot:
+                state.recent_bots[visit.browser] += 1
+            else:
                 state.recent.append(visit)
 
 
@@ -371,56 +374,78 @@ SUMMARY_KEY = "visits_summary_day"
 POST_LIMIT = 40
 
 
-def flag(country: str) -> str:
-    if len(country) != 2 or not country.isalpha():
-        return "🏳️"
-    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in country.upper())
+flag = events.flag
 
 
 def describe(visit: Visit) -> str:
-    when = datetime.fromtimestamp(visit.ts or datetime.now(UTC).timestamp()).strftime("%H:%M")
+    path = visit.path or "/"
     parts = [
-        f"`{when}` {flag(visit.country)} {visit.country}",
-        f"**{visit.page}** `{visit.path or '/'}`",
-        f"{visit.browser} · {visit.device}",
-        "returning" if visit.returning else "new",
+        f"<t:{int(visit.ts or datetime.now(UTC).timestamp())}:t> {flag(visit.country)}",
+        f"[{visit.page}]({events.site_url(path)}) `{path[:60]}`",
+        f"{visit.browser} · {visit.device.lower()}",
+        "returning" if visit.returning else "**new**",
     ]
     if visit.referrer != "Direct":
-        parts.append(f"from {visit.referrer}")
+        parts.append(f"via {visit.referrer}")
     if visit.term:
         parts.append(f"searched “{visit.term}”")
     return " · ".join(parts)
 
 
+def _ranked(counter: Counter[str], limit: int = 4) -> str:
+    return ", ".join(f"{name} {count}" for name, count in counter.most_common(limit))
+
+
 async def post_recent() -> None:
-    """Post the real visits read in this pass as one webhook message."""
+    """Post the real visits read in this pass, with an overview and one line per view."""
+    bots, state.recent_bots = state.recent_bots, Counter()
     if not state.recent:
         return
     batch, state.recent = state.recent, []
+    visitors = len({v.hash for v in batch})
+    new = len({v.hash for v in batch if not v.returning})
+    head = (
+        f"### 👀 {len(batch)} page view{'s' * (len(batch) != 1)} · {visitors} visitor{'s' * (visitors != 1)}"
+        f"\n-# {new} new · {visitors - new} returning"
+    )
+    if bots:
+        head += f" · {sum(bots.values())} bot hit{'s' * (sum(bots.values()) != 1)} not shown"
+    overview = events.fields({
+        "Countries": _ranked(Counter(f"{flag(v.country)} {v.country}" for v in batch)),
+        "Pages": _ranked(Counter(v.page for v in batch), 3),
+        "Referrers": _ranked(Counter(v.referrer for v in batch if v.referrer != "Direct"), 3),
+        "Searches": ", ".join(dict.fromkeys(f"“{v.term}”" for v in batch if v.term)),
+    })
     lines = [describe(v) for v in batch[:POST_LIMIT]]
     if len(batch) > POST_LIMIT:
-        lines.append(f"…and {len(batch) - POST_LIMIT} more")
-    visitors = len({v.hash for v in batch})
-    title = f"{len(batch)} page view{'s' * (len(batch) != 1)} from {visitors} visitor{'s' * (visitors != 1)}"
-    embeds: list[dict[str, object]] = []
+        lines.append(f"-# …and {len(batch) - POST_LIMIT} more")
+    containers = [events.container(events.BLURPLE, events.text(head), events.text(overview), events.divider())]
     chunk: list[str] = []
     for line in lines:
-        if sum(len(x) + 1 for x in chunk) + len(line) > 3900:
-            embeds.append({"description": "\n".join(chunk), "color": 0x5865F2})
+        if sum(len(x) + 1 for x in chunk) + len(line) > 1900:
+            containers[-1]["components"].append(events.text("\n".join(chunk)))
+            containers.append(events.container(events.BLURPLE))
             chunk = []
         chunk.append(line)
-    embeds.append({"description": "\n".join(chunk), "color": 0x5865F2})
-    embeds[0]["title"] = title
-    await events.post({"embeds": embeds[:10]})
+    containers[-1]["components"].append(events.text("\n".join(chunk)))
+    await events.send(containers)
 
 
 def _top(rows: list[tuple[str, int]], limit: int = 5) -> str:
-    return "\n".join(f"{name} · {count}" for name, count in rows[:limit]) or "—"
+    return "\n".join(f"{name} · **{count}**" for name, count in rows[:limit]) or "—"
+
+
+def _change(now: int, before: int) -> str:
+    if not before:
+        return ""
+    delta = round((now - before) / before * 100)
+    return f" ({'+' if delta >= 0 else ''}{delta}% vs the day before)"
 
 
 async def post_summary() -> None:
-    """Once per UTC day, post yesterday's totals."""
-    yesterday = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
+    """Once per UTC day, post yesterday's totals compared with the day before."""
+    today = datetime.now(UTC).date()
+    yesterday, before = (today - timedelta(days=1)).isoformat(), (today - timedelta(days=2)).isoformat()
     last = await database.load_discovery_state(SUMMARY_KEY)
     if last is None:
         # First run: start from today rather than posting old days.
@@ -436,33 +461,41 @@ async def post_summary() -> None:
             )
             return [(str(r[0]), int(r[1])) for r in found]
 
-        total = await conn.fetchone(
-            "SELECT COALESCE(SUM(views), 0), COALESCE(SUM(visitors), 0), "
-            "COALESCE(SUM(CASE WHEN repeat = 1 THEN visitors END), 0) "
-            "FROM visits_daily WHERE day = ? AND bot = 0", (yesterday,),
-        )
-        bots = await conn.fetchone(
-            "SELECT COALESCE(SUM(views), 0) FROM visits_daily WHERE day = ? AND bot = 1", (yesterday,),
-        )
+        async def totals(day: str) -> tuple[int, int, int, int]:
+            row = await conn.fetchone(
+                "SELECT COALESCE(SUM(CASE WHEN bot = 0 THEN views END), 0), "
+                "COALESCE(SUM(CASE WHEN bot = 0 THEN visitors END), 0), "
+                "COALESCE(SUM(CASE WHEN bot = 0 AND repeat = 1 THEN visitors END), 0), "
+                "COALESCE(SUM(CASE WHEN bot = 1 THEN views END), 0) FROM visits_daily WHERE day = ?", (day,),
+            )
+            return tuple(int(x) for x in row)  # type: ignore[return-value]
+
+        views, visitors, returning, bots = await totals(yesterday)
+        old_views, old_visitors, _, _ = await totals(before)
         countries = [(f"{flag(c)} {c}", n) for c, n in await rows("country")]
         pages, referrers = await rows("page"), await rows("referrer")
         browsers, devices = await rows("browser"), await rows("device")
         terms = await conn.fetchall(
             "SELECT term, searches FROM visit_terms WHERE day = ? ORDER BY searches DESC LIMIT 5", (yesterday,),
         )
-    views, visitors, returning = (int(x) for x in total)
-    fields = [
-        {"name": "Views", "value": str(views), "inline": True},
-        {"name": "Visitors", "value": f"{visitors} ({returning} returning)", "inline": True},
-        {"name": "Bot hits", "value": str(int(bots[0])), "inline": True},
-        {"name": "Countries", "value": _top(countries), "inline": True},
-        {"name": "Pages", "value": _top(pages), "inline": True},
-        {"name": "Referrers", "value": _top(referrers), "inline": True},
-        {"name": "Browsers", "value": _top(browsers), "inline": True},
-        {"name": "Devices", "value": _top(devices), "inline": True},
-        {"name": "Searches", "value": _top([(str(t), int(n)) for t, n in terms]), "inline": True},
-    ]
-    await events.post({"embeds": [{"title": f"Shelf on {yesterday} (UTC)", "color": 0x57F287, "fields": fields}]})
+    head = (
+        f"## 📊 Shelf on {yesterday}\n"
+        + events.fields({
+            "Views": f"{views}{_change(views, old_views)}",
+            "Visitors": f"{visitors}{_change(visitors, old_visitors)} · {returning} returning",
+            "Bot hits": f"{bots} (not counted above)",
+        })
+    )
+    sections = {
+        "🌍 Countries": _top(countries), "📄 Pages": _top(pages), "🔗 Referrers": _top(referrers),
+        "🧭 Browsers": _top(browsers), "📱 Devices": _top(devices),
+        "🔎 Searches": _top([(f"“{t}”", int(n)) for t, n in terms]),
+    }
+    body = "\n\n".join(f"**{name}**\n{value}" for name, value in sections.items())
+    await events.send([events.container(
+        events.GREEN, events.text(head), events.divider(True), events.text(body),
+        events.buttons([("Open Shelf", events.site_url("/"))]),
+    )])
     await database.save_discovery_state(yesterday, SUMMARY_KEY)
 
 

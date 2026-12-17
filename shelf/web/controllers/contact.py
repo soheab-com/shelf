@@ -99,7 +99,10 @@ class ContactController(Controller):
                 headers=HEADERS,
             )
 
-        events.log("Site feedback sent", topic=FEEDBACK_TOPICS[topic])
+        events.log(
+            "Site feedback sent", request=request, emoji="✉️", topic=FEEDBACK_TOPICS[topic],
+            page=f"`{page_ref}`" if page_ref else None, body=message,
+        )
         return Redirect(
             route_url(request.app, "catalog-contact", query={"sent": "true"}),
             status_code=303,

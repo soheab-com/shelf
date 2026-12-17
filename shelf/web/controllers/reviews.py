@@ -182,9 +182,12 @@ class ReviewsController(Controller):
                     "INSERT OR IGNORE INTO site_review_visitors (visitor, review_id) VALUES (?, ?)", (key, review[0])
                 )
         await record_event("submitted", "site", data.source)
+        who = f"{name or username} (@{username})" if username else "Not signed in"
         events.log(
-            "Site review sent", rating=f"{data.rating}/5", recommendation=data.recommendation or None,
-            source=data.source, message="Yes" if data.message.strip() else "No",
+            "Site review sent", request=request, emoji="⭐", colour=events.GREEN,
+            rating=f"{data.rating}/5 " + "★" * round(data.rating),
+            recommendation=f"{data.recommendation}/10" if data.recommendation else None,
+            source=data.source, by=who, body=data.message,
         )
         log.info(
             "review_event=submitted kind=site source=%s has_message=%s has_recommendation=%s",

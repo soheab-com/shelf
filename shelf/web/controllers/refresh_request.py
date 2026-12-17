@@ -35,5 +35,11 @@ class RefreshRequestController(Controller):
         )
         query = "?" + urlencode({"refresh": status, **({"refresh_error": message} if message else {})})
         if library in catalog.libraries:
-            events.log("Refresh requested", repository=catalog.libraries[library].repository, outcome=status, reason=message or None)
+            events.log(
+                "Refresh requested", request=request, emoji="🔄",
+                colour=events.RED if status == "error" else events.BLURPLE,
+                repository=f"`{catalog.libraries[library].repository}`", outcome=status, reason=message or None,
+                links=[("Library", library_url(request.app, library)),
+                       ("GitHub", f"https://github.com/{catalog.libraries[library].repository}")],
+            )
         return Redirect(target + query, status_code=303, headers=HEADERS)

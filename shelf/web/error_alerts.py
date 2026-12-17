@@ -50,18 +50,20 @@ class DiscordErrors(logging.Handler):
         pending, self.pending = self.pending, Counter()
         omitted, self.omitted = self.omitted, 0
         count = sum(pending.values()) + omitted
-        summary = f"<@{self.mention_id}> Shelf logged {count} application error(s)."
+        summary = f"### 🚨 {count} application error{'s' * (count != 1)}\n-# {events.stamp()}"
         if omitted:
-            summary += f" {omitted} additional error(s) are in the service journal."
-        await events.post({
-            "content": summary,
-            "allowed_mentions": {"parse": [], "users": [self.mention_id]},
-            "embeds": [
-                {"title": f"Occurrences: {occurrences}",
-                 "description": "\x60\x60\x60text\n" + detail.replace("\x60\x60\x60", "\x60 \x60 \x60") + "\n\x60\x60\x60"}
-                for detail, occurrences in pending.items()
-            ],
-        })
+            summary += f" · {omitted} more in the service journal"
+        blocks = [
+            events.text(
+                (f"**×{occurrences}**\n" if occurrences > 1 else "")
+                + "\x60\x60\x60py\n" + detail.replace("\x60\x60\x60", "\x60 \x60 \x60") + "\n\x60\x60\x60"
+            )
+            for detail, occurrences in pending.items()
+        ]
+        # One container per error, so long traces split over messages instead of passing the text limit.
+        containers = [events.container(events.RED, events.text(summary), blocks[0])]
+        containers += [events.container(events.RED, block) for block in blocks[1:]]
+        await events.send(containers, mention=self.mention_id)
 
     async def run(self) -> None:
         while not self.stopping.is_set():
