@@ -483,17 +483,3 @@ def keep_in_history(run: ScanRun) -> bool:
     if (run.message or "").startswith("Paused until GitHub"):
         return False
     return not (run.action.startswith("refresh-due:") and run.total == 0 and not run.failed)
-
-
-def publish_snapshot() -> None:
-    from shelf.ops.publish import publish
-
-    try:
-        publish()
-    except (
-        SystemExit,
-        Exception,
-    ) as exc:  # Publishing is best effort; the live database is the source of truth.
-        log.warning("Could not publish the catalog snapshot: %s", exc)
-
-

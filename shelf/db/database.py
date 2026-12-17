@@ -7,7 +7,7 @@ import re
 import sqlite3
 import time
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager
 from hashlib import blake2b
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -795,68 +795,6 @@ class Database:
                 (limit,),
             )
         return [dict(row) for row in rows]
-
-    # -- Snapshot backup (used by publish.py) --------------------------------------------------------
-
-    @staticmethod
-    def _existing_tables(
-        connection: sqlite3.Connection, candidates: tuple[str, ...]
-    ) -> list[str]:
-        return [
-            name
-            for name in candidates
-            if connection.execute(
-                "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?",
-                (name,),
-            ).fetchone()
-        ]
-
-    def create_clean_snapshot(
-        self,
-        destination_path: Path,
-        *,
-        runtime_tables: tuple[str, ...],
-        prior_snapshot: Path | None = None,
-    ) -> bool:
-        """Back up the live catalog database, drop runtime-only tables, verify integrity, and report
-        whether the resulting snapshot differs from `prior_snapshot`.
-
-        Returns True when the snapshot changed (or no prior snapshot exists), False when unchanged.
-        """
-        with closing(
-            sqlite3.connect(self.catalog_path.as_uri() + "?mode=ro", uri=True)
-        ) as source:
-            with closing(sqlite3.connect(destination_path)) as destination:
-                source.backup(destination)
-                if dropped := self._existing_tables(destination, runtime_tables):
-                    with destination:
-                        for name in dropped:
-                            destination.execute(f"DROP TABLE {name}")
-                    destination.execute("VACUUM")
-                if destination.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                    raise RuntimeError("SQLite backup failed its integrity check.")
-                tables = ("repositories", "edits", "exclusions", "scan_state")
-                if prior_snapshot is not None and prior_snapshot.exists():
-                    with closing(
-                        sqlite3.connect(prior_snapshot.as_uri() + "?mode=ro", uri=True)
-                    ) as prior:
-                        # Run history and status text change on every run; only library data counts.
-                        volatile = (
-                            "WHERE key NOT IN "
-                            "('history', 'message', 'updated', 'schedule_anchor', 'discovery', 'discovery_page')"
-                        )
-                        unchanged = not self._existing_tables(
-                            prior, runtime_tables
-                        ) and all(
-                            destination.execute(query).fetchall()
-                            == prior.execute(query).fetchall()
-                            for table in tables
-                            for query in [
-                                f"SELECT * FROM {table} {volatile if table == 'scan_state' else ''} ORDER BY 1"
-                            ]
-                        )
-                        return not unchanged
-        return True
 
 
 database = Database()

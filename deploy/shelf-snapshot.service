@@ -1,9 +1,0 @@
-[Unit]
-Description=Publish Shelf's SQLite catalog snapshot to GitHub
-After=network-online.target
-
-[Service]
-Type=oneshot
-WorkingDirectory=%h/projects/shelf
-Environment=SHELF_DATABASE=%h/.local/share/shelf/catalog.sqlite3
-ExecStart=%h/projects/shelf/.venv/bin/python -m shelf.ops.publish

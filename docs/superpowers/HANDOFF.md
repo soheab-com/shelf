@@ -4,7 +4,7 @@ Read this first if you are picking up this work (Claude or Codex). Keep it updat
 
 ## Where things are
 
-- [Shelf](https://shelf.soheab.com/) runs from `~/projects/shelf` (repo `soheab-com/shelf`, branch `main`) as the user unit `shelf.service` on 127.0.0.1:8096; `shelf-snapshot.service` publishes the snapshot by hand. Keep the checkout clean: the scheduler commits and pushes snapshots.
+- [Shelf](https://shelf.soheab.com/) runs from `~/projects/shelf` (repo `soheab-com/shelf`, branch `main`) as the user unit `shelf.service` on 127.0.0.1:8096.
 - Caddy (`~/.config/caddy/sites/soheab.com/shelf.caddy`, copy in `deploy/shelf.caddy`) serves `shelf.soheab.com` directly: page files from `~/.local/share/shelf/site/current`, hashed assets from `site/assets`, everything else from Shelf. The soheab.com app is only used for the owner check (`forward_auth /private/nav`) and Discord sign-in.
 - Data: `~/.local/share/shelf/` (catalog, suggestions, reviews). Settings: `~/.config/shelf/runtime.env` (`SHELF_GITHUB_TOKEN`, `SHELF_DISCORD_WEBHOOK_URL`). Never point tests at the live databases.
 - Cloudflare: custom rule 1 has a Shelf clause (verified search and preview bots allowed; AI categories, non-browsers and headless clients blocked). Backup of the ruleset before the change: `~/.local/share/shelf-backups/2026-12-12-phase-b/cf-custom-rules.json`.

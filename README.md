@@ -23,7 +23,7 @@ Open `http://127.0.0.1:8096/`. Settings come from the environment:
 | `SHELF_ORIGIN` | The public address, used in links and sign-in checks. |
 | `SHELF_DEV_MODE=1` | Turns off GitHub refreshes and discovery (useful with `--reload`). |
 | `SHELF_REVIEWS=1` | Turns on Discord sign-in, reviews and favorites. |
-| `SHELF_GITHUB_TOKEN` | Read-only GitHub token for refreshes. Git publishing never uses it. |
+| `SHELF_GITHUB_TOKEN` | Read-only GitHub token for refreshes. |
 | `SHELF_DISCORD_BOT_TOKEN` | Optional, for support-server details. |
 | `SHELF_DISCORD_WEBHOOK_URL` | Optional Discord webhook for reviews, suggestions and refresh requests. |
 | `SHELF_DISCORD_ERROR_MENTION_ID` | Discord user ID to mention in batched Shelf application error alerts. Requires the webhook URL. |
@@ -38,7 +38,7 @@ The service trusts its local reverse proxy for the owner check and keeps to loop
 - `shelf/catalog`: catalog storage, detection rules, health scores, search and ranking.
 - `shelf/refresh`: GitHub and Discord access, refreshes, discovery and the scheduler.
 - `shelf/web`: the Litestar app, controllers, sign-in, reviews and visitor counts.
-- `shelf/ops`: snapshot publishing and database shrinking.
+- `shelf/ops`: database shrinking.
 - `templates`, `static`, `frontend`: pages, built assets and their TypeScript sources.
 - `bench`: the benchmark harness behind `docs/performance`.
 
@@ -51,18 +51,12 @@ monorepo layout. Dynamic declarations, transitive dependencies and other workspa
 absent. The scanner never runs build or package code.
 
 The SQLite tables keep repository metadata, edits, exclusions and scan state. The live database
-sits outside the checkout. `data/catalog.sqlite3` is the committed copy, made with SQLite's online
-backup API. Shelf refreshes repositories when they're due and searches for new ones on a separate
-schedule. After each scheduled run it publishes the snapshot with the checkout's Git credentials
-when library data changed or a snapshot still carries runtime tables. Run history and status text
-don't count as changes. `deploy/shelf-snapshot.service` runs the same step by hand:
-
-```sh
-SHELF_DATABASE=/absolute/path/to/live.sqlite3 uv run --locked python -m shelf.ops.publish
-```
+sits outside the checkout. `data/catalog.sqlite3` is a committed copy that local runs use when
+`SHELF_DATABASE` isn't set. Shelf refreshes repositories when they're due and searches for new ones
+on a separate schedule.
 
 ## Deploy
 
-`deploy/shelf.service` and `deploy/shelf-snapshot.service` are systemd user units. Install them in
+`deploy/shelf.service` is a systemd user unit. Install it in
 `~/.config/systemd/user/`, put `SHELF_GITHUB_TOKEN` in `~/.config/shelf/runtime.env` (mode 600),
 then run `uv sync --locked` in the checkout and `systemctl --user restart shelf`.

@@ -1,1 +1,1 @@
-"""Maintenance commands: snapshot publishing and database shrinking."""
+"""Maintenance commands: database shrinking."""

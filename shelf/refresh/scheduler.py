@@ -11,7 +11,7 @@ from shelf.catalog.store import acquire, load_settings, now
 from shelf.db.database import database
 from shelf.models import Catalog
 from shelf.refresh.refresher import PERIODS
-from shelf.refresh.scan import is_dev_mode, publish_snapshot, run_scan
+from shelf.refresh.scan import is_dev_mode, run_scan
 
 log = logging.getLogger(__name__)
 
@@ -103,8 +103,6 @@ async def scheduler(
                 await run_scan(token, action, 0, handle, trigger="auto")
                 if on_change is not None:
                     await on_change()
-                if action in ("stars", "discover", "refresh-due:addon", "refresh-due:fork"):
-                    await asyncio.to_thread(publish_snapshot)
                 break
         except Exception:
             log.exception("Scheduled catalog run failed")

@@ -24,7 +24,7 @@ def url_prefix() -> str:
 
 
 def github_token() -> str:
-    """The scheduler's read-only GitHub API token. Git publishing never uses it."""
+    """The scheduler's read-only GitHub API token."""
     return get("GITHUB_TOKEN")
 
 

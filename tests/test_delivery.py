@@ -89,17 +89,3 @@ async def test_concurrent_cards_and_search_share_scores(monkeypatch):
     _, cards = await common.assessed_catalog(request, card_reviews=True)
     assert cards[0]["card_reviews"] == (3, 4.5)
     score.assert_called_once()
-
-
-def test_snapshot_git_uses_checkout_credentials(monkeypatch):
-    from unittest.mock import Mock
-    from shelf.ops import publish
-
-    run = Mock()
-    monkeypatch.setattr(publish.subprocess, "run", run)
-    monkeypatch.setenv("GITHUB_TOKEN", "scheduler-token")
-    monkeypatch.setenv("SHELF_GITHUB_TOKEN", "scheduler-token")
-    publish.git("push", "origin", "HEAD:main")
-    env = run.call_args.kwargs["env"]
-    assert "GITHUB_TOKEN" not in env and "SHELF_GITHUB_TOKEN" not in env
-    assert env["GIT_TERMINAL_PROMPT"] == "0"
