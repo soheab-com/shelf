@@ -445,12 +445,10 @@ def news_feed(
             ),
             "",
         )
-        if not run.finished or run.action not in (
-            "refresh-all",
-            "discover",
-            "discover-popular",
-            "auto",
-            "refresh",
+        if not run.finished or not (
+            run.action.startswith("refresh-due:")
+            or run.action
+            in ("refresh-all", "discover", "discover-popular", "stars", "refresh")
         ):
             continue
         bulk = len(run.added) > max(20, len(rows) // 2)
