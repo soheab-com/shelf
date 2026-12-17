@@ -1,5 +1,6 @@
 """Private repository favorites backed by the main site's Discord session."""
 
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 import msgspec
@@ -103,6 +104,11 @@ class FavoritesController(Controller):
                 await conn.execute(
                     "DELETE FROM favorites WHERE discord_id = ? AND repository_id = ?",
                     (identity[0], repository),
+                )
+            if (await conn.fetchone("SELECT changes()"))[0]:
+                await conn.execute(
+                    "INSERT INTO favorite_events (at, discord_id, repository_id, action) VALUES (?, ?, ?, ?)",
+                    (datetime.now(UTC).isoformat(timespec="seconds"), identity[0], repository, data.action),
                 )
         if data.response == "json":
             return Response({"saved": data.action == "save"}, status_code=200, headers=HEADERS)

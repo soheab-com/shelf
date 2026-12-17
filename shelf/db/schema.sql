@@ -198,6 +198,17 @@ CREATE TABLE IF NOT EXISTS favorites (
     UNIQUE (discord_id, repository_id)
 );
 
+-- Every save and removal of a favorite, for the admin's favorites stats. `action` is 'save' or
+-- 'remove'; `at` is UTC ISO time.
+CREATE TABLE IF NOT EXISTS favorite_events (
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    discord_id TEXT NOT NULL,
+    repository_id INTEGER NOT NULL,
+    action TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS favorite_events_at ON favorite_events (at);
+
 CREATE TABLE IF NOT EXISTS suggestions (
     id INTEGER PRIMARY KEY,
     library INTEGER NOT NULL,

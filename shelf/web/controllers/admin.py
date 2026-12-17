@@ -223,11 +223,12 @@ class AdminController(Controller):
         request: Request,
         window: Annotated[Literal["today", "30", "90", "365"], Parameter(query="range")] = "30",
     ) -> Template:
-        from shelf.web import visits
+        from shelf.web import favorite_stats, visits
 
         days = {"today": 1, "30": 30, "90": 90, "365": 365}[window]
         return await self.page(
-            request, "visitors", "visitors", data=await visits.report(days), range=window
+            request, "visitors", "visitors", data=await visits.report(days),
+            favorites=await favorite_stats.report(days), range=window,
         )
 
     @get("/requests", name="admin-review")

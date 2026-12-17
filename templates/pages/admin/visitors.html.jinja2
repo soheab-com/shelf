@@ -27,6 +27,26 @@
         <section class="settings-group"><h2 class="settings-group__title">Devices</h2><div class="settings-card">{{ top_list(data.devices) }}</div></section>
     </div>
     <section class="settings-group">
+        <h2 class="settings-group__title">Favorites</h2>
+        <div class="tiles">
+            <div class="tile"><span>People with favorites</span><b>{{ '{:,}'.format(favorites.people) }}</b><small>{% if favorites.people %}{{ '%.1f' | format(favorites.total / favorites.people) }} each on average{% else %}nobody yet{% endif %}</small></div>
+            <div class="tile"><span>Favorites</span><b>{{ '{:,}'.format(favorites.total) }}</b><small>across {{ '{:,}'.format(favorites.repositories) }} libraries</small></div>
+            <div class="tile"><span>Saved</span><b>{{ '{:,}'.format(favorites.saved) }}</b><small>by {{ favorites.savers }} {{ 'person' if favorites.savers == 1 else 'people' }} in this period</small></div>
+            <div class="tile"><span>Removed</span><b>{{ '{:,}'.format(favorites.removed) }}</b><small>in this period</small></div>
+        </div>
+    </section>
+    <section class="settings-group">
+        <h2 class="settings-group__title">{{ 'Favorites saved per hour (UTC)' if range == 'today' else 'Favorites saved per day' }}</h2>
+        <div class="settings-card">{{ bars(favorites.per_day, 'saved') }}</div>
+    </section>
+    <div class="two-col">
+        <section class="settings-group"><h2 class="settings-group__title">Most favorited</h2><div class="settings-card">{{ top_list(favorites.most_saved) }}</div></section>
+        <section class="settings-group"><h2 class="settings-group__title">Saved most in this period</h2><div class="settings-card">{{ top_list(favorites.trending) }}</div></section>
+        <section class="settings-group"><h2 class="settings-group__title">Removed most in this period</h2><div class="settings-card">{{ top_list(favorites.most_removed) }}</div></section>
+        <section class="settings-group"><h2 class="settings-group__title">Favorites per person</h2><div class="settings-card">{{ top_list(favorites.sizes) }}</div></section>
+    </div>
+    <p class="settings-footnote">Saves and removals are counted from 17 December 2026. Favorites saved earlier are in the totals but have no date.</p>
+    <section class="settings-group">
         <h2 class="settings-group__title">Search terms</h2>
         <div class="settings-card"><div class="table-wrap" role="region" aria-label="Search terms" tabindex="0"><table class="mock-table">
             <thead><tr><th>Term</th><th class="num">Searches</th><th class="num">Visitors</th><th class="num">Opened a result</th></tr></thead>
