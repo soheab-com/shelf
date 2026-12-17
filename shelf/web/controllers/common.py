@@ -65,6 +65,8 @@ from shelf.catalog.whats_new import feature_updates, weeks as feature_weeks
 PAGE_SIZES = (12, 24, 48)
 PREVIEW_SIZES = (10, 3, 5, 15, 20, 30)
 NEWS_LIMIT = 80
+CATALOG_DAYS = 30
+CATALOG_DAY_LIMIT = 12
 
 SORTS = {
     "recommended": "Recommended",
@@ -552,17 +554,12 @@ def news_feed(
     discovered = {
         repository.casefold() for run in catalog.history for repository in run.added
     }
-    oldest_check = min(
-        (run.started[:10] for run in catalog.history if run.finished), default=""
-    )
     first_days = first_days or {}
     for row in rows:
         if row["id"] in excluded or row["repository"].casefold() in discovered:
             continue
         first_day = first_days.get(row["id"], "")
-        when = row.get("manually_added") or (
-            first_day if first_day > oldest_check else ""
-        )
+        when = row.get("manually_added") or first_day
         if when:
             catalog_events.append(
                 {
@@ -573,10 +570,16 @@ def news_feed(
                 }
             )
     catalog_events.sort(key=lambda event: event["when"], reverse=True)
+    catalog_days: dict[str, list[dict[str, Any]]] = {}
+    for event in catalog_events:
+        catalog_days.setdefault(event["when"][:10], []).append(event)
     return {
         "runs": runs[:10],
         "release_days": list(days.items()),
-        "catalog_events": catalog_events,
+        "catalog_days": [
+            (day, events[:CATALOG_DAY_LIMIT], len(events) - CATALOG_DAY_LIMIT)
+            for day, events in list(catalog_days.items())[:CATALOG_DAYS]
+        ],
     }
 
 
