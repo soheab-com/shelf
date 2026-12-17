@@ -71,8 +71,8 @@ def test_contact_page_renders_and_accepts_feedback() -> None:
 
         look = client.get("/settings/look")
         assert look.status_code == 200
-        assert 'id="catalog-settings-font"' in look.text
-        assert 'id="catalog-settings-font-size"' in look.text
+        assert 'name="catalog-font"' in look.text
+        assert 'name="catalog-font-size"' in look.text
         assert "@font-face" in look.text
         assert 'name="text-scale"' in look.text
 
