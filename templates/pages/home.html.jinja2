@@ -1,0 +1,106 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import release_text %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
+{% endblock %}
+
+{% block main_attrs %} class="shelf-home"{% endblock %}
+
+{% macro pill(href, icon, label, repository=false, comparison=false) %}
+<a class="shelf-home__pill" href="{{ href }}"{% if repository %} data-repository-pill{% endif %}{% if comparison %} data-home-compare-pill{% endif %}><span data-icon="{{ icon }}" aria-hidden="true"></span>{{ label }}</a>
+{% endmacro %}
+
+{% block content %}
+    {% include "components/tour-source.html.jinja2" %}
+    {% set search = route_url('catalog-home') %}
+    {% set compare = route_url('catalog-compare') %}
+    <section class="shelf-home__intro" aria-labelledby="shelf-home-title">
+        <div class="shelf-home__hero">
+            <h1 id="shelf-home-title">
+                <img class="shelf-home__logo" src="{{ static_url('/favicon.svg') }}" width="64" height="64" alt="">
+                <span>Shelf</span>
+            </h1>
+            <p class="shelf-home__tagline" data-home-tagline>Find a Discord library for your next bot.</p>
+            <form class="catalog-controls__row shelf-home__search" role="search" method="get" action="{{ route_url('catalog-home') }}" data-catalog-quick-filter>
+                <div class="shelf-home__search-field">
+                    <div class="catalog-search glass glass--field">
+                        <span data-icon="search" aria-hidden="true"></span>
+                        <label class="sr-only" for="shelf-home-search">Search repositories</label>
+                        <input id="shelf-home-search" data-repository-search data-open-repository name="q" type="search" placeholder="Search repositories" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="shelf-home-suggestions">
+                    </div>
+                    <ul id="shelf-home-suggestions" class="repository-suggestions" role="listbox" aria-label="Repository suggestions" hidden></ul>
+                </div>
+                <button type="submit" class="button primary">Search</button>
+            </form>
+            <div class="shelf-home__recommendations">
+                <h2 id="shelf-home-discover-title">Explore Shelf</h2>
+                <nav class="shelf-home__pills" aria-labelledby="shelf-home-discover-title" data-home-pills>
+                {% if home_fallback %}{{ pill(home_fallback.href, 'book-open', home_fallback.repo, true) }}{% endif %}
+                {{ pill(search ~ '?kind=wrapper&resources=documentation', 'book-open', 'Libraries with docs') }}
+                {{ pill(compare, 'layers', 'Compare repositories', comparison=true) }}
+                </nav>
+            </div>
+        </div>
+
+        <script type="application/json" data-home-repositories>{{ home_repositories | tojson }}</script>
+
+        <template data-home-topic="Find a Discord library for your next bot.">
+            {{ pill(search ~ '?kind=wrapper&resources=documentation', 'book-open', 'Libraries with docs') }}
+            {{ pill(compare, 'layers', 'Compare repositories', comparison=true) }}
+        </template>
+        <template data-home-topic="Build your next Discord bot in JavaScript or TypeScript.">
+            {{ pill(search ~ '?kind=wrapper&language=TypeScript', 'code', 'TypeScript libraries') }}
+            {{ pill(search ~ '?q=discord.js', 'search', 'Search discord.js') }}
+        </template>
+        <template data-home-topic="Explore Java and Kotlin tools for Discord.">
+            {{ pill(search ~ '?kind=wrapper&language=Java', 'code', 'Java libraries') }}
+            {{ pill(search ~ '?kind=wrapper&language=Kotlin', 'code', 'Kotlin libraries') }}
+        </template>
+        <template data-home-topic="See how two Discord repositories stack up.">
+            {{ pill(compare, 'layers', 'Compare repositories', comparison=true) }}
+        </template>
+        <template data-home-topic="See what’s new across Discord libraries.">
+            {{ pill(page ~ '/news', 'newspaper', 'Recent releases') }}
+            {{ pill(page ~ '/features', 'sparkles', 'Discord feature coverage') }}
+        </template>
+        <template data-home-topic="See what’s happening inside a Discord repository.">
+            {{ pill(page ~ '/news?section=activity', 'activity', 'Recent repository activity') }}
+        </template>
+        <template data-home-topic="Explore the add-ons and forks behind your favorite libraries.">
+            {{ pill(search ~ '?kind=addon', 'blocks', 'Explore add-ons') }}
+            {{ pill(search ~ '?fork=fork', 'git-fork', 'Browse forks') }}
+            {{ pill(search ~ '?q=voice', 'search', 'Search voice tools') }}
+        </template>
+
+        <nav class="shelf-home__utilities" aria-label="More from Shelf">
+            <a class="shelf-home__utility" href="{{ search }}?browse=1">Overview</a>
+            <a class="shelf-home__utility" href="{{ route_url('settings-account') }}">Account</a>
+            <a class="shelf-home__utility" href="{{ compare }}">Compare</a>
+            {% if not preview_tools %}
+            <button type="button" class="shelf-home__utility shelf-home__updates" data-tour-open hidden>What's new</button>
+            <noscript><a class="shelf-home__utility" href="{{ page }}/settings/features">What's new</a></noscript>
+            {% endif %}
+        </nav>
+        {% if recent_releases.rows %}
+        {% set week = recent_releases.week %}
+        <details class="news-teaser shelf-home__releases">
+            <summary>
+                <span class="shelf-home__release-icon" data-icon="tag" aria-hidden="true"></span>
+                <span>{% if week %}{{ week }} release{{ 's' if week != 1 }} this week{% else %}Latest releases{% endif %}</span>
+                <span class="shelf-home__release-chevron" data-icon="chevron-down" aria-hidden="true"></span>
+            </summary>
+            <ul class="news-teaser__list">
+                {% for row in recent_releases.rows %}
+                <li><a class="news-teaser__item" href="{{ library_url(row.id) }}">
+                    <span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>
+                    <span class="news-teaser__name">{{ row.name }}</span>
+                    <span class="news-teaser__meta"><span class="news-teaser__version">{{ release_text(row.release) }}</span> · <time datetime="{{ row.released }}" data-relative-time>{{ row.released[:10] }}</time></span>
+                </a></li>
+                {% endfor %}
+            </ul>
+            <a class="shelf-home__all-releases" href="{{ page }}/news">View all releases</a>
+        </details>
+        {% endif %}
+    </section>
+{% endblock %}

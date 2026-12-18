@@ -10,7 +10,7 @@ from litestar.exceptions import NotAuthorizedException
 from litestar.params import Body
 from litestar.response import Redirect, Response, Template
 
-from shelf.web import feedback
+from shelf.web import feedback, oauth
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
 from shelf.web.controllers.common import HEADERS, base_context, is_owner
@@ -65,7 +65,10 @@ class AccountController(Controller):
     async def page(self, request: Request) -> Template:
         identity, sign_in_unavailable = await feedback.page_identity(request)
         catalog = await snapshot()
+        native = await oauth.current_identity(request)
         activity = await account_activity(identity[0]) if identity else {}
+        if native and native.provider == "github":
+            activity["repository_reviews"] = await repository_reviews(native.author_id)
         return Template(
             "pages/settings/account.html.jinja2",
             headers=HEADERS,
@@ -75,6 +78,7 @@ class AccountController(Controller):
                     owner=is_owner(request), busy=False, settings="account",
                 ),
                 "account": identity,
+                "shelf_account": native,
                 "account_sign_in_unavailable": sign_in_unavailable,
                 "activity": activity,
                 "review_repositories": {
@@ -88,11 +92,15 @@ class AccountController(Controller):
 
     @get("/export", name="settings-account-export")
     async def export(self, request: Request) -> Response:
-        identity = await feedback.main_site_identity(request.cookies.get("session_id", ""))
-        if identity is None:
+        identity = await feedback.discord_identity(request)
+        if identity:
+            data = {"discord_id": identity[0], **await account_activity(identity[0])}
+        elif (native := await oauth.current_identity(request)) and native.provider == "github":
+            data = {"github_id": native.subject, "repository_reviews": await repository_reviews(native.author_id)}
+        else:
             raise NotAuthorizedException()
         return Response(
-            {"discord_id": identity[0], **await account_activity(identity[0])},
+            data,
             headers={**HEADERS, "Content-Disposition": 'attachment; filename="shelf-account.json"'},
         )
 
@@ -101,7 +109,7 @@ class AccountController(Controller):
         self, request: Request,
         data: Annotated[ClearFavoritesForm, Body(media_type=RequestEncodingType.URL_ENCODED)],
     ) -> Redirect:
-        identity = await feedback.main_site_identity(request.cookies.get("session_id", ""))
+        identity = await feedback.discord_identity(request)
         if identity is None:
             raise NotAuthorizedException()
         async with database.suggestions_transaction(immediate=True) as conn:

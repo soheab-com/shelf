@@ -135,6 +135,17 @@
             </dl>
         </section>
 
+        {% if not is_excluded and health_alternatives %}
+        <section class="info-group">
+            <h2 class="info-title"><span data-icon="layers" aria-hidden="true"></span>Healthier alternatives</h2>
+            <ul class="health-alternatives">
+                {% for alternative in health_alternatives %}
+                <li><a href="{{ comparison_url(selected.repository, alternative.repository) }}">Compare with {{ alternative.name }}</a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
         {% if support_server_pending %}
         <div data-support-server-card="{{ support_server_card_url }}"></div>
         {% elif support_server %}

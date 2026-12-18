@@ -211,8 +211,12 @@ async def due(
     async with database.catalog_connection() as conn:
         rows = await conn.fetchall(
             f"SELECT {COLUMNS} FROM refresh_state WHERE kind = ? AND interval_hours IS NOT NULL"
-            " AND next_due IS NOT NULL AND next_due <= ?",
-            (kind, (now + ahead).isoformat()),
+            " AND (next_due <= ? OR ("
+            " (postponed_until IS NULL OR postponed_until <= ?) AND EXISTS ("
+            " SELECT 1 FROM github_webhook_queue AS q WHERE q.repository_id = refresh_state.repository_id"
+            " AND q.ready <= ?) AND NOT EXISTS ("
+            " SELECT 1 FROM exclusions AS e WHERE e.repository_id = refresh_state.repository_id)))",
+            (kind, (now + ahead).isoformat(), now.isoformat(), now.isoformat()),
         )
     states = [from_row(row) for row in rows]
 
@@ -243,7 +247,8 @@ async def get(repository_id: int) -> RefreshState | None:
 
 
 async def mark_refreshed(
-    catalog: Catalog, library: Library, now: datetime, calls: int, *, meaningful_change: bool
+    catalog: Catalog, library: Library, now: datetime, calls: int, *,
+    meaningful_change: bool, refresh_started: datetime | None = None,
 ) -> None:
     async with database.catalog_transaction(immediate=True) as conn:
         row = await conn.fetchone(
@@ -265,6 +270,12 @@ async def mark_refreshed(
                 interval, now.isoformat(), due, calls, library.id,
             ),
         )
+
+        if refresh_started is not None:
+            await conn.execute(
+                "DELETE FROM github_webhook_queue WHERE repository_id = ? AND received < ?",
+                (library.id, refresh_started.isoformat()),
+            )
 
 
 async def postpone(repository_id: int, hours: float, now: datetime | None = None) -> None:
@@ -324,6 +335,7 @@ async def run_due(github, catalog: Catalog, kind: str, budget: int, runlog, run,
             continue
         run.total += 1
         before_calls = http.calls
+        refresh_started = datetime.now(UTC)
         try:
             result = await github.refresh(library, slim=state.slim)
         except RateLimitBudgetExceeded:
@@ -355,7 +367,8 @@ async def run_due(github, catalog: Catalog, kind: str, budget: int, runlog, run,
         await database.save_library(result, defer_revision=True)
         run.refreshed += 1
         await mark_refreshed(
-            catalog, result, datetime.now(UTC), calls, meaningful_change=meaningful_change
+            catalog, result, datetime.now(UTC), calls,
+            meaningful_change=meaningful_change, refresh_started=refresh_started,
         )
         if hasattr(http, "flush_usage"):
             await http.flush_usage()

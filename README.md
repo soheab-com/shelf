@@ -60,3 +60,27 @@ on a separate schedule.
 `deploy/shelf.service` is a systemd user unit. Install it in
 `~/.config/systemd/user/`, put `SHELF_GITHUB_TOKEN` in `~/.config/shelf/runtime.env` (mode 600),
 then run `uv sync --locked` in the checkout and `systemctl --user restart shelf`.
+
+## Shelf sign-in
+
+Shelf uses independently registered applications for GitHub and Discord. Set `SHELF_ORIGIN`
+to the HTTPS origin for this instance. If Shelf runs under `SHELF_PATH`, include that prefix
+in the redirect URLs below.
+
+| Provider | Registration | Redirect path | Environment variables |
+| --- | --- | --- | --- |
+| GitHub | [OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) | `/auth/github/callback` | `SHELF_GITHUB_OAUTH_CLIENT_ID`, `SHELF_GITHUB_OAUTH_CLIENT_SECRET` |
+| Discord | [Application with an OAuth2 redirect](https://docs.discord.com/developers/topics/oauth2) | `/auth/discord/callback` | `SHELF_DISCORD_OAUTH_CLIENT_ID`, `SHELF_DISCORD_OAUTH_CLIENT_SECRET` |
+
+Keep the client secrets in the instance’s restricted runtime environment file. Set both variables
+for a provider to enable its sign-in button. The GitHub sign-in app is separate from the optional
+GitHub App used for refresh webhooks. Discord sign-in requests `identify` and uses no bot token.
+Shelf uses provider access tokens to fetch identity during sign-in and stores only an expiring Shelf
+session. GitHub and Discord identities are independent. Existing Discord data still uses the
+Discord user ID, so users see the same favorites and reviews when they sign in directly to Shelf
+with that Discord account.
+
+For owner-managed credentials, set `SHELF_OAUTH_CONFIG_DIR` to an instance-private directory
+outside the checkout and static site directory. On an HTTPS instance, Admin → Tools can then
+save each provider’s credentials to a private file. The form never sends back saved credentials.
+Complete credentials supplied through the environment take precedence.

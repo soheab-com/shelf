@@ -37,7 +37,9 @@ def fields(title: str, description: str, url: str, image: str = "") -> dict[str,
     result = {"site_name": "Shelf", "title": title, "description": description, "url": url, "type": "website"}
     if image:
         result |= {"image": image, "image:alt": title}
-        if image == origin() + BANNER_PATH or image.startswith(origin() + PNG):
+        if image == origin() + BANNER_PATH:
+            result |= {"image:width": "2400", "image:height": "1260"}
+        elif image.startswith(origin() + PNG):
             result |= {"image:width": "1200", "image:height": "630"}
     return result
 

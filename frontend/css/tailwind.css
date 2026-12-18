@@ -969,6 +969,10 @@
   padding: 1.15rem;
   border-radius: 20px;
   border: 1px solid var(--c-separator);
+  background: var(--c-bg);
+}
+
+:root[data-style-gradient] .appearance-preview {
   background:
     radial-gradient(90% 100% at 15% 0%, color-mix(in srgb, var(--c-accent) 12%, transparent), transparent 65%),
     var(--c-bg);

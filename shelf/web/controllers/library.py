@@ -691,7 +691,7 @@ class LibraryController(Controller):
                 "health_history": await database.health_history(library_id) if tab == "health" else [],
                 "health_topics": HEALTH_TOPICS,
                 "health_alternatives": health_checks.alternatives(selected, active_rows)
-                if tab == "health"
+                if tab in ("overview", "health")
                 else [],
                 "activity_available": items is not None,
                 "activity_rows": activity_rows,

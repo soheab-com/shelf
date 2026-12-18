@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 import sqlite3
 from datetime import UTC, datetime
@@ -16,7 +17,7 @@ from litestar.background_tasks import BackgroundTask
 from litestar.params import Parameter
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, HTTPException, NotFoundException, ValidationException
-from litestar.params import Body
+from litestar.params import Body, FromPath
 from litestar.response import Redirect, Template
 
 from shelf import config
@@ -27,7 +28,7 @@ from shelf.refresh.scan import is_dev_mode, run_scan
 from shelf.db.database import database
 from shelf.refresh.discovery import describe_state
 from shelf.models import Catalog, Library
-from shelf.web import assessment
+from shelf.web import assessment, oauth
 from shelf.web.controllers.common import (
     DISCOVER_INTERVALS,
     EDITABLE,
@@ -315,6 +316,26 @@ class AdminController(Controller):
             },
         )
 
+    @post("/tools/oauth/{provider:str}", name="admin-oauth-save", status_code=303,
+          request_max_body_size=4096)
+    async def save_oauth(self, request: Request, provider: FromPath[str]) -> Redirect:
+        if provider not in oauth.PROVIDERS or oauth.configuration_directory() is None:
+            raise NotFoundException()
+        if oauth.environment_credentials(provider):
+            raise ValidationException("This provider is managed through the runtime environment.")
+        form = await request.form()
+        client_id = str(form.get("client_id", "")).strip()
+        secret = str(form.get("client_secret", "")).strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", client_id) or not re.fullmatch(
+            r"[A-Za-z0-9_.-]{1,512}", secret
+        ):
+            raise ValidationException("Enter a valid client ID and client secret.")
+        await asyncio.to_thread(oauth.save_credentials, provider, client_id, secret)
+        return Redirect(
+            route_url(request.app, "admin-tools") + "?oauth_saved=1#oauth-settings",
+            status_code=303, headers=HEADERS,
+        )
+
     @get("/tools", name="admin-tools")
     async def tools(self, request: Request, check: str = "") -> Template:
         busy = scan_busy(True)
@@ -337,6 +358,17 @@ class AdminController(Controller):
                     busy=busy,
                     admin="tools",
                 ),
+                "oauth_settings": [
+                    {
+                        "label": settings.label,
+                        "name": provider,
+                        "configured": bool(oauth.credentials(provider)),
+                        "environment_managed": bool(oauth.environment_credentials(provider)),
+                        "callback": oauth.origin() + oauth.callback_path(provider),
+                    }
+                    for provider, settings in oauth.PROVIDERS.items()
+                ] if oauth.configuration_directory() is not None else [],
+                "oauth_saved": request.query_params.get("oauth_saved") == "1",
                 "excluded_rows": excluded_rows,
                 "can_refresh": bool(catalog.libraries),
                 "check_query": check_query,

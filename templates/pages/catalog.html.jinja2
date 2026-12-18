@@ -9,35 +9,9 @@
 {% block main_attrs %} class="catalog-home"{% endblock %}
 
 {% block header %}
-    {% set auto_tour = not (preview_tools and request.query_params.get('review-preview') in ('card', 'split', 'repository')) %}
     {% include "components/tour-source.html.jinja2" %}
     <header class="site-header catalog-title">
         <h1 class="site-header__title">{{ 'Search results' if filters.q else 'Libraries' if filters.kind == 'wrapper' else 'Add-ons' if filters.kind == 'addon' else 'Forks' if filters.fork == 'fork' else 'Languages' if view == 'language' else 'Overview' }}</h1>
-        {% if recent_releases and recent_releases.rows %}
-        {% set week = recent_releases.week %}
-        <section class="news-teaser" aria-labelledby="news-teaser-title">
-            <div class="news-teaser__head">
-                <a class="news-teaser__title" href="{{ page }}/news">
-                    <span class="news-teaser__icon" data-icon="tag"></span>
-                    <strong id="news-teaser-title">{% if week %}{{ week }} release{{ "s" if week != 1 }} this week{% else %}Latest releases{% endif %}</strong>
-                </a>
-                <div class="news-teaser__actions">
-                    <a class="news-teaser__all" href="{{ page }}/news">See all<span data-icon="chevron-right"></span></a>
-                    <button type="button" class="news-teaser__action" data-news-teaser-toggle aria-expanded="true" aria-controls="news-teaser-list" aria-label="Collapse recent releases" title="Collapse recent releases"><span data-icon="chevron-right"></span></button>
-                    <button type="button" class="news-teaser__action" data-news-teaser-hide aria-label="Hide recent releases" title="Hide recent releases (re-enable in Settings → Appearance)"><span data-icon="x"></span></button>
-                </div>
-            </div>
-            <ul class="news-teaser__list" id="news-teaser-list">
-                {% for row in recent_releases.rows %}
-                <li><a class="news-teaser__item" href="{{ library_url(row.id) }}">
-                    <span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>
-                    <span class="news-teaser__name">{{ row.name }}</span>
-                    <span class="news-teaser__meta"><span class="news-teaser__version">{{ release_text(row.release) }}</span> · <time datetime="{{ row.released }}" data-relative-time>{{ row.released[:10] }}</time></span>
-                </a></li>
-                {% endfor %}
-            </ul>
-        </section>
-        {% endif %}
     </header>
 {% endblock %}
 
@@ -45,6 +19,7 @@
     <div class="catalog-workspace">
     <div class="catalog-controls" id="catalog-controls">
         <form class="catalog-controls__row" role="search" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
+            <input type="hidden" name="browse" value="1">
             {% for key, value in search_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
             <div class="catalog-search glass glass--field">
                 <span data-icon="search" aria-hidden="true"></span>

@@ -206,6 +206,12 @@ async def _review_scores() -> tuple[int, dict[int, tuple[int, float]]]:
     return _reviews
 
 
+async def catalog_search_rows() -> tuple[Catalog, list[Row]]:
+    """Rows for name searches that do not use visitor-specific health scores."""
+    built = await _current(wait=False)
+    return built.catalog, built.rows
+
+
 async def assessed_catalog(request: Request | None = None, *, card_reviews: bool = False, wait: bool = False) -> tuple[Catalog, list[Row]]:
     """The catalog and its display rows with health attached, for this visitor's settings."""
     built = await _current(wait=wait)

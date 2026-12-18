@@ -17,6 +17,7 @@ from litestar.middleware import ASGIMiddleware
 from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
 from shelf import config
+from shelf.web.controllers.github_webhook import PATH as GITHUB_WEBHOOK_PATH
 from shelf.web.pages import preview_shell
 from shelf.web.scope import header, is_owner, is_preview_bot
 
@@ -63,7 +64,8 @@ class EdgeMiddleware(ASGIMiddleware):
         post = method not in SAFE_METHODS
         client = header(scope, b"x-real-ip") or (scope.get("client") or ("",))[0].encode()
         owner = is_owner(scope)
-        if post and not _same_origin(scope):
+        webhook = method == "POST" and scope["path"].rstrip("/") == config.url_prefix() + GITHUB_WEBHOOK_PATH
+        if post and not webhook and not _same_origin(scope):
             await _reply(send, 403, b"Forms only work from Shelf itself.\n", [(b"content-type", b"text/plain")])
             return
         if not owner and not _window.allow(client, post):

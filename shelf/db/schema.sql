@@ -76,6 +76,18 @@ CREATE TABLE IF NOT EXISTS refresh_state (
     postponed_until TEXT
 );
 
+CREATE TABLE IF NOT EXISTS github_webhook_deliveries (
+    delivery TEXT PRIMARY KEY,
+    received TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS github_webhook_deliveries_received ON github_webhook_deliveries(received);
+
+CREATE TABLE IF NOT EXISTS github_webhook_queue (
+    repository_id INTEGER PRIMARY KEY,
+    received TEXT NOT NULL,
+    ready TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS refresh_requests (
     id INTEGER PRIMARY KEY,
     library INTEGER NOT NULL,
@@ -191,6 +203,27 @@ CREATE TABLE IF NOT EXISTS discovery_seen (
 );
 
 -- @section suggestions
+CREATE TABLE IF NOT EXISTS oauth_attempts (
+    state TEXT PRIMARY KEY,
+    nonce TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    verifier TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    expires INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS oauth_attempts_expiry ON oauth_attempts(expires);
+
+CREATE TABLE IF NOT EXISTS oauth_sessions (
+    token TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    username TEXT NOT NULL,
+    name TEXT NOT NULL,
+    avatar TEXT NOT NULL,
+    expires INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS oauth_sessions_expiry ON oauth_sessions(expires);
+
 CREATE TABLE IF NOT EXISTS favorites (
     id INTEGER PRIMARY KEY,
     discord_id TEXT NOT NULL,

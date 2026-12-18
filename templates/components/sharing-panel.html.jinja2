@@ -1,15 +1,17 @@
+{% from "components/repository-picker.html.jinja2" import repository_picker %}
 <section class="settings-card catalog-sharing">
     <header>
         <h2>{{ 'Share images' if images else 'Discord component embeds' }}</h2>
     </header>
     <form method="get" action="{{ settings_url }}" class="catalog-sharing__fields">
-        <label for="share-library">Library
+        <label for="share-library" data-sharing-native>Library
             <select name="share_library" id="share-library" onchange="this.form.requestSubmit()">
                 {% for entry in rows %}
                 <option value="{{ entry.id }}"{% if entry.id == row.id %} selected{% endif %}>{{ entry.name }} · {{ entry.repo }}</option>
                 {% endfor %}
             </select>
         </label>
+        {{ repository_picker('share-repository-search', 'Library', route_url('catalog-home'), row.repo, sharing=true) }}
         <label for="share-format">{{ 'Image design' if images else 'Embed design' }}
             <select name="format" id="share-format" onchange="this.form.requestSubmit()">
                 {% for key, label in formats.items() %}

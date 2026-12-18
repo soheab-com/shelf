@@ -21,7 +21,9 @@ from shelf.catalog.store import first_catalog_days
 from shelf.catalog.detection import safe_url
 from shelf.catalog.search import normalize
 from shelf.web.controllers.favorites import favorite_ids
+from shelf.refresh.feature_tracking import tracking
 from shelf.web import summary
+from shelf.web.assessment import catalog_search_rows
 from shelf.web.controllers.common import (
     alphabetical,
     HEADERS,
@@ -64,6 +66,65 @@ RESOURCE_FILTERS = {
 }
 
 
+def autocomplete_response(
+    request: Request,
+    rows: list[dict[str, Any]],
+    scores: dict[int, int],
+) -> Response[list[dict[str, Any]]]:
+    matches = nlargest(
+        7, (row for row in rows if scores.get(row["id"])),
+        key=lambda row: (scores[row["id"]], row["stars"]),
+    )
+    return Response(
+        [
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "repo": row["repository"],
+                "lang": row["language"],
+                "href": library_url(request.app, row["id"]),
+                "avatar": safe_url(row["avatar"] or ""),
+                "fork": row["fork"],
+                "addon": bool(row["parents"]),
+            }
+            for row in matches
+        ],
+        headers=HEADERS,
+    )
+
+
+COMPARE_FIELDS = (
+    ("Repository details", (("Type", "kind"), ("Language", "language"), ("License", "license"),
+                 ("Works with", "parents"), ("Stars", "stars"), ("Forks", "fork_count"))),
+    ("Maintenance and activity", (("Status", "status"), ("Health score", "score"),
+                                  ("Last push", "pushed"), ("Latest release", "release"),
+                                  ("Releases in the past year", "release_count"),
+                                  ("Contributors in the past year", "contributor_count"),
+                                  ("Open issues and PRs", "open_items"))),
+    ("Links", (("Documentation", "documentation"),
+                                ("Website", "homepage"), ("Changelog", "changelog"))),
+)
+
+
+def comparison_value(row: dict[str, Any], key: str) -> Any:
+    if key == "kind":
+        return repository_kind(row["fork"], row["parents"])
+    if key == "status":
+        return row["health"]["status"]
+    if key in {"score", "release_count", "contributor_count"}:
+        return row["health"].get(key)
+    if key == "parents":
+        return frozenset(value.strip().casefold() for value in row.get(key, ()))
+    if key in {"documentation", "homepage", "changelog"}:
+        return bool(safe_url(row.get(key) or ""))
+    if key == "release":
+        return row["release"], row["released"][:10] if row["release"] else ""
+    if key == "pushed":
+        return (row.get("pushed") or "")[:10]
+    value = row.get(key)
+    return value.strip().casefold() if isinstance(value, str) else value
+
+
 class CatalogController(Controller):
     path = "/"
 
@@ -85,6 +146,66 @@ class CatalogController(Controller):
                 "tour_library": tour_library_for(active),
                 **tour_examples(active),
                 "tour_people_library": tour_people_library_for(active),
+            },
+        )
+
+    @get("/compare", name="catalog-compare", cache=False)
+    async def compare(self, request: Request) -> Template:
+        repositories = request.query_params.get("repos", "")[:4096]
+        fields = [repo.strip()[:200] for repo in repositories.split(",") if repo.strip()][:4]
+        catalog, rows = await assessed_catalog(request)
+        excluded = set(catalog.excluded)
+        by_name = {row["repository"].casefold(): row for row in rows if row["id"] not in excluded}
+        selected = []
+        missing = []
+        for name in dict.fromkeys(name.casefold() for name in fields if name):
+            row = by_name.get(name)
+            if row:
+                selected.append(row)
+            else:
+                missing.append(name)
+        tracked_features = []
+        if len(selected) > 1:
+            features, _ = await tracking.all_features()
+            names = [row["repository"].casefold() for row in selected]
+            compared_names = set(names)
+            for feature in features:
+                if feature.adoption is None:
+                    continue
+                peers = {
+                    peer.repository: peer
+                    for group in feature.adoption.peers_by_language.values()
+                    for peer in group
+                    if peer.repository in compared_names
+                }
+                if peers:
+                    statuses = [peers.get(name) for name in names]
+                    matches = len({
+                        (peer.status, peer.version) if peer else None
+                        for peer in statuses
+                    }) == 1
+                    tracked_features.append((feature, statuses, matches))
+        return Template(
+            "pages/compare.html.jinja2",
+            headers=HEADERS,
+            context={
+                **await base_context(
+                    request, nav_section="compare", catalog=catalog,
+                    owner=is_owner(request), busy=False,
+                ),
+                "compare_repositories": ",".join(fields),
+                "compare_rows": selected,
+                "compare_missing": missing,
+                "compare_groups": COMPARE_FIELDS,
+                "compare_tracked_features": tracked_features,
+                "compare_same": {
+                    key for _, fields_in_group in COMPARE_FIELDS for _, key in fields_in_group
+                    if selected and all(
+                        comparison_value(row, key) == comparison_value(selected[0], key)
+                        for row in selected[1:]
+                    )
+                },
+                "compare_safe_url": safe_url,
             },
         )
 
@@ -137,6 +258,15 @@ class CatalogController(Controller):
         autocomplete = request.query_params.get("autocomplete") == "1"
         if autocomplete and len(query) < 2:
             return Response([], headers=HEADERS)
+
+        if autocomplete and set(request.query_params) <= {"q", "autocomplete"}:
+            catalog, search_rows = await catalog_search_rows()
+            excluded_ids = set(catalog.excluded)
+            scores = {
+                row["id"]: row["search_entry"].score(query, terms, compact)
+                for row in search_rows if row["id"] not in excluded_ids
+            }
+            return autocomplete_response(request, search_rows, scores)
 
         busy = scan_busy(owner)
         catalog, all_rows = await assessed_catalog(request, card_reviews=not autocomplete)
@@ -288,6 +418,28 @@ class CatalogController(Controller):
             )
 
         scoped_rows = [row for row in rows if matches_filters(row)]
+        if not request.query_params:
+            # Use the same candidate set as the default Overview, before ranking or preview limits.
+            home_repositories = [
+                {
+                    "repo": row["repository"],
+                    "href": library_url(request.app, row["id"]),
+                    "packages": bool(row.get("packages")),
+                }
+                for row in scoped_rows
+            ]
+            return Template(
+                "pages/home.html.jinja2",
+                headers=HEADERS,
+                context={
+                    **await base_context(
+                        request, nav_section="home", catalog=catalog, owner=owner, busy=busy,
+                    ),
+                    "recent_releases": recent_releases(active_rows),
+                    "home_repositories": home_repositories,
+                    "home_fallback": choice(home_repositories) if home_repositories else None,
+                },
+            )
         if terms:
             scores = {
                 row["id"]: row["search_entry"].score(query, terms, compact)
@@ -299,24 +451,7 @@ class CatalogController(Controller):
             visible = scoped_rows
 
         if autocomplete:
-            matches = nlargest(
-                7, visible, key=lambda row: (scores[row["id"]], row["stars"])
-            )
-            return Response(
-                [
-                    {
-                        "name": row["name"],
-                        "repo": row["repository"],
-                        "lang": row["language"],
-                        "href": library_url(request.app, row["id"]),
-                        "avatar": safe_url(row["avatar"] or ""),
-                        "fork": row["fork"],
-                        "addon": bool(row["parents"]),
-                    }
-                    for row in matches
-                ],
-                headers=HEADERS,
-            )
+            return autocomplete_response(request, visible, scores)
 
         languages = sorted({row["language"] for row in rows}, key=alphabetical)
         licenses = sorted(
@@ -442,7 +577,7 @@ class CatalogController(Controller):
 
         def url(**updates: str | int) -> str:
             encoded = urlencode(url_params(**updates))
-            return f"{home_path}?{encoded}" if encoded else home_path
+            return f"{home_path}?{encoded}" if encoded else f"{home_path}?browse=1"
 
         if surprise:
             if visible:
@@ -551,6 +686,7 @@ class CatalogController(Controller):
                     busy=busy,
                 ),
                 "url": url,
+                "catalog_is_overview": overview_preview and not excluded,
                 "favorite_ids": await favorite_ids(request) if not excluded else set(),
                 "search_params": url_params(q="", p=0),
                 "sort_params": url_params(sort="", direction="", p=0),
@@ -616,7 +752,6 @@ class CatalogController(Controller):
                 ) if sort != "recommended" else addons,
                 "strip_kind": strip_kind,
                 "strip_options": strip_options,
-                "recent_releases": recent_releases(rows),
                 "fork_groups": dict(
                     sorted(
                         fork_groups.items(),

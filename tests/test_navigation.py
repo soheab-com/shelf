@@ -94,3 +94,69 @@ def test_navbar_editor_offers_visibility_for_shelf_and_admin_tabs():
         row = html.split(f'data-navbar-order-item="{key}"', 1)[1].split("</li>", 1)[0]
         assert 'value="hidden"' in row
         assert 'value="auto"' in row
+
+
+async def test_repository_comparison_only_shows_public_listings(monkeypatch):
+    from litestar.testing import AsyncTestClient
+
+    from conftest import make_catalog, make_library
+    from shelf.db.database import database
+    from shelf.web.app import application
+
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
+    catalog = make_catalog([
+        make_library(101, "first/library"),
+        make_library(102, "second/library"),
+        make_library(103, "hidden/library"),
+    ])
+    catalog.excluded = [103]
+    await database.save_catalog(catalog)
+
+    async with AsyncTestClient(application) as client:
+        response = await client.get("/compare", params={
+            "repos": "FIRST/library, second/library, missing/library, hidden/library",
+        })
+        old = await client.get("/compare", params={"repo1": "first/library", "repo2": "second/library"})
+        assert 'id="comparison-table"' not in old.text
+
+    assert response.status_code == 200
+    assert 'class="repository-compare__table"' in response.text
+    assert '/library/first/library' in response.text
+    assert '/library/second/library' in response.text
+    assert '/library/hidden/library' not in response.text
+    assert "No listing found for missing/library" in response.text
+
+
+async def test_comparison_uses_tracked_discord_features(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from litestar.testing import AsyncTestClient
+
+    from conftest import make_catalog, make_library
+    from shelf.db.database import database
+    from shelf.models.tracking import GlobalFeature, Status, TrackerLibrary
+    from shelf.refresh.feature_tracking import _build_adoption, tracking
+    from shelf.web.app import application
+
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
+    await database.save_catalog(make_catalog([
+        make_library(101, "first/library", features=["Old catalog tag"]),
+        make_library(102, "second/library"),
+    ]))
+    adoption = _build_adoption([
+        TrackerLibrary("First", "Python", Status.RELEASED, "https://github.com/first/library", "v2"),
+    ])
+    feature = GlobalFeature(
+        key="tracked-example", title="Tracked feature", tracker_url="https://example.test/feature",
+        adoption=adoption,
+    )
+    monkeypatch.setattr(tracking, "all_features", AsyncMock(return_value=([feature], True)))
+
+    async with AsyncTestClient(application) as client:
+        response = await client.get("/compare", params={"repos": "FIRST/library,second/library"})
+
+    assert response.status_code == 200
+    assert 'href="/features/tracked-example"' in response.text
+    assert 'Released' in response.text
+    assert "Not tracked" in response.text
+    assert "Old catalog tag" not in response.text

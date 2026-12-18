@@ -194,7 +194,8 @@
 
 .accent-swatch:has(input:focus-visible) { outline: 3px solid var(--link); outline-offset: 3px; }
 
-.accent-swatch--theme { background: conic-gradient(from 45deg, #5865f2, #57f287, #fee75c, #eb459e, #5865f2); }
+.accent-swatch--theme { background: var(--c-accent); }
+:root[data-style-gradient] .accent-swatch--theme { background: conic-gradient(from 45deg, #5865f2, #57f287, #fee75c, #eb459e, #5865f2); }
 
 .accent-swatch--custom { display: grid; place-items: center; background: var(--swatch, var(--surface)); overflow: hidden; }
 

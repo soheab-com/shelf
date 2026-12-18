@@ -21,7 +21,33 @@
 {% endmacro %}
 {% macro tour_mockup(kind, repo) %}
 <div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
-    {% if kind == 'repo-redesign' %}
+    {% if kind == 'search-first-home' %}
+    <div class="wn-card wn-draft-home">
+        <b><img src="{{ static_url('/favicon.svg') }}" width="24" height="24" alt="">Shelf</b>
+        <div class="wn-mobile-title__field"><span data-icon="search"></span>Search repositories<span class="wn-chip wn-chip--on">Search</span></div>
+        <div class="wn-chips"><span class="wn-chip">Libraries with docs</span><span class="wn-chip">{{ repo.repository if repo else 'Repository · Health' }}</span><span class="wn-chip">Compare</span></div>
+    </div>
+    {% elif kind == 'repository-comparison' %}
+    <div class="wn-control-list">
+        {{ tour_switch('Only show differences', true) }}
+        <div class="wn-draft-compare">
+            <b>License</b><span>MIT</span><span>Apache-2.0</span>
+            <b>Last push</b><span>Yesterday</span><span>Last week</span>
+        </div>
+    </div>
+    {% elif kind == 'sharing-repository-picker' %}
+    <div class="wn-control-list">
+        <b>Library</b>
+        <div class="wn-mobile-title__field"><span data-icon="search"></span>{{ repo.name if repo else 'Search by name or owner/repo' }}</div>
+        {{ tour_row('library', repo.name if repo else 'Repository', repo.repository if repo else 'owner/repository') }}
+        <span class="wn-chip">Embed design · Full</span>
+    </div>
+    {% elif kind == 'decorative-gradients' %}
+    <div class="wn-control-list">
+        {{ tour_switch('Decorative gradients', false) }}
+        {{ tour_row('layout-grid', 'Flat page and panels', 'Repository artwork stays as supplied') }}
+    </div>
+    {% elif kind == 'repo-redesign' %}
     <div class="wn-hero-preview">
         {% if repo and repo.banner %}<img class="wn-hero-preview__banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="wn-hero-preview__banner wn-hero-preview__banner--empty"></div>{% endif %}
         <div class="wn-hero-preview__body">
@@ -418,7 +444,20 @@
 </div>
 {% endmacro %}
 {% macro featured_link(kind, repo, dismiss=false) %}
-    {% if kind == 'repo-redesign' %}
+    {% if kind == 'search-first-home' %}
+        {% set href, label = route_url('catalog-home'), 'Try Home search' %}
+    {% elif kind == 'repository-comparison' %}
+        {% if layout_examples | length > 1 %}
+            {% set href = comparison_url(layout_examples[0].repository, layout_examples[1].repository) %}
+        {% else %}
+            {% set href = route_url('catalog-compare') %}
+        {% endif %}
+        {% set label = 'Open Compare' %}
+    {% elif kind == 'sharing-repository-picker' %}
+        {% set href, label = route_url('settings-embeds', query={'share_library': repo.id} if repo else {}), 'Open Discord Embeds' %}
+    {% elif kind == 'decorative-gradients' %}
+        {% set href, label = route_url('settings-look', fragment='catalog-style-gradient'), 'Open Decorative gradients' %}
+    {% elif kind == 'repo-redesign' %}
         {% set href, label = (library_url(repo.id), 'Open ' ~ repo.name) if repo else (route_url('catalog-home'), 'Browse libraries') %}
     {% elif kind == 'features-redesign' %}
         {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
@@ -471,7 +510,9 @@
             <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
         </header>
         <div class="wn-tour__slides" data-tour-slides tabindex="0" aria-label="New features, swipe for more">
-            {% for entry in (latest_slides | selectattr('mockup', 'equalto', 'shelf-brand') | list) + (latest_slides | reverse | rejectattr('mockup', 'equalto', 'shelf-brand') | list) %}
+            {% set draft_tour = latest_slides and latest_slides[0].mockup == 'search-first-home' %}
+            {% set tour_slides = latest_slides if draft_tour else (latest_slides | selectattr('mockup', 'equalto', 'shelf-brand') | list) + (latest_slides | reverse | rejectattr('mockup', 'equalto', 'shelf-brand') | list) %}
+            {% for entry in tour_slides %}
             <article class="wn-slide" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ entry.title }}">
                 {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
                 <h3>{{ entry.title }}</h3>

@@ -1,0 +1,164 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import release_text %}
+{% from "components/repository-picker.html.jinja2" import repository_picker %}
+
+{% block title %}Compare repositories · Shelf{% endblock %}
+{% block main_attrs %} class="repository-compare"{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
+{% endblock %}
+
+{% block content %}
+    {% set comparing = compare_rows | length > 1 %}
+    {% set editing = not comparing or compare_missing %}
+    <header class="site-header">
+        <h1 class="site-header__title">Compare repositories</h1>
+        {% if editing %}<p class="site-header__sub">Choose up to four repositories to compare their maintenance, releases, and documentation.</p>{% endif %}
+    </header>
+    <div class="repository-compare__toolbar">
+        {% if comparing %}
+        <details class="repository-compare__editor"{% if editing %} open{% endif %}>
+            <summary>Edit repositories</summary>
+        {% endif %}
+            <form class="repository-compare__form" method="get" action="{{ route_url('catalog-compare') }}" data-catalog-quick-filter data-compare-form>
+                <div class="repository-compare__fields" data-compare-fields>
+                    <label for="compare-repos">Repositories</label>
+                    <input id="compare-repos" name="repos" value="{{ compare_repositories }}"
+                        maxlength="803" placeholder="owner/repo, owner/repo" autocomplete="off">
+                </div>
+                <ul class="repository-compare__selected" data-compare-selected hidden aria-label="Selected repositories"></ul>
+                {{ repository_picker('compare-search', 'Add a repository', route_url('catalog-home')) }}
+                <div class="repository-compare__actions">
+                    <button class="button primary" type="submit" data-compare-submit>Compare</button>
+                    <a class="button" href="{{ route_url('catalog-compare') }}" data-compare-clear{% if not compare_repositories %} hidden{% endif %}>Clear comparison</a>
+                    <span data-compare-hint></span>
+                </div>
+            </form>
+        {% if comparing %}
+        </details>
+        <div class="repository-compare__options" data-compare-options hidden>
+            <label>Sort repositories
+                <select data-compare-sort aria-controls="comparison-table">
+                    <option value="selected">Selection order</option>
+                    <option value="name">Name (A–Z)</option>
+                    <option value="stars">Most stars</option>
+                    <option value="health">Highest health score</option>
+                    <option value="activity">Most recently pushed</option>
+                </select>
+            </label>
+            <label>View
+                <select data-compare-view aria-controls="comparison-table">
+                    <option value="columns">Side by side</option>
+                    <option value="stacked">Stacked</option>
+                </select>
+            </label>
+            <label class="repository-compare__toggle" data-compare-differences-control hidden>
+                <span>Differences only</span>
+                <input type="checkbox" role="switch" data-compare-differences aria-controls="comparison-table">
+                <span class="repository-compare__switch" aria-hidden="true"></span>
+            </label>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if compare_missing %}
+    <p role="status">No listing found for {{ compare_missing | join(', ') }}. Choose a suggestion or enter its GitHub owner and repository name.</p>
+    {% endif %}
+    {% if comparing %}
+    <section class="repository-compare__results" aria-labelledby="comparison-title">
+        <h2 class="sr-only" id="comparison-title">Comparison</h2>
+        <p data-compare-identical role="status" hidden>These repositories match on all fields shown here.</p>
+        {% if compare_rows | length > 2 %}
+        <p class="repository-compare__scroll-hint">Scroll sideways to see all {{ compare_rows | length }} repositories.</p>
+        {% endif %}
+        <div class="repository-compare__scroll" role="region" aria-label="Repository comparison" tabindex="0">
+            <table class="repository-compare__table" id="comparison-table" role="table"
+                data-repository-count="{{ compare_rows | length }}" style="--compare-count: {{ compare_rows | length }}">
+                <caption class="sr-only">Repository comparison</caption>
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th class="repository-compare__heading-label" scope="col" role="columnheader">Repository</th>
+                        {% for row in compare_rows %}
+                        <th scope="col" role="columnheader" data-name="{{ row.repository }}" data-stars="{{ row.stars if row.stars is not none else '' }}"
+                            data-health="{{ row.health.score if row.health.score is not none else '' }}" data-activity="{{ row.pushed or '' }}">
+                            {% set owner, repo_name = row.repository.split('/', 1) %}
+                            <a class="repository-compare__repo" href="{{ library_url(row.id) }}" aria-label="{{ row.repository }}" title="{{ row.repository }}">
+                                {% if row.avatar %}<img class="repository-compare__avatar" src="{{ row.avatar | card_avatar }}" alt="" width="32" height="32" referrerpolicy="no-referrer">{% endif %}
+                                <small>{{ owner }}</small>
+                                <span>{{ repo_name }}</span>
+                            </a>
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                {% for group, fields in compare_groups %}
+                <tbody role="rowgroup" data-compare-group>
+                    <tr class="repository-compare__group" role="row"><th scope="rowgroup" role="rowheader" colspan="{{ compare_rows | length + 1 }}"><span>{{ group }}</span></th></tr>
+                    {% for label, key in fields %}
+                    <tr role="row" data-compare-row{% if key in compare_same %} data-compare-same{% endif %}>
+                        <th scope="row" role="rowheader"><span>{{ label }}</span></th>
+                        {% for row in compare_rows %}
+                        <td role="cell"><span class="repository-compare__cell-name" aria-hidden="true">{{ compare_rows[loop.index0].repository }}</span><div>
+                            {% if key == 'kind' %}
+                                {{ 'Fork' if row.fork else 'Add-on' if row.parents else 'Library' }}
+                            {% elif key == 'status' %}
+                                {{ row.health.status_label }}
+                            {% elif key in ('score', 'release_count', 'contributor_count') %}
+                                {% if row.health[key] is not none %}
+                                {{ '{:,}'.format(row.health[key]) }}{% if key == 'score' %} / 100{% endif %}
+                                {% else %}—{% endif %}
+                            {% elif key == 'parents' %}
+                                {{ row.parents | join(', ') if row.parents else '—' }}
+                            {% elif key == 'pushed' %}
+                                {% if row.pushed %}<time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time>{% else %}—{% endif %}
+                            {% elif key == 'release' %}
+                                {% if row.release %}
+                                    {{ release_text(row.release) }}
+                                    {% if row.released %}<small><time datetime="{{ row.released }}" data-relative-time>{{ row.released[:10] }}</time></small>{% endif %}
+                                {% else %}—{% endif %}
+                            {% elif key in ('documentation', 'homepage', 'changelog') %}
+                                {% set resource = compare_safe_url(row[key] or '') %}
+                                {% if resource %}<a href="{{ resource }}">{{ 'Read docs' if key == 'documentation' else 'Open ' ~ label | lower }}</a>{% else %}—{% endif %}
+                            {% elif key in ('stars', 'fork_count', 'open_items') %}
+                                {% if row[key] is not none %}
+                                    {{ '{:,}'.format(row[key]) }}
+                                {% else %}—{% endif %}
+                            {% else %}
+                                {{ row[key] or '—' }}
+                            {% endif %}
+                        </div></td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% endfor %}
+                {% if compare_tracked_features %}
+                <tbody role="rowgroup" data-compare-group>
+                    <tr class="repository-compare__group" role="row">
+                        <th scope="rowgroup" role="rowheader" colspan="{{ compare_rows | length + 1 }}"><a href="{{ route_url('catalog-features') }}">Tracked Discord features <span aria-hidden="true">›</span></a></th>
+                    </tr>
+                    {% for feature, statuses, matches in compare_tracked_features %}
+                    <tr role="row" data-compare-row{% if matches %} data-compare-same{% endif %}>
+                        <th scope="row" role="rowheader"><a href="{{ route_url('catalog-feature', feature_key=feature.key) }}">{{ feature.title }} <span aria-hidden="true">›</span></a></th>
+                        {% for peer in statuses %}
+                        <td role="cell"><span class="repository-compare__cell-name" aria-hidden="true">{{ compare_rows[loop.index0].repository }}</span><div>
+                            {% if peer %}
+                                {{ peer.status.label }}
+                                {% if peer.version %}<small>{{ release_text(peer.version) }}</small>{% endif %}
+                            {% else %}<span class="repository-compare__untracked">Not tracked</span>{% endif %}
+                        </div></td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% endif %}
+            </table>
+        </div>
+        {% if not compare_tracked_features %}
+        <p class="repository-compare__scroll-note">None of these repositories has a status on the <a href="{{ route_url('catalog-features') }}">Discord features tracker</a>.</p>
+        {% endif %}
+    </section>
+    {% elif compare_rows %}
+    <p>Choose another repository to start the comparison.</p>
+    {% endif %}
+{% endblock %}

@@ -13,10 +13,11 @@ async def test_favorite_writes_are_account_scoped_and_idempotent(monkeypatch):
     catalog = make_catalog([repo, make_library(102)])
     monkeypatch.setattr(favorites, "snapshot", AsyncMock(return_value=catalog))
 
-    async def identity(session):
+    async def identity(request):
+        session = request.cookies.get("session_id")
         return (session, "member", "", "") if session else None
 
-    monkeypatch.setattr(favorites, "main_site_identity", identity)
+    monkeypatch.setattr(favorites, "discord_identity", identity)
 
     @get("/", name="catalog-home")
     async def home() -> str:

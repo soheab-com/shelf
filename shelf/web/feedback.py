@@ -42,7 +42,7 @@ from shelf.db.database import database as catalog_database
 from shelf.paths import TEMPLATES
 from shelf.refresh.http import HTTPError, transport
 from shelf.web.addresses import library_path
-from shelf.web import events
+from shelf.web import events, oauth
 
 PAGE = config.url_prefix()
 ROOT = PAGE + "/feedback"
@@ -97,6 +97,12 @@ def enabled() -> bool:
 
 
 def sign_in_url(next_path: str) -> str:
+    if oauth.credentials("discord"):
+        return oauth.login_path("discord", next_path=next_path)
+    return legacy_sign_in_url(next_path)
+
+
+def legacy_sign_in_url(next_path: str) -> str:
     return SIGN_IN_ORIGIN + "/discord/oauth2/login?" + urlencode({"next": LEGACY_PREFIX + next_path})
 
 
@@ -323,7 +329,15 @@ async def record_view(request: Request, library: int) -> Response[None]:
     return Response(None, status_code=204, headers=HEADERS)
 
 
-async def session_user(db: asqlite.ProxiedConnection, request: Request) -> sqlite3.Row | None:
+async def session_user(db: asqlite.ProxiedConnection, request: Request) -> sqlite3.Row | dict[str, str] | None:
+    if identity := await oauth.current_identity(request):
+        return {
+            "author_id": identity.author_id,
+            "username": identity.username,
+            "global_name": identity.name,
+            "avatar": identity.avatar,
+            "csrf": oauth.challenge("review:" + request.cookies[oauth.SESSION_COOKIE]),
+        }
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None
@@ -409,11 +423,15 @@ async def view(request: Request, library: int, kind: str) -> dict[str, Any]:
     featured = posts[:1] + [item for item in popular if item["likes"] > item["dislikes"] and item not in posts[:1]][:1]
     origin = preview_origin()
     login_url = origin + ROOT + "/login?" + urlencode({"library": library, "kind": kind}) if origin else ""
+    native_login_url = (
+        oauth.login_path(next_path=destination(library, kind))
+        if any(oauth.credentials(provider) for provider in oauth.PROVIDERS) else ""
+    )
     result = request.query_params.get("feedback_result", "")
     return {
         "result": result, "posts": popular if order == "popular" else posts,
         "order": order, "featured": featured, "latest": posts[:2], "popular": popular[:2], "user": dict(user) if user else None, "login_url": login_url,
-        "own_post": own, "at_limit": at_limit,
+        "own_post": own, "at_limit": at_limit, "native_login_url": native_login_url,
         "average": sum(post["rating"] for post in posts) / len(posts) if posts and kind == "review" else None,
         "message": MESSAGES.get(result, ""),
         "has_samples": any(post["sample"] for post in posts),
@@ -428,10 +446,18 @@ async def main_site_identity(session: str) -> tuple[str, str, str, str] | None:
     return await _identity(session)
 
 
+async def discord_identity(request: Request) -> tuple[str, str, str, str] | None:
+    if identity := await oauth.current_identity(request):
+        if identity.provider == "discord":
+            return identity.subject, identity.username, identity.name, identity.avatar
+        return None
+    return await main_site_identity(request.cookies.get("session_id", ""))
+
+
 async def page_identity(request: Request) -> tuple[tuple[str, str, str, str] | None, bool]:
     """Resolve a page visitor and report an unavailable sign-in service separately."""
     try:
-        return await main_site_identity(request.cookies.get("session_id", "")), False
+        return await discord_identity(request), False
     except HTTPException as error:
         if error.status_code != 503:
             raise
@@ -566,7 +592,7 @@ async def bridge(request: Request) -> Response[str]:
     if identity is None and PRODUCTION:
         next_path = BRIDGE + "?" + urlencode({"state": state})
         return Redirect(
-            sign_in_url(next_path),
+            legacy_sign_in_url(next_path),
             status_code=303,
                         headers=HEADERS)
     if identity is None:

@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from shelf.catalog.store import acquire, load_settings, now
 from shelf.db.database import database
 from shelf.models import Catalog
+from shelf.refresh.github_webhooks import pending_kinds
 from shelf.refresh.refresher import PERIODS
 from shelf.refresh.scan import is_dev_mode, run_scan
 
@@ -92,11 +93,17 @@ async def scheduler(
             if catalog.paused:
                 continue
             current = now()
+            queued = await pending_kinds(current)
             for action, when in next_runs(catalog).items():
                 if action != "refresh-features" and not await database.has_libraries():
                     continue
                 if when and when > current:
-                    continue
+                    kind = action.removeprefix("refresh-due:")
+                    if kind not in queued:
+                        continue
+                    last = last_run(catalog, (action,))
+                    if last and datetime.fromisoformat(last) + timedelta(minutes=10) > datetime.fromisoformat(current):
+                        continue
                 handle = acquire()
                 if handle is None:
                     break

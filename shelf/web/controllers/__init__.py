@@ -11,7 +11,9 @@ from shelf.web.controllers.contact import ContactController
 from shelf.web.controllers.favorites import FavoritesController
 from shelf.web.controllers.features import FeaturesController
 from shelf.web.controllers.library import LibraryController
+from shelf.web.controllers.github_webhook import github_webhook
 from shelf.web.controllers.news import NewsController
+from shelf.web.controllers.oauth import OAuthController
 from shelf.web.controllers.reviews import ReviewsController
 from shelf.web.controllers.settings import SettingsController
 from shelf.web.controllers.suggest import SuggestController
@@ -30,12 +32,14 @@ CONTROLLERS = [
     AboutController,
     ContactController,
     AccountController,
+    OAuthController,
     SettingsController,
     AdminController,
     ManageController,
     RefreshRequestController,
     RefreshManageController,
     ShareController,
+    github_webhook,
 ]
 
 __all__ = [

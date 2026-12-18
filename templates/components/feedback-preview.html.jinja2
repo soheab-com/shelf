@@ -71,7 +71,9 @@
     <p class="info-empty">Posting is only available for active repositories.</p>
     {% elif not feedback.user %}
     <div class="feedback-preview__signin" id="add-my-review">
-        {% if feedback.login_url %}
+        {% if feedback.native_login_url %}
+        <a class="button primary" href="{{ feedback.native_login_url }}">Sign in to Shelf</a>
+        {% elif feedback.login_url %}
         {% if feedback_samples %}
         <a class="button primary" href="{{ feedback.login_url }}" target="_self">Sign in with Discord</a>
         {% else %}

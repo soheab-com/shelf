@@ -89,3 +89,17 @@ async def test_concurrent_cards_and_search_share_scores(monkeypatch):
     _, cards = await common.assessed_catalog(request, card_reviews=True)
     assert cards[0]["card_reviews"] == (3, 4.5)
     score.assert_called_once()
+
+
+async def test_community_reviews_switch_changes_static_epoch():
+    from shelf.web.pages import epochs
+
+    before = await epochs.key()
+    await database.set_reviews_enabled(True)
+    enabled = await epochs.key()
+    assert enabled != before
+    assert await database.reviews_enabled()
+
+    await database.set_reviews_enabled(False)
+    assert await epochs.key() != enabled
+    assert not await database.reviews_enabled()

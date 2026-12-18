@@ -4,6 +4,39 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+DRAFT: dict[str, object] = {
+    "date": "2026-12-18",
+    "title": "A new Home and side-by-side repository comparisons",
+    "slides": [
+        {
+            "title": "Start with a search or follow a suggestion",
+            "mockup": "search-first-home",
+            "description": "Type a few letters on Home to jump straight to a repository. The suggestions change on reload, and the repository pick comes from Overview’s default filters. Open Overview in navigation to browse the full results.",
+        },
+        {
+            "title": "Compare what matters to you",
+            "mockup": "repository-comparison",
+            "description": "Add up to four repositories from their pages or search for them in Compare. Check health, activity, releases, and documentation side by side. Turn on Only show differences to hide matching rows.",
+        },
+        {
+            "title": "Find a repository for an embed or image",
+            "mockup": "sharing-repository-picker",
+            "description": "In Discord Embeds or Share Images, search by name or owner/repository. Picking a match updates the preview and keeps the design you selected.",
+        },
+        {
+            "title": "Turn off decorative gradients across Shelf",
+            "mockup": "decorative-gradients",
+            "description": "The Decorative gradients switch in Appearance now applies to Home, catalog cards, and repository panels. Turn it off for flat backgrounds. Repository artwork stays as supplied.",
+        },
+    ],
+    "items": [
+        "The floating Compare button keeps your selection within reach while you browse. Use Clear comparison to start over.",
+        "On phones, Compare puts field names above their values so up to three repositories can fit side by side.",
+        "Favorites now shows the latest releases from repositories you’ve saved.",
+        "Repository tabs have a compact header on phones. The Health tab puts its update button there, so the score starts right below.",
+    ],
+}
+
 FEATURES: list[dict[str, object]] = [
     {
         "date": "2026-12-14",
@@ -424,9 +457,11 @@ FEATURES: list[dict[str, object]] = [
 ]
 
 
-def feature_updates(reviews_enabled: bool, favorites_enabled: bool = True) -> list[dict[str, object]]:
+def feature_updates(
+    reviews_enabled: bool, favorites_enabled: bool = True, *, include_draft: bool = False,
+) -> list[dict[str, object]]:
     """FEATURES without what's turned off: library reviews, and favorites (Admin → Tools)."""
-    updates = FEATURES
+    updates = [DRAFT, *FEATURES] if include_draft else FEATURES
     if not reviews_enabled:
         updates = [
             {

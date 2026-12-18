@@ -55,7 +55,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   moreBtn.className = 'shelf-nav__more';
   moreBtn.setAttribute('aria-haspopup', 'menu');
   moreBtn.setAttribute('aria-expanded', 'false');
-  moreBtn.setAttribute('aria-label', 'More navigation links');
+  moreBtn.setAttribute('aria-label', nav.dataset.navbarMoreLabel ?? 'More navigation links');
   moreBtn.dataset.navbarGenerated = '1';
   moreBtn.innerHTML = '<span data-navbar-icon data-icon="ellipsis"></span><span data-navbar-label>More</span>';
   moreWrap.append(moreBtn);
@@ -63,7 +63,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   const menu = document.createElement('div');
   menu.className = 'shelf-nav__menu';
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'More navigation');
+  menu.setAttribute('aria-label', nav.dataset.navbarMoreLabel ?? 'More navigation');
   menu.hidden = true;
 
   nav.classList.add('shelf-nav--ready');

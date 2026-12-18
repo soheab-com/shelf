@@ -3394,7 +3394,7 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
     display: block;
     width: 100%;
     max-width: none;
-    height: clamp(8.5rem, 18vw, 14.5rem);
+    height: clamp(5rem, 12vw, 9.5rem);
     max-height: none;
     object-fit: contain;
     object-position: center;
@@ -3493,23 +3493,29 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
     text-wrap: pretty;
 }
 
-/* Clean pill actions without heavy borders */
+/* Repository shortcuts share a consistent shape and touch target. */
 :root:root main .library-hero .overview-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    gap: .45rem;
     margin: 0;
 }
 
 :root:root main .library-hero .overview-actions :is(.button, button) {
-    min-height: 2.3rem;
-    padding: 0.35rem 0.95rem;
-    border-radius: 999px;
-    border: 0;
-    background: var(--c-muted-tint);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: .35rem .85rem;
+    gap: .4rem;
+    border-radius: .75rem;
+    border: 1px solid var(--c-separator);
+    background: var(--c-surface);
     color: var(--c-text);
     font-size: var(--size-meta);
     font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
     transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -3521,6 +3527,7 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
 :root:root main .library-hero .overview-actions .button.primary {
     background: var(--c-accent-fill, var(--c-accent));
     color: var(--c-on-accent, #fff);
+    border-color: transparent;
 }
 
 :root:root main .library-hero .overview-actions .button.primary [data-icon] {
@@ -3729,7 +3736,7 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
 }
 
 /* Clean lightweight header for non-overview repository subpages */
-:root:root main .library-subpage-header {
+:root:root main .site-header.library-subpage-header {
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
@@ -3747,20 +3754,65 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
     text-decoration: none;
 }
 
+:root:root main .library-subpage-header .library-subpage-check { display: none; }
+
 @media (max-width: 639px) {
-    :root:root main .library-subpage-header {
+    :root:root main .site-header.library-subpage-header {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-areas: "avatar actions" "title title";
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: .65rem;
+        padding: .65rem 0 .75rem;
     }
 
-    .library-subpage-header > .language-tile { grid-area: avatar; }
-    .library-subpage-header .library-title__actions { grid-area: actions; justify-self: end; }
+    :root:root main .library-subpage-header .language-tile {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: .65rem;
+    }
 
     .library-subpage-header .library-title__text {
-        grid-area: title;
-        text-align: center;
+        align-items: flex-start;
+        text-align: start;
+        gap: .25rem;
+        min-width: 0;
         overflow-wrap: anywhere;
+    }
+
+    :root:root main .library-subpage-header .site-header__title {
+        margin: 0;
+        font-size: clamp(1.15rem, 5vw, 1.4rem);
+        line-height: 1.12;
+        text-align: start;
+    }
+
+    :root:root main .library-subpage-header .site-header__sub {
+        margin: 0;
+        font-size: var(--size-meta);
+        text-align: start;
+    }
+
+    .library-subpage-header .library-title__actions { gap: .25rem; }
+
+    :root:root main .library-subpage-header :is(.library-subpage-check, .favorite-toggle) {
+        display: inline-grid;
+        place-items: center;
+        gap: 0;
+        width: 44px;
+        height: 44px;
+        min-height: 0;
+        padding: 0;
+        border: 1px solid var(--c-separator);
+        border-radius: 999px;
+    }
+
+    :root:root main .library-subpage-header .library-subpage-check {
+        background: var(--c-muted-tint);
+        color: var(--link);
+    }
+
+    :root:root main .health-page .health-actions :is(.health-heading, button),
+    :root:root main .health-page .health-actions:has([data-health-result]:empty) {
+        display: none;
     }
 }
 
@@ -3869,30 +3921,12 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
 /* Mobile polish for repository hero, stats, and feature summary */
 @media (max-width: 640px) {
     .library-hero__banner .library-banner {
-        height: clamp(6.25rem, 30vw, 9.5rem);
+        height: clamp(4.5rem, 22vw, 7rem);
     }
 
     .library-hero__inner {
         padding: 0.95rem 1rem 1.05rem;
         gap: 0.8rem;
-    }
-
-    :root:root main .library-hero .overview-actions {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.45rem;
-    }
-
-    :root:root main .library-hero .overview-actions :is(.button, button) {
-        width: 100%;
-        min-height: 2.3rem;
-        padding: 0.3rem 0.7rem;
-        font-size: var(--size-meta);
-        justify-content: center;
-    }
-
-    :root:root main .library-hero .overview-actions > :first-child:nth-last-child(odd) {
-        grid-column: 1 / -1;
     }
 
     :root:root main .library-hero .stat-strip > :is(div, a) {
@@ -3920,30 +3954,12 @@ html:has(.feature-sheet[open]) .catalog-floating-navigation {
 /* Mobile polish for repository hero, stats, and feature summary */
 @media (max-width: 640px) {
     .library-hero__banner .library-banner {
-        height: clamp(6.25rem, 30vw, 9.5rem);
+        height: clamp(4.5rem, 22vw, 7rem);
     }
 
     .library-hero__inner {
         padding: 0.95rem 1rem 1.05rem;
         gap: 0.8rem;
-    }
-
-    :root:root main .library-hero .overview-actions {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.45rem;
-    }
-
-    :root:root main .library-hero .overview-actions :is(.button, button) {
-        width: 100%;
-        min-height: 2.3rem;
-        padding: 0.3rem 0.7rem;
-        font-size: var(--size-meta);
-        justify-content: center;
-    }
-
-    :root:root main .library-hero .overview-actions > :first-child:nth-last-child(odd) {
-        grid-column: 1 / -1;
     }
 
     :root:root main .library-hero .stat-strip > :is(div, a) {
@@ -4212,3 +4228,43 @@ shelf-health-history { display: block; scroll-margin-block-start: 10rem; }
 .health-card__facts a { column-gap: .45rem; padding: .5rem .6rem; }
 .health-card__facts [data-icon] { width: 1.45rem; height: 1.45rem; padding: .25rem; }
 .health-card__facts strong { white-space: normal; }
+
+:root:root main .library-hero .overview-actions .library-compare-action[data-in-comparison] {
+    background: var(--c-accent-soft);
+    color: var(--link);
+}
+
+
+@media (max-width: 640px) {
+    :root:root main .library-hero .overview-actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    :root:root main .library-hero .overview-actions :is(.button, button) {
+        width: 100%;
+        min-width: 0;
+        padding-inline: .25rem;
+        gap: .28rem;
+        font-size: clamp(.8rem, 3.5vw, .92rem);
+    }
+
+    :root:root main .library-hero .overview-actions :is([data-icon], [data-share-icon]) {
+        flex: none;
+        width: .95rem;
+        height: .95rem;
+    }
+}
+
+@media (max-width: 374px) {
+    :root:root main .library-hero .overview-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+:root:not([data-style-gradient]) .support-hero {
+    background: var(--community-wash, var(--c-muted-tint));
+}
+:root:not([data-style-gradient]) .health-hero--good { background: var(--c-good-tint); }
+:root:not([data-style-gradient]) .health-hero--warn { background: var(--c-warning-tint); }
+:root:not([data-style-gradient]) .health-hero--bad { background: var(--c-bad-tint); }

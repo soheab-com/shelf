@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from litestar.types import Scope
 
+from shelf import config
+
 # Set by Caddy after soheab.com's private-access check; Caddy drops it from incoming requests.
 OWNER_HEADER = b"x-shelf-owner"
 # Link-preview bots that only need a page's preview tags. Discord's crawler is left out: it reads
@@ -20,6 +22,13 @@ def header(scope: Scope, name: bytes) -> bytes:
 
 
 def is_owner(scope: Scope) -> bool:
+    if login := config.get("TAILSCALE_OWNER_LOGIN"):
+        # This mode is for a loopback listener behind Tailscale Serve only.
+        # Its identity header replaces the Caddy owner header in this instance.
+        peer = (scope.get("client") or ("",))[0]
+        return peer in ("127.0.0.1", "::1") and (
+            header(scope, b"tailscale-user-login").lower() == login.encode().lower()
+        )
     return header(scope, OWNER_HEADER) == b"1"
 
 

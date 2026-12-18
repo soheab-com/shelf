@@ -1,14 +1,23 @@
 {% extends "base.html.jinja2" %}
-{% block title %}Discord settings · Shelf{% endblock %}
+{% block title %}Account settings · Shelf{% endblock %}
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
 {% endblock %}
 {% block header %}
-    <header class="site-header settings-header"><h1 class="site-header__title">Discord settings</h1></header>
+    <header class="site-header settings-header"><h1 class="site-header__title">Account settings</h1></header>
 {% endblock %}
 {% block content %}
 <div class="settings-stack settings-page" data-detail-content="settings-account">
-    {% if account %}
+    {% if shelf_account %}
+    <section class="settings-card account-session">
+        <h2>Signed in as {{ shelf_account.name or shelf_account.username }}</h2>
+        <p>{{ 'GitHub' if shelf_account.provider == 'github' else 'Discord' }} · @{{ shelf_account.username }}</p>
+        <div class="row-actions">
+            <form method="post" action="{{ route_url('shelf-sign-out') }}"><button class="button" type="submit">Sign out of Shelf</button></form>
+            <a class="button" href="{{ route_url('shelf-sign-in') }}">Switch account</a>
+        </div>
+    </section>
+    {% elif account %}
     <section class="settings-card account-session">
         <h2>Signed in as {{ account[2] or account[1] }}</h2>
         <p>@{{ account[1] }}</p>
@@ -17,14 +26,22 @@
             <form method="post" action="https://soheab.com/discord/oauth2/logout"><button class="button" type="submit">Sign out of soheab.com</button></form>
         </div>
     </section>
+    {% else %}
+    <section class="settings-card account-session"{% if account_sign_in_unavailable %} data-account-sign-in-unavailable{% endif %}>
+        <h2>Sign in to Shelf</h2>
+        {% if account_sign_in_unavailable %}<p>Shelf couldn’t verify your previous session.</p>{% endif %}
+        <a class="button primary" href="{{ route_url('shelf-sign-in') }}">Choose a sign-in provider</a>
+    </section>
+    {% endif %}
+    {% if account or shelf_account %}
     <section class="settings-card">
         <h2>Your activity</h2>
         <dl class="info-list">
-            {% if favorites_enabled %}<div class="info-row" data-favorites-hide><dt>Favorites</dt><dd><a href="{{ route_url('catalog-favorites') }}">{{ activity.favorites | length }} saved</a></dd></div>{% endif %}
+            {% if account and favorites_enabled %}<div class="info-row" data-favorites-hide><dt>Favorites</dt><dd><a href="{{ route_url('catalog-favorites') }}">{{ activity.favorites | length }} saved</a></dd></div>{% endif %}
             <div class="info-row"><dt>Repository reviews</dt><dd>{{ activity.repository_reviews | length }}</dd></div>
-            <div class="info-row"><dt>Site reviews</dt><dd>{{ activity.site_reviews | length }}</dd></div>
+            {% if account %}<div class="info-row"><dt>Site reviews</dt><dd>{{ activity.site_reviews | length }}</dd></div>
             <div class="info-row"><dt>Suggestions</dt><dd>{{ activity.suggestions | length }} sent</dd></div>
-            <div class="info-row"><dt>Refresh requests</dt><dd>{{ activity.refresh_requests | length }} sent</dd></div>
+            <div class="info-row"><dt>Refresh requests</dt><dd>{{ activity.refresh_requests | length }} sent</dd></div>{% endif %}
         </dl>
         {% if review_repositories %}
         <h3>Manage repository reviews</h3>
@@ -33,7 +50,7 @@
     </section>
     <section class="settings-card">
         <h2>Your data</h2>
-        <p>Download your favorites, reviews, suggestions and refresh requests linked to this Discord account.</p>
+        <p>Download your Shelf activity for this account.</p>
         <div class="row-actions"><a class="button" href="{{ route_url('settings-account-export') }}" download>Download your Shelf data</a></div>
         {% if favorites_cleared %}<p role="status">Favorites cleared.</p>{% endif %}
         {% if favorites_enabled and activity.favorites %}
@@ -46,18 +63,6 @@
             </form>
         </details>
         {% endif %}
-    </section>
-    {% elif account_sign_in_unavailable %}
-    <section class="settings-card account-session" data-account-sign-in-unavailable>
-        <h2>Discord sign-in is unavailable</h2>
-        <p>Shelf couldn’t verify your session. Your device settings are still available below.</p>
-        <a class="button" href="{{ route_url('settings-account') }}">Try again</a>
-    </section>
-    {% else %}
-    <section class="settings-card account-session">
-        <h2>Sign in with Discord</h2>
-        <p>Use your soheab.com sign-in to see your activity and manage your data on Shelf.</p>
-        <a class="button primary" href="{{ sign_in_url(route_url('settings-account')) }}">Sign in with Discord</a>
     </section>
     {% endif %}
     {% if favorites_enabled %}

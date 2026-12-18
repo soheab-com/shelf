@@ -16,6 +16,28 @@
 
 {% block content %}
     <div class="settings-stack" data-detail-content="settings-admin">
+        {% if oauth_settings %}
+        <section class="settings-card" id="oauth-settings">
+            <h2>Sign-in providers</h2>
+            <p>Register a separate OAuth app for each provider and copy the callback URL into its settings.</p>
+            {% if oauth_saved %}<p role="status">Sign-in credentials saved.</p>{% endif %}
+            {% for provider in oauth_settings %}
+            <details>
+                <summary>{{ provider.label }} · {{ 'Configured' if provider.configured else 'Setup needed' }}</summary>
+                <p>Callback URL <code>{{ provider.callback }}</code></p>
+                {% if provider.environment_managed %}
+                <p>Credentials for this provider are managed through the runtime environment.</p>
+                {% else %}
+                <form method="post" action="{{ route_url('admin-oauth-save', provider=provider.name) }}" class="schedule-form" autocomplete="off">
+                    <label>Client ID<input name="client_id" required maxlength="128" autocapitalize="off" spellcheck="false"></label>
+                    <label>Client secret<input name="client_secret" type="password" required maxlength="512" autocomplete="new-password"></label>
+                    <button class="button primary" type="submit">Save {{ provider.label }} credentials</button>
+                </form>
+                {% endif %}
+            </details>
+            {% endfor %}
+        </section>
+        {% endif %}
         {% if catalog_views_enabled %}
         <section class="settings-card" id="community-reviews">
             <h2>Community reviews</h2>

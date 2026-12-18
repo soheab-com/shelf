@@ -1,4 +1,6 @@
 import './health-history.js';
+import { initializeRepositorySearch } from './repository-search.js';
+import { comparisonQuery, initializeComparison } from './comparison.js';
 import { containsProfanity } from './feedback-profanity.js';
 import { initializeReviewControls } from './review-controls.js';
 import { initializeReviewInvitation } from './review-invitation.js';
@@ -835,10 +837,119 @@ function loadSupportCard(root: ParentNode): void {
 
 let filtersExpanded: boolean | undefined;
 
+function initializeHomeRecommendations(): void {
+  const tagline = document.querySelector<HTMLElement>('[data-home-tagline]');
+  const pills = document.querySelector('[data-home-pills]');
+  if (!tagline || !pills || tagline.dataset.homeTopicSelected) return;
+  const topics = Array.from(document.querySelectorAll<HTMLTemplateElement>('template[data-home-topic]'));
+  if (!topics.length) return;
+
+  const key = 'shelf-home-topic';
+  let previous: string | null = null;
+  try { previous = sessionStorage.getItem(key); } catch { /* Storage is optional. */ }
+  const choices = topics.length > 1 ? topics.filter(topic => topic.dataset.homeTopic !== previous) : topics;
+  const topic = choices[Math.floor(Math.random() * choices.length)];
+  if (!topic?.dataset.homeTopic) return;
+
+  const pick = <T>(items: T[]): T | undefined => items[Math.floor(Math.random() * items.length)];
+  const links = (source: HTMLTemplateElement): HTMLAnchorElement[] =>
+    Array.from(source.content.querySelectorAll<HTMLAnchorElement>('a[href]'));
+  const selected: HTMLAnchorElement[] = [];
+  const related = pick(links(topic));
+  if (related) selected.push(related);
+
+  const otherTopics = topics.filter(source => source !== topic);
+  const repositoryKey = 'shelf-home-repository';
+  let suggestedPair: string[] = [];
+  try {
+    const pool: Array<{ repo: string; href: string; packages: boolean }> = JSON.parse(
+      document.querySelector('[data-home-repositories]')?.textContent ?? '[]'
+    );
+    let lastRepository: string | null = null;
+    try { lastRepository = sessionStorage.getItem(repositoryKey); } catch { /* Optional storage. */ }
+    const repository = pick(pool.length > 1 ? pool.filter(row => row.repo !== lastRepository) : pool);
+    if (repository) {
+      const other = pick(pool.filter(row => row.repo !== repository.repo));
+      if (other) suggestedPair = [repository.repo, other.repo];
+      const tabs = [
+        ['', 'book-open', ''],
+        ['commits', 'git-commit', 'Commits'],
+        ['health', 'heart-pulse', 'Health'],
+        ['issues', 'activity', 'Issues'],
+      ];
+      if (repository.packages) tabs.push(['packages', 'package', 'Packages']);
+      const [tab, icon, label] = pick(tabs) ?? tabs[0];
+      const link = document.createElement('a');
+      link.className = 'shelf-home__pill';
+      link.href = repository.href + (tab ? `/${tab}` : '');
+      link.dataset.repositoryPill = '';
+      const image = document.createElement('span');
+      image.dataset.icon = icon;
+      image.setAttribute('aria-hidden', 'true');
+      link.append(image, repository.repo + (label ? ` · ${label}` : ''));
+      selected.push(link);
+      try { sessionStorage.setItem(repositoryKey, repository.repo); } catch { /* Optional storage. */ }
+    }
+  } catch { /* The other discovery links work if the repository pool is unavailable. */ }
+
+  while (selected.length < 3) {
+    const candidates = otherTopics
+      .filter(source => !selected.some(link => source.content.contains(link)))
+      .flatMap(links)
+      .filter(link => !selected.some(existing => existing.getAttribute('href') === link.getAttribute('href')));
+    const suggestion = pick(candidates);
+    if (!suggestion) break;
+    selected.push(suggestion);
+  }
+
+  for (let index = selected.length - 1; index > 0; index--) {
+    const next = Math.floor(Math.random() * (index + 1));
+    [selected[index], selected[next]] = [selected[next], selected[index]];
+  }
+
+  tagline.textContent = topic.dataset.homeTopic;
+  tagline.dataset.homeTopicSelected = 'true';
+  pills.replaceChildren(...selected.map(link => {
+    const pill = link.cloneNode(true) as HTMLAnchorElement;
+    if (pill.hasAttribute('data-home-compare-pill') && suggestedPair.length === 2) {
+      const url = new URL(pill.getAttribute('href') ?? '', location.href);
+      url.search = comparisonQuery(suggestedPair);
+      pill.href = url.href;
+    }
+    return pill;
+  }));
+  renderIcons(pills);
+  try { sessionStorage.setItem(key, topic.dataset.homeTopic); } catch { /* Storage is optional. */ }
+}
+
 function initializePage(): void {
   disposePage?.();
   const listeners = new AbortController();
   disposePage = () => listeners.abort();
+  initializeHomeRecommendations();
+  initializeComparison(listeners.signal);
+  const homeSearch = document.querySelector<HTMLInputElement>('[data-open-repository]');
+  if (homeSearch) {
+    initializeRepositorySearch(homeSearch, listeners.signal, match => {
+      void visit(new URL(match.href, location.href), 'push');
+    });
+  }
+  const sharingPicker = document.querySelector<HTMLElement>('[data-sharing-picker]');
+  const sharingSearch = sharingPicker?.querySelector<HTMLInputElement>('input');
+  const sharingNative = document.querySelector<HTMLElement>('[data-sharing-native]');
+  const sharingSelect = sharingNative?.querySelector<HTMLSelectElement>('select');
+  if (sharingPicker && sharingSearch && sharingNative && sharingSelect) {
+    sharingPicker.hidden = false;
+    sharingNative.hidden = true;
+    sharingSearch.addEventListener('focus', () => sharingSearch.select(), { signal: listeners.signal });
+    initializeRepositorySearch(sharingSearch, listeners.signal, match => {
+      const id = String(match.id);
+      if (!Array.from(sharingSelect.options).some(option => option.value === id)) return;
+      sharingSearch.value = match.repo;
+      sharingSelect.value = id;
+      sharingSelect.form?.requestSubmit();
+    });
+  }
   const healthSignalOff = (name: string): boolean =>
     document.cookie.split(';').some(cookie => cookie.trim() === `catalog-health-${name}=off`);
   for (const toggle of document.querySelectorAll<HTMLInputElement>('[data-health-signal]')) {
@@ -1033,6 +1144,7 @@ function initializePage(): void {
     }).catch(console.error);
   }
   mountNavbars(document);
+  document.querySelector<HTMLButtonElement>('.shelf-home__updates')?.removeAttribute('hidden');
   syncStripToCollapse(barsCollapsed());
   scheduleSwipeTip(listeners.signal);
   configureNavbarOrder(listeners.signal);
@@ -1192,7 +1304,7 @@ function initializePage(): void {
   if (searchInput && searchForm) {
     let pending: AbortController | undefined;
     let timer: number | undefined;
-    let lastSubmitted = searchInput.value.trim();
+    let renderedQuery = searchInput.value.trim();
 
     const cancelSearch = (): void => {
       clearTimeout(timer);
@@ -1203,8 +1315,7 @@ function initializePage(): void {
 
     const runLiveSearch = async (query: string): Promise<void> => {
       timer = undefined;
-      if (query === lastSubmitted) return;
-      lastSubmitted = query;
+      if (query === renderedQuery) return;
 
       const fields = new URLSearchParams();
       for (const [key, value] of new FormData(searchForm)) {
@@ -1234,6 +1345,10 @@ function initializePage(): void {
 
         const nextListing = document.importNode(incomingListing, true);
         currentListing.replaceWith(nextListing);
+        renderedQuery = query;
+        const heading = document.querySelector('.catalog-title h1');
+        const nextHeading = parsed.querySelector('.catalog-title h1');
+        if (heading && nextHeading) heading.textContent = nextHeading.textContent;
         syncCatalogView();
         renderIcons(nextListing);
 
@@ -1288,8 +1403,10 @@ function initializePage(): void {
       } catch {
         // Explicit form submission still works if live search fails or is aborted.
       } finally {
-        if (pending === controller) pending = undefined;
-        document.querySelector<HTMLElement>('.catalog-listing')?.removeAttribute('aria-busy');
+        if (!pending || pending === controller) {
+          pending = undefined;
+          document.querySelector<HTMLElement>('.catalog-listing')?.removeAttribute('aria-busy');
+        }
       }
     };
 
@@ -1310,7 +1427,6 @@ function initializePage(): void {
     }, options);
     searchForm.addEventListener('submit', () => {
       cancelSearch();
-      lastSubmitted = searchInput.value.trim();
     }, options);
   }
 
@@ -1331,32 +1447,6 @@ function initializePage(): void {
     }, { signal: listeners.signal });
   }
   const root = document.documentElement;
-  const newsTeaserToggle = document.querySelector<HTMLButtonElement>('[data-news-teaser-toggle]');
-  if (newsTeaserToggle) {
-    const syncNewsTeaserToggle = (): void => {
-      const collapsed = root.dataset.newsTeaser === 'collapsed';
-      newsTeaserToggle.setAttribute('aria-expanded', String(!collapsed));
-      const label = collapsed ? 'Expand recent releases' : 'Collapse recent releases';
-      newsTeaserToggle.setAttribute('aria-label', label);
-      newsTeaserToggle.title = label;
-    };
-    syncNewsTeaserToggle();
-    newsTeaserToggle.addEventListener('click', () => {
-      const collapsed = root.dataset.newsTeaser === 'collapsed';
-      const next = collapsed ? 'on' : 'collapsed';
-      saveChoice('catalog-news-teaser', next, 'on');
-      if (next === 'collapsed') root.dataset.newsTeaser = 'collapsed';
-      else delete root.dataset.newsTeaser;
-      syncNewsTeaserToggle();
-    }, { signal: listeners.signal });
-  }
-  const newsTeaserHide = document.querySelector<HTMLButtonElement>('[data-news-teaser-hide]');
-  if (newsTeaserHide) {
-    newsTeaserHide.addEventListener('click', () => {
-      saveChoice('catalog-news-teaser', 'off', 'on');
-      root.dataset.newsTeaser = 'off';
-    }, { signal: listeners.signal });
-  }
   const newsTeaserShow = document.querySelector<HTMLInputElement>('#catalog-news-teaser-show');
   if (newsTeaserShow) {
     try { newsTeaserShow.checked = localStorage.getItem('catalog-news-teaser') !== 'off'; } catch { /* Use markup default. */ }
@@ -1471,6 +1561,7 @@ function updateBar(selector: string, next: Document): void {
   const instance = current ? navbars.get(current) : undefined;
   const sameShape = current && replacement && instance
     && current.hasAttribute('data-navbar-rows') === replacement.hasAttribute('data-navbar-rows')
+    && current.dataset.navbarMoreLabel === replacement.dataset.navbarMoreLabel
     && current.hasAttribute('data-library-nav') === replacement.hasAttribute('data-library-nav')
     && current.hasAttribute('data-navbar-collapsible') === replacement.hasAttribute('data-navbar-collapsible');
   if (sameShape) {
@@ -1515,14 +1606,15 @@ const catalogBase = (document.body.dataset.catalogBase ?? '/discord/libraries').
 const isCatalogRoute = (pathname: string): boolean => {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean !== catalogBase && !clean.startsWith(`${catalogBase}/`)) return false;
-  return !clean.startsWith(`${catalogBase}/assets/`) && clean !== `${catalogBase}/summary.json`;
+  const authRoute = clean.startsWith(`${catalogBase}/auth/`);
+  return !authRoute && !clean.startsWith(`${catalogBase}/assets/`) && clean !== `${catalogBase}/summary.json`;
 };
 
 const listingParameters = new Set([
   'q', 'language', 'sort', 'direction', 'kind', 'fork', 'status', 'license', 'feature',
   'resources', 'activity', 'custom_activity', 'min_stars', 'parent', 'dependency',
   'upstream', 'health', 'min_health', 'view', 'group', 'group_view', 'p', 'size',
-  'preview', 'tabsearch', 'within',
+  'preview', 'tabsearch', 'within', 'browse',
 ]);
 const listingSnapshots = new Map<string, { html: string; expires: number; cookies: string }>();
 const listingPath = (url: URL): boolean =>
@@ -1736,7 +1828,6 @@ function replacePage(next: Document): boolean {
   document.title = next.title;
   document.body.toggleAttribute('data-catalog-busy', next.body.hasAttribute('data-catalog-busy'));
   updateNavbars(next);
-  void openLatestTour();
   syncThemeControl();
   updateTopButton(true);
   return sameDetail;
@@ -2253,6 +2344,12 @@ document.addEventListener('submit', async event => {
       const card = form.closest('.library-card');
       const grid = card?.parentElement;
       card?.remove();
+      const releases = document.querySelector('[data-favorite-releases]');
+      const repositoryId = new URL(action, location.href).pathname.split('/').filter(Boolean).at(-1);
+      if (releases && repositoryId) {
+        releases.querySelector(`[data-favorite-release="${CSS.escape(repositoryId)}"]`)?.remove();
+        if (!releases.querySelector('[data-favorite-release]')) releases.remove();
+      }
       const empty = document.querySelector<HTMLElement>('[data-favorites-empty]');
       if (empty && !grid?.querySelector('.library-card')) empty.hidden = false;
     }
@@ -2277,7 +2374,9 @@ document.addEventListener('submit', event => {
     if (typeof value === 'string') fields.append(key, value);
   }
   const url = new URL(form.getAttribute('action') || location.href, location.href);
-  if (!scan) url.search = fields.toString();
+  if (!scan) url.search = form.hasAttribute('data-compare-form')
+    ? comparisonQuery((fields.get('repos') ?? '').split(',').map(repo => repo.trim()).filter(Boolean))
+    : fields.toString();
   void visit(url, 'push', scan ? fields : undefined, form.id === 'catalog-query');
 });
 
@@ -2403,7 +2502,7 @@ document.addEventListener('pointerout', event => {
 });
 
 
-// The What's new tour on the catalog home: shown until the newest entry has been seen.
+// Open the What's new tour on request.
 function showWhatsNewTour(root: ParentNode = document): void {
   const tour = root.querySelector<HTMLDialogElement>('[data-whats-new-tour]');
   if (!tour || tour.dataset.bound) return;
@@ -2477,15 +2576,9 @@ function showWhatsNewTour(root: ParentNode = document): void {
   tour.addEventListener('tour:open', open);
 }
 let tourRequest: Promise<void> | undefined;
-async function openLatestTour(manual = false): Promise<void> {
+async function openLatestTour(): Promise<void> {
   const source = document.querySelector<HTMLElement>('[data-tour-source]');
-  if (!source || (!manual && !source.hasAttribute('data-autoshow'))) return;
-  if (!manual) {
-    if ('saveData' in document.documentElement.dataset || document.documentElement.dataset.motion === 'off') return;
-    try {
-      if (localStorage.getItem('catalog-whats-new-seen') === source.dataset.latest) return;
-    } catch { return; }
-  }
+  if (!source) return;
   if (tourRequest) return tourRequest;
   tourRequest = (async () => {
     try {
@@ -2528,9 +2621,8 @@ async function openLatestTour(manual = false): Promise<void> {
   try { await tourRequest; } finally { tourRequest = undefined; }
 }
 
-void openLatestTour();
 document.addEventListener('click', event => {
-  if (event.target instanceof Element && event.target.closest('[data-tour-open]')) void openLatestTour(true);
+  if (event.target instanceof Element && event.target.closest('[data-tour-open]')) void openLatestTour();
 });
 
 // Read the latest saved assessment without submitting a repository refresh request.
@@ -2542,8 +2634,9 @@ document.addEventListener('click', async event => {
     return;
   }
   const button = event.target.closest<HTMLButtonElement>('[data-health-check]');
-  const page = button?.closest<HTMLElement>('.health-page');
+  const page = button?.closest('.library-page')?.querySelector<HTMLElement>('.health-page');
   if (!button || !page || button.disabled) return;
+  const headerButton = !page.contains(button);
   const result = page.querySelector<HTMLElement>('[data-health-result]')!;
   button.disabled = true;
   result.textContent = 'Checking Shelf…';
@@ -2565,7 +2658,12 @@ document.addEventListener('click', async event => {
     renderIcons(next);
     renderRelativeTimes(next);
     page.replaceWith(next);
-    next.querySelector<HTMLButtonElement>('[data-health-check]')?.focus({ preventScroll: true });
+    if (headerButton && button.isConnected) {
+      button.disabled = false;
+      button.focus({ preventScroll: true });
+    } else {
+      next.querySelector<HTMLButtonElement>('[data-health-check]')?.focus({ preventScroll: true });
+    }
     next.querySelector('[data-health-result]')!.textContent = `${message} · ${score(next)}/100`;
   } catch {
     result.textContent = 'Could not check for updates. Try again.';

@@ -261,11 +261,7 @@ class Database:
         return row is not None and row[0] == "1"
 
     async def set_reviews_enabled(self, enabled: bool) -> None:
-        async with self.catalog_transaction(immediate=True) as conn:
-            await conn.execute(
-                "INSERT OR REPLACE INTO site_settings VALUES ('reviews_enabled', ?)",
-                ("1" if enabled else "0",),
-            )
+        await self.set_site_switch("reviews_enabled", enabled)
 
     async def site_switches(self) -> dict[str, bool]:
         """Site-wide on/off settings for features the admin can turn off for everyone (on unless

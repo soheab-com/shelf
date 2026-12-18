@@ -12,7 +12,7 @@ import msgspec
 from litestar import Request
 from litestar.exceptions import HTTPException
 
-from shelf.web.feedback import main_site_identity
+from shelf.web.feedback import discord_identity
 
 # The same visitor details soheab.com puts in its Discord logs (JSON).
 CONTEXT_HEADER = "x-catalog-review-context"
@@ -23,9 +23,9 @@ CONTEXT_FIELDS = (
 
 
 async def signed_in(request: Request) -> tuple[str, str, str, str] | None:
-    """The Discord account signed in on soheab.com, if any."""
+    """The active Discord account, if any."""
     try:
-        return await main_site_identity(request.cookies.get("session_id", ""))
+        return await discord_identity(request)
     except HTTPException:
         return None
 

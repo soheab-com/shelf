@@ -75,10 +75,12 @@
     <nav class="site-footer__group" aria-label="Browse Shelf">
         <h2 class="site-footer__heading">Browse</h2>
         <ul>
+            <li><a href="{{ route_url('catalog-home') }}?browse=1"{% if catalog_is_overview %} aria-current="page"{% endif %}>Overview</a></li>
             <li><a href="{{ route_url('catalog-home') }}?kind=wrapper">Libraries</a></li>
             <li><a href="{{ route_url('catalog-home') }}?kind=addon">Add-ons</a></li>
             <li><a href="{{ route_url('catalog-home') }}?fork=fork">Forks</a></li>
             <li><a href="{{ page }}/news"{% if nav_section == 'news' %} aria-current="page"{% endif %}>Releases</a></li>
+            <li><a href="{{ route_url('catalog-compare') }}"{% if nav_section == 'compare' %} aria-current="page"{% endif %}>Compare repositories</a></li>
             <li><a href="{{ page }}/features"{% if nav_section == 'features' %} aria-current="page"{% endif %}>Discord features</a></li>
         </ul>
     </nav>
@@ -94,6 +96,10 @@
         </ul>
     </nav>
 </footer>
+<a class="compare-pending" href="{{ route_url('catalog-compare') }}" data-compare-pending="{{ route_url('catalog-compare') }}" hidden>
+    <span data-icon="layers" aria-hidden="true"></span><span>Compare</span><span class="compare-pending__count" data-compare-count></span>
+</a>
+<p class="sr-only" role="status" data-compare-status></p>
 {% if favorites_enabled %}<div class="favorite-notice" data-favorite-notice data-favorites-url="{{ route_url('catalog-favorites') }}" role="status"></div>{% endif %}
 <dialog class="media-lightbox" data-media-lightbox aria-label="Image viewer">
     <div class="media-lightbox__frame">

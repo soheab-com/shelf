@@ -1,0 +1,21 @@
+{% extends "base.html.jinja2" %}
+{% block title %}Sign in · Shelf{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+{% block content %}
+<section class="settings-card account-session">
+    <h1>Sign in to Shelf</h1>
+    {% if auth_failed %}<p role="alert">Sign-in couldn’t be completed. Choose a provider to try again.</p>{% endif %}
+    {% if providers %}
+    <div class="row-actions">
+        {% for label, url in providers %}
+        <a class="button primary" href="{{ url }}">Continue with {{ label }}</a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p>Shelf’s GitHub and Discord apps are unavailable on this instance.</p>
+    {% endif %}
+    {% if legacy_discord_url %}<p><a href="{{ legacy_discord_url }}">Use an existing soheab.com Discord sign-in</a></p>{% endif %}
+</section>
+{% endblock %}

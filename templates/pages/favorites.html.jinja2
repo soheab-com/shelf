@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/macros.html.jinja2" import card %}
+{% from "components/macros.html.jinja2" import card, release_text %}
 
 {% block title %}Favorites · Shelf{% endblock %}
 {% block main_attrs %} class="catalog-home"{% endblock %}
@@ -51,6 +51,21 @@
                 <a class="button primary" href="{{ route_url('catalog-home') }}">Browse Shelf</a>
             </div>
         </section>
+        {% if favorite_releases %}
+        <section class="news-teaser" data-favorite-releases aria-labelledby="favorite-release-title">
+            <h2 class="favorite-releases__title" id="favorite-release-title">Latest releases from your favorites</h2>
+            <ul class="news-teaser__list">
+                {% for row in favorite_releases %}
+                <li data-favorite-release="{{ row.id }}">
+                    <a class="news-teaser__item" href="{{ library_url(row.id) }}">
+                        <span class="news-teaser__name">{{ row.name }}</span>
+                        <span class="news-teaser__meta">{{ release_text(row.release) }} · <time datetime="{{ row.released }}" data-relative-time>{{ row.released[:10] }}</time></span>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
         <div class="card-grid">
         {% for row in favorites_rows %}
             {{ card(row, by_repository, library_url, now_iso, favorites_url=route_url('catalog-favorites'), favorite_ids=favorite_ids, return_to='favorites') }}

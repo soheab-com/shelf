@@ -74,7 +74,7 @@
 	@page {
 		method GET HEAD
 		expression {query} == ""
-		not header_regexp personal Cookie (?:^|;\s*)(?:session_id|catalog-feedback-session|shelf-owner)=|(?:^|;\s*)catalog-health-(?:views|reviews)=off
+		not header_regexp personal Cookie (?:^|;\s*)(?:session_id|catalog-feedback-session|shelf-auth|shelf-owner)=|(?:^|;\s*)catalog-health-(?:views|reviews)=off
 		not header Save-Data on
 		not header_regexp preview User-Agent (?i)twitterbot|slackbot|slack-imgproxy|telegrambot|whatsapp/|facebookexternalhit|facebot
 		file {

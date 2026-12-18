@@ -47,11 +47,11 @@ SITE = Path(os.path.expanduser(config.get("SITE_DIR", "~/.local/share/shelf/site
 EPOCH_LIMIT = 200 * 1024 * 1024
 # Cookies that change what a page shows. A request carrying one is always rendered here.
 PERSONAL_COOKIES = re.compile(
-    rb"(?:^|;\s*)(?:session_id|catalog-feedback-session|shelf-owner)=|"
+    rb"(?:^|;\s*)(?:session_id|catalog-feedback-session|shelf-auth|shelf-owner)=|"
     rb"(?:^|;\s*)catalog-health-(?:views|reviews)=off"
 )
 PAGE_PATHS = re.compile(
-    r"^/(?:|about(?:/[a-z]+)?|news|features(?:/[^/]+)?|favorites|suggest"
+    r"^/(?:|about(?:/[a-z]+)?|news|features(?:/[^/]+)?|favorites|suggest|compare"
     r"|settings/(?:look|cards|health|navbar)"
     r"|library/[\w.-]+/[\w.-]+(?:/features/[^/]+|/[a-z-]+)?)$"
 )

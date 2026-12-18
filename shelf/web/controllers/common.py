@@ -48,6 +48,7 @@ from shelf.refresh.scheduler import next_runs
 from shelf.web.addresses import repository_slug
 from shelf.web.assessment import assessed_catalog
 from shelf.web import summary
+from shelf.web.scope import is_owner as scope_is_owner
 from shelf.web.share import meta as share_meta
 from shelf.web.share.rows import one as share_row
 from shelf.db.database import database
@@ -188,6 +189,11 @@ def route_url(
     return f"{base}#{fragment}" if fragment else base
 
 
+def comparison_url(app: Litestar, *repositories: str) -> str:
+    base = app.route_reverse("catalog-compare")
+    return f"{base}?{urlencode({'repos': ','.join(repositories)}, safe='/,')}" if repositories else base
+
+
 def library_url(
     app: Litestar, library_id: int, tab: str = "", **params: str | int
 ) -> str:
@@ -227,10 +233,7 @@ def page_redirect(
 
 
 def is_owner(connection: ASGIConnection[Any, Any, Any, Any]) -> bool:
-    # Shelf only listens on loopback, and Caddy strips any incoming X-Shelf-Owner and sets it only
-    # after soheab.com's private-access check passes. The client address can't be checked here:
-    # uvicorn swaps it for Caddy's X-Forwarded-For, i.e. the visitor's own IP.
-    return connection.headers.get("X-Shelf-Owner") == "1"
+    return scope_is_owner(connection.scope)
 
 
 def require_owner(
@@ -363,7 +366,10 @@ async def base_context(
         )
     reviews_enabled = await feedback.reviews_enabled(request)
     switches = await feedback.switches(request)
-    updates = feature_updates(reviews_enabled, switches["favorites_enabled"])
+    updates = feature_updates(
+        reviews_enabled, switches["favorites_enabled"],
+        include_draft=config.flag("DEV_MODE") and config.flag("DRAFT_WHATS_NEW"),
+    )
     latest = updates[0]
     admin_counts = {}
     if admin:
@@ -383,6 +389,7 @@ async def base_context(
         "library_url": partial(library_url, app),
         "feature_url": partial(feature_url, app),
         "route_url": partial(route_url, app),
+        "comparison_url": partial(comparison_url, app),
         "nav_section": nav_section,
         "catalog": catalog,
         "catalog_updated": nav_catalog.updated,

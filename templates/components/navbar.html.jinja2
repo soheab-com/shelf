@@ -13,7 +13,7 @@
     {% endif %}
     <nav class="site-navbar shelf-nav" data-catalog-navbar{% if selected %} data-library-nav{% endif %} aria-label="Shelf navigation">
         <div role="group" data-navbar-section data-navbar-key="catalog-overview" data-navbar-row="1" aria-label="Home">
-            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="{{ 'all' if on_catalog else 'catalog' }}" data-navbar-overflow="never"{% if on_catalog and not filters.kind and not filters.parent and filters.fork != 'fork' and view != 'language' and not filters.q %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
+            <a href="{{ route_url('catalog-home') }}" aria-label="Home" data-catalog-destination="{{ 'all' if on_catalog else 'catalog' }}" data-navbar-overflow="never"{% if nav_section == 'home' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="house"></span><span data-navbar-label>Home</span></a>
         </div>
 
         {% if owner_row %}
@@ -23,6 +23,7 @@
         {% endif %}
 
         <div role="group" data-navbar-section data-navbar-key="catalog-presets" data-navbar-row="1" aria-label="Shelf tabs">
+            <a href="{{ route_url('catalog-home') }}?browse=1" data-catalog-destination="overview-catalog" data-navbar-overflow="{{ 'never' if catalog_is_overview else 'auto' }}" data-navbar-priority="high"{% if catalog_is_overview %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layout-grid"></span><span data-navbar-label>Overview</span></a>
             <a href="{{ url(kind='wrapper', parent='', fork='', view='', group='', upstream='', p=0) if on_catalog else route_url('catalog-home') ~ '?kind=wrapper' }}" data-catalog-destination="libraries" data-navbar-overflow="{{ 'never' if on_catalog and filters.kind == 'wrapper' else 'auto' }}"{% if on_catalog and filters.kind == 'wrapper' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="library"></span><span data-navbar-label>Libraries{% if navbar_counts is defined %} <span class="tab-count">{{ "{:,}".format(navbar_counts['wrapper']) }}</span>{% endif %}</span></a>
             <a href="{{ url(kind='addon', parent='', fork='', view='', group='', upstream='', p=0) if on_catalog else route_url('catalog-home') ~ '?kind=addon' }}" data-catalog-destination="addons-tab" data-navbar-overflow="{{ 'never' if on_catalog and filters.kind == 'addon' else 'auto' }}"{% if on_catalog and filters.kind == 'addon' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="blocks"></span><span data-navbar-label>Add-ons{% if navbar_counts is defined %} <span class="tab-count">{{ "{:,}".format(navbar_counts['addon']) }}</span>{% endif %}</span></a>
             <a href="{{ url(fork='fork', kind='', parent='', view='', group='', upstream='', p=0) if on_catalog else route_url('catalog-home') ~ '?fork=fork' }}" data-catalog-destination="forks-tab" data-navbar-overflow="{{ 'never' if on_catalog and filters.fork == 'fork' and not filters.kind else 'auto' }}"{% if on_catalog and filters.fork == 'fork' and not filters.kind %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="git-fork"></span><span data-navbar-label>Forks{% if navbar_counts is defined %} <span class="tab-count">{{ "{:,}".format(navbar_counts['fork']) }}</span>{% endif %}</span></a>
@@ -32,6 +33,7 @@
         <div role="group" data-navbar-section data-navbar-key="catalog-links" aria-label="Discover" data-navbar-row="2">
             <a href="{{ page }}/news" data-navbar-overflow="{{ 'never' if nav_section == 'news' else 'auto' }}" data-catalog-destination="library-news" data-navbar-priority="low"{% if nav_section == 'news' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="newspaper"></span><span data-navbar-label>Releases</span></a>
             <a href="{{ page }}/features" data-navbar-overflow="{{ 'never' if nav_section == 'features' else 'auto' }}" data-catalog-destination="discord-features" data-navbar-priority="low"{% if nav_section == 'features' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="discord"></span><span data-navbar-label>Features</span></a>
+            <a href="{{ route_url('catalog-compare') }}" data-catalog-destination="compare" data-navbar-overflow="{{ 'never' if nav_section == 'compare' else 'auto' }}" data-navbar-priority="low"{% if nav_section == 'compare' %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="layers"></span><span data-navbar-label>Compare</span></a>
         </div>
 
         {% if favorites_enabled %}
@@ -45,7 +47,7 @@
         </div>
     </nav>
     {% if has_page_tabs %}
-    <nav id="page-navigation" class="shelf-nav page-navigation" data-catalog-navbar data-filter-strip aria-label="{{ 'Settings sections' if on_settings else 'Repository activity' if on_activity else 'Repository tabs' if selected else 'Page sections' }}">
+    <nav id="page-navigation" class="shelf-nav page-navigation" data-catalog-navbar data-filter-strip{% if selected %} data-navbar-more-label="More repository tabs"{% endif %} aria-label="{{ 'Settings sections' if on_settings else 'Repository activity' if on_activity else 'Repository tabs' if selected else 'Page sections' }}">
         {% if on_settings %}
         {% include "components/settings-navigation.html.jinja2" %}
         {% elif nav_section == 'admin' %}

@@ -12,7 +12,7 @@ from litestar.response import Redirect, Response, Template
 
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
-from shelf.web.feedback import main_site_identity, page_identity, require_favorites, sign_in_url
+from shelf.web.feedback import discord_identity, page_identity, require_favorites, sign_in_url
 from shelf.web.visitors import signed_in
 from shelf.web.controllers.common import (
     HEADERS,
@@ -20,6 +20,7 @@ from shelf.web.controllers.common import (
     base_context,
     is_owner,
     library_url,
+    recent_releases,
 )
 
 
@@ -61,6 +62,7 @@ class FavoritesController(Controller):
             catalog, rows = await assessed_catalog()
         excluded = set(catalog.excluded)
         by_id = {row["id"]: row for row in rows if row["id"] not in excluded}
+        favorite_rows = [by_id[repo] for repo in saved if repo in by_id]
         return Template(
             "pages/favorites.html.jinja2",
             headers=HEADERS,
@@ -71,7 +73,8 @@ class FavoritesController(Controller):
                 ),
                 "favorites_signed_in": identity is not None,
                 "favorites_sign_in_unavailable": sign_in_unavailable,
-                "favorites_rows": [by_id[repo] for repo in saved if repo in by_id],
+                "favorites_rows": favorite_rows,
+                "favorite_releases": recent_releases(favorite_rows)["rows"],
                 "favorite_ids": set(saved),
                 "by_repository": {row["repository"].casefold(): row for row in by_id.values()},
             },
@@ -87,7 +90,7 @@ class FavoritesController(Controller):
             data.action == "save" and (repository not in catalog.libraries or repository in catalog.excluded)
         ):
             raise NotFoundException()
-        identity = await main_site_identity(request.cookies.get("session_id", ""))
+        identity = await discord_identity(request)
         if identity is None:
             destination = (
                 request.app.route_reverse("catalog-favorites")

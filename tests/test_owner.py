@@ -4,7 +4,10 @@ from shelf.web.controllers.common import is_owner
 
 
 def connection(headers: dict[str, str], host: str) -> SimpleNamespace:
-    return SimpleNamespace(headers=headers, client=SimpleNamespace(host=host))
+    return SimpleNamespace(scope={
+        "headers": [(name.lower().encode(), value.encode()) for name, value in headers.items()],
+        "client": (host, 80),
+    })
 
 
 def test_owner_header_from_caddy_counts_whatever_the_forwarded_client() -> None:
