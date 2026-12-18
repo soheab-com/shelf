@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-DRAFT: dict[str, object] = {
+LATEST_RELEASE: dict[str, object] = {
     "date": "2026-12-18",
     "title": "A new Home and side-by-side repository comparisons",
     "slides": [
@@ -16,7 +16,7 @@ DRAFT: dict[str, object] = {
         {
             "title": "Compare what matters to you",
             "mockup": "repository-comparison",
-            "description": "Add up to four repositories from their pages or search for them in Compare. Check health, activity, releases, and documentation side by side. Turn on Only show differences to hide matching rows.",
+            "description": "Add up to four repositories from their pages or search for them in Compare. Check health, activity, releases, and documentation side by side. Turn on Differences only to hide matching rows.",
         },
         {
             "title": "Find a repository for an embed or image",
@@ -31,13 +31,14 @@ DRAFT: dict[str, object] = {
     ],
     "items": [
         "The floating Compare button keeps your selection within reach while you browse. Use Clear comparison to start over.",
-        "On phones, Compare puts field names above their values so up to three repositories can fit side by side.",
+        "On phones, repository names stay visible as you scroll. Sort by name, stars, health score, or last push, or switch to Stacked view.",
         "Favorites now shows the latest releases from repositories you’ve saved.",
         "Repository tabs have a compact header on phones. The Health tab puts its update button there, so the score starts right below.",
     ],
 }
 
 FEATURES: list[dict[str, object]] = [
+    LATEST_RELEASE,
     {
         "date": "2026-12-14",
         "title": "A fresh look and four ways to browse Shelf",
@@ -458,10 +459,10 @@ FEATURES: list[dict[str, object]] = [
 
 
 def feature_updates(
-    reviews_enabled: bool, favorites_enabled: bool = True, *, include_draft: bool = False,
+    reviews_enabled: bool, favorites_enabled: bool = True,
 ) -> list[dict[str, object]]:
     """FEATURES without what's turned off: library reviews, and favorites (Admin → Tools)."""
-    updates = [DRAFT, *FEATURES] if include_draft else FEATURES
+    updates = FEATURES
     if not reviews_enabled:
         updates = [
             {
