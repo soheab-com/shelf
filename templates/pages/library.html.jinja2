@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/macros.html.jinja2" import favorite_button %}
+{% from "components/macros.html.jinja2" import banner_cors, favorite_button, release_text %}
 
 {% block title %}{% if selected_feature %}{{ selected_feature.title }} · {% endif %}{{ selected.name }} · Shelf{% endblock %}
 
@@ -26,49 +26,54 @@
         </aside>
         {% endif %}
         {% if detail_tab == 'overview' %}
-        {% from "components/macros.html.jinja2" import release_text %}
-        <section class="library-hero{% if selected.banner and request.headers.get('save-data', '') | lower != 'on' %} library-hero--with-banner{% endif %}" data-library-header>
-            {% if selected.banner and request.headers.get("save-data", "") | lower != "on" %}
-            <div class="library-hero__banner">
-                <img class="library-banner artwork" src="{{ selected.banner }}" alt="{{ selected.name }} banner" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.banner }}" data-media-alt="{{ selected.name }} banner" data-media-caption="{{ selected.name }} · Banner">
+        {% set with_banner = selected.banner and request.headers.get('save-data', '') | lower != 'on' %}
+        <section class="library-hero{% if with_banner %} library-hero--with-banner{% endif %}" data-library-header>
+            {% if with_banner %}
+            <div class="cover-banner">
+                {# The band beside the picture: its left and right edge, stretched. #}
+                <div class="cover-banner__edges" aria-hidden="true">
+                    <img src="{{ selected.banner }}" alt="" referrerpolicy="no-referrer"{{ banner_cors(selected.banner) }}>
+                    <img src="{{ selected.banner }}" alt="" referrerpolicy="no-referrer"{{ banner_cors(selected.banner) }}>
+                </div>
+                <img class="cover-banner__art artwork" src="{{ selected.banner }}" alt="{{ selected.name }} banner" referrerpolicy="no-referrer"{{ banner_cors(selected.banner) }} role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.banner }}" data-media-alt="{{ selected.name }} banner" data-media-caption="{{ selected.name }} · Banner">
             </div>
             {% endif %}
-            <div class="library-hero__inner">
-                <header class="site-header library-title">
-                    <span class="language-tile{% if selected.avatar %} has-avatar{% endif %}">
+            <div class="cover">
+                <header class="cover-head">
+                    <span class="cover-avatar language-tile{% if selected.avatar %} has-avatar{% endif %}">
                         {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar | card_avatar }}" decoding="async" alt="{{ selected.name }} avatar" referrerpolicy="no-referrer" role="button" tabindex="0" data-media-view data-media-group="library-artwork" data-media-src="{{ selected.avatar }}" data-media-alt="{{ selected.name }} avatar" data-media-caption="{{ selected.name }} · Avatar">{% endif %}
                         <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
                     </span>
-                    <div class="library-title__text">
-                        <div class="library-title__row">
-                            <h1 class="site-header__title">{{ selected.name }}</h1>
-                            <div class="library-title__badges">
-                                {% if selected.language %}<span class="badge"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endif %}
-                                {% if selected.fork %}<span class="kind-badge kind-badge--fork"><span data-icon="git-fork"></span>Fork</span>{% elif selected.parents %}<span class="kind-badge kind-badge--addon"><span data-icon="blocks"></span>Add-on</span>{% endif %}
-                                {% if selected.archived %}<span class="kind-badge kind-badge--archived">Archived</span>{% endif %}
-                            </div>
+                    <div class="cover-name">
+                        <div class="cover-name__row">
+                            <h1>{{ selected.name }}</h1>
+                            {% if selected.language %}<span class="badge"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endif %}
+                            {% if selected.fork %}<span class="kind-badge kind-badge--fork"><span data-icon="git-fork"></span>Fork</span>{% elif selected.parents %}<span class="kind-badge kind-badge--addon"><span data-icon="blocks"></span>Add-on</span>{% endif %}
+                            {% if selected.archived %}<span class="kind-badge kind-badge--archived">Archived</span>{% endif %}
                         </div>
-                        <p class="repo"><a href="https://github.com/{{ selected.repository }}" rel="noopener">{{ selected.repository }}</a></p>
+                        <a class="cover-name__repository" href="https://github.com/{{ selected.repository }}" rel="noopener">{{ selected.repository }}</a>
                     </div>
-                    <div class="library-title__actions">
-                        {% if favorites_enabled and not is_excluded %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
+                    {% if not is_excluded %}
+                    <div class="cover-tools">
+                        <a class="button" href="{{ comparison_url(selected.repository) }}" data-compare-repository="{{ selected.repository }}" aria-label="Add {{ selected.repository }} to comparison"><span data-icon="layers" aria-hidden="true"></span><span data-compare-label>Compare</span></a>
+                        <a class="button cover-tools__icon" href="{{ page }}/settings/embeds?share_library={{ selected.id }}" aria-label="Share {{ selected.name }}" title="Share"><span data-icon="share" aria-hidden="true"></span></a>
+                        {% if favorites_enabled %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
                     </div>
+                    {% endif %}
                 </header>
-                {% if selected.description %}<p class="library-heading__description">{{ selected.description }}</p>{% endif %}
-                <div class="overview-actions" role="group" aria-label="Library links">
+                {% if selected.description %}<p class="cover-about">{{ selected.description }}</p>{% endif %}
+                <nav class="cover-links" aria-label="Library links">
                     <a class="button primary" href="https://github.com/{{ selected.repository }}"><span data-icon="github"></span>GitHub</a>
                     {% if selected.documentation %}<a class="button" href="{{ selected.documentation }}"><span data-icon="book-open"></span>Docs</a>{% endif %}
-                    {% if not is_excluded %}<a class="button library-compare-action" href="{{ comparison_url(selected.repository) }}" data-compare-repository="{{ selected.repository }}" aria-label="Add {{ selected.repository }} to comparison"><span data-icon="layers" aria-hidden="true"></span><span data-compare-label>Compare</span></a>{% endif %}
                     {% if selected.homepage and selected.homepage != selected.documentation %}<a class="button" href="{{ selected.homepage }}"><span data-icon="external-link"></span>Website</a>{% endif %}
-                    {% if selected.changelog %}<a class="button" href="{{ selected.changelog }}"><span data-icon="list-filter"></span>Changelog</a>{% endif %}
+                    {% if selected.changelog %}<a class="button" href="{{ selected.changelog }}"><span data-icon="changelog"></span>Changelog</a>{% endif %}
                     <a class="button" href="{{ community_url }}"><span data-icon="discord"></span>Discord</a>
-                    {% if not is_excluded %}<a class="button library-share" href="{{ page }}/settings/embeds?share_library={{ selected.id }}"><span data-share-icon><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>Share</a>{% endif %}
-                </div>
-                <div class="stat-strip" role="group" aria-label="Repository stats">
-                    <div><span data-icon="star"></span><strong>{{ "{:,}".format(selected.stars) }}</strong><span>Stars</span></div>
-                    {% if selected.fork_count is not none %}<a href="{{ library_url(selected.id, 'forks') }}"><span data-icon="git-fork"></span><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span>Forks</span></a>{% endif %}
-                    {% if selected.open_items is not none %}<a href="{{ library_url(selected.id, 'issues') }}"><span data-icon="git-pull-request"></span><strong>{{ "{:,}".format(selected.open_items) }}</strong><span>Open issues &amp; PRs</span></a>{% endif %}
-                    {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><span data-icon="package"></span><strong>{{ release_text(selected.release) }}</strong><span>Latest version</span></a>{% endif %}
+                </nav>
+                <div class="cover-facts" role="group" aria-label="Repository stats">
+                    <div><strong>{{ "{:,}".format(selected.stars) }}</strong><span><span data-icon="star"></span>Stars</span></div>
+                    {% if selected.fork_count is not none %}<a href="{{ library_url(selected.id, 'forks') }}"><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span><span data-icon="git-fork"></span>Forks</span></a>{% endif %}
+                    {% if selected.open_items is not none %}<a href="{{ library_url(selected.id, 'issues') }}" title="Open issues and pull requests"><strong>{{ "{:,}".format(selected.open_items) }}</strong><span><span data-icon="git-pull-request"></span>Open<span class="sr-only"> issues and pull requests</span></span></a>{% endif %}
+                    {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><strong>{{ release_text(selected.release) }}</strong><span><span data-icon="package"></span>Latest</span></a>{% endif %}
                 </div>
             </div>
         </section>

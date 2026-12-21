@@ -636,8 +636,8 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 /* ---------- No decorative motion or depth ----------
    Hover is an instant colour/border change; nothing lifts, scales or glows. Motion that answers an action
    (tab content sliding in, the tab lens, sections folding, switches) is kept elsewhere. */
-:root:root main :is(a, button, label, article, summary, input, select, textarea, .button, .library-card, .fork-row,
-    .commit-card, .accent-swatch, .surface, .stat-strip > *), :root:root .catalog-floating-navigation :is(.button, button:not([data-navbar-generated])) {
+:root:root main :is(a, button, label, article, summary, input, select, textarea, .button, .library-card, .fork-row, .commit-card, .accent-swatch, .surface),
+:root:root .catalog-floating-navigation :is(.button, button:not([data-navbar-generated])) {
     transition: none;
 }
 
@@ -1275,6 +1275,11 @@ html, body {
 
 /* Legacy liquid-glass-navbar overrides removed — Shelf-native .shelf-nav rules live in ui.css */
 
+/* A logo without a background of its own (see banner-art.ts) gets one it can be read on. */
+[data-art] { --art-plate: color-mix(in srgb, var(--c-bg) 55%, var(--c-surface)); }
+[data-art="dark"] { --art-plate: light-dark(color-mix(in srgb, var(--c-bg) 55%, var(--c-surface)), #e6e9f2); }
+[data-art="light"] { --art-plate: light-dark(#252836, color-mix(in srgb, var(--c-bg) 55%, var(--c-surface))); }
+
 .banner-frame { position: relative; display: block; width: fit-content; max-width: 100%; margin-inline: auto; }
 .banner-frame > img { display: block; }
 /* Shared in-place image lightbox (feature media, banners, avatars, icons) */
@@ -1771,5 +1776,26 @@ html.page-swap::view-transition-new(root) { animation: none; }
 ::view-transition-image-pair(page-content) { isolation: auto; }
 ::view-transition-old(page-content) { animation: page-out .09s ease-in both; mix-blend-mode: normal; }
 ::view-transition-new(page-content) { animation: page-in .26s cubic-bezier(.2, 0, 0, 1) .05s both; mix-blend-mode: normal; }
+/* A library's avatar, name and banner travel between its card and its page, and tabs stay (see shared-parts.ts). */
+::view-transition { pointer-events: none; }
+::view-transition-group(library-avatar), ::view-transition-group(library-name),
+::view-transition-group(library-banner), ::view-transition-group(section-tabs) {
+    animation-duration: .4s;
+    animation-timing-function: var(--spring);
+}
+/* Both ends show the same thing, so only the new one is needed. Without a new one, the old one leaves with its page. */
+::view-transition-old(library-avatar), ::view-transition-old(library-name),
+::view-transition-old(library-banner), ::view-transition-old(section-tabs) { animation: page-out .09s ease-in both; mix-blend-mode: normal; }
+::view-transition-old(library-avatar):not(:only-child), ::view-transition-old(library-name):not(:only-child),
+::view-transition-old(library-banner):not(:only-child), ::view-transition-old(section-tabs):not(:only-child) { display: none; }
+::view-transition-new(library-avatar), ::view-transition-new(library-name),
+::view-transition-new(library-banner), ::view-transition-new(section-tabs) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: none;
+    mix-blend-mode: normal;
+}
+::view-transition-new(section-tabs) { height: auto; }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; translate: 0 10px; } }

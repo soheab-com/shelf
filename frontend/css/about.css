@@ -93,9 +93,7 @@
 
 .about .settings-card .about-note { margin-top: .5rem; font-size: var(--size-caption); color: var(--muted); }
 
-:root main :is(
-    .badge, .kind-badge, .language-pill, .version-button, .version-label, .info-title .count, .about-toc a, .about-live, .overview-actions :is(.button, button),
-    .group-heading .button) {
+:root main :is(.badge, .kind-badge, .language-pill, .version-button, .version-label, .info-title .count, .about-toc a, .about-live, .group-heading .button) {
     background: var(--pill-fill);
     border: 1px solid color-mix(in srgb, var(--pill-ink) 54%, var(--pill-fill));
     color: var(--pill-ink);
@@ -103,8 +101,7 @@
     text-shadow: none;
 }
 
-main :is( .about-toc a, a.version-button, .overview-actions :is(.button, button),
-    .group-heading .button):focus-visible {
+main :is(.about-toc a, a.version-button, .group-heading .button):focus-visible {
     outline: 2px solid var(--text);
     outline-offset: 2px;
 }

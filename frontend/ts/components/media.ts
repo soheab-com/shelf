@@ -12,11 +12,16 @@ function showBanners(root: ParentNode): void {
 }
 
 function hideBroken(image: HTMLImageElement): void {
+  // Perhaps the host only refuses to have the picture read (see banner-art.ts). Showing it can still work.
+  if (image.crossOrigin !== null) {
+    image.removeAttribute('crossorigin');
+    return;
+  }
   if (image.matches('.repo-avatar, .account-profile__avatar, .navbar-library-avatar')) {
     image.hidden = true;
     image.parentElement?.classList.remove('has-avatar');
-  } else if (image.matches('.card-banner, .library-banner, .gallery--banner')) {
-    (image.closest('.banner-frame') ?? image).remove();
+  } else if (image.matches('.card-banner, .cover-banner img, .gallery--banner')) {
+    (image.closest('.banner-frame, .cover-banner') ?? image).remove();
   }
 }
 

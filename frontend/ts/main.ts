@@ -7,6 +7,7 @@ import './components/health-history.js';
 import './components/health-peek.js';
 import './components/lightbox.js';
 import './components/media.js';
+import './components/banner-art.js';
 import './components/menus.js';
 import './components/notice.js';
 import './components/tour.js';

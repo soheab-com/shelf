@@ -197,8 +197,7 @@
 
 /* Active filters as pills under the search bar. */
 
-main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .accent-swatch,
-.fork-row, button, .button) {
+main :is(.library-card, .commit-card, .accent-swatch, .fork-row, button, .button) {
     transition:
         transform var(--spring-duration) var(--spring),
         background-color var(--fade), border-color var(--fade), color var(--fade), box-shadow var(--spring-duration) var(--spring);
@@ -229,7 +228,10 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .acce
 
 .surface, .library-card, .settings-card, .info-group, .catalog-search, .filter-panel { border-radius: var(--r-lg); }
 
-:is( .overview-actions, .group-heading) :is(.button, button, .version-label), .badge, .kind-badge, .language-pill { border-radius: 99rem; }
+:is(.group-heading) :is(.button, button, .version-label),
+.badge,
+.kind-badge,
+.language-pill { border-radius: 99rem; }
 
 /* Cards: logo and name on one line, left aligned, no tinted banner header. */
 
@@ -269,8 +271,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .acce
 
 :root:root main .library-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 
-:root:root main :is(a, button, label, article, .button, .library-card, .fork-row, .commit-card,
-    .accent-swatch, .stat-strip > *):is(:hover, :active) {
+:root:root main :is(a, button, label, article, .button, .library-card, .fork-row, .commit-card, .accent-swatch):is(:hover, :active) {
     transform: none;
 }
 
@@ -431,7 +432,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .acce
     background: color-mix(in srgb, var(--c-text) 4%, transparent);
 }
 
-:root:root:not([data-card-banner-placement="above"]) :is(main.catalog-home, .card-preview) .library-card > .banner-frame {
+:root:root[data-card-banner-placement="background"] :is(main.catalog-home, .card-preview) .library-card > .banner-frame {
     position: absolute;
     inset: 0 0 auto;
     overflow: hidden;
@@ -442,23 +443,27 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .acce
     mask-image: linear-gradient(to bottom, black 30%, transparent);
 }
 
-:root:root:not([data-card-banner-placement]) :is(main.catalog-home, .card-preview) .library-card > .banner-frame {
-    width: 62%;
-    left: auto;
-    height: calc(var(--card-art-height, 3.25rem) + 1.5rem);
-    opacity: .57;
-    mask-image: linear-gradient(to right, transparent 3%, rgb(0 0 0 / .4) 38%, black 82%),
-        linear-gradient(to bottom, black 30%, transparent);
-    mask-composite: intersect;
-}
-
-:root:not([data-card-banner-placement]) .library-card .card-banner {
-    object-fit: cover;
-    object-position: right 45%;
-}
-
-@media (max-width: 639px) {
-    :root:root:not([data-card-banner-placement]) :is(main.catalog-home, .card-preview) .library-card > .banner-frame { width: 54%; }
+/* By default the banner is a small picture beside the description, like the one in a Discord embed. */
+:root:root:not([data-card-banner-placement], [data-catalog-result-view]) :is(main.catalog-home, .card-preview) .library-card {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) auto;
+    & > * { grid-column: 1 / -1; }
+    & > .card-meta { align-self: end; }
+    & > .banner-frame {
+        position: static;
+        grid-area: 2 / 2;
+        width: calc(var(--card-art-height, 3.25rem) * 2);
+        height: var(--card-art-height, 3.25rem);
+        background: var(--art-plate, color-mix(in srgb, var(--c-text) 4%, transparent));
+        opacity: 1;
+        mask: none;
+        contain: strict;
+        &[data-art] { padding: .35rem .5rem; }
+        /* GitHub's own previews are twice as wide as they are tall, like this frame. */
+        & > [src^="https://repository-images."] { object-fit: cover; }
+    }
+    & > .description { align-self: start; }
+    & > .banner-frame ~ .description { grid-column: 1; }
 }
 
 .library-card .card-banner {
@@ -1447,7 +1452,7 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
 :root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .card-head > .language-badge {
     grid-column: 1 / -1;
     justify-self: start;
-    max-width: 100%;
+    max-width: calc(100% - 2.4rem);
 }
 :root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .card-title-line h3 {
     overflow-wrap: normal;
@@ -1459,6 +1464,12 @@ button.health-icon:focus-visible { outline: 2px solid var(--c-accent); outline-o
 :root:root[data-catalog-result-view="tiles"] main.catalog-home .catalog-listing .card-meta {
     align-self: flex-end;
     margin-top: auto;
+}
+/* The star shares the last row with the language. */
+:root:root[data-catalog-result-view="tiles"]:not([data-card-language="off"]) main.catalog-home .catalog-listing .card-head:has(> .language-badge) {
+    & > .language-badge { overflow: hidden; white-space: nowrap; }
+    & ~ .card-meta { margin-top: -2.5rem; }
+    & ~ .card-meta .favorite-toggle { inline-size: 2rem; padding: 0; }
 }
 
 :root:root[data-catalog-result-view="list"] main.catalog-home .catalog-listing .library-card {
@@ -2062,7 +2073,7 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 /* Keep artwork visible against a uniform overlay when decorative gradients are off. */
 :root:not([data-style-gradient]) .catalog-header { background: var(--c-surface); }
 :root:not([data-style-gradient]) .catalog-header::before { content: none; }
-:root:root:not([data-style-gradient]):not([data-card-banner-placement="above"])
+:root:root[data-card-banner-placement="background"]:not([data-style-gradient])
     :is(main.catalog-home, .card-preview) .library-card > .banner-frame {
     opacity: .24;
 }

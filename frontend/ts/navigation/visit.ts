@@ -8,6 +8,8 @@ import { queueNavbar } from './navbar.js';
 import { forgetPages, loadPage, rememberPage } from './pages.js';
 import { preparePageStyles } from './page-styles.js';
 import { isListing, listingKey } from './routes.js';
+import { keepTabs } from './section-tabs.js';
+import { sharedParts } from './shared-parts.js';
 import { positionOf, rememberPosition, restorePosition, revealAnchor } from './scroll.js';
 
 const DETAIL = '[data-detail-content]';
@@ -44,6 +46,37 @@ export function announceResults(): void {
   if (announcement && summary) announcement.textContent = summary;
 }
 
+const TABS = '.section-tabs';
+
+/** Moves the tab bars that both pages have into `next`, so the same ones stay on the screen. */
+function carryTabs(main: Element, next: Element): () => void {
+  const shown = [...main.querySelectorAll<HTMLElement>(TABS)];
+  const kept = [...next.querySelectorAll<HTMLElement>(TABS)].flatMap((nav, index) => {
+    const bar = shown[index];
+    if (!bar || !keepTabs(bar, nav)) return [];
+    const scroll = bar.querySelector('.section-tabs__scroll')!;
+    return [{ bar, nav, scroll, left: scroll.scrollLeft }];
+  });
+  return () => {
+    for (const { bar, nav, scroll, left } of kept) {
+      nav.replaceWith(bar);
+      scroll.scrollLeft = left;
+    }
+  };
+}
+
+/** The same within one library, where the bars don't even have to move. */
+function updateSections(shown: Element | null | undefined, next: Element | null): void {
+  if (!shown || !next) return;
+  const bars = [...shown.children], nextBars = [...next.children];
+  nextBars.forEach((nav, index) => {
+    const bar = bars[index];
+    if (!bar) shown.append(nav);
+    else if (!keepTabs(bar, nav)) bar.replaceWith(nav);
+  });
+  for (const bar of bars.slice(nextBars.length)) bar.remove();
+}
+
 /** Puts the next page in place. Returns whether only the detail panel, or the library around it, was refreshed. */
 export function replacePage(next: Document): boolean {
   const main = document.querySelector('main')!, nextMain = next.querySelector('main')!;
@@ -60,12 +93,15 @@ export function replacePage(next: Document): boolean {
     detail!.replaceWith(nextDetail!);
     if (status) nextDetail!.before(status);
   } else if (sameLibrary) {
-    for (const part of ['[data-library-header]', '.repository-sections']) {
-      const replacement = nextLibrary!.querySelector(part);
-      if (replacement) library!.querySelector(part)?.replaceWith(replacement);
-    }
+    const header = nextLibrary!.querySelector('[data-library-header]');
+    if (header) library!.querySelector('[data-library-header]')?.replaceWith(header);
+    updateSections(library!.querySelector('.repository-sections'), nextLibrary!.querySelector('.repository-sections'));
     detail!.replaceWith(nextDetail!);
-  } else main.replaceWith(nextMain);
+  } else {
+    const placeTabs = carryTabs(main, nextMain);
+    main.replaceWith(nextMain);
+    placeTabs();
+  }
   const footer = next.querySelector('.site-footer');
   if (footer) document.querySelector('.site-footer')?.replaceWith(footer);
   document.title = next.title;
@@ -86,6 +122,15 @@ function followFocus(filters: boolean): () => void {
     if (tabs) tabs.querySelector<HTMLElement>('a[aria-current]')?.focus({ preventScroll: true });
     if (field) document.querySelector<HTMLElement>(`#catalog-query ${field}`)?.focus({ preventScroll: true });
   };
+}
+
+/**
+ * Taking a focused element out of the page makes the browser lay out everything around it first: here that would
+ * be the whole old page with the new page's styles. Letting go before the styles change costs nothing.
+ */
+function releaseFocus(): void {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && focused.closest('main')) focused.blur();
 }
 
 /** Scrolls the new page to where the visitor expects to be. */
@@ -112,8 +157,14 @@ function settle(partial: boolean, keepTop: number | undefined): void {
   heading?.focus({ preventScroll: true });
 }
 
-const swappedContent = (): HTMLElement | null =>
-  document.querySelector<HTMLElement>(`main ${DETAIL}, main .catalog-listing`) ?? document.querySelector('main');
+/** What differs between two pages of the same kind: a library's tab, or the list's results. */
+const PARTS = [`main ${DETAIL}`, 'main .catalog-listing'];
+/** The part that `next` changes. Everything when it is another kind of page, another library or another header. */
+function changingPart(next: Document): string {
+  const kind = (page: Document): string =>
+    `${page.querySelector<HTMLElement>('.library-page')?.dataset.library} ${page.querySelector('.library-hero') !== null}`;
+  return kind(document) === kind(next) && PARTS.find(part => document.querySelector(part) && next.querySelector(part)) || 'main';
+}
 
 /** Without view transitions, only what changed fades in. Search, filters and the bars stay as they are. */
 function fadeIn(): void {
@@ -133,15 +184,18 @@ function nameForTransition(element: HTMLElement | null): void {
 }
 
 /** Cross-fades only the part that changes; the bars, header and search stay as they are. */
-async function swapWithTransition(swap: () => void): Promise<void> {
+async function swapWithTransition(swap: () => void, part: string, shared?: ReturnType<typeof sharedParts>): Promise<void> {
   const { classList } = document.documentElement;
   const id = ++swaps;
-  nameForTransition(swappedContent());
+  nameForTransition(document.querySelector<HTMLElement>(part));
+  shared?.before();
   classList.add('page-swap');
   await smoothly(() => {
     swap();
-    nameForTransition(swappedContent());
+    nameForTransition(document.querySelector<HTMLElement>(part));
+    shared?.after();
   }, () => {
+    shared?.clear();
     if (id !== swaps) return;
     classList.remove('page-swap');
     nameForTransition(null);
@@ -192,6 +246,7 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       if (signal.aborted) return;
       const refocus = followFocus(filters);
       if (!back && target.href !== location.href) history.pushState(null, '', target);
+      releaseFocus();
       styles.apply();
       const partial = replacePage(next);
       shown = new URL(location.href);
@@ -202,7 +257,10 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       } else if (!body) settle(partial, keepTop);
       refocus();
     };
-    if (viewTransitions()) await swapWithTransition(swap);
+    if (viewTransitions()) {
+      const part = changingPart(next);
+      await swapWithTransition(swap, part, part === 'main' ? sharedParts(shown, target) : undefined);
+    }
     else {
       swap();
       fadeIn();

@@ -19,23 +19,34 @@ interface Row {
   tabs: Tab[];
   more?: { details: HTMLDetailsElement; summary: HTMLElement; menu: HTMLElement; own: HTMLAnchorElement[] };
   settled: boolean;
+  /** What the server sent and how the visitor arranged it. Two pages with the same one can share the bar. */
+  signature: string;
 }
 
 const RANKS: Record<string, number> = { high: 0, medium: 1, low: 2 };
 const rows = new Map<Element, Row>();
 const px = (value: string): number => parseFloat(value) || 0;
+const destination = (link: HTMLElement): string => link.dataset.catalogDestination ?? '';
+
+/** Call it before `mount` changes the markup. */
+function signatureOf(nav: Element): string {
+  const key = nav.querySelector<HTMLElement>('[data-navbar-key]')?.dataset.navbarKey ?? '';
+  const links = orderedItems([...nav.querySelectorAll<HTMLAnchorElement>('a[href]')], key, destination);
+  return JSON.stringify([key, ...links.map(link =>
+    [link.getAttribute('href'), link.textContent?.trim(), navbarPlacement(key, destination(link))])]);
+}
 
 function mount(nav: HTMLElement): Row {
+  const signature = signatureOf(nav);
   const scroll = nav.querySelector<HTMLElement>('.section-tabs__scroll')!;
   const group = scroll.querySelector<HTMLElement>('[data-navbar-key]')!;
   const key = group.dataset.navbarKey!;
-  const name = (link: HTMLElement): string => link.dataset.catalogDestination!;
   const details = nav.querySelector<HTMLDetailsElement>('.section-tabs__more');
   const menu = details?.querySelector<HTMLElement>('.section-tabs__menu');
   const tabs: Tab[] = [];
   const own: HTMLAnchorElement[] = [];
-  for (const link of orderedItems([...group.querySelectorAll<HTMLAnchorElement>(':scope > a')], key, name)) {
-    const placement = navbarPlacement(key, name(link));
+  for (const link of orderedItems([...group.querySelectorAll<HTMLAnchorElement>(':scope > a')], key, destination)) {
+    const placement = navbarPlacement(key, destination(link));
     if (placement === 'hidden') link.remove();
     else if (placement === 'more' && menu) {
       own.push(link);
@@ -53,7 +64,7 @@ function mount(nav: HTMLElement): Row {
   const more = details && menu ? { details, menu, own, summary: details.querySelector('summary')! } : undefined;
   // It counts as visible until it is measured, so everything is known after one layout.
   if (more) details!.hidden = false;
-  return { nav, scroll, group, tabs, more, settled: false };
+  return { nav, scroll, group, tabs, more, signature, settled: false };
 }
 
 /** The tabs that fit in `room`, most important first. */
@@ -69,9 +80,10 @@ function choose(tabs: Tab[], widths: Map<Tab, number>, room: number): Set<Tab> {
 
 function fit(row: Row): void {
   const { nav, scroll, group, tabs, more } = row;
+  const { settled } = row;
+  row.settled = true;
   if (!more) {
-    if (!row.settled) showCurrent(row);
-    row.settled = true;
+    if (!settled) showCurrent(row);
     return;
   }
   const { details, summary, own } = more;
@@ -120,6 +132,35 @@ function showCurrent({ scroll, group }: Row): void {
   else if (current.right > view.right) scroll.scrollBy({ left: current.right - view.right + 4 });
 }
 
+function setCurrent({ nav }: Row, currentOf: (link: HTMLAnchorElement) => string | null | undefined): void {
+  for (const link of nav.querySelectorAll('a')) {
+    const current = currentOf(link);
+    if (current) link.setAttribute('aria-current', current);
+    else link.removeAttribute('aria-current');
+  }
+}
+
+/**
+ * Between two pages with the same tabs the bar stays: only the current tab changes. Building it again
+ * would make it flicker, lose its place and measure every tab once more.
+ */
+export function keepTabs(shown: Element, next: Element): boolean {
+  const row = rows.get(shown);
+  if (!row || row.signature !== signatureOf(next)) return false;
+  const current = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.getAttribute('aria-current')]));
+  setCurrent(row, link => current.get(destination(link)));
+  if (row.more) row.more.details.open = false;
+  row.settled = false;
+  return true;
+}
+
+/** Marks the tab that was chosen right away; its page follows when it arrives. */
+export function selectTab(link: HTMLAnchorElement): void {
+  const nav = link.closest('.section-tabs');
+  const row = nav && rows.get(nav);
+  if (row) setCurrent(row, each => destination(each) === destination(link) ? 'page' : null);
+}
+
 // Reports once for a new row, before it is painted, and again when its width changes.
 const observer = new ResizeObserver(entries => {
   for (const { target } of entries) {
@@ -135,7 +176,11 @@ onPageLayout(() => {
     rows.delete(nav);
   }
   for (const nav of document.querySelectorAll<HTMLElement>('.section-tabs')) {
-    if (rows.has(nav)) continue;
+    const kept = rows.get(nav);
+    if (kept) {
+      if (!kept.settled) fit(kept);
+      continue;
+    }
     rows.set(nav, mount(nav));
     observer.observe(nav);
   }

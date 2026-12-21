@@ -7,6 +7,7 @@ import { selectNavbarItem } from './navbar.js';
 import { pressPage } from './pages.js';
 import { opensInPlace } from './routes.js';
 import { openPanelAt, positionOf, rememberPosition, restorePosition, revealAnchor } from './scroll.js';
+import { selectTab } from './section-tabs.js';
 import { setShownUrl, shownUrl, visit, visiting } from './visit.js';
 
 const linkOf = (event: Event): HTMLAnchorElement | null =>
@@ -37,6 +38,7 @@ document.addEventListener('click', event => {
   event.preventDefault();
   if (url.href === location.href) return;
   // Answer the tap right away; the page follows when it arrives.
+  selectTab(link!);
   selectNavbarItem(link!);
   void visit(url);
 });
