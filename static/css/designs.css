@@ -1489,3 +1489,19 @@ html:has(dialog.snap-sheet[open]) { overflow: hidden; overscroll-behavior: none;
         bottom: calc(var(--catalog-navbar-bottom) + var(--section-dock-space) + .5rem);
     }
 }
+
+/* More takes the current tab's name when that tab lives in its menu. */
+.section-tabs__more summary[data-current] {
+    background:var(--section-tab-active);
+    color:var(--section-tab-ink);
+    font-weight:760;
+    text-decoration:underline;
+    text-underline-offset:.2em;
+}
+.repository-sections > .section-tabs:not(.section-tabs--activity) .section-tabs__more summary[data-current] {
+    background:transparent;
+    color:var(--text);
+    text-decoration-thickness:2px;
+    text-decoration-color:var(--accent);
+}
+:root[data-style=material] .section-tabs__more summary[data-current] {border-radius:999px;}

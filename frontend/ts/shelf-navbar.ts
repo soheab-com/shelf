@@ -24,7 +24,8 @@ interface ManagedItem {
   sectionMaxZero: boolean;
   neverOverflow: boolean;
   alwaysOverflow: boolean;
-  lowPriority: boolean;
+  /** Spill order: 0 (low) leaves first, then 1 (medium), then 2 (high). */
+  rank: number;
 }
 
 const isSidePosition = (): boolean => {
@@ -95,11 +96,32 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
           section,
           placeholder,
           sectionMaxZero,
-          neverOverflow: ov === 'never' || el.getAttribute('aria-current') === 'page' || el.dataset.navbarActive === 'true',
+          neverOverflow: pinned(el),
           alwaysOverflow: ov === 'always',
-          lowPriority: el.dataset.navbarPriority === 'low',
+          rank: RANKS[el.dataset.navbarPriority ?? ''] ?? 2,
         });
       }
+    }
+  }
+
+  const RANKS: Record<string, number> = { low: 0, medium: 1, high: 2 };
+  // Sections marked data-navbar-pin-current="false" keep the same items visible on every page;
+  // the current item may sit in More, which then takes its name.
+  const pinned = (el: HTMLElement): boolean => el.dataset.navbarOverflow === 'never'
+    || ((el.getAttribute('aria-current') === 'page' || el.dataset.navbarActive === 'true')
+      && el.closest<HTMLElement>('[data-navbar-section]')?.dataset.navbarPinCurrent !== 'false');
+  const moreLabel = moreBtn.querySelector<HTMLElement>('[data-navbar-label]')!;
+  const moreIcon = moreBtn.querySelector<HTMLElement>('[data-navbar-icon]')!;
+  function syncMore(): void {
+    const current = menu.querySelector<HTMLElement>('[aria-current="page"], [aria-current="location"], [data-navbar-active="true"]');
+    moreBtn.toggleAttribute('data-navbar-overflow-current', Boolean(current));
+    const label = current?.querySelector('[data-navbar-label]')?.textContent?.trim();
+    const icon = current?.querySelector<HTMLElement>('[data-navbar-icon]')?.dataset.icon ?? 'ellipsis';
+    moreLabel.textContent = label || 'More';
+    if (moreIcon.dataset.icon !== (label ? icon : 'ellipsis')) {
+      moreIcon.dataset.icon = label ? icon : 'ellipsis';
+      moreIcon.replaceChildren();
+      renderIcons(moreBtn);
     }
   }
 
@@ -126,12 +148,11 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
         if (value === null) item.el.removeAttribute(name);
         else item.el.setAttribute(name, value);
       }
-      item.neverOverflow = item.el.dataset.navbarOverflow === 'never'
-        || item.el.getAttribute('aria-current') === 'page' || item.el.dataset.navbarActive === 'true';
+      item.neverOverflow = pinned(item.el);
     });
     // A current item tucked into More has to come back out, which needs the full layout.
     if (managed.some(item => item.neverOverflow && item.el.parentElement === menu)) return false;
-    moreBtn.toggleAttribute('data-navbar-overflow-current', Boolean(menu.querySelector('[aria-current="page"], [data-navbar-active="true"]')));
+    syncMore();
     placeIndicator(true);
     return true;
   }
@@ -221,7 +242,8 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   signal.addEventListener('abort', () => lens.forEach(spring => spring.stop()), { once: true });
 
   function placeIndicator(animate: boolean): void {
-    const active = nav.querySelector<HTMLElement>('[data-navbar-section] > [aria-current="page"], [data-navbar-section] > [data-navbar-active="true"]');
+    const active = nav.querySelector<HTMLElement>('[data-navbar-section] > [aria-current="page"], [data-navbar-section] > [data-navbar-active="true"]')
+      ?? (moreBtn.hasAttribute('data-navbar-overflow-current') && !moreWrap.hidden ? moreBtn : null);
     if (!active || active.hidden || active.parentElement?.hidden || !active.offsetWidth) {
       indicator.hidden = true;
       return;
@@ -250,7 +272,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     // Respect explicitly hidden items
     for (const item of managed) {
       item.el.hidden = hiddenItems.has(item.el);
-      item.neverOverflow = item.el.dataset.navbarOverflow === 'never' || item.el.getAttribute('aria-current') === 'page' || item.el.dataset.navbarActive === 'true';
+      item.neverOverflow = pinned(item.el);
     }
 
     const side = isSidePosition();
@@ -291,9 +313,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
           item => !hiddenItems.has(item.el) && item.el.parentElement !== menu && !item.neverOverflow,
         );
         // Prefer spilling low-priority items first, from right to left
-        const low = candidates.filter(i => i.lowPriority).reverse();
-        const rest = candidates.filter(i => !i.lowPriority).reverse();
-        return [...low, ...rest];
+        return candidates.reverse().sort((a, b) => a.rank - b.rank);
       };
 
       // Reserve space for More button once we spill anything
@@ -331,7 +351,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       }
 
       moreWrap.hidden = overflowed.length === 0;
-      moreBtn.toggleAttribute('data-navbar-overflow-current', Boolean(menu.querySelector('[aria-current="page"], [data-navbar-active="true"]')));
+      syncMore();
       refreshEmptySections();
     } else {
       moreWrap.hidden = true;
@@ -441,12 +461,13 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       layout();
     },
     select(item: HTMLElement) {
-      if (item.parentElement?.parentElement !== nav || !item.parentElement.matches('[data-navbar-section]')) return;
-      for (const other of nav.querySelectorAll<HTMLElement>('[data-navbar-section] > [aria-current], [data-navbar-section] > [data-navbar-active]')) {
+      if (!managed.some(entry => entry.el === item)) return;
+      for (const { el: other } of managed) {
         other.removeAttribute('aria-current');
         other.removeAttribute('data-navbar-active');
       }
       item.setAttribute('aria-current', 'page');
+      syncMore();
       placeIndicator(true);
     },
     update(next: HTMLElement) {

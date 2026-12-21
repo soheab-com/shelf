@@ -683,7 +683,7 @@ function initializeSectionTabs(root: ParentNode): void {
       }
       if (!menu || !more) {
         group.append(link);
-      } else if (placement === 'more' && !link.hasAttribute('aria-current')) {
+      } else if (placement === 'more') {
         hasMenuPlacement = true;
         menu.append(link);
       } else {
@@ -694,34 +694,52 @@ function initializeSectionTabs(root: ParentNode): void {
       }
     }
     if (more && menu) {
-      const syncOverflow = (): void => {
+      const summary = more.querySelector('summary')!;
+      const RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+      // Every page of the section shows the same leading tabs. The current tab gets no special
+      // place: when it lands in More, More takes its name instead.
+      const fit = (): void => {
         const tabs = [...overflowLinks.keys()];
-        const focused = document.activeElement;
         for (const tab of tabs) tab.hidden = false;
         const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
         const fullWidth = scroll.clientWidth + (more.hidden ? 0 : more.offsetWidth + gap);
         const needsMore = hasMenuPlacement || scroll.scrollWidth > fullWidth + 1;
         more.hidden = !needsMore;
-        if (needsMore) {
-          const tabGap = parseFloat(getComputedStyle(group).columnGap) || 0;
-          const scrollStyle = getComputedStyle(scroll);
-          let available = scroll.clientWidth - parseFloat(scrollStyle.paddingLeft) - parseFloat(scrollStyle.paddingRight);
-          const priority = tabs.map(tab => ({
-            tab,
-            width: tab.getBoundingClientRect().width + tabGap,
-            rank: tab.hasAttribute('aria-current') ? 0 : navbarPlacement(key, identify(tab)) === 'bar' ? 1 : 2,
-          })).sort((a, b) => a.rank - b.rank);
-          available += tabGap;
-          for (const { tab, width, rank } of priority) {
-            tab.hidden = rank !== 0 && width > available + .5;
-            if (!tab.hidden) available -= width;
-          }
-        } else {
+        if (!needsMore) {
           more.open = false;
+          return;
+        }
+        const tabGap = parseFloat(getComputedStyle(group).columnGap) || 0;
+        const scrollStyle = getComputedStyle(scroll);
+        let available = scroll.clientWidth - parseFloat(scrollStyle.paddingLeft) - parseFloat(scrollStyle.paddingRight) + tabGap;
+        const ranked = tabs.map((tab, order) => ({
+          tab, order, width: tab.getBoundingClientRect().width + tabGap,
+          rank: navbarPlacement(key, identify(tab)) === 'bar' ? -1 : RANK[tab.dataset.navbarPriority ?? ''] ?? 0,
+        })).sort((a, b) => a.rank - b.rank || a.order - b.order);
+        let full = false;
+        for (const { tab, width } of ranked) {
+          full ||= width > available + .5;
+          tab.hidden = full;
+          if (!full) available -= width;
+        }
+      };
+      const syncOverflow = (): void => {
+        const focused = document.activeElement;
+        summary.textContent = 'More';
+        summary.removeAttribute('data-current');
+        fit();
+        const copies = new Set(overflowLinks.values());
+        // The current tab is in More either because it didn't fit or because it was placed there.
+        const placed = [...overflowLinks.keys()].find(tab => tab.hidden && tab.hasAttribute('aria-current'))
+          ?? [...menu.querySelectorAll<HTMLAnchorElement>(':scope > a[aria-current]')].find(link => !copies.has(link));
+        if (placed && !more.hidden) {
+          summary.textContent = placed.querySelector('[data-navbar-label]')?.textContent?.trim() || 'More';
+          summary.setAttribute('data-current', '');
+          fit();
         }
         for (const [tab, copy] of overflowLinks) {
           copy.hidden = !tab.hidden;
-          if (focused === tab && tab.hidden) more.querySelector('summary')?.focus({ preventScroll: true });
+          if (focused === tab && tab.hidden) summary.focus({ preventScroll: true });
           if (focused === copy && copy.hidden) tab.focus({ preventScroll: true });
         }
       };
@@ -2770,6 +2788,25 @@ window.addEventListener('popstate', () => {
   }
   void visit(new URL(location.href), 'pop');
 });
+// Coming back to Shelf after a while shows fresh data in place and keeps the scroll position.
+// Pages with unsaved input, open dialogs or settings stay as they are.
+const STALE_AFTER = 30_000;
+let hiddenAt = 0;
+function refreshIfStale(): void {
+  if (!hiddenAt || Date.now() - hiddenAt < STALE_AFTER) return;
+  hiddenAt = 0;
+  const active = document.activeElement;
+  if (pendingVisit || pendingAppearance.size || document.querySelector('dialog[open]')
+    || document.querySelector('[data-detail-content^="settings"], .appearance-page')
+    || (active instanceof HTMLElement && active.matches('input:not([type=button],[type=submit]), textarea, select, [contenteditable]'))) return;
+  void visit(new URL(location.href), 'pop');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt ||= Date.now();
+  else refreshIfStale();
+});
+addEventListener('pageshow', event => { if (event.persisted) refreshIfStale(); });
+
 const initialPage = new URL(location.href);
 if (listingSnapshotKey(initialPage)) rememberListing(initialPage, document, document.documentElement.outerHTML);
 rememberActivityTab(document);
