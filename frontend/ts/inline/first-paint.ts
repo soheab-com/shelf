@@ -15,6 +15,11 @@ if ((navigator.deviceMemory ?? 8) <= 2 || (navigator.hardwareConcurrency || 8) <
 if (navigator.connection?.saveData) dataset.saveData = '';
 applyAppearance(window.shelfChoice);
 
+// Without this the font is only fetched once every stylesheet is in, and the text is drawn twice.
+// A name that isn't one of Shelf's own fonts, like "system", loads nothing.
+const font = dataset.catalogFont?.replaceAll('-', ' ') ?? { material: 'Roboto Flex', classic: 'Inter', glass: 'system' }[dataset.style ?? ''] ?? 'DM Sans';
+void document.fonts?.load(`1rem "${font}"`);
+
 // The Glass design has its own navigation bar. Fetch it along with the main script.
 if (dataset.style === 'glass' && dataset.glassNavbar && !dataset.navbarPosition?.match(/left|right/)) {
   const preload = document.createElement('link');

@@ -6,8 +6,8 @@
     <meta name="text-scale" content="scale">
     <link rel="icon" type="image/svg+xml" href="{{ static_url('/favicon.svg') }}">
     <title>{% block title %}Shelf · Discord libraries, tracked properly{% endblock %}</title>
-    <script>window.shelfPreferences = {{ (preferences or none) | tojson }};{{ inline_script('first-paint') }}</script>
     <style>{% include "components/catalog-fonts.css.jinja2" %}</style>
+    <script>window.shelfPreferences = {{ (preferences or none) | tojson }};{{ inline_script('first-paint') }}</script>
     <link rel="stylesheet" href="{{ static_url('/css/base.css') }}">
     {% if nav_section in ('catalog', 'review', 'repository-reviews') or admin == 'site-reviews' or (selected and detail_tab == 'overview' and feedback_preview) %}
     <link rel="stylesheet" href="{{ static_url('/css/site-review.css') }}" data-page-style>

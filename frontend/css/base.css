@@ -428,7 +428,8 @@ main#main-content:target:focus-visible h1 {
     caret-color: var(--accent);
 }
 
-::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* Not on the root itself: Chrome would restyle the whole page around every view transition. */
+body ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 
 :focus-visible { outline-color: var(--accent); }
 

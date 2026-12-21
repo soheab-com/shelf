@@ -587,11 +587,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .acce
     }
 }
 
-/* Cards out of view aren't laid out or painted. Safari can't keep the scroll position when one turns out taller. */
-@supports (overflow-anchor: auto) {
-    .catalog-listing .card-grid > .library-card { content-visibility: auto; contain-intrinsic-size: auto 11rem; }
-}
-
 :root:root main.catalog-home .catalog-listing .library-card {
     gap: .55rem;
     padding: .8rem;
