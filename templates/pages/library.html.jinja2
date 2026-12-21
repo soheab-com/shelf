@@ -108,6 +108,9 @@
             </div>
         </header>
         {% endif %}
+        <div class="repository-sections">
+            {% include "components/section-tabs.html.jinja2" %}
+        </div>
         <div{% if catalog_views_enabled and detail_tab == 'overview' and not is_excluded %} data-health-view-url="{{ page }}/feedback/view/{{ selected.id }}"{% endif %} data-detail-content="{{ selected.id }}-{{ detail_tab }}{% if selected_feature %}-{{ selected_feature.key }}{% endif %}">
             {% if detail_tab == 'overview' %}
                 {% include "pages/library/overview.html.jinja2" %}

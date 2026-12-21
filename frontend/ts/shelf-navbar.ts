@@ -1,3 +1,5 @@
+import { presentSheet } from './components/snap-sheet.js';
+import { createSpring, revealContent } from './motion.js';
 import { renderIcons } from './catalog-icons.js';
 
 export interface ShelfNavbarOptions {
@@ -5,6 +7,7 @@ export interface ShelfNavbarOptions {
 }
 
 export interface ShelfNavbar {
+  setTransparency?(value: number): void;
   sync(): void;
   update(next: HTMLElement): void;
   setOverflow(enabled: boolean): void;
@@ -37,6 +40,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   let managed: ManagedItem[] = [];
   let overflowed: HTMLElement[] = [];
   let menuOpen = false;
+  let dismissSheet: (() => void) | undefined;
   let firstLayout = true;
 
   // Sliding active indicator pill
@@ -150,6 +154,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
 
   function closeMenu(restoreFocus = false): void {
     if (!menuOpen) return;
+    if (dismissSheet) { dismissSheet(); return; }
     menuOpen = false;
     menu.hidden = true;
     moreBtn.setAttribute('aria-expanded', 'false');
@@ -160,10 +165,25 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     if (!overflowed.length) return;
     menuOpen = true;
     moreBtn.setAttribute('aria-expanded', 'true');
+    if (matchMedia('(max-width: 899px)').matches) {
+      menu.hidden = false;
+      dismissSheet = presentSheet(menu, nav.dataset.navbarMoreLabel ?? nav.getAttribute('aria-label') ?? 'More', signal, () => {
+        dismissSheet = undefined;
+        closeMenu();
+      });
+      return;
+    }
     positionMenu();
+    revealContent(menu);
     const active = menu.querySelector<HTMLElement>('[aria-current="page"]') ?? menu.querySelector<HTMLElement>('a, button');
     active?.focus({ preventScroll: true });
   }
+
+  // The lens can change direction before a previous selection has settled.
+  const lens = ['--lens-x', '--lens-y', 'width', 'height'].map(property =>
+    createSpring(0, px => indicator.style.setProperty(property, px + 'px'), { response: .38, dampingRatio: .92 }));
+  indicator.style.transform = 'translate3d(var(--lens-x),var(--lens-y),0)';
+  signal.addEventListener('abort', () => lens.forEach(spring => spring.stop()), { once: true });
 
   function placeIndicator(animate: boolean): void {
     const active = nav.querySelector<HTMLElement>('[data-navbar-section] > [aria-current="page"], [data-navbar-section] > [data-navbar-active="true"]');
@@ -179,16 +199,13 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     }
     const x = itemRect.left - navRect.left;
     const y = itemRect.top - navRect.top;
-    if (!animate) indicator.style.transition = 'none';
-    indicator.style.width = `${itemRect.width}px`;
-    indicator.style.height = `${itemRect.height}px`;
-    indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    const values = [x - nav.clientLeft, y - nav.clientTop, itemRect.width, itemRect.height];
+    lens.forEach((spring, i) => {
+      if (animate && !indicator.hidden && spring.target === values[i]) return;
+      if (animate && !indicator.hidden) spring.to(values[i]);
+      else spring.set(values[i]);
+    });
     indicator.hidden = false;
-    if (!animate) {
-      // Force commit before re-enabling transitions on future updates
-      void indicator.offsetWidth;
-      indicator.style.removeProperty('transition');
-    }
   }
 
   function layout(): void {
@@ -204,6 +221,9 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     const side = isSidePosition();
     const useOverflow = overflowEnabled && !side;
 
+    // A lens in flight can extend past a narrower bar after a font or tab change.
+    // Keep its old geometry out of the scrollWidth used to choose overflow items.
+    indicator.style.display = 'none';
     if (useOverflow) {
       // Pass 1: items explicitly meant for More (max-visible=0 sections unless never-overflow, or always-overflow)
       const deferred: ManagedItem[] = [];
@@ -228,9 +248,9 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       const wrapperPadding = wrapper
         ? parseFloat(getComputedStyle(wrapper).paddingLeft) + parseFloat(getComputedStyle(wrapper).paddingRight)
         : 0;
-      const maxBarWidth = Math.min(innerWidth - 20, (wrapper?.clientWidth ?? innerWidth) - wrapperPadding - brandSpace);
+      const maxBarWidth = Math.min(innerWidth, (wrapper?.clientWidth ?? innerWidth) - wrapperPadding - brandSpace);
       // CSS can cap the bar narrower than maxBarWidth, so the bar's own box counts as overflowing too.
-      const tooWide = (): boolean => nav.scrollWidth > Math.min(maxBarWidth, nav.clientWidth + 1);
+      const tooWide = (): boolean => nav.scrollWidth > Math.min(Math.ceil(maxBarWidth), nav.clientWidth + 1);
       const spillable = (): ManagedItem[] => {
         const candidates = managed.filter(
           item => !hiddenItems.has(item.el) && item.el.parentElement !== menu && !item.neverOverflow,
@@ -283,6 +303,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       refreshEmptySections();
     }
 
+    indicator.style.removeProperty('display');
     placeIndicator(!firstLayout);
     firstLayout = false;
   }
@@ -297,7 +318,7 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   document.addEventListener('click', event => {
     if (!menuOpen) return;
     const target = event.target as Node | null;
-    if (target && (menu.contains(target) || moreBtn.contains(target))) return;
+    if (dismissSheet || (target && (menu.contains(target) || moreBtn.contains(target)))) return;
     closeMenu();
   }, { signal });
 
@@ -360,13 +381,15 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       if (measuredViewportWidth !== innerWidth) {
         measuredViewportWidth = innerWidth;
         layout();
-      } else if (menuOpen) {
+      } else if (menuOpen && !dismissSheet) {
         positionMenu();
       }
     });
   }, { passive: true, signal });
 
-  document.fonts.addEventListener('loadingdone', layout, { signal });
+  document.fonts.addEventListener('loadingdone', () => {
+    if (!menuOpen) layout();
+  }, { signal });
 
   // Keep indicator aligned if fonts or icons finish loading after initial mount
   const navResizeObserver = new ResizeObserver(() => {

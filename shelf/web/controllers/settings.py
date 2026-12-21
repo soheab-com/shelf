@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from litestar import Controller, Request, get
+from litestar import Controller, Request, get, post
+from litestar.exceptions import ValidationException
+from msgspec import Struct
 from litestar.response import Redirect, Template
 
+from shelf.web import visits
 from shelf.web.controllers import share
 from shelf.web.controllers.common import (
     HEADERS,
@@ -32,6 +35,10 @@ CARD_PREFERENCES = (
 )
 
 
+class ThemeApplication(Struct):
+    theme: str
+
+
 class SettingsController(Controller):
     path = "/settings"
 
@@ -40,6 +47,13 @@ class SettingsController(Controller):
         return Redirect(
             request.app.route_reverse("settings-look"), status_code=302, headers=HEADERS
         )
+
+    @post("/look/applied", name="settings-theme-applied", status_code=204, request_max_body_size=128)
+    async def theme_applied(self, request: Request, data: ThemeApplication) -> None:
+        if data.theme not in visits.THEMES:
+            raise ValidationException("Unknown theme")
+        if request.cookies.get("catalog-health-views") != "off":
+            await visits.record_theme(data.theme)
 
     @get("/look", name="settings-look")
     async def look(self, request: Request) -> Template:

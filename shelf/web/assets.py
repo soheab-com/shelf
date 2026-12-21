@@ -17,12 +17,13 @@ from shelf.paths import STATIC
 from shelf.web.pages import SITE
 
 FILES = (
-    "/css/base.css", "/css/ui.css", "/css/site-review.css", "/css/catalog.css", "/css/library.css", "/css/settings.css",
+    "/css/base.css", "/css/designs.css", "/css/ui.css", "/css/site-review.css", "/css/catalog.css", "/css/library.css", "/css/settings.css",
     "/css/news.css", "/css/features.css", "/css/about.css", "/css/tour.css", "/css/bottom-sheet.css",
     "/css/sharing.css", "/js/discord-library-catalog.js", "/js/feature-sheet.js", "/favicon.svg", "/shelf-banner.png",
     "/shelf-banner.webp", "/shelf-banner.svg", "/shelf-logo.png",
 )
 FONTS = (
+    "/fonts/roboto-flex.woff2",
     "/fonts/dm-sans-latin.woff2", "/fonts/dm-sans-latin-ext.woff2",
     "/fonts/inter-latin.woff2", "/fonts/inter-latin-ext.woff2",
     "/fonts/manrope-latin.woff2", "/fonts/manrope-latin-ext.woff2",

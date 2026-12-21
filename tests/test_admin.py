@@ -199,3 +199,18 @@ async def test_old_updates_link_preserves_log_timestamp(monkeypatch):
     target = urlsplit(response.headers["location"])
     assert target.path == "/admin/runs"
     assert parse_qs(target.query) == {"log": [started]}
+
+
+async def test_theme_applications_are_aggregated_and_respect_opt_out():
+    from litestar import Litestar
+    from litestar.testing import AsyncTestClient
+    from shelf.web.controllers.settings import SettingsController
+
+    async with AsyncTestClient(Litestar([SettingsController])) as client:
+        for theme in ("glass", "material", "glass", "default"):
+            response = await client.post("/settings/look/applied", json={"theme": theme})
+            assert response.status_code == 204
+        assert (await client.post("/settings/look/applied", json={"theme": "classic"})).status_code == 400
+        client.cookies.set("catalog-health-views", "off")
+        assert (await client.post("/settings/look/applied", json={"theme": "discord"})).status_code == 204
+    assert (await visits.report(1)).themes == [("Liquid Glass", 2), ("Default", 1), ("Material 3", 1)]

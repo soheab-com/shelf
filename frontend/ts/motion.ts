@@ -3,6 +3,18 @@
  * rubber band for anything dragged past its end. See docs/motion.md.
  */
 
+// Keep route, tab and fetched-content changes identical across themes.
+// Opacity keeps sticky and fixed descendants in their normal coordinate space.
+const reveals = new WeakMap<Element, Animation>();
+export function revealContent(element: Element): void {
+  reveals.get(element)?.cancel();
+  if (reducedMotion()) return;
+  const animation = element.animate([{ opacity: .2 }, { opacity: 1 }], {
+    id: 'shelf-content', duration: 220, easing: 'cubic-bezier(.2,0,0,1)',
+  });
+  reveals.set(element, animation);
+}
+
 export const RUBBER_BAND_COEFFICIENT = 0.55;
 
 /** How far a thing moves when pulled `pull` past its end, given its size `dimension`. */

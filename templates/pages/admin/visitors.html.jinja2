@@ -27,6 +27,13 @@
         <section class="settings-group"><h2 class="settings-group__title">Devices</h2><div class="settings-card">{{ top_list(data.devices) }}</div></section>
     </div>
     <section class="settings-group">
+        <h2 class="settings-group__title">Themes applied</h2>
+        <div class="settings-card">
+            <p class="settings-note">Each saved change of visual style counts once. One person can change themes several times.</p>
+            {{ top_list(data.themes) }}
+        </div>
+    </section>
+    <section class="settings-group">
         <h2 class="settings-group__title">Favorites</h2>
         <div class="tiles">
             <div class="tile"><span>People with favorites</span><b>{{ '{:,}'.format(favorites.people) }}</b><small>{% if favorites.people %}{{ '%.1f' | format(favorites.total / favorites.people) }} each on average{% else %}nobody yet{% endif %}</small></div>

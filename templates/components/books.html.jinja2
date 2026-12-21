@@ -1,0 +1,22 @@
+{# A large version of the three books in Shelf’s mark. #}
+<svg class="shelf-books" viewBox="0 0 280 204" aria-hidden="true" focusable="false">
+    <g class="shelf-books__burst" fill="var(--material-pop)">
+        {% for i in range(12) %}<ellipse cx="145" cy="96" rx="98" ry="62" transform="rotate({{ i * 15 }} 145 96)"/>{% endfor %}
+    </g>
+    <g class="shelf-books__spines">
+        <rect x="64" y="58" width="38" height="102" rx="9" fill="var(--seed)"/>
+        <path stroke="#eee9ff" stroke-width="5" d="M70 74h26m-26 8h26"/>
+        <circle cx="83" cy="141" r="7" fill="#e1d8ff"/>
+        <rect x="104" y="82" width="34" height="78" rx="8" fill="#fffaf4"/>
+        <path stroke="#ff8d68" stroke-width="6" d="M109 138h24m-24 10h24"/>
+        <g transform="rotate(18 154 156)">
+            <rect x="143" y="33" width="41" height="122" rx="10" fill="color-mix(in srgb,var(--seed) 65%,black)"/>
+            <rect x="151" y="47" width="25" height="28" rx="4" fill="var(--petal)"/>
+            <path stroke="#ffbf9b" stroke-width="4" d="M153 125h21m-21 8h21"/>
+        </g>
+        <rect x="45" y="159" width="184" height="10" rx="5" fill="#24194d"/>
+    </g>
+    <path fill="var(--seed)" d="M58 6Q60 33 84 34Q60 36 58 61Q56 36 31 34Q56 32 58 6Z"/>
+    <path fill="#ff875a" d="M232 100Q235 119 252 120Q235 122 232 140Q230 122 212 120Q230 119 232 100Z"/>
+    <circle cx="35" cy="84" r="6" fill="#ff8d68"/>
+</svg>

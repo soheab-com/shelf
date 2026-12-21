@@ -41,7 +41,7 @@
   visibility: hidden;
   pointer-events: none;
 }
-.bottom-sheet-active .bottom-sheet-handle:focus-visible::after { opacity: 1; visibility: visible; transform: translateX(-50%); }
+:root:not([data-pointer-focus]) .bottom-sheet-active .bottom-sheet-handle:focus-visible::after { opacity: 1; visibility: visible; transform: translateX(-50%); }
 @media (hover: hover) {
   .bottom-sheet-active .bottom-sheet-handle:hover::after { opacity: 1; visibility: visible; transform: translateX(-50%); }
 }

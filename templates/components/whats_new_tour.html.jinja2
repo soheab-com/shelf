@@ -19,9 +19,85 @@
     </span>
 </div>
 {% endmacro %}
+{% macro live_switch(key, label) %}
+<label>{{ label }}
+    <span class="wn-toggle">
+        <input type="checkbox" role="switch" name="catalog-{{ key }}" data-design-switch>
+        <span aria-hidden="true"></span>
+    </span>
+</label>
+{% endmacro %}
+{% macro update_controls(kind) %}
+{% if kind in ('preview-styles', 'bottom-sections') %}
+<div class="wn-settings">
+    <small>Changes here save immediately on this browser.</small>
+    {% if kind == 'preview-styles' %}
+    <label>Visual style
+        <select data-quick-style data-theme-url="{{ route_url('settings-theme-applied') }}">
+            <option value="" disabled hidden>Saved style</option>
+            {% for value, name in catalog_styles.items() %}<option value="{{ value }}">{{ name }}</option>{% endfor %}
+        </select>
+    </label>
+    <div data-quick-options="material" hidden>
+        {{ live_switch('material-neutral-surfaces', 'Neutral surfaces') }}
+        {{ live_switch('material-compact-header', 'Compact header') }}
+    </div>
+    <div data-quick-options="glass" hidden>
+        {{ live_switch('glass-soft-blur', 'Lighter backdrop blur') }}
+        {{ live_switch('glass-flat-panels', 'Flat glass panels') }}
+    </div>
+    {% else %}
+    {{ live_switch('section-navbar-bottom', 'Section navigation at the bottom') }}
+    {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
 {% macro tour_mockup(kind, repo) %}
 <div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
-    {% if kind == 'search-first-home' %}
+    {% if kind == 'preview-styles' %}
+    <div class="wn-style-refresh">
+        {% for style in ('material', 'glass') %}
+        <div>{{ style_preview(style) }}<strong>{{ catalog_styles[style] }}</strong></div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'bottom-sections' %}
+    <div class="wn-dock-example">
+        {% for bottom in (false, true) %}
+        <div>
+            <b>{{ 'Bottom' if bottom else 'Top · default' }}</b>
+            <div class="wn-dock-phone">
+                <strong>Repository</strong>
+                <div class="wn-dock-tabs"><span>Overview</span><b>Health</b></div>
+                <div class="wn-dock-content"></div>
+                <div class="wn-dock-main">{% for icon in ('home', 'layout-grid', 'library', 'blocks') %}<span data-icon="{{ icon }}"></span>{% endfor %}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'home-counts' %}
+    <div class="wn-control-list">
+        <div class="wn-mobile-title__field"><span data-icon="search"></span>Search repositories</div>
+        <div class="wn-preview-counts">
+            {% for key, label, icon in [('wrapper','Libraries','library'), ('addon','Add-ons','blocks'), ('fork','Forks','git-fork')] %}
+            <div><span data-icon="{{ icon }}"></span><b>{{ "{:,}".format(navbar_counts[key]) }}</b>{{ label }}</div>
+            {% endfor %}
+        </div>
+    </div>
+    {% elif kind == 'mobile-sheets' %}
+    <div class="wn-chips"><span class="wn-chip wn-chip--on">Filters</span><span class="wn-chip">Sort</span></div>
+    <div class="wn-control-list wn-preview-sheet">
+        <b>Filters</b>
+        {{ tour_row('library', 'Language', 'Python') }}
+    </div>
+    {% elif kind == 'account-activity' %}
+    <div class="wn-control-list">
+        <b>Your activity</b>
+        <div class="wn-preview-counts">
+            <div><b>12</b>Favorites</div><div><b>4</b>Suggestions</div>
+        </div>
+        {{ tour_row('shield', 'Privacy & data', 'Manage visit counting') }}
+    </div>
+    {% elif kind == 'search-first-home' %}
     <div class="wn-card wn-draft-home">
         <b><img src="{{ static_url('/favicon.svg') }}" width="24" height="24" alt="">Shelf</b>
         <div class="wn-mobile-title__field"><span data-icon="search"></span>Search repositories<span class="wn-chip wn-chip--on">Search</span></div>
@@ -444,7 +520,17 @@
 </div>
 {% endmacro %}
 {% macro featured_link(kind, repo, dismiss=false) %}
-    {% if kind == 'search-first-home' %}
+    {% if kind == 'preview-styles' %}
+        {% set href, label = route_url('settings-look', fragment='prefs-theme'), 'More theme settings' %}
+    {% elif kind == 'home-counts' %}
+        {% set href, label = route_url('catalog-home'), 'Browse from Home' %}
+    {% elif kind == 'mobile-sheets' %}
+        {% set href, label = route_url('catalog-home', query={'browse': '1'}), 'Try filters in Overview' %}
+    {% elif kind == 'bottom-sections' %}
+        {% set href, label = route_url('settings-look', fragment='prefs-layout'), 'Open Layout settings' %}
+    {% elif kind == 'account-activity' %}
+        {% set href, label = route_url('settings-account'), 'Open Account' %}
+    {% elif kind == 'search-first-home' %}
         {% set href, label = route_url('catalog-home'), 'Try Home search' %}
     {% elif kind == 'repository-comparison' %}
         {% if layout_examples | length > 1 %}
@@ -503,20 +589,19 @@
     {% if href %}<a class="wn-slide__link" href="{{ href }}"{% if dismiss %} data-tour-done{% endif %}>{{ label }} <span data-icon="chevron-right" aria-hidden="true"></span></a>{% endif %}
 {% endmacro %}
 <dialog class="wn-tour" aria-labelledby="wn-tour-title" data-whats-new-tour data-latest="{{ features_latest }}"{% if tour_autoshow %} data-autoshow{% endif %}>
-    <div class="wn-tour__backdrop" data-tour-close></div>
-    <section class="wn-tour__sheet">
+    <section class="wn-tour__sheet sheet-surface">
+        <div class="sheet-grip" role="slider" tabindex="0" aria-label="What’s new sheet height" aria-orientation="vertical"></div>
         <header class="wn-tour__head">
             <h2 id="wn-tour-title"><span data-icon="sparkles" aria-hidden="true"></span>What's new</h2>
             <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
         </header>
         <div class="wn-tour__slides" data-tour-slides tabindex="0" aria-label="New features, swipe for more">
-            {% set draft_tour = latest_slides and latest_slides[0].mockup == 'search-first-home' %}
-            {% set tour_slides = latest_slides if draft_tour else (latest_slides | selectattr('mockup', 'equalto', 'shelf-brand') | list) + (latest_slides | reverse | rejectattr('mockup', 'equalto', 'shelf-brand') | list) %}
-            {% for entry in tour_slides %}
+            {% for entry in latest_slides %}
             <article class="wn-slide" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ entry.title }}">
                 {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
                 <h3>{{ entry.title }}</h3>
                 <p>{{ entry.description | safe }}</p>
+                {{ update_controls(entry.mockup) }}
                 {% if entry.mockup == 'library-reviews' and tour_library and feedback_preview %}
                 <a class="wn-slide__link" href="{{ library_url(tour_library.id, 'reviews') }}" data-tour-done>Open Reviews <span data-icon="chevron-right" aria-hidden="true"></span></a>
                 {% elif entry.mockup == 'people-history' and tour_people_library %}

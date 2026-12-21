@@ -24,6 +24,7 @@
         ('activity-tabs', 'Repository activity tabs', [('activity-issues', 'Issues'), ('activity-pulls', 'Pull requests'), ('activity-commits', 'Commits'), ('activity-stars', 'Stars'), ('activity-changes', 'Changes')]),
     ] + ([('admin-tabs', 'Admin tabs', admin_tabs)] if owner else []) %}
     <div class="settings-stack settings-page" data-detail-content="settings-navbar">
+        <a class="preference-link" href="{{ page }}/settings/look#prefs-layout">Back to navigation layout</a>
         <p class="settings-note">Choose Hidden to remove a tab from the navbar. Choose Auto to bring it back.</p>
         <div class="navbar-edit-controls">
             <button type="button" class="button primary" data-navbar-edit>Edit navbar</button>
@@ -31,11 +32,11 @@
             <button type="button" class="button" data-navbar-exit hidden>Exit without saving</button>
         </div>
         {% for key, title, links in bars %}
-        <section class="settings-group" data-navbar-order-settings="{{ key }}" aria-labelledby="navbar-order-{{ key }}">
-            <h2 class="settings-group__title" id="navbar-order-{{ key }}">{{ title }}</h2>
+        <details class="settings-group order-group"{% if loop.first %} open{% endif %} data-navbar-order-settings="{{ key }}" aria-labelledby="navbar-order-{{ key }}">
+            <summary class="settings-group__title" id="navbar-order-{{ key }}">{{ title }}</summary>
             <div class="settings-card">
-                {% if key == 'library-bar' %}<p class="settings-note">For top and bottom bars, swipe left for More or right for the bar.</p>
-                <div class="navbar-drop-zones" aria-hidden="true"><span data-navbar-drop="bar">Bar</span><span data-navbar-drop="more">More</span></div>{% endif %}
+                {% if key == 'library-bar' %}<p class="settings-note">Library tabs scroll horizontally. Use More to move a tab into the section menu.</p>
+                <div class="navbar-drop-zones" aria-hidden="true"><span data-navbar-drop="bar">Tab row</span><span data-navbar-drop="more">More</span></div>{% endif %}
                 <ol class="navbar-order-list">
                 {% for link in links %}
                     {% set destination, label = link[:2] %}
@@ -44,7 +45,7 @@
                         <select data-navbar-placement aria-label="Placement for {{ label }}">
                             <option value="auto">Auto</option>
                             {% if key == 'library-bar' %}
-                            <option value="bar">Bar</option>
+                            <option value="bar">Tab row</option>
                             <option value="more">More</option>
                             {% endif %}
                             <option value="hidden">Hidden</option>
@@ -57,7 +58,7 @@
                 <button class="text-button navbar-order-reset" type="button" data-navbar-order-reset>Reset to defaults</button>
                 <span class="sr-only" role="status" data-navbar-order-status></span>
             </div>
-        </section>
+        </details>
         {% endfor %}
         <p class="settings-footnote">These choices are saved in this browser.</p>
     </div>

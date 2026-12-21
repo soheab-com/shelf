@@ -30,6 +30,7 @@
     {% endif %}
     {% block styles %}{% endblock %}
     <link rel="stylesheet" href="{{ static_url('/css/ui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('/css/designs.css') }}">
     {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
     <script type="module" src="{{ catalog_script }}"></script>
     <noscript><style>
@@ -41,6 +42,7 @@
 {{ share_head or '' }}
 </head>
 <body data-catalog-base="{{ page }}"{% if busy %} data-catalog-busy{% endif %}>
+<div class="page-progress" data-page-progress aria-hidden="true"></div>
 <a class="skip-to-content" href="#main-content">Skip to main content</a>
 {% include "components/navbar.html.jinja2" %}
 <p class="sr-only" role="status" data-catalog-announcement></p>
@@ -48,7 +50,30 @@
     {% if nav_section == 'settings' %}
     <div class="settings-workspace__body">
     {% endif %}
+    {% if nav_section == 'home' or selected %}
+    <header class="material-only-header">
+        {% if selected %}<a class="material-action material-back" href="{{ route_url('catalog-home') }}?kind=wrapper" aria-label="Back to libraries"><span data-icon="chevron-left" aria-hidden="true"></span></a>{% endif %}
+        <strong class="material-heading">{{ selected.name if selected else 'Shelf' }}</strong>
+    </header>
+    {% endif %}
+    <template data-material-actions>
+        {% if nav_section == 'settings' %}
+        <a class="material-action material-back" href="{{ route_url('catalog-home') }}" aria-label="Back to Shelf"><span data-icon="chevron-left" aria-hidden="true"></span></a>
+        {% else %}
+        <a class="material-action material-settings" href="{{ route_url('settings-look') }}" aria-label="Settings" title="Settings"><span data-icon="settings" aria-hidden="true"></span></a>
+        <button type="button" class="material-action material-refresh" aria-label="Refresh" title="Refresh"><span data-icon="refresh-cw" aria-hidden="true"></span></button>
+        {% endif %}
+    </template>
     {% block header %}{% endblock %}
+    {% if not selected %}{% include "components/section-tabs.html.jinja2" %}{% endif %}
+    {% if nav_section == 'settings' and settings in ('cards','health','embeds','images') %}
+    {% set categories = [('cards','Card content'), ('health','Health scores')] if settings in ('cards','health') else [('embeds','Discord embeds'), ('images','Share images')] %}
+    <nav class="preferences-tabs" aria-label="Settings category">
+        {% for key, label in categories %}
+        <a href="{{ route_url('settings-' ~ key) }}"{% if settings == key %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
     {% block notices %}
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
     {% if submitted %}<p class="status" role="status">{{ 'Thanks, your health report was sent to the Shelf owner.' if detail_tab == 'health' else 'Suggestion sent for review.' }}</p>{% endif %}

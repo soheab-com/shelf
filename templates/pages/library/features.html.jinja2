@@ -42,7 +42,7 @@
                 <div class="feature-card__head">
                     <div class="feature-card__heading">
                         <span class="feature-status feature-status--{{ item.status.tone }}">{{ item.status.label }}</span>
-                        <h4><a class="feature-card__title" href="{{ route_url('catalog-feature', feature_key=item.key) }}?from={{ selected.id }}">{{ item.title }}</a></h4>
+                        <h4><a class="feature-card__title" data-feature-sheet-open="{{ item.key }}" data-sheet-url="{{ feature_url(selected.id, item.key) }}"{% if selected_feature and selected_feature.key == item.key %} data-feature-sheet-initial{% endif %} href="{{ route_url('catalog-feature', feature_key=item.key) }}?from={{ selected.id }}">{{ item.title }}</a></h4>
                     </div>
                     <span class="feature-card__chevron" data-icon="chevron-right" aria-hidden="true"></span>
                 </div>
@@ -89,7 +89,7 @@
 
     <dialog class="feature-dialog feature-sheet" data-feature-sheet="{{ static_url('/js/feature-sheet.js') }}" data-feature-sheet-list-url="{{ library_url(selected.id, 'features') }}" aria-labelledby="feature-sheet-title">
         <div class="feature-sheet__frame">
-            <div class="feature-sheet__grabber" data-feature-sheet-grabber role="slider" tabindex="0" aria-label="Feature sheet height" aria-orientation="vertical" aria-valuemin="29" aria-valuemax="95" aria-valuenow="56" aria-valuetext="56% of the screen"></div>
+            <div class="feature-sheet__grabber" data-feature-sheet-grabber role="slider" tabindex="0" aria-label="Feature sheet height" aria-orientation="vertical" aria-valuemin="29" aria-valuemax="95" aria-valuenow="56"></div>
             <div class="feature-sheet__stage">
                 <div class="feature-sheet__page" data-feature-sheet-page>
                     <header class="feature-sheet__header">

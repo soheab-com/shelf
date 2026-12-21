@@ -17,6 +17,7 @@
     {% set compare = route_url('catalog-compare') %}
     <section class="shelf-home__intro" aria-labelledby="shelf-home-title">
         <div class="shelf-home__hero">
+            {% include "components/books.html.jinja2" %}
             <h1 id="shelf-home-title">
                 <img class="shelf-home__logo" src="{{ static_url('/favicon.svg') }}" width="64" height="64" alt="">
                 <span>Shelf</span>
@@ -73,6 +74,15 @@
             {{ pill(search ~ '?q=voice', 'search', 'Search voice tools') }}
         </template>
 
+        <nav class="catalog-totals" aria-label="Browse by repository type">
+            {% for kind, title, icon, query in [('wrapper', 'Libraries', 'library', 'kind=wrapper'), ('addon', 'Add-ons', 'blocks', 'kind=addon'), ('fork', 'Forks', 'git-fork', 'fork=fork')] %}
+            <a href="{{ search }}?{{ query }}">
+                <span data-icon="{{ icon }}" aria-hidden="true"></span>
+                <strong>{{ "{:,}".format(navbar_counts[kind]) }}</strong>
+                <span>{{ title }}</span>
+            </a>
+            {% endfor %}
+        </nav>
         <nav class="shelf-home__utilities" aria-label="More from Shelf">
             <a class="shelf-home__utility" href="{{ search }}?browse=1">Overview</a>
             <a class="shelf-home__utility" href="{{ route_url('settings-account') }}">Account</a>

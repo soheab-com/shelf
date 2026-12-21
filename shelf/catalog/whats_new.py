@@ -5,40 +5,82 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 LATEST_RELEASE: dict[str, object] = {
-    "date": "2026-12-18",
-    "title": "A new Home and side-by-side repository comparisons",
+    "date": "2026-12-21",
+    "title": "Two new themes and tabs within thumb’s reach",
     "slides": [
         {
-            "title": "Start with a search or follow a suggestion",
-            "mockup": "search-first-home",
-            "description": "Type a few letters on Home to jump straight to a repository. The suggestions change on reload, and the repository pick comes from Overview’s default filters. Open Overview in navigation to browse the full results.",
+            "title": "Try Material 3 or Liquid Glass",
+            "mockup": "preview-styles",
+            "description": "Material 3 uses your palette to color cards and group related buttons. Liquid Glass lets the page show through menus and navigation. Pick either style here to see its options.",
         },
         {
-            "title": "Compare what matters to you",
-            "mockup": "repository-comparison",
-            "description": "Add up to four repositories from their pages or search for them in Compare. Check health, activity, releases, and documentation side by side. Turn on Differences only to hide matching rows.",
+            "title": "Move section tabs to the bottom",
+            "mockup": "bottom-sections",
+            "description": "On a phone, you can now keep tabs like Overview, Health and Activity just above the main navigation. Leave this off to keep them near the top.",
         },
         {
-            "title": "Find a repository for an embed or image",
-            "mockup": "sharing-repository-picker",
-            "description": "In Discord Embeds or Share Images, search by name or owner/repository. Picking a match updates the preview and keeps the design you selected.",
+            "title": "Jump straight to libraries, add-ons or forks",
+            "mockup": "home-counts",
+            "description": "Home now shows the size of each collection below the search box. Tap a total to browse it.",
         },
         {
-            "title": "Turn off decorative gradients across Shelf",
-            "mockup": "decorative-gradients",
-            "description": "The Decorative gradients switch in Appearance now applies to Home, catalog cards, and repository panels. Turn it off for flat backgrounds. Repository artwork stays as supplied.",
+            "title": "Pull down to peek at your results",
+            "mockup": "mobile-sheets",
+            "description": "On phones, Filters and Sort open from the bottom. Drag the handle to make room for the list, then pull it back up to keep editing. You can resize repository feature details the same way.",
+        },
+        {
+            "title": "See your activity in one place",
+            "mockup": "account-activity",
+            "description": "Sign in to see your favorites, reviews, suggestions and refresh requests together. You’ll find visit counting and data downloads under Privacy & data.",
         },
     ],
     "items": [
-        "The floating Compare button keeps your selection within reach while you browse. Use Clear comparison to start over.",
-        "On phones, repository names stay visible as you scroll. Sort by name, stars, health score, or last push, or switch to Stacked view.",
-        "Favorites now shows the latest releases from repositories you’ve saved.",
-        "Repository tabs have a compact header on phones. The Health tab puts its update button there, so the score starts right below.",
+        "Settings now has four sections. Look in Design for Appearance, Catalog for cards and health scores, Sharing for embeds and images, and Account for privacy and data.",
+        "Appearance is split into Theme, Text, Cards, Layout and Display. Under Text, choose Style default to follow the theme’s font. Material 3 uses Roboto Flex. The amber bar makes unsaved changes easier to spot.",
+        "In Material 3, choose from nine palettes or start with your own color. In Liquid Glass, adjust Glass tint to control how much shows through. Both settings are under Theme.",
+        "On wider screens, Material 3 and Discord start with a left sidebar. Liquid Glass keeps the bar at the bottom. Shelf respects any position you’ve already chosen.",
+        "When you open a repository, its icon marks Libraries, Add-ons or Forks in the main bar. Extra tabs tuck into More while the current tab stays visible. Inside Activity, the second row scrolls away with the page.",
+        "Home has a larger Shelf logo. Discord and Burgundy have new card and navigation designs, and Burgundy adds serif headings.",
+        "Page and tab changes share a short fade that skips when reduced motion is on. A progress line appears for slower searches, and the previous results stay readable while you wait.",
+        "Pinch and double-tap zoom are off by default. To turn them back on, open Appearance → Display and enable Touch zoom.",
+        "Tapping controls no longer leaves extra focus outlines. Keyboard focus stays visible, and the arrow keys adjust the height of open panels.",
     ],
 }
 
 FEATURES: list[dict[str, object]] = [
     LATEST_RELEASE,
+    {
+        "date": "2026-12-18",
+        "title": "A new Home and side-by-side repository comparisons",
+        "slides": [
+            {
+                "title": "Start with a search or follow a suggestion",
+                "mockup": "search-first-home",
+                "description": "Type a few letters on Home to jump straight to a repository. The suggestions change on reload, and the repository pick comes from Overview’s default filters. Open Overview in navigation to browse the full results.",
+            },
+            {
+                "title": "Compare what matters to you",
+                "mockup": "repository-comparison",
+                "description": "Add up to four repositories from their pages or search for them in Compare. Check health, activity, releases, and documentation side by side. Turn on Differences only to hide matching rows.",
+            },
+            {
+                "title": "Find a repository for an embed or image",
+                "mockup": "sharing-repository-picker",
+                "description": "In Discord Embeds or Share Images, search by name or owner/repository. Picking a match updates the preview and keeps the design you selected.",
+            },
+            {
+                "title": "Turn off decorative gradients across Shelf",
+                "mockup": "decorative-gradients",
+                "description": "The Decorative gradients switch in Appearance now applies to Home, catalog cards, and repository panels. Turn it off for flat backgrounds. Repository artwork stays as supplied.",
+            },
+        ],
+        "items": [
+            "The floating Compare button keeps your selection within reach while you browse. Use Clear comparison to start over.",
+            "On phones, repository names stay visible as you scroll. Sort by name, stars, health score, or last push, or switch to Stacked view.",
+            "Favorites now shows the latest releases from repositories you’ve saved.",
+            "Repository tabs have a compact header on phones. The Health tab puts its update button there, so the score starts right below.",
+        ],
+    },
     {
         "date": "2026-12-14",
         "title": "A fresh look and four ways to browse Shelf",

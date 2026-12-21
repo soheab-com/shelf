@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/whats_new_tour.html.jinja2" import featured_link, tour_mockup with context %}
+{% from "components/whats_new_tour.html.jinja2" import featured_link, tour_mockup, update_controls with context %}
 
 {% block title %}What's new · Shelf{% endblock %}
 
@@ -46,6 +46,7 @@
                                 {{ tour_mockup(slide.mockup, tour_library) }}
                                 <h4>{{ slide.title }}</h4>
                                 <p>{{ slide.description | safe }}</p>
+                                {{ update_controls(slide.mockup) }}
                                 {{ featured_link(slide.mockup, tour_library) }}
                             </article>
                             {% endfor %}
