@@ -40,7 +40,6 @@ The service trusts its local reverse proxy for the owner check and keeps to loop
 - `shelf/web`: the Litestar app, controllers, sign-in, reviews and visitor counts.
 - `shelf/ops`: database shrinking.
 - `templates`, `static`, `frontend`: pages, built assets and their TypeScript sources.
-- `bench`: the benchmark harness behind `docs/performance`.
 
 ## Data
 

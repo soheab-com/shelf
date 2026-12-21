@@ -107,5 +107,5 @@ shelf.soheab.com {
 	import access_log
 	import cf_only
 	import err_page_local
-	import shelf_site /home/soheab/.local/share/shelf/site 127.0.0.1:8096
+	import shelf_site {$HOME}/.local/share/shelf/site 127.0.0.1:8096
 }
