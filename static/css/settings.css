@@ -1257,6 +1257,33 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 }
 
 .font-picker__sample strong { font-size: 1.25em; line-height: 1.2; }
+.text-size {
+    display: grid;
+    gap: .6rem;
+    margin-block-start: 1rem;
+}
+.text-size__control {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+.text-size__control input[type=range] {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+.text-size__glyph { flex: none; font-weight: 600; line-height: 1; color: var(--c-secondary); }
+.text-size__glyph--small { font-size: .8rem; }
+.text-size__glyph--large { font-size: 1.35rem; }
+.text-size__sample {
+    padding: .85rem 1rem;
+    border: 1px solid var(--c-separator);
+    border-radius: var(--radius-inner, .75rem);
+    text-align: start;
+}
 .font-picker--sizes { margin-block-start: .65rem; }
 
 .font-picker--sizes .font-picker__options {

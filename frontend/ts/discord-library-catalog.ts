@@ -302,6 +302,15 @@ document.addEventListener('input', event => {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
   const root = document.documentElement;
+  if (input.name === 'catalog-font-size' && input.type === 'range') {
+    const size = textSizes(input)[input.valueAsNumber]?.[0] ?? 'default';
+    saveChoice(input.name, size, 'default');
+    if (size === 'default') delete root.dataset.catalogFontSize;
+    else root.dataset.catalogFontSize = size;
+    for (const navbar of navbars.values()) navbar.sync();
+    syncTextSize(size);
+    return;
+  }
   if (input.matches('[data-design-switch]') && designSwitchKeys.includes(input.name)) {
     root.toggleAttribute('data-' + input.name, input.checked);
     if (input.name === 'catalog-section-navbar-bottom') refreshSectionOverflow();
@@ -325,15 +334,35 @@ document.addEventListener('input', event => {
   }
 });
 
+function textSizes(input: HTMLInputElement): [string, string][] {
+  const picker = input.closest<HTMLElement>('[data-text-sizes]');
+  const values = picker?.dataset.textSizes?.split(' ') ?? [];
+  const labels = picker?.dataset.textSizeLabels?.split('|') ?? [];
+  return values.map((value, index) => [value, labels[index] ?? value]);
+}
+
+function syncTextSize(size: string): void {
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[type=range][name="catalog-font-size"]')) {
+    const sizes = textSizes(input);
+    const index = Math.max(0, sizes.findIndex(([value]) => value === size));
+    const label = sizes[index]?.[1] ?? 'Default';
+    input.value = String(index);
+    input.setAttribute('aria-valuetext', label);
+    const picker = input.closest<HTMLElement>('[data-text-sizes]');
+    const output = picker?.querySelector<HTMLOutputElement>('[data-text-size-label]');
+    if (output) output.value = label;
+    const sample = picker?.querySelector<HTMLElement>('[data-sample-size]');
+    if (sample) sample.dataset.sampleSize = sizes[index]?.[0] ?? 'default';
+  }
+}
+
 function syncThemeControl(): void {
   syncCatalogView();
   const { catalogFont = 'default', catalogFontSize = 'default' } = document.documentElement.dataset;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-font"]')) {
     radio.checked = radio.value === catalogFont;
   }
-  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-font-size"]')) {
-    radio.checked = radio.value === catalogFontSize;
-  }
+  syncTextSize(catalogFontSize);
   const accent = currentAccent();
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-accent"]')) radio.checked = radio.value.toLowerCase() === accent;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
@@ -484,15 +513,11 @@ document.addEventListener('change', event => {
     else delete document.documentElement.dataset.shadow;
     return;
   }
-  if (target instanceof HTMLInputElement && target.checked &&
-      ['catalog-font', 'catalog-font-size'].includes(target.name)) {
-    const isFont = target.name === 'catalog-font';
-    const fallback = 'default';
-    const setting = isFont ? 'catalogFont' : 'catalogFontSize';
+  if (target instanceof HTMLInputElement && target.checked && target.name === 'catalog-font') {
     const root = document.documentElement;
-    saveChoice(target.name, target.value, fallback);
-    if (target.value === fallback) delete root.dataset[setting];
-    else root.dataset[setting] = target.value;
+    saveChoice(target.name, target.value, 'default');
+    if (target.value === 'default') delete root.dataset.catalogFont;
+    else root.dataset.catalogFont = target.value;
     for (const navbar of navbars.values()) navbar.sync();
     syncThemeControl();
     return;

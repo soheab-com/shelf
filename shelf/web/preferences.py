@@ -20,7 +20,7 @@ CHOICES = {
     "catalog-material": "iris lagoon berry citrus ocean forest crimson amber slate custom",
     "catalog-style-gradient": "on off",
     "catalog-font": "dm-sans inter manrope nunito plus-jakarta-sans atkinson-hyperlegible-next saira system serif",
-    "catalog-font-size": "small large extra-large",
+    "catalog-font-size": "tiny extra-small small large extra-large",
     "catalog-corners": "square sharp round extra",
     "catalog-borders": "off subtle crisp bold accent",
     "catalog-shadow": "off soft strong",

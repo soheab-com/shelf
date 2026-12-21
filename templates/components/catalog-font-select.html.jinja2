@@ -16,12 +16,28 @@
 
 {% macro text_size_picker() -%}
 {% set sizes = [
+    ('tiny', 'Tiny'),
+    ('extra-small', 'Extra small'),
     ('small', 'Small'),
     ('default', 'Default'),
     ('large', 'Large'),
     ('extra-large', 'Extra large'),
 ] %}
-{{ specimen_picker('Text size', 'catalog-font-size', sizes) }}
+<div class="text-size" data-text-sizes="{{ sizes | map('first') | join(' ') }}" data-text-size-labels="{{ sizes | map('last') | join('|') }}">
+    <label for="catalog-font-size"><strong>Text size · <output for="catalog-font-size" data-text-size-label>Default</output></strong></label>
+    <div class="text-size__control">
+        <span class="text-size__glyph text-size__glyph--small" aria-hidden="true">A</span>
+        <input type="range" id="catalog-font-size" name="catalog-font-size" min="0" max="{{ sizes | length - 1 }}" step="1" value="3" list="catalog-font-size-steps" aria-valuetext="Default">
+        <span class="text-size__glyph text-size__glyph--large" aria-hidden="true">A</span>
+    </div>
+    <datalist id="catalog-font-size-steps">
+        {% for value, label in sizes %}<option value="{{ loop.index0 }}" label="{{ label }}"></option>{% endfor %}
+    </datalist>
+    <div class="font-picker__sample text-size__sample" data-sample-size="default" aria-hidden="true">
+        <strong>Library updates</strong>
+        <span>Explore new releases</span>
+    </div>
+</div>
 {%- endmacro %}
 
 {% macro specimen_picker(legend, name, choices) -%}

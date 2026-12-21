@@ -253,6 +253,8 @@ a.version-button { color: var(--link); background: color-mix(in srgb, var(--surf
 :root[data-catalog-font="atkinson-hyperlegible-next"], [data-sample-font="atkinson-hyperlegible-next"] { --catalog-font: "Atkinson Hyperlegible Next", var(--font-system); }
 :root[data-catalog-font="saira"], [data-sample-font="saira"] { --catalog-font: "Saira", var(--font-system); }
 
+:root[data-catalog-font-size="tiny"], [data-sample-size="tiny"] { --shelf-text-scale: .75; }
+:root[data-catalog-font-size="extra-small"], [data-sample-size="extra-small"] { --shelf-text-scale: .8125; }
 :root[data-catalog-font-size="small"], [data-sample-size="small"] { --shelf-text-scale: .875; }
 :root[data-catalog-font-size="large"], [data-sample-size="large"] { --shelf-text-scale: 1.125; }
 :root[data-catalog-font-size="extra-large"], [data-sample-size="extra-large"] { --shelf-text-scale: 1.25; }
