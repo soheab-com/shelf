@@ -701,7 +701,6 @@ main .library-heading .stat-strip { padding-top: var(--card-pad); }
 
 :root main :is(.language-pill, .info-language) [data-language-icon] svg { fill: currentColor; }
 
-@keyframes catalog-tab-in { from { opacity: 0; transform: translateX(var(--tab-shift, 0px)); } }
 
 :root main .library-page [data-detail-content] { scroll-margin-top: 5.5rem; }
 
@@ -2791,7 +2790,7 @@ html:has(.activity-calendar__grid) { scrollbar-gutter: stable; }
     position: relative; display: inline-grid; place-items: center;
     width: max-content; min-height: 2.75rem; border-radius: .4rem;
 }
-.feedback-preview__stars:focus-within { outline: 2px solid var(--accent); outline-offset: .2rem; }
+:root:not([data-pointer-focus]) .feedback-preview__stars:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: .2rem; }
 .feedback-preview__stars-track { display: inline-flex; gap: .18rem; pointer-events: none; }
 .feedback-preview__star { position: relative; display: grid; width: 1.7rem; height: 1.7rem; color: var(--muted); }
 .feedback-preview__star > span { display: grid; }

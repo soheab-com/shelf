@@ -1,16 +1,13 @@
 <div role="group" data-navbar-section data-navbar-key="settings-tabs" aria-label="Settings sections">
     {% set links = [
-        ('look', 'Appearance', 'palette'),
-        ('navbar', 'Navigation', 'list-filter'),
-        ('cards', 'Cards', 'layout-grid'),
-        ('health', 'Health', 'heart-pulse'),
-        ('account', 'Account', 'user'),
-        ('embeds', 'Embeds', 'layers'),
-        ('images', 'Images', 'image'),
-        ('features', 'What’s new', 'sparkles'),
+        ('look', 'Design', 'palette', ['look', 'navbar']),
+        ('cards', 'Catalog', 'layout-grid', ['cards', 'health']),
+        ('embeds', 'Sharing', 'layers', ['embeds', 'images']),
+        ('account', 'Account', 'user', ['account']),
     ] %}
-    {% for key, label, icon in links %}
-    <a href="{{ route_url('settings-' ~ key) }}" data-catalog-destination="settings-{{ key }}" data-navbar-overflow="{{ 'never' if settings == key else 'auto' }}"{% if settings == key %} aria-current="page"{% endif %}>
+    {% if settings == 'features' %}{% set links = links + [('features', 'What’s new', 'sparkles', ['features'])] %}{% endif %}
+    {% for key, label, icon, pages in links %}
+    <a href="{{ route_url('settings-' ~ key) }}" data-catalog-destination="settings-{{ key }}" data-navbar-overflow="{{ 'never' if settings in pages else 'auto' }}"{% if settings in pages %} aria-current="{{ 'page' if key == settings else 'location' }}" data-navbar-active="true"{% endif %}>
         <span data-navbar-icon data-icon="{{ icon }}" aria-hidden="true"></span><span data-navbar-label>{{ label }}</span>
     </a>
     {% endfor %}

@@ -1,4 +1,5 @@
-import { createSpring, createVelocityTracker, reducedMotion } from './motion.js';
+import { animateSheet } from './components/snap-sheet.js';
+import { reducedMotion, revealContent } from './motion.js';
 
 const sheets = new WeakMap<HTMLDialogElement, Map<string, HTMLTemplateElement>>();
 const pending = new WeakMap<HTMLDialogElement, Map<string, Promise<void>>>();
@@ -18,7 +19,7 @@ function loadSheet(dialog: HTMLDialogElement, link: HTMLAnchorElement): Promise<
   if (!requests) pending.set(dialog, requests = new Map());
   const existing = requests.get(key);
   if (existing) return existing;
-  const request = fetch(link.href).then(async response => {
+  const request = fetch(link.dataset.sheetUrl ?? link.href).then(async response => {
     if (!response.ok) throw new Error('Feature details unavailable');
     const page = new DOMParser().parseFromString(await response.text(), 'text/html');
     const template = page.getElementById(id);
@@ -38,7 +39,7 @@ function showFeatureSheetContent(dialog: HTMLDialogElement, link: HTMLAnchorElem
 
   dialog.dataset.featureSheetCurrent = link.dataset.featureSheetOpen;
   title.textContent = link.querySelector('.feature-adoption-chart__name')?.textContent ?? link.textContent?.trim() ?? '';
-  history.replaceState(history.state, '', link.href);
+  history.replaceState(history.state, '', link.dataset.sheetUrl ?? link.href);
   body.replaceChildren(template.content.cloneNode(true));
   renderIcons(body);
   return body;
@@ -69,26 +70,7 @@ export function initializeFeatureSheet(signal: AbortSignal, renderIcons: (root: 
   const grabber = dialog?.querySelector<HTMLElement>('[data-feature-sheet-grabber]');
   if (!dialog || !grabber) return;
 
-  const initialHeight = .56;
-  const minHeight = .29;
-  const maxHeight = .95;
-  const root = document.documentElement;
-  const clampHeight = (height: number) => Math.min(maxHeight, Math.max(minHeight, height));
-  const paint = (height: number) => {
-    dialog.style.setProperty('--feature-sheet-height', `${height * 100}dvh`);
-    dialog.toggleAttribute('data-feature-sheet-full', height >= maxHeight);
-    const percent = Math.round(height * 100);
-    grabber.setAttribute('aria-valuenow', String(percent));
-    grabber.setAttribute('aria-valuetext', `${percent}% of the screen`);
-    const lift = Math.max(0, (height - initialHeight) / (maxHeight - initialHeight));
-    root.style.setProperty('--feature-sheet-lift', lift.toFixed(4));
-  };
-  const heightSpring = createSpring(initialHeight, paint, { precision: .001 });
-  const velocity = createVelocityTracker();
-  let startY = 0;
-  let startHeight = initialHeight;
-  let viewportHeight = 1;
-  let dragged = false;
+  let closeMobile: (() => void) | undefined;
   let closeAnimation: Animation | undefined;
 
   const desktopSheet = matchMedia('(min-width: 900px)');
@@ -96,14 +78,13 @@ export function initializeFeatureSheet(signal: AbortSignal, renderIcons: (root: 
   const nextButton = dialog.querySelector<HTMLButtonElement>('[data-feature-sheet-step="1"]');
 
   const dismiss = () => {
+    if (closeMobile) { closeMobile(); return; }
     if (closeAnimation) return;
     if (reducedMotion()) {
       dialog.close();
       return;
     }
-    heightSpring.stop();
     dialog.dataset.closing = '';
-    root.style.setProperty('--feature-sheet-lift', '0');
     const exit = desktopSheet.matches
       ? [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }]
       : [{ transform: 'translateY(0)' }, { transform: 'translateY(100%)' }];
@@ -125,36 +106,6 @@ export function initializeFeatureSheet(signal: AbortSignal, renderIcons: (root: 
   }, { signal });
 
 
-  grabber.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || !event.isPrimary || closeAnimation) return;
-    heightSpring.stop();
-    startHeight = heightSpring.value;
-    viewportHeight = innerHeight;
-    startY = event.clientY;
-    dragged = false;
-    velocity.reset();
-    velocity.add(startY);
-    grabber.setPointerCapture(event.pointerId);
-  }, { signal });
-  grabber.addEventListener('pointermove', event => {
-    if (!grabber.hasPointerCapture(event.pointerId)) return;
-    const distance = event.clientY - startY;
-    if (Math.abs(distance) > 4) dragged = true;
-    velocity.add(event.clientY);
-    if (dragged) heightSpring.set(clampHeight(startHeight - distance / viewportHeight));
-  }, { signal });
-  grabber.addEventListener('pointerup', event => {
-    if (!grabber.hasPointerCapture(event.pointerId)) return;
-    const distance = event.clientY - startY;
-    velocity.add(event.clientY);
-    if (distance > 35 && velocity.velocity() > 750) dismiss();
-  }, { signal });
-  grabber.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    event.preventDefault();
-    const step = event.key === 'ArrowUp' ? .06 : -.06;
-    heightSpring.to(clampHeight(heightSpring.target + step));
-  }, { signal });
   const featureLinks = [...document.querySelectorAll<HTMLAnchorElement>('.feature-card__title[data-feature-sheet-open]')];
   const body = dialog.querySelector<HTMLElement>('[data-feature-sheet-body]');
   const card = dialog.querySelector<HTMLElement>('[data-feature-sheet-page]');
@@ -188,18 +139,16 @@ export function initializeFeatureSheet(signal: AbortSignal, renderIcons: (root: 
     if (!canSwipe()) return false;
     const next = adjacent(direction);
     if (!next) return false;
-    if (!display(next)) {
+    const show = () => {
+      if (!display(next)) return false;
+      if (body.firstElementChild) revealContent(body.firstElementChild);
+      return true;
+    };
+    if (!show()) {
       const current = dialog.dataset.featureSheetCurrent;
       void loadSheet(dialog, next).then(() => {
-        if (dialog.open && dialog.dataset.featureSheetCurrent === current) display(next);
+        if (dialog.open && dialog.dataset.featureSheetCurrent === current) show();
       }).catch(() => {});
-      return true;
-    }
-    if (!reducedMotion()) {
-      body.firstElementChild?.animate(
-        [{ opacity: .35, transform: `translateX(${direction * 24}px)` }, { opacity: 1, transform: 'translateX(0)' }],
-        { duration: 180, easing: 'ease-out' },
-      );
     }
     return true;
   };
@@ -329,18 +278,20 @@ export function initializeFeatureSheet(signal: AbortSignal, renderIcons: (root: 
     closeAnimation?.cancel();
     closeAnimation = undefined;
     delete dialog.dataset.closing;
-    heightSpring.set(initialHeight);
-    root.style.removeProperty('--feature-sheet-lift');
+    closeMobile = undefined;
   }, { signal });
   signal.addEventListener('abort', () => {
     resetSwipe();
     closeAnimation?.cancel();
-    heightSpring.stop();
-    root.style.removeProperty('--feature-sheet-lift');
   }, { once: true });
 
   const initial = document.querySelector<HTMLAnchorElement>('[data-feature-sheet-initial]');
-  dialog.addEventListener('feature-sheet-opened', preload, { signal });
-  if (dialog.open) preload();
+  const opened = () => {
+    if (!desktopSheet.matches) closeMobile = animateSheet(dialog, grabber, body, signal);
+    preload();
+  };
+  desktopSheet.addEventListener('change', () => { if (dialog.open) dialog.close(); }, { signal });
+  dialog.addEventListener('feature-sheet-opened', opened, { signal });
+  if (dialog.open) opened();
   else if (initial) void openFeatureSheet(initial, renderIcons);
 }

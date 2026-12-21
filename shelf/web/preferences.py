@@ -1,6 +1,7 @@
 """Opt-in account preferences. Only presentation choices may leave the browser."""
 
 import json
+import re
 import secrets
 from typing import Literal
 
@@ -15,9 +16,10 @@ from shelf.web import feedback, oauth
 CHOICES = {
     "discord-libraries-mode": "light dark device",
     "discord-libraries-accent": "#5865f2 #3ba55d #eb459e #ed4245 #00a8fc #9b84ff",
-    "catalog-style": "matte discord nord solarized rose-pine midnight burgundy",
+    "catalog-style": "default material glass discord classic matte nord solarized rose-pine midnight burgundy",
+    "catalog-material": "iris lagoon berry citrus ocean forest crimson amber slate custom",
     "catalog-style-gradient": "on off",
-    "catalog-font": "inter manrope nunito plus-jakarta-sans atkinson-hyperlegible-next saira system serif",
+    "catalog-font": "dm-sans inter manrope nunito plus-jakarta-sans atkinson-hyperlegible-next saira system serif",
     "catalog-font-size": "small large extra-large",
     "catalog-corners": "square sharp round extra",
     "catalog-borders": "off subtle crisp bold accent",
@@ -39,6 +41,10 @@ CHOICES = {
         "icon", "score", "card", "tab", "stats", "history", "outlook", "refresh",
         "reasons", "alternatives", "breakdown", "sorting",
     )},
+    **{key: "on off" for key in (
+        "catalog-glass-soft-blur", "catalog-glass-flat-panels", "catalog-material-neutral-surfaces",
+        "catalog-material-compact-header", "catalog-section-navbar-bottom", "catalog-touch-zoom",
+    )},
     "catalog-health-score-style": "round minimal",
     "catalog-card-preview": "collapsed open",
     **{f"catalog-card-{key}": "on off" for key in (
@@ -52,6 +58,11 @@ BARS = {
     "news-tabs": "news-releases news-activity news-catalog",
     "library-bar": "overview health features community issues-and-pulls packages addons forks",
     "activity-tabs": "activity-issues activity-pulls activity-commits activity-stars activity-changes",
+}
+# Free-form values that still have a fixed shape.
+PATTERNS = {
+    "catalog-glass": re.compile(r"100|[0-9]{1,2}|clear|opaque"),
+    "catalog-custom": re.compile(r"#[0-9a-fA-F]{6}"),
 }
 ORDERS = {f"catalog-navbar-order-{bar}": items.split() for bar, items in BARS.items()}
 for bar, items in BARS.items():
@@ -104,13 +115,15 @@ async def context(request: Request, *, include_recent: bool = False) -> dict | N
         "inactiveVersion": disabled_version(key),
         "version": row["version"] if row else disabled_version(key),
         "values": json.loads(row["settings"]) if row else None,
-        "keys": [*CHOICES, *ORDERS],
+        "keys": [*CHOICES, *PATTERNS, *ORDERS],
     }
 
 
 def valid(key: str, value: str | None) -> bool:
     if key in CHOICES:
         return value is None or value in CHOICES[key].split()
+    if key in PATTERNS:
+        return value is None or PATTERNS[key].fullmatch(value) is not None
     if key not in ORDERS:
         return False
     if value is None:

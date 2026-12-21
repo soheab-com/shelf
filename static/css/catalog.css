@@ -159,7 +159,7 @@
     border-bottom: 1px solid color-mix(in srgb, var(--tone) 25%, var(--border));
 }
 
-.card-header:focus-within { outline: 2px solid var(--link); outline-offset: -3px; }
+:root:not([data-pointer-focus]) .card-header:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: -3px; }
 
 .card-identity { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .55rem; }
 
@@ -347,7 +347,7 @@
 
 .library-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 
-.catalog-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow); }
+.catalog-search:focus-within { border-color: var(--accent); }
 
 .listing-title { margin: 2rem 0 .25rem; font-size: var(--size-section); letter-spacing: -.035em; }
 
@@ -650,7 +650,12 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     transition: flex-basis .4s var(--ease-spring), padding .4s var(--ease-spring);
 }
 
-:root:root main.catalog-home .catalog-search:focus-within { box-shadow: inset 0 1px 0 var(--glass-highlight), 0 6px 20px var(--glass-shadow), 0 0 0 3px var(--c-accent-soft); }
+/* Search is one field, so the wrapper owns its keyboard outline. */
+:root:root:not([data-pointer-focus]) main .catalog-search:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+:root:root main .catalog-search input:focus { outline: none; box-shadow: none; }
 
 :root:root main.catalog-home .catalog-search > [data-icon] { display: inline-grid; width: var(--icon-lg); flex: none; color: var(--c-secondary); }
 
@@ -660,8 +665,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 }
 
 :root:root main.catalog-home .catalog-search input::placeholder { color: var(--c-secondary); }
-
-:root:root main.catalog-home .catalog-search input:focus { outline: none; box-shadow: none; }
 
 :root:root main.catalog-home .glass--primary {
     min-height: 0; height: var(--control-height); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-capsule);
@@ -846,7 +849,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 :root:root :is(main.catalog-home, .card-preview) .card-title:focus-visible { outline: none; }
 
-:root:root :is(main.catalog-home, .card-preview) .library-card:has(.card-title:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+:root:root:not([data-pointer-focus]) :is(main.catalog-home, .card-preview) .library-card:has(.card-title:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
 :root:root :is(main.catalog-home, .card-preview) .card-name .repo { margin: 0; font-size: var(--size-caption); color: var(--c-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -952,8 +955,7 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
 
 .catalog-workspace > .catalog-controls { grid-area: search; min-width: 0; }
 .catalog-refine { grid-area: refine; min-width: 0; }
-.catalog-listing { grid-area: listing; min-width: 0; container-type: inline-size; transition: opacity .14s ease; }
-.catalog-listing[aria-busy="true"] { opacity: .65; }
+.catalog-listing { grid-area: listing; min-width: 0; container-type: inline-size; }
 
 :root:root main.catalog-home .catalog-listing .card-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1200,12 +1202,6 @@ main :is(.library-card, .commit-card, .overview .stat-strip > :is(div, a), .page
     font: 700 var(--size-meta)/1 var(--catalog-font, var(--font-system)); font-variant-numeric: tabular-nums;
     box-shadow: 0 0 0 2px var(--c-bg);
 }
-
-/* ---------- Switching tabs: header and title hold still, the content slides the way you moved ---------- */
-:root[data-nav-direction] main.catalog-home .catalog-title,
-:root[data-nav-direction] main .settings-header { view-transition-name: page-title; }
-
-:root[data-nav-direction] main.catalog-home .catalog-controls { view-transition-name: catalog-controls; }
 
 /* Keep the compact search and filter controls together. */
 :root:root main.catalog-home .glass--button [data-icon] { margin: 0; }
@@ -2431,6 +2427,26 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 [data-favorite-releases] .news-teaser__item { grid-template-columns: minmax(0, 1fr); }
 [data-favorite-releases] :is(.news-teaser__name, .news-teaser__meta) { grid-column: 1; }
 :root[data-card-favorites="off"] [data-favorite-releases] { display: none; }
+
+.shelf-home__intro h1 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .25em;
+}
+.shelf-home__logo {
+    display: block;
+    flex: none;
+    width: 1.12em;
+    height: 1.12em;
+}
+
+
+
+@media (max-width: 600px) {
+    .shelf-home__intro { padding-block-start: clamp(1.2rem, 4vh, 2rem); }
+    .shelf-home__releases { width: 100%; }
+}
 
 .repository-compare__selected:not([hidden]) {
     display: flex;

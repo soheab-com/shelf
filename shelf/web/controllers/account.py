@@ -10,6 +10,7 @@ from litestar.exceptions import NotAuthorizedException, PermissionDeniedExceptio
 from litestar.params import Body, JSONBody
 from litestar.response import Redirect, Response, Template
 
+from shelf import config
 from shelf.web import account_repositories, feedback, oauth, preferences
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
@@ -63,9 +64,14 @@ class AccountController(Controller):
 
     @get("/", name="settings-account")
     async def page(self, request: Request) -> Template:
-        identity, sign_in_unavailable = await feedback.page_identity(request)
+        owner = is_owner(request)
+        allow_demo = owner and config.flag("DEV_MODE")
+        demo = allow_demo and request.query_params.get("demo") == "1"
+        identity, sign_in_unavailable = (
+            (None, False) if demo else await feedback.page_identity(request)
+        )
         catalog = await snapshot()
-        native = await oauth.current_identity(request)
+        native = None if demo else await oauth.current_identity(request)
         activity = await account_activity(identity[0]) if identity else {}
         if native and native.provider == "github":
             activity["repository_reviews"] = await repository_reviews(native.author_id)
@@ -75,8 +81,10 @@ class AccountController(Controller):
             context={
                 **await base_context(
                     request, nav_section="settings", catalog=catalog,
-                    owner=is_owner(request), busy=False, settings="account",
+                    owner=owner, busy=False, settings="account",
                 ),
+                "account_demo": demo,
+                "allow_account_demo": allow_demo,
                 "account": identity,
                 "shelf_account": native,
                 "account_sign_in_unavailable": sign_in_unavailable,
@@ -86,7 +94,7 @@ class AccountController(Controller):
                     for row in activity.get("repository_reviews", [])
                     if row["library"] in catalog.libraries
                 },
-                "favorites_cleared": request.query_params.get("cleared") == "1",
+                "favorites_cleared": not demo and request.query_params.get("cleared") == "1",
             },
         )
 

@@ -114,6 +114,13 @@ CREATE TABLE IF NOT EXISTS db_sizes (
 
 -- Visitor stats: daily totals only. visitor_days holds today's salted visitor hashes so unique
 -- visitors can be counted; older days are deleted.
+CREATE TABLE IF NOT EXISTS theme_applications (
+    day TEXT NOT NULL,
+    theme TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    PRIMARY KEY (day, theme)
+);
+
 CREATE TABLE IF NOT EXISTS visits_daily (
     day TEXT NOT NULL,
     page TEXT NOT NULL,

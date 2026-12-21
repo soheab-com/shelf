@@ -171,3 +171,19 @@ async def test_repository_lists_are_private_bounded_and_independently_optional(m
         assert await change("recent", "disable", await version("recent")) == 200
         assert await change("comparison", "disable", comparison) == 200
         assert await lists() == {}
+
+
+async def test_account_demo_requires_preview_owner(monkeypatch):
+    from litestar.testing import RequestFactory
+
+    monkeypatch.setattr(account, "snapshot", AsyncMock(return_value=None))
+    monkeypatch.setattr(account, "base_context", AsyncMock(return_value={}))
+    monkeypatch.setattr(account.feedback, "page_identity", AsyncMock(return_value=(None, False)))
+    monkeypatch.setattr(account.oauth, "current_identity", AsyncMock(return_value=None))
+    request = RequestFactory().get("/settings/account", query_params={"demo": "1"})
+    for preview, owner in ((False, False), (False, True), (True, False), (True, True)):
+        monkeypatch.setenv("SHELF_DEV_MODE", "1" if preview else "0")
+        monkeypatch.setattr(account, "is_owner", lambda request: owner)
+        response = await account.AccountController.page.fn(None, request)
+        assert response.context["account_demo"] is (preview and owner)
+        assert response.context["allow_account_demo"] is (preview and owner)

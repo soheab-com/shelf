@@ -34,6 +34,25 @@ from shelf.web import events
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 400
+THEMES = {
+    "default": "Default",
+    "material": "Material 3",
+    "glass": "Liquid Glass",
+    "discord": "Discord",
+    "burgundy": "Burgundy",
+}
+
+
+async def record_theme(theme: str) -> None:
+    today = datetime.now(UTC).date()
+    async with database.catalog_transaction(immediate=True) as conn:
+        await conn.execute(
+            "INSERT INTO theme_applications (day, theme, total) VALUES (?, ?, 1) "
+            "ON CONFLICT(day, theme) DO UPDATE SET total = total + 1",
+            (today.isoformat(), theme),
+        )
+        await conn.execute("DELETE FROM theme_applications WHERE day < ?", ((today - timedelta(days=KEEP_DAYS)).isoformat(),))
+
 # scan_state key holding "inode:offset" of the next unread access-log byte.
 POSITION_KEY = "visits_log_position"
 # Read at most this much new log per pass, so a backlog after downtime is spread over passes.
@@ -564,6 +583,7 @@ class Report(msgspec.Struct):
     countries: list[tuple[str, int]]
     browsers: list[tuple[str, int]]
     devices: list[tuple[str, int]]
+    themes: list[tuple[str, int]]
     terms: list[TermRow]
 
 
@@ -645,6 +665,13 @@ async def report(days: int) -> Report:
             "countries": await top_visitors("country"),
             "browsers": await top_visitors("browser"),
             "devices": await top_visitors("device"),
+            "themes": [
+                (THEMES.get(theme, theme), total)
+                for theme, total in await conn.fetchall(
+                    "SELECT theme, sum(total) FROM theme_applications WHERE day >= ? GROUP BY theme ORDER BY 2 DESC, theme",
+                    (start,),
+                )
+            ],
             "terms": [
                 {
                     "term": term,

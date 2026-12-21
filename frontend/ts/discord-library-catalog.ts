@@ -1,4 +1,7 @@
 import { configureSync, savePreference } from './preferences';
+import { mountLiquidGlassNavbar } from '@soheab-com/liquid-glass-navbar';
+import navbarCss from '@soheab-com/liquid-glass-navbar/navbar.css';
+import { animateSheet, presentSheet } from './components/snap-sheet.js';
 import './health-history.js';
 import { initializeRepositorySearch } from './repository-search.js';
 import { comparisonQuery, initializeComparison } from './comparison.js';
@@ -7,31 +10,77 @@ import { initializeReviewControls } from './review-controls.js';
 import { initializeReviewInvitation } from './review-invitation.js';
 import { mountShelfNavbar, type ShelfNavbar } from './shelf-navbar.js';
 import { renderIcons } from "./catalog-icons.js";
-import { createSpring, reducedMotion, type Spring } from './motion.js';
+import { createSpring, reducedMotion, revealContent, type Spring } from './motion.js';
 
 const navbars = new Map<HTMLElement, ShelfNavbar>();
 
-/** Page swaps and theme changes cross-fade through the View Transitions API where the browser has it. */
-const viewTransitions = (): boolean => 'startViewTransition' in document && !reducedMotion();
+// Older WebKit versions use gesture events for page pinch zoom.
+document.addEventListener('gesturestart', event => {
+  if (!document.documentElement.hasAttribute('data-catalog-touch-zoom')) event.preventDefault();
+}, { passive: false });
+
+// Safari can keep :focus-visible when a tap opens a dialog or restores focus.
+const clearPointerFocus = () => document.documentElement.removeAttribute('data-pointer-focus');
+document.addEventListener('pointerdown', () => {
+  document.documentElement.setAttribute('data-pointer-focus', '');
+}, { capture: true, passive: true });
+document.addEventListener('keydown', event => {
+  const target = event.target;
+  const editing = target instanceof HTMLElement && (target.isContentEditable ||
+    target.matches('textarea, input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=color],[type=file])'));
+  if (!editing || event.key === 'Tab') clearPointerFocus();
+}, { capture: true });
+document.addEventListener('click', event => {
+  if (event.isTrusted && event.detail === 0) clearPointerFocus();
+}, { capture: true });
+
+
+let activeTransition: ViewTransition | undefined;
+const viewTransitions = (): boolean => typeof document.startViewTransition === 'function' && !reducedMotion();
+
 async function smoothly(update: () => void): Promise<void> {
-  const clear = (): void => {
-    delete document.documentElement.dataset.navDirection;
-    delete document.documentElement.dataset.homeBrandTransition;
-  };
-  if (!viewTransitions()) { update(); clear(); return; }
+  activeTransition?.skipTransition();
+  if (!viewTransitions()) {
+    update();
+    return;
+  }
   const transition = document.startViewTransition(update);
-  void transition.finished.finally(clear);
-  await transition.updateCallbackDone.catch(() => undefined);
+  activeTransition = transition;
+  const clear = () => {
+    if (activeTransition !== transition) return;
+    activeTransition = undefined;
+  };
+  void transition.finished.then(clear, clear);
+  await transition.updateCallbackDone;
 }
 
-/** Where a page sits in its tab bar, so switching tabs can slide the right way. */
-function tabPosition(root: ParentNode): [bar: string, index: number] | undefined {
-  const active = root.querySelector<HTMLElement>('[data-navbar-key] > [data-catalog-destination][aria-current="page"]');
-  const section = active?.parentElement;
-  const key = section?.dataset.navbarKey;
-  if (!section || !key || !active) return undefined;
-  const items = [...section.querySelectorAll<HTMLElement>(':scope > [data-catalog-destination]')];
-  return [key, orderedItems(items, key, item => item.dataset.catalogDestination ?? '').indexOf(active)];
+const progress = document.querySelector<HTMLElement>('[data-page-progress]');
+let progressUsers = 0;
+let progressTimer: number | undefined;
+let progressShownAt = 0;
+
+function startProgress(): () => void {
+  if (!progress) return () => {};
+  if (++progressUsers === 1) {
+    clearTimeout(progressTimer);
+    if (!progress.hasAttribute('data-visible')) {
+      progressTimer = window.setTimeout(() => {
+        progressShownAt = performance.now();
+        progress.setAttribute('data-visible', '');
+      }, 130);
+    }
+  }
+  let finished = false;
+  return () => {
+    if (finished) return;
+    finished = true;
+    if (--progressUsers !== 0) return;
+    clearTimeout(progressTimer);
+    if (!progress.hasAttribute('data-visible')) return;
+    progressTimer = window.setTimeout(() => {
+      progress.removeAttribute('data-visible');
+    }, Math.max(0, 170 - (performance.now() - progressShownAt)));
+  };
 }
 
 /** Switch thumbs ride a spring, so flicking one twice turns it round mid-way instead of restarting. */
@@ -53,7 +102,7 @@ function springSwitches(root: ParentNode = document): void {
 }
 
 /** The segmented control's highlight slides between options on a spring. */
-function springSegmented(root: ParentNode = document): void {
+function springSegmented(signal: AbortSignal, root: ParentNode = document): void {
   for (const group of root.querySelectorAll<HTMLElement>('.segmented')) {
     if (group.dataset.sprung) continue;
     group.dataset.sprung = '1';
@@ -71,15 +120,24 @@ function springSegmented(root: ParentNode = document): void {
       const left = checked.offsetLeft, size = checked.offsetWidth;
       if (placed) { x.to(left); width.to(size); } else { x.set(left); width.set(size); placed = true; }
     };
-    group.addEventListener('change', place);
-    new ResizeObserver(() => { placed = false; place(); }).observe(group);
+    group.addEventListener('change', place, { signal });
+    const observer = new ResizeObserver(() => { placed = false; place(); });
+    observer.observe(group);
+    signal.addEventListener('abort', () => {
+      observer.disconnect();
+      x.stop();
+      width.stop();
+      thumb.remove();
+      delete group.dataset.sprung;
+    }, { once: true });
     place();
   }
 }
 const colorScheme = matchMedia('(prefers-color-scheme: dark)');
 const floatingNav = document.querySelector<HTMLElement>('.catalog-floating-navigation');
 
-const appearanceKeys = new Set(['discord-libraries-mode', 'discord-libraries-accent', 'catalog-style', 'catalog-style-gradient', 'catalog-font', 'catalog-font-size', 'catalog-corners', 'catalog-borders', 'catalog-shadow', 'catalog-color-accents', 'catalog-start-tab', 'catalog-navbar-position', 'catalog-navbar-sticky', 'catalog-remember-scroll', 'catalog-news-teaser']);
+const designSwitchKeys = ['catalog-glass-soft-blur', 'catalog-glass-flat-panels', 'catalog-material-neutral-surfaces', 'catalog-material-compact-header', 'catalog-section-navbar-bottom', 'catalog-touch-zoom'];
+const appearanceKeys = new Set([...designSwitchKeys, 'discord-libraries-mode', 'discord-libraries-accent', 'catalog-style', 'catalog-style-gradient', 'catalog-glass', 'catalog-material', 'catalog-custom', 'catalog-font', 'catalog-font-size', 'catalog-corners', 'catalog-borders', 'catalog-shadow', 'catalog-color-accents', 'catalog-start-tab', 'catalog-navbar-position', 'catalog-navbar-sticky', 'catalog-remember-scroll', 'catalog-news-teaser']);
 const pendingAppearance = new Map<string, string | null>();
 function choiceValue(key: string): string | null {
   if (pendingAppearance.has(key)) return pendingAppearance.get(key) ?? null;
@@ -92,7 +150,7 @@ function updateAppearanceApply(): void {
       const input = document.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
       return input?.closest('label')?.textContent?.trim() ?? '';
     };
-    selection.textContent = [checkedLabel('catalog-corners'), checkedLabel('catalog-borders'), document.querySelector<HTMLSelectElement>('#catalog-shadow')?.selectedOptions[0]?.textContent?.trim()].filter(Boolean).join(' · ');
+    selection.textContent = [checkedLabel('catalog-style'), checkedLabel('catalog-corners'), checkedLabel('catalog-borders'), document.querySelector<HTMLSelectElement>('#catalog-shadow')?.selectedOptions[0]?.textContent?.trim()].filter(Boolean).join(' · ');
   }
   const button = document.querySelector<HTMLButtonElement>('[data-appearance-apply]');
   if (button) button.disabled = pendingAppearance.size === 0;
@@ -131,9 +189,6 @@ function applyTheme(): void {
   applyAccent();
 }
 
-/** Styles Settings offers besides the default look; each has a light and a dark set in base.css. */
-const STYLES = ['matte','discord','nord','solarized','rose-pine','midnight','burgundy'];
-
 /** The accent swatches Settings offers ('' is the default). Anything else saved earlier is ignored. */
 const ACCENTS = ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'];
 function currentAccent(): string {
@@ -167,18 +222,34 @@ function setAccent(accent: string): void {
 }
 
 function applyAccent(): void {
-  setAccent(currentAccent());
+  setAccent(document.documentElement.dataset.style === 'material' ? '' : currentAccent());
 }
 
 type NavbarEdge = 'top' | 'bottom' | 'left' | 'right';
 const desktopQuery = matchMedia('(min-width: 900px)');
-const defaultNavbarPosition = (): NavbarEdge => (desktopQuery.matches ? 'top' : 'bottom');
+const materialRail = matchMedia('(min-width: 840px)');
+function defaultNavbarPosition(): NavbarEdge {
+  const style = document.documentElement.dataset.style;
+  if (style === 'material') return materialRail.matches ? 'left' : 'bottom';
+  if (!desktopQuery.matches || style === 'glass') return 'bottom';
+  return style === 'discord' ? 'left' : 'top';
+}
 const currentNavbarPosition = (): NavbarEdge =>
   stored('catalog-navbar-position', ['top', 'bottom', 'left', 'right'], defaultNavbarPosition());
 
 function applyNavbarPosition(position: NavbarEdge): void {
   if (position === 'bottom') delete document.documentElement.dataset.navbarPosition;
   else document.documentElement.dataset.navbarPosition = position;
+  requestAnimationFrame(refreshSectionOverflow);
+  for (const [element, navbar] of navbars) {
+    if (useGlassBar(element) === Boolean(navbar.setTransparency)) continue;
+    const source = navbarSources.get(element);
+    if (!source) continue;
+    navbar.destroy();
+    navbars.delete(element);
+    element.replaceWith(source.cloneNode(true));
+  }
+  if (floatingNav) mountNavbars(floatingNav);
 }
 
 function syncCatalogView(): void {
@@ -192,9 +263,71 @@ function syncCatalogView(): void {
   controls.hidden = false;
 }
 
+const healthSignalOff = (name: string): boolean =>
+  document.cookie.split(';').some(cookie => cookie.trim() === `catalog-health-${name}=off`);
+
+function recordTheme(url: string | undefined, theme: string): void {
+  if (url && !healthSignalOff('views')) {
+    void fetch(url, {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ theme }),
+    }).catch(() => { /* Theme preferences are saved locally even when offline. */ });
+  }
+}
+
+function syncDesignControls(): void {
+  const root = document.documentElement;
+  for (const input of document.querySelectorAll<HTMLInputElement>('[data-design-switch]')) {
+    input.checked = root.hasAttribute('data-' + input.name);
+  }
+  const style = root.dataset.style ?? 'default';
+  for (const select of document.querySelectorAll<HTMLSelectElement>('[data-quick-style]')) {
+    select.value = style;
+    if (select.selectedIndex < 0) select.value = '';
+  }
+  for (const options of document.querySelectorAll<HTMLElement>('[data-quick-options]')) {
+    options.hidden = options.dataset.quickOptions !== style;
+  }
+  const slider = document.querySelector<HTMLInputElement>('#glass-tint');
+  if (!slider) return;
+  slider.value = root.style.getPropertyValue('--tint').replace('%', '') || '45';
+  document.querySelector<HTMLOutputElement>('#glass-percent')!.value = slider.value + '%';
+  for (const radio of document.querySelectorAll<HTMLInputElement>('[name=catalog-material]')) {
+    radio.checked = radio.value === (root.dataset.material ?? 'iris');
+  }
+  document.querySelector<HTMLInputElement>('[name=catalog-custom]')!.value = choiceValue('catalog-custom') || '#6045ba';
+}
+
+document.addEventListener('input', event => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const root = document.documentElement;
+  if (input.matches('[data-design-switch]') && designSwitchKeys.includes(input.name)) {
+    root.toggleAttribute('data-' + input.name, input.checked);
+    if (input.name === 'catalog-section-navbar-bottom') refreshSectionOverflow();
+    saveChoice(input.name, input.checked ? 'on' : '', '');
+    syncDesignControls();
+  }
+  if (input.name === 'catalog-glass') {
+    root.style.setProperty('--tint', input.value + '%');
+    for (const navbar of navbars.values()) navbar.setTransparency?.(100 - input.valueAsNumber);
+    document.querySelector<HTMLOutputElement>('#glass-percent')!.value = input.value + '%';
+    saveChoice(input.name, input.value, '45');
+  }
+  if (input.name === 'catalog-material' || input.name === 'catalog-custom') {
+    const color = input.name === 'catalog-custom' ? 'custom' : input.value;
+    if (color === 'custom') saveChoice(input.name, input.value, '#6045ba');
+    saveChoice('catalog-material', color, 'iris');
+    document.dispatchEvent(new CustomEvent('shelf-design', { detail: [
+      color, choiceValue('catalog-custom') || '#6045ba', document.querySelector<HTMLInputElement>('#glass-tint')!.value,
+    ] }));
+    syncDesignControls();
+  }
+});
+
 function syncThemeControl(): void {
   syncCatalogView();
-  const { catalogFont = 'dm-sans', catalogFontSize = 'default' } = document.documentElement.dataset;
+  const { catalogFont = 'default', catalogFontSize = 'default' } = document.documentElement.dataset;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-font"]')) {
     radio.checked = radio.value === catalogFont;
   }
@@ -206,6 +339,7 @@ function syncThemeControl(): void {
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-mode"]')) radio.checked = radio.value === currentMode();
   const style = document.documentElement.dataset.style ?? 'default';
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-style"]')) radio.checked = radio.value === style;
+  syncDesignControls();
   const gradient = document.querySelector<HTMLInputElement>('input[name="catalog-style-gradient"]');
   if (gradient) gradient.checked = document.documentElement.hasAttribute('data-style-gradient');
   const navbarSticky = document.querySelector<HTMLInputElement>('input[name="catalog-navbar-sticky"]');
@@ -274,65 +408,8 @@ colorScheme.addEventListener('change', applyTheme);
 const keepsPosition = (): boolean => true;
 
 const sideNavbar = (): boolean => ['left', 'right'].includes(document.documentElement.dataset.navbarPosition ?? '');
-const barsCollapsed = (): boolean => stored('catalog-bars', ['open', 'collapsed'], 'open') === 'collapsed';
-function syncStripToCollapse(collapsed: boolean): void {
-  const strip = floatingNav?.querySelector<HTMLElement>('[data-filter-strip]');
-  if (!strip) return;
-  const changed = strip.hidden !== collapsed;
-  strip.hidden = collapsed;
-  floatingNav?.querySelector('[data-navbar-toggle-strip]')?.setAttribute('aria-expanded', String(!collapsed));
-  if (changed) navbars.get(strip)?.sync();
-}
-
-// The catalog control returns to the top, then toggles the extra navigation row.
 let topShown = false;
-function updateScrollJump(force = false): void {
-  const showTop = sideNavbar() || scrollY >= innerHeight * 0.5;
-  for (const element of navbars.keys()) {
-    const jump = element.querySelector<HTMLAnchorElement>('[data-scroll-jump]');
-    if (!jump) continue;
-    const collapsed = barsCollapsed();
-    const icon = jump.querySelector<HTMLElement>('[data-navbar-icon]');
-    if (icon) icon.dataset.icon = showTop ? 'arrow-up' : collapsed ? 'chevrons-down' : 'chevrons-up';
-    renderIcons(jump);
-    const text = showTop ? 'Back to the top' : collapsed ? 'Show navigation' : 'Hide navigation';
-    jump.setAttribute('aria-label', text);
-    const hint = sideNavbar()
-      ? 'Swipe up or down to jump to the page edge.'
-      : 'Swipe up or down to jump. Swipe sideways to show or hide the extra row.';
-    jump.title = `${text}. ${hint}`;
-    jump.setAttribute('aria-description', hint);
-    const label = jump.querySelector<HTMLElement>('[data-scroll-jump-label]');
-    if (label) label.textContent = showTop ? 'Top' : collapsed ? 'Show' : 'Hide';
-  }
-}
-function toggleCatalogLinks(): void {
-  const collapsed = !barsCollapsed();
-  saveChoice('catalog-bars', collapsed ? 'collapsed' : 'open', 'open');
-  syncStripToCollapse(collapsed);
-  updateScrollJump(true);
-}
-function scrollToPageEdge(down: boolean): void {
-  scrollTo({ top: down ? document.documentElement.scrollHeight : 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
-}
-
-let lastItemSwipe = -Infinity;
-document.addEventListener('click', event => {
-  if (!(event.target instanceof Element)) return;
-  if (event.target.closest('[data-navbar-toggle-strip]')) {
-    toggleCatalogLinks();
-    return;
-  }
-  if (!event.target.closest('[data-scroll-jump]')) return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  if (event.detail !== 0 && performance.now() - lastItemSwipe < 500) return;
-  if (sideNavbar() || scrollY >= innerHeight * 0.5) scrollToPageEdge(false);
-  else toggleCatalogLinks();
-}, { capture: true });
-
 function updateTopButton(force = false): void {
-  updateScrollJump(force);
   const show = scrollY > innerHeight * 0.9;
   if (show === topShown && !force) return;
   topShown = show;
@@ -362,8 +439,30 @@ document.addEventListener('change', event => {
   const input = document.querySelector<HTMLInputElement>('#catalog-search-input');
   if (input) input.placeholder = toggle.checked ? input.dataset.tabPlaceholder ?? input.placeholder : 'Search everything…';
 });
+function changeStyle(style: string, url?: string): void {
+  const previous = choiceValue('catalog-style') ?? 'default';
+  saveChoice('catalog-style', style, 'default');
+  if (url && style !== previous && (choiceValue('catalog-style') ?? 'default') === style) recordTheme(url, style);
+  void smoothly(() => {
+    if (style !== 'default') document.documentElement.dataset.style = style;
+    else delete document.documentElement.dataset.style;
+    applyAccent();
+    applyNavbarPosition(currentNavbarPosition());
+    for (const [element, navbar] of navbars) {
+      applyPhoneCaps(element);
+      navbar.setOverflow(!sideNavbar());
+      navbar.sync();
+    }
+    syncThemeControl();
+  });
+}
+
 document.addEventListener('change', event => {
   const target = event.target;
+  if (target instanceof HTMLSelectElement && target.matches('[data-quick-style]')) {
+    changeStyle(target.value, target.dataset.themeUrl);
+    return;
+  }
   if (target instanceof HTMLSelectElement && ['catalog-result-view', 'catalog-grid-columns'].includes(target.name)) {
     const isView = target.name === 'catalog-result-view';
     const fallback = isView ? 'cards' : 'auto';
@@ -388,7 +487,7 @@ document.addEventListener('change', event => {
   if (target instanceof HTMLInputElement && target.checked &&
       ['catalog-font', 'catalog-font-size'].includes(target.name)) {
     const isFont = target.name === 'catalog-font';
-    const fallback = isFont ? 'dm-sans' : 'default';
+    const fallback = 'default';
     const setting = isFont ? 'catalogFont' : 'catalogFontSize';
     const root = document.documentElement;
     saveChoice(target.name, target.value, fallback);
@@ -431,7 +530,6 @@ document.addEventListener('change', event => {
       navbar.setOverflow(!sideNavbar());
       navbar.sync();
     }
-    updateScrollJump(true);
     return;
   }
   if (target.name === 'catalog-corners') {
@@ -446,15 +544,7 @@ document.addEventListener('change', event => {
     else delete document.documentElement.dataset.borders;
     return;
   }
-  if (target.name === 'catalog-style') {
-    saveChoice('catalog-style', target.value, 'default');
-    void smoothly(() => {
-      if (STYLES.includes(target.value)) document.documentElement.dataset.style = target.value;
-      else delete document.documentElement.dataset.style;
-      applyAccent();
-    });
-    return;
-  }
+  if (target.name === 'catalog-style') return changeStyle(target.value);
   if (target.name !== 'catalog-mode') return;
   saveChoice('discord-libraries-mode', target.value, 'device');
   void smoothly(applyTheme);
@@ -533,6 +623,94 @@ function applyNavbarOrder(root: ParentNode): void {
       }
     }
     if (more.childElementCount) section.after(more);
+  }
+}
+
+const sectionOverflow = new WeakMap<Element, () => void>();
+
+function refreshSectionOverflow(): void {
+  for (const row of document.querySelectorAll('.section-tabs__scroll')) sectionOverflow.get(row)?.();
+}
+
+window.addEventListener('resize', refreshSectionOverflow);
+document.fonts.addEventListener('loadingdone', refreshSectionOverflow);
+
+function initializeSectionTabs(root: ParentNode): void {
+  for (const nav of root.querySelectorAll<HTMLElement>('.section-tabs:not([data-section-tabs-ready])')) {
+    nav.dataset.sectionTabsReady = '';
+    const scroll = nav.querySelector<HTMLElement>('.section-tabs__scroll')!;
+    const group = scroll.querySelector<HTMLElement>('[data-navbar-key]')!;
+    const key = group.dataset.navbarKey!;
+    const links = [...group.querySelectorAll<HTMLAnchorElement>(':scope > a[data-catalog-destination]')];
+    const identify = (link: HTMLAnchorElement) => link.dataset.catalogDestination!;
+    const more = nav.querySelector<HTMLDetailsElement>('.section-tabs__more');
+    const menu = more?.querySelector<HTMLElement>('.section-tabs__menu');
+    if (menu && more) more.addEventListener('toggle', () => {
+      if (more.open) revealContent(menu);
+    });
+    const overflowLinks = new Map<HTMLAnchorElement, HTMLAnchorElement>();
+    let hasMenuPlacement = false;
+    for (const link of orderedItems(links, key, identify)) {
+      const placement = navbarPlacement(key, identify(link));
+      if (placement === 'hidden') {
+        link.remove();
+        continue;
+      }
+      if (!menu || !more) {
+        group.append(link);
+      } else if (placement === 'more' && !link.hasAttribute('aria-current')) {
+        hasMenuPlacement = true;
+        menu.append(link);
+      } else {
+        group.append(link);
+        const copy = link.cloneNode(true) as HTMLAnchorElement;
+        overflowLinks.set(link, copy);
+        menu.append(copy);
+      }
+    }
+    if (more && menu) {
+      const syncOverflow = (): void => {
+        const tabs = [...overflowLinks.keys()];
+        const focused = document.activeElement;
+        for (const tab of tabs) tab.hidden = false;
+        const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
+        const fullWidth = scroll.clientWidth + (more.hidden ? 0 : more.offsetWidth + gap);
+        const needsMore = hasMenuPlacement || scroll.scrollWidth > fullWidth + 1;
+        more.hidden = !needsMore;
+        if (needsMore) {
+          const tabGap = parseFloat(getComputedStyle(group).columnGap) || 0;
+          const scrollStyle = getComputedStyle(scroll);
+          let available = scroll.clientWidth - parseFloat(scrollStyle.paddingLeft) - parseFloat(scrollStyle.paddingRight);
+          const priority = tabs.map(tab => ({
+            tab,
+            width: tab.getBoundingClientRect().width + tabGap,
+            rank: tab.hasAttribute('aria-current') ? 0 : navbarPlacement(key, identify(tab)) === 'bar' ? 1 : 2,
+          })).sort((a, b) => a.rank - b.rank);
+          available += tabGap;
+          for (const { tab, width, rank } of priority) {
+            tab.hidden = rank !== 0 && width > available + .5;
+            if (!tab.hidden) available -= width;
+          }
+        } else {
+          more.open = false;
+        }
+        for (const [tab, copy] of overflowLinks) {
+          copy.hidden = !tab.hidden;
+          if (focused === tab && tab.hidden) more.querySelector('summary')?.focus({ preventScroll: true });
+          if (focused === copy && copy.hidden) tab.focus({ preventScroll: true });
+        }
+      };
+      sectionOverflow.set(scroll, syncOverflow);
+      syncOverflow();
+    }
+    nav.hidden = !group.childElementCount && (!more || more.hidden);
+    const active = group.querySelector<HTMLElement>('[aria-current]');
+    if (active) {
+      const viewport = scroll.getBoundingClientRect();
+      const bounds = active.getBoundingClientRect();
+      if (bounds.left < viewport.left) scroll.scrollBy({ left: bounds.left - viewport.left - 4 });
+      else if (bounds.right > viewport.right) scroll.scrollBy({ left: bounds.right - viewport.right + 4 });
+    }
   }
 }
 
@@ -730,15 +908,70 @@ function applyPhoneCaps(root: ParentNode): void {
     else delete section.dataset.navbarMaxVisible;
   }
 }
-phone.addEventListener('change', () => {
+materialRail.addEventListener('change', () => {
+  if (document.documentElement.dataset.style === 'material') refreshNavbarLayout();
+});
+phone.addEventListener('change', refreshNavbarLayout);
+function refreshNavbarLayout(): void {
   const pos = currentNavbarPosition();
   applyNavbarPosition(pos);
   syncThemeControl();
   for (const [element, navbar] of navbars) {
     applyPhoneCaps(element);
+    navbar.setOverflow(!sideNavbar());
     navbar.sync();
   }
-});
+}
+
+function useGlassBar(element: HTMLElement): boolean {
+  return document.documentElement.dataset.style === 'glass' && !sideNavbar()
+    && element.parentElement === floatingNav;
+}
+
+function mountGlassBar(element: HTMLElement): ShelfNavbar {
+  if (!document.getElementById('glass-navbar-css')) {
+    const style = document.createElement('style');
+    style.id = 'glass-navbar-css';
+    style.textContent = navbarCss;
+    document.head.append(style);
+  }
+  // One continuous lens across Shelf's independently reorderable groups.
+  let pinned = 0, total = 0;
+  function flatten(bar: HTMLElement): void {
+    bar.classList.remove('shelf-nav');
+    bar.classList.add('shelf-nav--ready');
+    const items = bar.querySelectorAll('a,button');
+    // The glass lens only recognizes aria-current="page".
+    for (const item of items) {
+      if (item.getAttribute('aria-current') === 'location') item.setAttribute('aria-current', 'page');
+    }
+    total = items.length;
+    pinned = bar.querySelectorAll('[data-navbar-overflow="never"]').length;
+    bar.replaceChildren(...items);
+  }
+  flatten(element);
+  const primary = element.classList.contains('site-navbar');
+  const navbar = mountLiquidGlassNavbar(element, {
+    layout: 'row', equalWidth: true, equalWidthOverflow: 'truncate',
+    contrast: { glow: false, halo: false },
+    transparency: 100 - parseFloat(document.documentElement.style.getPropertyValue('--tint') || '45'),
+    colors: { selected: 'var(--accent)', unselected: 'var(--text)' },
+    overflow: { maxVisible: width => {
+      const slots = Math.floor((width - 20) / (primary ? 60 : 70));
+      return Math.max(1, slots - pinned - Number(total > slots));
+    } },
+  });
+  return {
+    sync: () => navbar.sync(),
+    update(next) { flatten(next); navbar.update(next); },
+    setTransparency: value => navbar.setTransparency(value),
+    setOverflow() { navbar.sync(); },
+    setItemHidden(item, hidden) {
+      if (item instanceof HTMLAnchorElement || item instanceof HTMLButtonElement) navbar.setItemHidden(item, hidden);
+    },
+    destroy: () => navbar.destroy(),
+  };
+}
 
 function mountNavbars(root: ParentNode): void {
   for (const [element, navbar] of navbars) {
@@ -752,11 +985,10 @@ function mountNavbars(root: ParentNode): void {
     navbarSources.set(element, element.cloneNode(true) as HTMLElement);
     applyNavbarOrder(element);
     let navbar: ShelfNavbar;
-    if (element.hasAttribute('data-settings-nav')) {
+    if (useGlassBar(element)) {
+      navbar = mountGlassBar(element);
+    } else if (element.hasAttribute('data-settings-nav')) {
       navbar = mountShelfNavbar(element, { overflow: false });
-    } else if (element.hasAttribute('data-filter-strip')) {
-      navbar = mountShelfNavbar(element);
-      element.hidden = barsCollapsed();
     } else {
       applyPhoneCaps(element);
       navbar = mountShelfNavbar(element, {
@@ -785,39 +1017,7 @@ if (floatingNav) {
   }).observe(floatingNav);
 }
 
-let swipeTipShown = false;
-function scheduleSwipeTip(signal: AbortSignal): void {
-  const button = document.querySelector<HTMLElement>('[data-scroll-jump]');
-  if (!button || swipeTipShown || !matchMedia('(any-pointer: coarse)').matches) return;
-  let tip: HTMLElement | undefined;
-  let expiry: number | undefined;
-  const dismiss = (): void => {
-    window.clearTimeout(timer);
-    window.clearTimeout(expiry);
-    tip?.remove();
-  };
-  const timer = window.setTimeout(() => {
-    const rect = button.getBoundingClientRect();
-    if (rect.top < 0 || rect.bottom > innerHeight || document.hidden) return;
-    swipeTipShown = true;
-    const tips = ['Swipe up to jump to the top.', 'Swipe down to jump to the bottom.'];
-    if (!sideNavbar()) tips.push('Swipe sideways to show or hide the extra row.');
-    tip = document.createElement('p');
-    tip.className = 'catalog-swipe-tip';
-    tip.setAttribute('role', 'tooltip');
-    tip.textContent = tips[Math.floor(Math.random() * tips.length)];
-    document.body.append(tip);
-    const width = tip.offsetWidth;
-    const height = tip.offsetHeight;
-    tip.style.left = `${Math.max(12, Math.min(rect.right - width, innerWidth - width - 12))}px`;
-    tip.style.top = `${rect.top > height + 12 ? rect.top - height - 8 : rect.bottom + 8}px`;
-    expiry = window.setTimeout(dismiss, 3200);
-  }, 2000 + Math.random() * 2500);
-  button.addEventListener('pointerdown', dismiss, { once: true, signal });
-  signal.addEventListener('abort', dismiss, { once: true });
-}
-
-let disposePage: (() => void) | undefined;
+let pageListeners: AbortController | undefined;
 async function featureSheets(): Promise<typeof import('./feature-sheet.js')> {
   const url = document.querySelector<HTMLElement>('[data-feature-sheet]')?.dataset.featureSheet;
   if (!url) throw new Error('Feature sheet module unavailable');
@@ -931,10 +1131,41 @@ function initializeHomeRecommendations(): void {
   try { sessionStorage.setItem(key, topic.dataset.homeTopic); } catch { /* Storage is optional. */ }
 }
 
+function appearanceTabs(signal: AbortSignal): void {
+  const tabs = document.querySelector<HTMLElement>('.appearance-page [role=tablist]');
+  if (!tabs) return;
+  const buttons = [...tabs.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const preview = document.querySelector<HTMLDetailsElement>('.appearance-preview');
+  if (preview) preview.open = matchMedia('(min-width: 1000px)').matches;
+  const activate = (tab: HTMLButtonElement, animate: boolean) => {
+    for (const button of buttons) {
+      const current = button === tab;
+      button.setAttribute('aria-selected', String(current));
+      button.tabIndex = current ? 0 : -1;
+      const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+      panel.hidden = !current;
+      if (current && animate) revealContent(panel);
+    }
+  };
+  tabs.hidden = false;
+  activate(buttons.find(button => button.getAttribute('aria-controls') === location.hash.slice(1)) ?? buttons[0], false);
+  for (const [i, button] of buttons.entries()) {
+    button.addEventListener('click', () => activate(button, button.tabIndex !== 0), { signal });
+    button.addEventListener('keydown', e => {
+      const next = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      const target = buttons[(next + buttons.length) % buttons.length];
+      target.focus();
+      activate(target, true);
+    }, { signal });
+  }
+}
+
 function initializePage(): void {
-  disposePage?.();
+  pageListeners?.abort();
   const listeners = new AbortController();
-  disposePage = () => listeners.abort();
+  pageListeners = listeners;
   initializeHomeRecommendations();
   initializeComparison(listeners.signal);
   const homeSearch = document.querySelector<HTMLInputElement>('[data-open-repository]');
@@ -959,8 +1190,6 @@ function initializePage(): void {
       sharingSelect.form?.requestSubmit();
     });
   }
-  const healthSignalOff = (name: string): boolean =>
-    document.cookie.split(';').some(cookie => cookie.trim() === `catalog-health-${name}=off`);
   for (const toggle of document.querySelectorAll<HTMLInputElement>('[data-health-signal]')) {
     const name = toggle.dataset.healthSignal ?? '';
     toggle.checked = !healthSignalOff(name);
@@ -1144,6 +1373,32 @@ function initializePage(): void {
   // On a swap the outgoing floating navbar is still connected. Its replacement
   // is hydrated by updateBar, so leave the existing icons and lens alone.
   const content = navbars.size ? document.querySelector('main') ?? document : document;
+  const actions = content.querySelector<HTMLTemplateElement>('template[data-material-actions]');
+  const header = content.querySelector<HTMLElement>('main > :is(.material-only-header,.site-header:not(.gf-head)), .settings-workspace__body > .site-header');
+  if (actions && header) {
+    header.classList.add('material-header');
+    if (actions.content.querySelector('.material-back')) header.prepend(actions.content);
+    else header.append(actions.content);
+    actions.remove();
+  }
+  if (header?.classList.contains('material-header')) {
+    const main = header.closest('main');
+    const syncHeaderHeight = () => main?.style.setProperty('--section-header-height', `${header.offsetHeight}px`);
+    syncHeaderHeight();
+    const observer = new ResizeObserver(syncHeaderHeight);
+    observer.observe(header);
+    listeners.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
+  header?.querySelector('.material-refresh')?.addEventListener('click', () => location.reload(), { signal: listeners.signal });
+  initializeSectionTabs(content);
+  content.addEventListener('keydown', event => {
+    if (!(event instanceof KeyboardEvent) || event.key !== 'Escape' || !(event.target instanceof Element)) return;
+    const more = event.target.closest<HTMLDetailsElement>('.section-tabs__more[open]');
+    if (!more) return;
+    event.preventDefault();
+    more.open = false;
+    more.querySelector('summary')?.focus();
+  }, { signal: listeners.signal });
   renderIcons(content);
   loadSupportCard(content);
   if (content.querySelector('[data-feature-sheet]')) {
@@ -1154,8 +1409,6 @@ function initializePage(): void {
   }
   mountNavbars(document);
   document.querySelector<HTMLButtonElement>('.shelf-home__updates')?.removeAttribute('hidden');
-  syncStripToCollapse(barsCollapsed());
-  scheduleSwipeTip(listeners.signal);
   configureSync(listeners.signal);
   configureNavbarOrder(listeners.signal);
   syncThemeControl();
@@ -1170,7 +1423,9 @@ function initializePage(): void {
       for (const [key, value] of pendingAppearance) {
         savePreference(key, value);
       }
+      const theme = pendingAppearance.get('catalog-style');
       pendingAppearance.clear();
+      if (theme !== undefined) recordTheme(applyAppearance.dataset.themeUrl, theme ?? 'default');
       updateAppearanceApply();
       const status = document.querySelector<HTMLElement>('[data-appearance-status]');
       if (status) {
@@ -1193,6 +1448,10 @@ function initializePage(): void {
       'discord-libraries-accent',
       'catalog-style',
       'catalog-style-gradient',
+      ...designSwitchKeys,
+      'catalog-glass',
+      'catalog-material',
+      'catalog-custom',
       'catalog-font',
       'catalog-font-size',
       'catalog-corners',
@@ -1210,11 +1469,13 @@ function initializePage(): void {
     delete root.dataset.catalogFont;
     delete root.dataset.catalogFontSize;
     delete root.dataset.style;
+    document.dispatchEvent(new CustomEvent('shelf-design', { detail: ['iris', '#6045ba', 45] }));
     delete root.dataset.corners;
     delete root.dataset.borders;
     delete root.dataset.shadow;
     delete root.dataset.colorAccents;
     root.removeAttribute('data-style-gradient');
+    for (const key of designSwitchKeys) root.removeAttribute('data-' + key);
     delete root.dataset.navbarSticky;
     applyNavbarPosition(defaultNavbarPosition());
     applyTheme();
@@ -1224,23 +1485,43 @@ function initializePage(): void {
       navbar.sync();
     }
     syncThemeControl();
+    springSwitches();
+    for (const group of document.querySelectorAll('.appearance-page .segmented')) group.dispatchEvent(new Event('change'));
+    updateAppearanceApply();
   }, { signal: listeners.signal });
+  appearanceTabs(listeners.signal);
   springSwitches();
-  springSegmented();
+  springSegmented(listeners.signal);
   const panel = document.getElementById('catalog-filters');
   const opener = document.getElementById('open-catalog-filters');
 
   if (panel && opener) {
     const options = { signal: listeners.signal };
     const sidebar = matchMedia('(min-width: 1100px)');
+    let closeFilters: (() => void) | undefined;
     const setOpen = (open: boolean): void => {
+      if (closeFilters) {
+        if (!open) closeFilters();
+        return;
+      }
       panel.hidden = !open;
+      if (open && phone.matches) {
+        panel.scrollTop = 0;
+        closeFilters = presentSheet(panel, 'Filters', listeners.signal, () => {
+          closeFilters = undefined;
+          setOpen(!phone.matches && (filtersExpanded ?? sidebar.matches));
+          panel.querySelector('form')?.reset();
+          if (score && slider) slider.value = score.value || '0';
+          panel.querySelector('select[name="activity"]')?.dispatchEvent(new Event('change'));
+        });
+      }
       opener.setAttribute('aria-expanded', String(open));
     };
     panel.dataset.filterEnhanced = '';
-    setOpen(location.hash === '#catalog-filters' || (filtersExpanded ?? sidebar.matches));
+    setOpen(location.hash === '#catalog-filters' || (!phone.matches && (filtersExpanded ?? sidebar.matches)));
     opener.addEventListener('click', event => {
       event.preventDefault();
+      if (phone.matches) { setOpen(true); return; }
       filtersExpanded = panel.hidden === true;
       setOpen(filtersExpanded);
     }, options);
@@ -1250,14 +1531,18 @@ function initializePage(): void {
       if (restoreFocus) opener.focus();
     };
     document.addEventListener('click', event => {
-      if (sidebar.matches || panel.hidden || !(event.target instanceof Node)) return;
+      if (closeFilters || sidebar.matches || panel.hidden || !(event.target instanceof Node)) return;
       if (!panel.contains(event.target) && !opener.contains(event.target)) dismiss();
     }, options);
     document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || panel.hidden) return;
+      if (closeFilters || event.key !== 'Escape' || panel.hidden) return;
       if (!panel.contains(document.activeElement) && document.activeElement !== opener) return;
       event.preventDefault();
       dismiss(true);
+    }, options);
+    phone.addEventListener('change', () => {
+      if (closeFilters) closeFilters();
+      else setOpen(!phone.matches && (filtersExpanded ?? sidebar.matches));
     }, options);
     sidebar.addEventListener('change', () => {
       if (filtersExpanded === undefined) setOpen(sidebar.matches);
@@ -1288,6 +1573,7 @@ function initializePage(): void {
     }
 
     panel.querySelector('form')?.addEventListener('change', event => {
+      if (closeFilters) return;
       const field = event.target;
       if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
       const form = field.form;
@@ -1301,8 +1587,15 @@ function initializePage(): void {
     document.addEventListener('click', event => {
       if (event.target instanceof Node && !sort.contains(event.target)) sort.open = false;
     }, options);
+    const sortForm = sort.querySelector('form');
+    sort.querySelector('summary')?.addEventListener('click', event => {
+      if (!phone.matches || !sortForm) return;
+      event.preventDefault();
+      sort.open = true;
+      presentSheet(sortForm, 'Sort results', listeners.signal, () => { sort.open = false; sortForm.reset(); });
+    }, options);
     sort.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !sort.open) return;
+      if (phone.matches || event.key !== 'Escape' || !sort.open) return;
       event.preventDefault();
       sort.open = false;
       sort.querySelector('summary')?.focus();
@@ -1339,6 +1632,7 @@ function initializePage(): void {
       const controller = new AbortController();
       pending = controller;
       const listing = document.querySelector<HTMLElement>('.catalog-listing');
+      const finishProgress = startProgress();
       listing?.setAttribute('aria-busy', 'true');
       try {
         const response = await fetch(url, {
@@ -1355,6 +1649,7 @@ function initializePage(): void {
 
         const nextListing = document.importNode(incomingListing, true);
         currentListing.replaceWith(nextListing);
+        revealContent(nextListing);
         renderedQuery = query;
         const heading = document.querySelector('.catalog-title h1');
         const nextHeading = parsed.querySelector('.catalog-title h1');
@@ -1413,6 +1708,7 @@ function initializePage(): void {
       } catch {
         // Explicit form submission still works if live search fails or is aborted.
       } finally {
+        finishProgress();
         if (!pending || pending === controller) {
           pending = undefined;
           document.querySelector<HTMLElement>('.catalog-listing')?.removeAttribute('aria-busy');
@@ -1600,11 +1896,7 @@ function updateBar(selector: string, next: Document): void {
 }
 
 function updateNavbars(next: Document): void {
-  updateBar('[data-catalog-navbar]:not([data-filter-strip])', next);
-  updateBar('[data-filter-strip]', next);
-  const strip = floatingNav?.querySelector('[data-filter-strip]');
-  if (strip) floatingNav?.append(strip);
-  syncStripToCollapse(barsCollapsed());
+  updateBar('[data-catalog-navbar]', next);
 }
 
 let pendingVisit: AbortController | undefined;
@@ -1699,7 +1991,7 @@ function readPage(html: string): Document {
 // still match the running app. Page-specific styles are loaded separately.
 function sameBuild(next: Document): boolean {
   const assets = (doc: Document) => [...doc.head.querySelectorAll(
-    'script[type="module"][src*="/discord-library-catalog."], link[rel="stylesheet"]:is([href*="/base."], [href*="/ui."])',
+    'script[type="module"][src*="/discord-library-catalog."], link[rel="stylesheet"]:is([href*="/base."], [href*="/ui."], [href*="/designs."])',
   )].map(el => el.getAttribute('src') ?? el.getAttribute('href')).join('|');
   return document.body.dataset.syncVersion === next.body.dataset.syncVersion &&
     document.body.dataset.activityVersion === next.body.dataset.activityVersion && assets(document) === assets(next);
@@ -1737,25 +2029,6 @@ async function loadPageStyles(next: Document): Promise<() => void> {
       if (!desiredSet.has(href)) link.remove();
     }
   };
-}
-
-// Library tabs in bar order; a detail key ends with its tab ("<id>-packages").
-const TAB_ORDER = ['overview', 'health', 'features', 'community', 'issues', 'packages', 'addons', 'forks', 'edit', 'manage'];
-const tabIndex = (detail: HTMLElement): number => {
-  const tab = (detail.dataset.detailContent ?? '').split('-').pop() ?? '';
-  return TAB_ORDER.indexOf(['pulls', 'commits', 'stars', 'changes'].includes(tab) ? 'issues' : tab);
-};
-
-/** Same library, another tab: keep the header and slide the new content in. */
-function switchLibraryTab(currentDetail: HTMLElement, nextDetail: HTMLElement): void {
-  const from = tabIndex(currentDetail);
-  const to = tabIndex(nextDetail);
-  if (!reducedMotion()) {
-    nextDetail.style.setProperty('--tab-shift', from < 0 || to < 0 || from === to ? '0px' : to > from ? '18px' : '-18px');
-    nextDetail.classList.add('catalog-tab-in');
-    nextDetail.addEventListener('animationend', () => nextDetail.classList.remove('catalog-tab-in'), { once: true });
-  }
-  currentDetail.replaceWith(nextDetail);
 }
 
 function rememberActivityTab(page: Document): void {
@@ -1807,7 +2080,9 @@ function replacePage(next: Document): boolean {
       currentHeader.replaceWith(nextHeader);
       renderIcons(nextHeader);
     }
-    switchLibraryTab(currentDetail, nextDetail);
+    const nextSections = nextLibrary.querySelector('.repository-sections');
+    if (nextSections) currentLibrary.querySelector('.repository-sections')?.replaceWith(nextSections);
+    currentDetail.replaceWith(nextDetail);
     document.title = next.title;
     updateNavbars(next);
     initializePage();
@@ -1815,7 +2090,6 @@ function replacePage(next: Document): boolean {
     return true;
   }
   if (sameDetail && currentDetail && nextDetail) {
-    if (!viewTransitions()) nextDetail.classList.add('catalog-swapped');
     currentDetail.replaceWith(nextDetail);
     currentMain.querySelector('[data-scan-status]')?.remove();
     const status = nextMain.querySelector('[data-scan-status]');
@@ -1824,15 +2098,15 @@ function replacePage(next: Document): boolean {
     if (nextDetail.dataset.detailContent?.startsWith('settings') || nextDetail.querySelector('#review-list, [data-review-prompt]')) {
       initializePage();
     } else {
+      initializeSectionTabs(nextDetail);
       renderIcons(nextDetail);
       loadSupportCard(nextDetail);
       renderRelativeTimes(nextDetail);
       mountNavbars(nextDetail);
     }
   } else {
-    disposePage?.();
-    disposePage = undefined;
-    if (!viewTransitions()) nextMain.classList.add('catalog-swapped');
+    pageListeners?.abort();
+    pageListeners = undefined;
     currentMain.replaceWith(nextMain);
     initializePage();
   }
@@ -1876,7 +2150,7 @@ function revealAnchor(hash: string): boolean {
   if (!target) return false;
   const panel = target.closest('details');
   if (panel) panel.open = true;
-  target.scrollIntoView();
+  target.scrollIntoView({ behavior: 'instant' });
   return true;
 }
 
@@ -1884,6 +2158,8 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
   const outgoingScroll = scrollY;
   rememberPagePosition(renderedUrl, outgoingScroll);
   pendingVisit?.abort();
+  activeTransition?.skipTransition();
+  const finishProgress = startProgress();
   const controller = new AbortController();
   pendingVisit = controller;
   const main = document.querySelector('main');
@@ -1923,10 +2199,14 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
     if (mode === 'push') {
       target = new URL(target);
       target.hash = url.hash;
-      if (target.href !== location.href) history.pushState({ catalogVisit: true }, '', target);
     }
     const swap = (): void => {
+      if (controller.signal.aborted) return;
+      if (mode === 'push' && target.href !== location.href) history.pushState({ catalogVisit: true }, '', target);
       const focused = document.activeElement;
+      const sectionLabel = document.documentElement.hasAttribute('data-pointer-focus')
+        ? null
+        : focused?.closest('.section-tabs')?.getAttribute('aria-label');
       const control = preserveFilterFocus &&
         (focused instanceof HTMLInputElement || focused instanceof HTMLSelectElement) &&
         focused.form?.id === 'catalog-query'
@@ -1957,31 +2237,24 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
           }
         } else {
           const detail = document.querySelector<HTMLElement>('[data-detail-content]');
-          if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start' });
+          if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start', behavior: 'instant' });
         }
+      }
+      if (sectionLabel) {
+        const nav = [...document.querySelectorAll<HTMLElement>('.section-tabs')]
+          .find(section => section.getAttribute('aria-label') === sectionLabel);
+        nav?.querySelector<HTMLElement>('a[aria-current]')?.focus({ preventScroll: true });
       }
       if (control) document.querySelector<HTMLElement>(`#catalog-query ${control}`)?.focus({ preventScroll: true });
     };
-    const here = document.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
-    const sameLibrary = here !== undefined && here === next.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
-    // A direction left over from a navigation that's still finishing must not leak into this one.
-    delete document.documentElement.dataset.navDirection;
-    delete document.documentElement.dataset.homeBrandTransition;
-    const crossesHome = Boolean(document.querySelector('main.shelf-home')) !== Boolean(next.querySelector('main.shelf-home'));
-    const movesBrand = crossesHome && viewTransitions() && innerWidth >= 1100 &&
-      document.documentElement.dataset.navbarPosition === 'top';
-    if ((sameLibrary || cached) && !movesBrand) swap();
-    else {
-      const currentNavbar = floatingNav?.querySelector<HTMLElement>('.site-navbar');
-      const from = currentNavbar && tabPosition(navbarSources.get(currentNavbar) ?? currentNavbar);
-      const nextNavbar = next.querySelector('.catalog-floating-navigation .site-navbar');
-      const to = nextNavbar && tabPosition(nextNavbar);
-      if (movesBrand) {
-        document.documentElement.dataset.homeBrandTransition = '';
-      } else if (from && to && from[0] === to[0] && from[1] !== to[1]) {
-        document.documentElement.dataset.navDirection = to[1] > from[1] ? 'forward' : 'back';
+    swap();
+    if (!controller.signal.aborted) {
+      const detail = document.querySelector('main [data-detail-content]');
+      if (detail) revealContent(detail);
+      else {
+        // Leave app bars stationary even on pages without a detail panel.
+        document.querySelectorAll('main > :not(header, nav, template, dialog, script, [hidden])').forEach(revealContent);
       }
-      await smoothly(swap);
     }
   } catch {
     if (!controller.signal.aborted) {
@@ -1995,6 +2268,7 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
       }
     }
   } finally {
+    finishProgress();
     if (pendingVisit === controller) {
       pendingVisit = undefined;
       main?.removeAttribute('aria-busy');
@@ -2237,9 +2511,12 @@ document.addEventListener('click', event => {
   const featureLink = target.closest<HTMLAnchorElement>('[data-feature-sheet-open]');
   if (featureLink && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
     event.preventDefault();
-    void featureSheets().then(module => module.openFeatureSheet(featureLink, renderIcons)).catch(() => {
+    const finishProgress = startProgress();
+    void featureSheets().then(module => {
+      if (featureLink.isConnected) return module.openFeatureSheet(featureLink, renderIcons);
+    }).catch(() => {
       if (featureLink.isConnected) location.assign(featureLink.href);
-    });
+    }).finally(finishProgress);
     return;
   }
   const opener = target.closest<HTMLElement>('[data-dialog-open]');
@@ -2532,8 +2809,8 @@ function showWhatsNewTour(root: ParentNode = document): void {
   const total = slides.children.length;
   // The slide number is kept here; scrolling (a swipe) only updates it once it settles.
   let index = 0;
-  let moving = 0;
-  let returnFocus: HTMLElement | null = null;
+  let dismiss: (() => void) | undefined;
+  const grip = tour.querySelector<HTMLElement>('.sheet-grip')!;
   const fromScroll = (): number => Math.min(total - 1, Math.max(0, Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth))));
   const sync = (): void => {
     for (const [position, slide] of Array.from(slides.children).entries()) {
@@ -2545,26 +2822,24 @@ function showWhatsNewTour(root: ParentNode = document): void {
     back.disabled = index === 0;
     next.textContent = index === total - 1 ? next.dataset.doneLabel! : next.dataset.nextLabel!;
   };
-  const close = (): void => {
+  tour.addEventListener('close', () => {
+    clearTimeout(settle);
+    dismiss = undefined;
     saveChoice('catalog-whats-new-seen', latest, '');
-    tour.close();
-    document.documentElement.removeAttribute('data-tour-showing');
-    if (returnFocus?.isConnected && returnFocus !== document.body) returnFocus.focus({ preventScroll: true });
-  };
+  });
   const go = (step: number): void => {
     const target = index + step;
-    if (target >= total) return close();
+    if (target >= total) return dismiss?.();
     index = Math.max(0, target);
     sync();
-    moving = Date.now();
+    clearTimeout(settle);
     slides.scrollTo({ left: index * slides.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
   };
   let settle = 0;
   slides.addEventListener('scroll', () => {
     clearTimeout(settle);
     settle = window.setTimeout(() => {
-      // Ignore the button's own smooth scroll; follow the user's swipes.
-      if (Date.now() - moving < 700) return;
+      if (!tour.open || index === fromScroll()) return;
       index = fromScroll();
       tour.querySelector('[data-tour-hint]')?.setAttribute('data-swiped', '');
       sync();
@@ -2572,22 +2847,29 @@ function showWhatsNewTour(root: ParentNode = document): void {
   }, { passive: true });
   back.addEventListener('click', () => go(-1));
   next.addEventListener('click', () => go(1));
-  for (const control of tour.querySelectorAll('[data-tour-close], [data-tour-done]')) control.addEventListener('click', close);
+  tour.querySelector('[data-tour-close]')?.addEventListener('click', () => dismiss?.());
+  // Release the modal before navigating so focus can move to the destination.
+  for (const link of tour.querySelectorAll('[data-tour-done]')) link.addEventListener('click', () => tour.close());
   tour.addEventListener('keydown', event => {
+    if (event.target instanceof HTMLSelectElement) return;
     if (event.altKey || event.ctrlKey || event.metaKey || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
     event.preventDefault();
     go(event.key === 'ArrowRight' ? 1 : -1);
   });
-  tour.addEventListener('cancel', event => { event.preventDefault(); close(); });
   const open = (): void => {
-    if (tour.open || typeof tour.showModal !== 'function') return;
-    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (tour.open || !pageListeners || typeof tour.showModal !== 'function') return;
     renderIcons(tour);
+    syncDesignControls();
     index = 0;
     sync();
-    document.documentElement.setAttribute('data-tour-showing', '');
     tour.showModal();
-    if (slides.scrollLeft !== 0) slides.scrollTo({ left: 0 });
+    dismiss = animateSheet(tour, grip, slides, pageListeners.signal, {
+      initial: 'full',
+      scrollTop: () => slides.children[fromScroll()]?.scrollTop ?? 0,
+    });
+    slides.scrollTo({ left: 0, behavior: 'instant' });
+    for (const slide of slides.children) slide.scrollTop = 0;
+    tour.querySelector('[data-tour-hint]')?.removeAttribute('data-swiped');
     tour.querySelector<HTMLButtonElement>('.wn-tour__x')?.focus({ preventScroll: true });
   };
   tour.addEventListener('tour:open', open);
@@ -2597,6 +2879,7 @@ async function openLatestTour(): Promise<void> {
   const source = document.querySelector<HTMLElement>('[data-tour-source]');
   if (!source) return;
   if (tourRequest) return tourRequest;
+  const finishProgress = startProgress();
   tourRequest = (async () => {
     try {
       let tour = document.querySelector<HTMLElement>('[data-whats-new-tour]');
@@ -2635,7 +2918,10 @@ async function openLatestTour(): Promise<void> {
       tour?.dispatchEvent(new Event('tour:open'));
     } catch { /* The updates page remains available. */ }
   })();
-  try { await tourRequest; } finally { tourRequest = undefined; }
+  try { await tourRequest; } finally {
+    finishProgress();
+    tourRequest = undefined;
+  }
 }
 
 document.addEventListener('click', event => {
@@ -2657,6 +2943,7 @@ document.addEventListener('click', async event => {
   const result = page.querySelector<HTMLElement>('[data-health-result]')!;
   button.disabled = true;
   result.textContent = 'Checking Shelf…';
+  const finishProgress = startProgress();
   try {
     const url = new URL(location.href);
     url.searchParams.set('health_check', '1');
@@ -2675,6 +2962,7 @@ document.addEventListener('click', async event => {
     renderIcons(next);
     renderRelativeTimes(next);
     page.replaceWith(next);
+    revealContent(next);
     if (headerButton && button.isConnected) {
       button.disabled = false;
       button.focus({ preventScroll: true });
@@ -2685,5 +2973,7 @@ document.addEventListener('click', async event => {
   } catch {
     result.textContent = 'Could not check for updates. Try again.';
     button.disabled = false;
+  } finally {
+    finishProgress();
   }
 });

@@ -1,0 +1,169 @@
+import { createSpring, createVelocityTracker, rubberBand } from '../motion.js';
+
+/** Move the whole surface on the compositor. Its scroll viewport never reflows during a drag. */
+export function animateSheet(
+  dialog: HTMLDialogElement, grip: HTMLElement, scroll: HTMLElement, signal: AbortSignal,
+  { initial = 'medium', scrollTop = () => scroll.scrollTop }: {
+    initial?: 'full' | 'medium';
+    scrollTop?: () => number;
+  } = {},
+) {
+  const surface = grip.parentElement!;
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  const velocity = createVelocityTracker();
+  let height = 0, medium = 0;
+  let stop: 'full' | 'medium' | 'closed' = 'full';
+  let drag: { x: number; y: number; base: number; held: boolean } | undefined;
+  dialog.classList.add('snap-sheet');
+  function measure() {
+    height = surface.offsetHeight;
+    const offset = height - innerHeight * .6;
+    medium = offset > 72 ? offset : 0;
+    surface.style.setProperty('--sheet-offset', medium + 'px');
+    grip.setAttribute('aria-valuemin', String(Math.round((height - medium) / innerHeight * 100)));
+    grip.setAttribute('aria-valuemax', String(Math.round(height / innerHeight * 100)));
+  }
+  measure();
+  let lastShade = '';
+  const position = createSpring(height, y => {
+    if (stop === 'closed' && y >= height && dialog.open) dialog.close();
+    surface.style.transform = `translate3d(0,${y}px,0)`;
+    const shade = Math.max(0, Math.min(1, (height - y) / (height - medium))).toFixed(3);
+    if (shade !== lastShade) {
+      dialog.style.setProperty('--shade', shade);
+      lastShade = shade;
+    }
+  }, { response: .39, dampingRatio: .96, precision: .4, onRest() {
+    if (stop === 'closed') dialog.close();
+  } });
+  function snap(to: typeof stop, speed = 0) {
+    if (stop === 'closed') return;
+    stop = to === 'medium' && !medium ? 'full' : to;
+    const y = stop === 'closed' ? height + 12 : stop === 'medium' ? medium : 0;
+    dialog.dataset.detent = stop;
+    dialog.toggleAttribute('data-feature-sheet-full', stop === 'full' && dialog.hasAttribute('data-feature-sheet'));
+    if (stop !== 'closed') {
+      grip.setAttribute('aria-valuenow', String(Math.round((height - y) / innerHeight * 100)));
+      grip.setAttribute('aria-valuetext', stop === 'full' ? 'Expanded' : 'Half open');
+    }
+    position.to(y, speed);
+  }
+  const dismiss = () => snap('closed');
+  position.set(height);
+  snap(initial);
+  const observer = new ResizeObserver(() => {
+    if (!dialog.open || height === surface.offsetHeight || drag) return;
+    measure();
+    snap(stop);
+  });
+  observer.observe(surface);
+  function clean() {
+    position.stop();
+    observer.disconnect();
+    events.abort();
+    signal.removeEventListener('abort', clean);
+    dialog.classList.remove('snap-sheet');
+    surface.style.removeProperty('transform');
+    surface.style.removeProperty('--sheet-offset');
+    dialog.style.removeProperty('--shade');
+    delete dialog.dataset.detent;
+    dialog.removeAttribute('data-feature-sheet-full');
+    if (dialog.open) dialog.close();
+  }
+  signal.addEventListener('abort', clean, { once: true });
+  dialog.addEventListener('close', clean, options);
+  dialog.addEventListener('cancel', e => { e.preventDefault(); dismiss(); }, options);
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog || (e.target instanceof Element && e.target.closest('[data-sheet-close]'))) dismiss();
+  }, options);
+  dialog.addEventListener('focusin', e => {
+    if (stop === 'medium' && e.target instanceof HTMLElement &&
+        (e.target.matches('input,select,textarea') || e.target.getBoundingClientRect().bottom > innerHeight - 8)) snap('full');
+  }, options);
+  grip.addEventListener('keydown', e => {
+    if (!['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
+    e.preventDefault();
+    snap(['ArrowUp','End'].includes(e.key) ? 'full' : 'medium');
+  }, options);
+  const begin = (x: number, y: number, held: boolean) => {
+    if (stop === 'closed') return;
+    if (held) position.stop();
+    drag = { x, y, base: position.value, held };
+    velocity.reset();
+    velocity.add(y);
+  };
+  const move = (x: number, y: number, event: Event) => {
+    if (!drag) return;
+    const dy = y - drag.y;
+    if (!drag.held) {
+      if (Math.max(Math.abs(dy), Math.abs(x - drag.x)) < 5) return;
+      if (!event.cancelable || Math.abs(dy) < Math.abs(x - drag.x) ||
+          (stop === 'full' && (dy < 0 || scrollTop() > 1))) {
+        drag = undefined;
+        return;
+      }
+      drag.base = position.value;
+      drag.held = true;
+    }
+    if (event.cancelable) event.preventDefault();
+    velocity.add(y);
+    const raw = drag.base + dy;
+    position.set(raw < 0 ? rubberBand(raw, 70, .28) : raw);
+  };
+  const release = (cancel = false) => {
+    const held = drag?.held;
+    drag = undefined;
+    if (!held) return;
+    if (cancel) { snap(stop); return; }
+    const speed = Math.max(-3200, Math.min(3200, velocity.velocity()));
+    const projected = position.value + speed * .18;
+    snap(projected > (height + medium) / 2 ? 'closed' : projected > medium / 2 ? 'medium' : 'full', speed);
+  };
+  dialog.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1) { release(true); return; }
+    if (!(event.target instanceof Element) || event.target === dialog || event.target.closest('input[type=range],textarea,video,pre')) return;
+    const touch = event.touches[0];
+    begin(touch.clientX, touch.clientY, grip.contains(event.target));
+  }, { ...options, passive: true });
+  dialog.addEventListener('touchmove', event => {
+    const t = event.touches[0];
+    if (t) move(t.clientX, t.clientY, event);
+  }, { ...options, passive: false });
+  dialog.addEventListener('touchend', () => release(), options);
+  dialog.addEventListener('touchcancel', () => release(true), options);
+  grip.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    grip.setPointerCapture(e.pointerId);
+    begin(e.clientX, e.clientY, true);
+  }, options);
+  grip.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch' && grip.hasPointerCapture(e.pointerId)) move(e.clientX, e.clientY, e);
+  }, options);
+  grip.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') release(); }, options);
+  grip.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') release(true); }, options);
+  scroll.addEventListener('wheel', e => { if (e.deltaY > 0 && stop === 'medium') snap('full'); }, options);
+  return dismiss;
+}
+
+/** Temporarily put the original controls in a modal, keeping their state and listeners. */
+export function presentSheet(content: HTMLElement, title: string, signal: AbortSignal, onClose: () => void) {
+  const host = document.createElement('dialog');
+  host.className = 'control-sheet';
+  host.setAttribute('aria-label', title);
+  host.innerHTML = '<div class="sheet-surface"><div class="sheet-grip" role="slider" tabindex="0" aria-label="Sheet height" aria-orientation="vertical"></div><header><strong></strong><button type="button" aria-label="Close" data-sheet-close>×</button></header></div>';
+  host.querySelector('strong')!.textContent = title;
+  content.before(host);
+  host.firstElementChild!.append(content);
+  host.showModal();
+  const dismiss = animateSheet(host, host.querySelector<HTMLElement>('.sheet-grip')!, content, signal);
+  const restore = () => {
+    signal.removeEventListener('abort', restore);
+    if (!host.parentNode) return;
+    host.replaceWith(content);
+    onClose();
+  };
+  host.addEventListener('close', restore, { once: true });
+  signal.addEventListener('abort', restore, { once: true });
+  return dismiss;
+}

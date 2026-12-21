@@ -5,6 +5,7 @@
   },
   "devDependencies": {
     "@phosphor-icons/core": "2.1.1",
+    "@soheab-com/liquid-glass-navbar": "github:soheab-com/liquid-glass-navbar#8151d736f801d3b3ea2880a54657630884ff76ef",
     "@tailwindcss/cli": "4.3.5",
     "esbuild": "0.28.2",
     "simple-icons": "16.40.0",
