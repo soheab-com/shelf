@@ -13,7 +13,7 @@
     <header class="site-header settings-header appearance-header">
         <div>
             <h1 class="site-header__title">Appearance</h1>
-            <p class="site-header__sub">Personalize how Shelf looks and where navigation sits on this browser.</p>
+            <p class="site-header__sub">Personalize how Shelf looks and where navigation sits.</p>
         </div>
         <button type="button" class="button appearance-reset-btn" data-appearance-reset>
             <span data-icon="rotate-ccw" aria-hidden="true"></span>Reset defaults
@@ -153,6 +153,15 @@
                         </label>
                         {% endfor %}
                     </div>
+                    <div class="setting-row">
+                        <label for="catalog-start-tab"><strong>Opening tab</strong><span>Choose where Shelf opens. Home and direct links still work as usual.</span></label>
+                        <select name="catalog-start-tab" id="catalog-start-tab">
+                            {% from "components/start-tabs.html.jinja2" import start_tabs %}
+                            {% for key, label, query in start_tabs %}
+                            <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                     <div class="setting-row navbar-sticky-row">
                         <label for="catalog-navbar-sticky"><strong>Keep top navbar fixed</strong><span>Pin the navigation bar to the top of the screen while scrolling.</span></label>
                         <input type="checkbox" class="switch" name="catalog-navbar-sticky" id="catalog-navbar-sticky" checked>
@@ -186,7 +195,7 @@
         </div>
 
         <footer class="appearance-footer">
-            <p class="settings-footnote">Preferences are saved locally in this browser.</p>
+            <p class="settings-footnote">{% if preferences and preferences['values'] is not none %}Display and navigation settings sync to your account.{% else %}Preferences are saved locally in this browser.{% endif %}</p>
             <p class="settings-owner">{% if owner %}Signed in as the Shelf owner.{% else %}Maintain Shelf? <a href="{{ sign_in_url(route_url('settings-look')) }}">Owner sign-in</a>{% endif %}</p>
         </footer>
     </div>

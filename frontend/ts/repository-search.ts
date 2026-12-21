@@ -72,6 +72,7 @@ export function initializeRepositorySearch(
           const detail = document.createElement('span');
           detail.textContent = [match.repo, match.lang].filter(Boolean).join(' · ');
           if (input.hasAttribute('data-repository-search-icons')) {
+            detail.textContent = match.repo;
             const avatar = document.createElement('span');
             avatar.className = 'repository-option__avatar';
             const fallback = document.createElement('span');
@@ -91,6 +92,15 @@ export function initializeRepositorySearch(
             text.append(name, detail);
             option.classList.add('repository-option');
             option.append(avatar, text);
+            if (match.lang) {
+              const language = document.createElement('span');
+              language.className = 'language-pill repository-option__language';
+              const icon = document.createElement('span');
+              icon.dataset.languageIcon = match.lang;
+              icon.setAttribute('aria-hidden', 'true');
+              language.append(icon, match.lang);
+              option.append(language);
+            }
           } else {
             option.append(name, detail);
           }

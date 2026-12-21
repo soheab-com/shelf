@@ -3,82 +3,188 @@
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
 {% endblock %}
+{% macro icon(name) %}<span data-icon="{{ name }}" aria-hidden="true"></span>{% endmacro %}
+{% macro sync_status(enabled) %}
+    <span class="account-status"{% if enabled %} data-enabled{% endif %}>{{ 'On' if enabled else 'Off' }}</span>
+{% endmacro %}
 {% block header %}
-    <header class="site-header settings-header"><h1 class="site-header__title">Account settings</h1></header>
+    <header class="site-header settings-header">
+        <div><h1 class="site-header__title">Account</h1></div>
+    </header>
 {% endblock %}
 {% block content %}
-<div class="settings-stack settings-page" data-detail-content="settings-account">
-    {% if shelf_account %}
-    <section class="settings-card account-session">
-        <h2>Signed in as {{ shelf_account.name or shelf_account.username }}</h2>
-        <p>{{ 'GitHub' if shelf_account.provider == 'github' else 'Discord' }} · @{{ shelf_account.username }}</p>
-        <div class="row-actions">
-            <form method="post" action="{{ route_url('shelf-sign-out') }}"><button class="button" type="submit">Sign out of Shelf</button></form>
+{% set signed_in = shelf_account or account %}
+{% set provider = shelf_account.provider if shelf_account else 'discord' %}
+{% set avatar = shelf_account.avatar if shelf_account else (account[3] if account else '') %}
+{% set subject = shelf_account.subject if shelf_account else (account[0] if account else '') %}
+{% set handle = shelf_account.username if shelf_account else (account[1] if account else '') %}
+{% set name = (shelf_account.name if shelf_account else (account[2] if account else '')) or handle %}
+<div class="settings-stack settings-page account-page" data-detail-content="settings-account">
+    <section class="account-panel account-profile" aria-labelledby="account-profile-title"{% if account_sign_in_unavailable %} data-account-sign-in-unavailable{% endif %}>
+        <div class="account-profile__identity">
+            {% if signed_in %}
+            <span class="account-profile__portrait" aria-hidden="true">
+                <span>{{ name[:1] | upper }}</span>
+                {% if avatar %}
+                <img class="account-profile__avatar" src="{{ avatar }}" alt="" width="72" height="72" referrerpolicy="no-referrer">
+                {% endif %}
+            </span>
+            {% else %}
+            <span class="account-profile__mark">{{ icon('user') }}</span>
+            {% endif %}
+            <div>
+                <h2 id="account-profile-title">{{ name if signed_in else 'Sign in to Shelf' }}</h2>
+                {% if signed_in %}
+                <p class="account-profile__handle">{{ icon(provider) }}<bdi>@{{ handle }}</bdi></p>
+                <p class="account-profile__id">{{ 'GitHub' if provider == 'github' else 'Discord' }} ID <bdi>{{ subject }}</bdi></p>
+                {% else %}
+                <p>Sync your preferences, comparison, and recently viewed repositories across devices.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% if account_sign_in_unavailable %}<p role="status">Shelf couldn’t verify your previous session.</p>{% endif %}
+        <div class="account-actions">
+            {% if shelf_account %}
             <a class="button" href="{{ route_url('shelf-sign-in') }}">Switch account</a>
-        </div>
-    </section>
-    {% elif account %}
-    <section class="settings-card account-session">
-        <h2>Signed in as {{ account[2] or account[1] }}</h2>
-        <p>@{{ account[1] }}</p>
-        <div class="row-actions">
+            <form method="post" action="{{ route_url('shelf-sign-out') }}"><button class="button" type="submit">Sign out</button></form>
+            {% elif account %}
             <a class="button" href="https://soheab.com/discord/oauth2/authorization">Manage Discord access</a>
-            <form method="post" action="https://soheab.com/discord/oauth2/logout"><button class="button" type="submit">Sign out of soheab.com</button></form>
+            <form method="post" action="https://soheab.com/discord/oauth2/logout"><button class="button" type="submit">Sign out</button></form>
+            {% else %}
+            <a class="button primary" href="{{ route_url('shelf-sign-in') }}">Choose a sign-in provider</a>
+            {% endif %}
         </div>
     </section>
-    {% else %}
-    <section class="settings-card account-session"{% if account_sign_in_unavailable %} data-account-sign-in-unavailable{% endif %}>
-        <h2>Sign in to Shelf</h2>
-        {% if account_sign_in_unavailable %}<p>Shelf couldn’t verify your previous session.</p>{% endif %}
-        <a class="button primary" href="{{ route_url('shelf-sign-in') }}">Choose a sign-in provider</a>
+
+    {% if signed_in %}
+    {% set synced = preferences and preferences['values'] is not none %}
+    <section class="settings-group account-group" aria-labelledby="account-sync-title">
+        <h2 class="settings-group__title" id="account-sync-title">Sync across devices</h2>
+        <div class="account-panel account-sync">
+            <section class="account-sync__row">
+                <span class="account-icon">{{ icon('sliders-horizontal') }}</span>
+                <div class="account-sync__body">
+                    <div class="account-sync__title"><h3>Preferences</h3>{{ sync_status(synced) }}</div>
+                    <p>{{ 'Shelf uses your account preferences when you sign in. Turning sync off deletes the account copy.' if synced else 'Copy your current appearance, card, Health display, and navigation preferences to your account.' }}</p>
+                    <div class="account-links">
+                        {% for section, label in [('look', 'Appearance'), ('cards', 'Cards'), ('health', 'Health'), ('navbar', 'Navigation')] %}
+                        <a href="{{ route_url('settings-' ~ section) }}">{{ label }}</a>
+                        {% endfor %}
+                    </div>
+                    <p role="alert" data-toggle-error hidden>Shelf couldn’t change sync. Reload and try again.</p>
+                </div>
+                <button type="button" class="button{{ '' if synced else ' primary' }}" data-toggle-sync>{{ 'Turn off preference sync' if synced else 'Sync preferences' }}</button>
+            </section>
+            {% for kind, title, symbol, description in [
+                ('comparison', 'Comparison', 'layers', 'Sync your current selection of up to four repositories. Shared links open their own selection.'),
+                ('recent', 'Recently viewed', 'history', 'Keep the last ten public repositories you visit while signed in. Recording starts when enabled.')
+            ] %}
+            {% set saved = preferences.activity.get(kind) if preferences else none %}
+            <section class="account-sync__row" data-activity-kind="{{ kind }}">
+                <span class="account-icon">{{ icon(symbol) }}</span>
+                <div class="account-sync__body">
+                    <div class="account-sync__title"><h3>{{ title }}</h3>{{ sync_status(saved) }}</div>
+                    {% if saved %}
+                    {% if saved['items'] %}
+                    <ul class="account-repositories">
+                        {% for repository in saved['items'] %}
+                        {% set owner, repo = repository.split('/', 1) %}
+                        <li><a href="{{ route_url('library-overview', owner=owner, repo=repo) }}">{{ repository }}</a></li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p>{{ 'Select repositories to compare.' if kind == 'comparison' else 'Repositories you visit will appear here.' }}</p>
+                    {% endif %}
+                    <div class="account-links">
+                        {% if kind == 'comparison' %}<a href="{{ route_url('catalog-compare') }}">Open Compare</a>{% endif %}
+                        {% if saved['items'] %}<button type="button" class="button" data-activity-action="clear">Clear {{ 'selection' if kind == 'comparison' else 'history' }}</button>{% endif %}
+                    </div>
+                    {% else %}
+                    <p>{{ description }}</p>
+                    {% endif %}
+                    <p role="alert" data-activity-error hidden>Couldn’t save changes. Reload and try again.</p>
+                </div>
+                {% if saved %}
+                <button type="button" class="button" data-activity-action="disable">Turn off and delete list</button>
+                {% else %}
+                <button type="button" class="button primary" data-activity-action="enable">{{ 'Sync comparison' if kind == 'comparison' else 'Remember recently viewed' }}</button>
+                {% endif %}
+            </section>
+            {% endfor %}
+        </div>
     </section>
-    {% endif %}
-    {% if account or shelf_account %}
-    <section class="settings-card">
-        <h2>Your activity</h2>
-        <dl class="info-list">
-            {% if account and favorites_enabled %}<div class="info-row" data-favorites-hide><dt>Favorites</dt><dd><a href="{{ route_url('catalog-favorites') }}">{{ activity.favorites | length }} saved</a></dd></div>{% endif %}
-            <div class="info-row"><dt>Repository reviews</dt><dd>{{ activity.repository_reviews | length }}</dd></div>
-            {% if account %}<div class="info-row"><dt>Site reviews</dt><dd>{{ activity.site_reviews | length }}</dd></div>
-            <div class="info-row"><dt>Suggestions</dt><dd>{{ activity.suggestions | length }} sent</dd></div>
-            <div class="info-row"><dt>Refresh requests</dt><dd>{{ activity.refresh_requests | length }} sent</dd></div>{% endif %}
-        </dl>
-        {% if review_repositories %}
-        <h3>Manage repository reviews</h3>
-        <ul>{% for id, repository in review_repositories.items() %}<li><a href="{{ library_url(id, 'reviews') }}">{{ repository }}</a></li>{% endfor %}</ul>
-        {% endif %}
-    </section>
-    <section class="settings-card">
-        <h2>Your data</h2>
-        <p>Download your Shelf activity for this account.</p>
-        <div class="row-actions"><a class="button" href="{{ route_url('settings-account-export') }}" download>Download your Shelf data</a></div>
-        {% if favorites_cleared %}<p role="status">Favorites cleared.</p>{% endif %}
-        {% if favorites_enabled and activity.favorites %}
-        <details>
-            <summary>Clear all favorites</summary>
-            <form method="post" action="{{ route_url('settings-account-clear-favorites') }}">
-                <p>This removes every repository from your Favorites on all devices.</p>
-                <label><input type="checkbox" name="confirm" value="yes" required> I want to clear my favorites</label>
-                <button class="button" type="submit">Clear favorites</button>
-            </form>
-        </details>
-        {% endif %}
-    </section>
-    {% endif %}
-    {% if favorites_enabled %}
-    <section class="settings-card" id="favorites-setting">
-        <div class="setting-row">
-            <label for="catalog-card-favorites"><strong>Show favorites</strong><span>Turn off to hide the star buttons and the Favorites tab everywhere on Shelf. Your saved list stays on your account.</span></label>
-            <input type="checkbox" class="switch" id="catalog-card-favorites" role="switch" data-card-setting="favorites" checked>
+    <section class="settings-group account-group" aria-labelledby="account-activity-title">
+        <h2 class="settings-group__title" id="account-activity-title">Your activity</h2>
+        <div class="account-panel">
+            <dl class="account-metrics">
+                {% set metrics = [('Repository reviews', 'star', activity.repository_reviews | length)] %}
+                {% if account %}{% set metrics = metrics + [
+                    ('Site reviews', 'message-square-plus', activity.site_reviews | length),
+                    ('Suggestions', 'pencil', activity.suggestions | length),
+                    ('Refresh requests', 'refresh-cw', activity.refresh_requests | length)
+                ] %}{% endif %}
+                {% if account and favorites_enabled %}
+                <div data-favorites-hide>
+                    <dt>{{ icon('star-fill') }} <a href="{{ route_url('catalog-favorites') }}">Favorites</a></dt>
+                    <dd>{{ activity.favorites | length }}</dd>
+                </div>
+                {% endif %}
+                {% for label, symbol, count in metrics %}
+                <div><dt>{{ icon(symbol) }} {{ label }}</dt><dd>{{ count }}</dd></div>
+                {% endfor %}
+            </dl>
+            {% if review_repositories %}
+            <div class="account-panel__row">
+                <h3>Manage repository reviews</h3>
+                <ul class="account-repositories">{% for id, repository in review_repositories.items() %}<li><a href="{{ library_url(id, 'reviews') }}">{{ repository }}</a></li>{% endfor %}</ul>
+            </div>
+            {% endif %}
+            {% if favorites_enabled %}
+            <div class="account-panel__row account-favorites" id="favorites-setting">
+                <label for="catalog-card-favorites"><strong>Show favorites</strong><span>Show the star buttons and Favorites tab across Shelf.</span></label>
+                <input type="checkbox" class="switch" id="catalog-card-favorites" role="switch" data-card-setting="favorites" checked>
+            </div>
+            {% endif %}
+            {% if favorites_cleared %}<p class="account-panel__row" role="status">Favorites cleared.</p>{% endif %}
+            {% if favorites_enabled and activity.favorites %}
+            <details class="account-clear">
+                <summary>{{ icon('alert-triangle') }} <span>Clear all favorites</span> {{ icon('chevron-down') }}</summary>
+                <form method="post" action="{{ route_url('settings-account-clear-favorites') }}">
+                    <p>This removes every repository from your Favorites on all devices.</p>
+                    <label class="account-clear__confirm"><input type="checkbox" name="confirm" value="yes" required><span>I want to clear my favorites</span></label>
+                    <button class="button account-clear__submit" type="submit">Clear favorites</button>
+                </form>
+            </details>
+            {% endif %}
         </div>
     </section>
     {% endif %}
-    <section class="settings-card">
-        <h2>Privacy</h2>
-        <p>Visit counts are aggregated. You can turn off counting for this browser in Health settings.</p>
-        <div class="row-actions">
-            <a href="{{ route_url('settings-health') }}">Manage visit counting</a>
-            <a href="{{ route_url('catalog-about-tab', tab='privacy') }}">Read Shelf’s privacy information</a>
+
+    <section class="settings-group account-group" aria-labelledby="account-privacy-title">
+        <h2 class="settings-group__title" id="account-privacy-title">Data and privacy</h2>
+        <div class="account-privacy-grid">
+            {% if signed_in %}
+            <section class="account-panel account-privacy-card">
+                <span class="account-icon">{{ icon('arrow-down') }}</span>
+                <h3>Export your data</h3>
+                <p>Download your activity and synced preferences as JSON.</p>
+                <a class="button" href="{{ route_url('settings-account-export') }}" download>Download Shelf data</a>
+            </section>
+            {% elif favorites_enabled %}
+            <div class="account-panel account-panel__row account-favorites" id="favorites-setting">
+                <label for="catalog-card-favorites"><strong>Show favorites</strong><span>Show the star buttons and Favorites tab across Shelf.</span></label>
+                <input type="checkbox" class="switch" id="catalog-card-favorites" role="switch" data-card-setting="favorites" checked>
+            </div>
+            {% endif %}
+            <section class="account-panel account-privacy-card">
+                <span class="account-icon">{{ icon('shield-check') }}</span>
+                <h3>Browser privacy</h3>
+                <p>Visit counting, review controls, and Health scoring inputs are set per browser.</p>
+                <div class="account-links">
+                    <a href="{{ route_url('settings-health') }}">Manage visit counting</a>
+                    <a href="{{ route_url('catalog-about-tab', tab='privacy') }}">Privacy information</a>
+                </div>
+            </section>
         </div>
     </section>
 </div>

@@ -19,10 +19,18 @@
     <meta name="text-scale" content="scale">
     <link rel="icon" type="image/svg+xml" href="{{ static_url('/favicon.svg') }}">
     <title>{% block title %}Shelf · Discord libraries, tracked properly{% endblock %}</title>
-    <script>try{const saved=localStorage.getItem('catalog-navbar-position');const position=saved&&['top','bottom','left','right'].includes(saved)?saved:(matchMedia('(min-width: 900px)').matches?'top':'bottom');if(position!=='bottom')document.documentElement.dataset.navbarPosition=position;if(localStorage.getItem('catalog-navbar-sticky')==='off')document.documentElement.dataset.navbarSticky='off'}catch{}</script>
+    <script>
+        window.shelfPreferences = {{ (preferences or none) | tojson }};
+        window.shelfChoice = key => {
+            const account = window.shelfPreferences;
+            if (account?.values && account.keys.includes(key)) return account.values[key] ?? null;
+            try { return localStorage.getItem(key); } catch { return null; }
+        };
+    </script>
+    <script>try{const saved=window.shelfChoice('catalog-navbar-position');const position=saved&&['top','bottom','left','right'].includes(saved)?saved:(matchMedia('(min-width: 900px)').matches?'top':'bottom');if(position!=='bottom')document.documentElement.dataset.navbarPosition=position;if(window.shelfChoice('catalog-navbar-sticky')==='off')document.documentElement.dataset.navbarSticky='off'}catch{}</script>
     <script>if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) document.documentElement.dataset.motion = 'off';if (navigator.connection && navigator.connection.saveData) document.documentElement.dataset.saveData = '';</script>
     <script>{% include "components/catalog-theme.js.jinja2" %}</script>
-    <script>try{const s=localStorage,r=document.documentElement;const cn=s.getItem('catalog-corners');if(['sharp','round','extra'].includes(cn))r.dataset.corners=cn;const bd=s.getItem('catalog-borders');if(['off','subtle','crisp'].includes(bd))r.dataset.borders=bd;if(s.getItem('catalog-color-accents')==='off')r.dataset.colorAccents='off';if(s.getItem('catalog-reviews')==='off')r.dataset.catalogReviews='off';const rv=s.getItem('catalog-card-review-style');if(rv==='stars'||rv==='count'||rv==='off')r.dataset.cardReviewStyle=rv;const nt=s.getItem('catalog-news-teaser');if(nt==='off'||nt==='collapsed')r.dataset.newsTeaser=nt;if(s.getItem('catalog-artwork')==='off'){for(const k of ['avatar','banner'])if(s.getItem('catalog-card-'+k)===null)s.setItem('catalog-card-'+k,'off');s.removeItem('catalog-artwork')}for(const k of ['icon','card','tab','stats','history','outlook','refresh','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off');r.setAttribute('data-health-score',s.getItem('catalog-health-score')==='off'?'off':'on');if(s.getItem('catalog-health-score-style')==='minimal')r.dataset.healthScoreStyle='minimal';if(s.getItem('catalog-card-favorites')==='off')r.dataset.cardFavorites='off';if(s.getItem('catalog-card-compact')==='on')r.dataset.cardCompact='on';if(s.getItem('catalog-card-preview')==='collapsed')r.dataset.cardPreview='collapsed';const bp=s.getItem('catalog-card-banner-placement');if(bp==='background'||bp==='above')r.dataset.cardBannerPlacement=bp;const bs=s.getItem('catalog-banner-size');if(bs==='small'||bs==='large')r.dataset.bannerSize=bs;for(const k of {{ card_preferences | map(attribute=0) | list | tojson }})if(s.getItem('catalog-card-'+k)==='off')r.setAttribute('data-card-'+k,'off')}catch{}</script>
+    <script>try{const s={getItem:window.shelfChoice},r=document.documentElement;const cn=s.getItem('catalog-corners');if(['sharp','round','extra'].includes(cn))r.dataset.corners=cn;const bd=s.getItem('catalog-borders');if(['off','subtle','crisp'].includes(bd))r.dataset.borders=bd;if(s.getItem('catalog-color-accents')==='off')r.dataset.colorAccents='off';if(s.getItem('catalog-reviews')==='off')r.dataset.catalogReviews='off';const rv=s.getItem('catalog-card-review-style');if(rv==='stars'||rv==='count'||rv==='off')r.dataset.cardReviewStyle=rv;const nt=s.getItem('catalog-news-teaser');if(nt==='off'||nt==='collapsed')r.dataset.newsTeaser=nt;if(!window.shelfPreferences?.values&&s.getItem('catalog-artwork')==='off'){for(const k of ['avatar','banner'])if(s.getItem('catalog-card-'+k)===null)localStorage.setItem('catalog-card-'+k,'off');localStorage.removeItem('catalog-artwork')}for(const k of ['icon','card','tab','stats','history','outlook','refresh','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off');r.setAttribute('data-health-score',s.getItem('catalog-health-score')==='off'?'off':'on');if(s.getItem('catalog-health-score-style')==='minimal')r.dataset.healthScoreStyle='minimal';if(s.getItem('catalog-card-favorites')==='off')r.dataset.cardFavorites='off';if(s.getItem('catalog-card-compact')==='on')r.dataset.cardCompact='on';if(s.getItem('catalog-card-preview')==='collapsed')r.dataset.cardPreview='collapsed';const bp=s.getItem('catalog-card-banner-placement');if(bp==='background'||bp==='above')r.dataset.cardBannerPlacement=bp;const bs=s.getItem('catalog-banner-size');if(bs==='small'||bs==='large')r.dataset.bannerSize=bs;for(const k of {{ card_preferences | map(attribute=0) | list | tojson }})if(s.getItem('catalog-card-'+k)==='off')r.setAttribute('data-card-'+k,'off')}catch{}</script>
     <style>{% include "components/catalog-fonts.css.jinja2" %}</style>
     <link rel="stylesheet" href="{{ static_url('/css/base.css') }}">
     {% if nav_section in ('catalog', 'review', 'repository-reviews') or admin == 'site-reviews' or (selected and detail_tab == 'overview' and feedback_preview) %}
@@ -40,7 +48,12 @@
     </style></noscript>
 {{ share_head or '' }}
 </head>
-<body data-catalog-base="{{ page }}"{% if busy %} data-catalog-busy{% endif %}>
+<body{% if preferences %} data-sync-version="{{ preferences.version }}" data-activity-version="{{ preferences.activity.comparison.version if preferences.activity.comparison else '' }}.{{ preferences.activity.recent.version if preferences.activity.recent else '' }}"{% endif %} data-catalog-base="{{ page }}"{% if busy %} data-catalog-busy{% endif %}>
+<div class="sync-error" data-activity-failure role="alert" hidden>Couldn’t sync repository activity. Reload to see the saved list.</div>
+<div class="sync-error" data-sync-error role="alert" hidden>
+    Shelf couldn’t sync your changes. Retry or reload to use saved settings.
+    <button class="button" type="button" data-sync-retry>Retry</button>
+</div>
 <a class="skip-to-content" href="#main-content">Skip to main content</a>
 {% include "components/navbar.html.jinja2" %}
 <p class="sr-only" role="status" data-catalog-announcement></p>

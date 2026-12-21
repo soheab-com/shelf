@@ -11,7 +11,7 @@
 {% block header %}
     {% include "components/tour-source.html.jinja2" %}
     <header class="site-header catalog-title">
-        <h1 class="site-header__title">{{ 'Search results' if filters.q else 'Libraries' if filters.kind == 'wrapper' else 'Add-ons' if filters.kind == 'addon' else 'Forks' if filters.fork == 'fork' else 'Languages' if view == 'language' else 'Overview' }}</h1>
+        <h1 class="site-header__title">{{ 'Natural-language results' if filters.intent else 'Search results' if filters.q else 'Libraries' if filters.kind == 'wrapper' else 'Add-ons' if filters.kind == 'addon' else 'Forks' if filters.fork == 'fork' else 'Languages' if view == 'language' else 'Overview' }}</h1>
     </header>
 {% endblock %}
 
@@ -24,7 +24,7 @@
             <div class="catalog-search glass glass--field">
                 <span data-icon="search" aria-hidden="true"></span>
                 <label class="sr-only" for="catalog-search-input">Search repositories</label>
-                <input id="catalog-search-input" name="q" type="search" value="{{ filters.q }}" placeholder="Search repositories" autocomplete="off">
+                <input id="catalog-search-input" name="q" type="search" value="{{ filters.q }}" {% if filters.intent %}maxlength="300" placeholder="Describe the repository you want"{% else %}placeholder="Search repositories"{% endif %} autocomplete="off">
             </div>
             <button class="glass--primary" type="submit">Search</button>
         </form>
@@ -139,7 +139,7 @@
     </section>
     {% endif %}
     {% if not matches and not mixed_sections %}
-    <p class="empty surface">{% if total %}No repositories match these filters.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate Shelf.{% else %}Waiting for GitHub results.{% endif %}</p>
+    <p class="empty surface">{% if total %}No repositories match these filters.{% elif filters.intent %}No repositories matched your description. Try a language or feature, such as Python or voice playback.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate Shelf.{% else %}Waiting for GitHub results.{% endif %}</p>
     {% endif %}
     {% if not mixed_sections %}{{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}{% endif %}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}/suggest">Suggest one</a>{% if site_reviews_enabled %} · <a class="text-button" href="{{ page }}/review">Review the site</a>{% endif %}</p>

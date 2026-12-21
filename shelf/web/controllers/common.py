@@ -354,6 +354,8 @@ async def base_context(
     submitted: bool = False,
     suggestion_error: str = "",
 ) -> dict[str, Any]:
+    from shelf.web import preferences
+
     app = request.app
     nav_catalog = catalog if catalog is not None else await snapshot()
     navbar_counts: Counter[str] = Counter()
@@ -378,6 +380,7 @@ async def base_context(
             + len(await suggestion_queue.pending()),
         }
     return {
+        "preferences": await preferences.context(request, include_recent=settings == "account"),
         "navbar_counts": navbar_counts,
         "share_head": await share_head(request, selected),
         "admin_counts": admin_counts,

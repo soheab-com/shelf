@@ -1,3 +1,4 @@
+import { configureActivity, updateList } from './account-activity.js';
 import { initializeRepositorySearch } from './repository-search.js';
 
 const storageKey = 'shelf-comparison-repositories';
@@ -24,6 +25,11 @@ export function comparisonQuery(repositories: string[]): string {
 
 let selection: string[] = [];
 function readSelection(): void {
+  const account = window.shelfPreferences?.activity.comparison;
+  if (account) {
+    selection = cleanSelection(account.items);
+    return;
+  }
   try { selection = cleanSelection(JSON.parse(localStorage.getItem(storageKey) ?? '[]')); } catch { /* Optional storage. */ }
 }
 
@@ -52,7 +58,13 @@ function updateControls(): void {
 
 function saveSelection(repositories: string[]): void {
   selection = cleanSelection(repositories);
-  try { localStorage.setItem(storageKey, JSON.stringify(selection)); } catch { /* Keep selection in this tab. */ }
+  const account = window.shelfPreferences?.activity.comparison;
+  if (account) {
+    account.items = selection;
+    updateList('comparison', selection);
+  } else {
+    try { localStorage.setItem(storageKey, JSON.stringify(selection)); } catch { /* Keep selection in this tab. */ }
+  }
   updateControls();
 }
 
@@ -201,6 +213,7 @@ function mountComparisonHeader(signal: AbortSignal): void {
 }
 
 export function initializeComparison(signal: AbortSignal): void {
+  configureActivity(signal, selection);
   mountComparisonOptions(signal);
   mountComparisonHeader(signal);
   updateControls();

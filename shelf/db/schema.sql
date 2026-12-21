@@ -224,6 +224,20 @@ CREATE TABLE IF NOT EXISTS oauth_sessions (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS oauth_sessions_expiry ON oauth_sessions(expires);
 
+CREATE TABLE IF NOT EXISTS account_repositories (
+    account TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    version TEXT NOT NULL,
+    repositories TEXT NOT NULL,
+    PRIMARY KEY (account, kind)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS account_preferences (
+    account TEXT PRIMARY KEY,
+    version TEXT NOT NULL,
+    settings TEXT NOT NULL
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS favorites (
     id INTEGER PRIMARY KEY,
     discord_id TEXT NOT NULL,

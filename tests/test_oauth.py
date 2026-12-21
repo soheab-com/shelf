@@ -44,11 +44,14 @@ async def test_shelf_oauth_sign_in_and_sign_out(monkeypatch, provider):
                                       (oauth.digest(token),))
         assert tuple(row) == (provider, str(profile["id"]))
         account = await client.get("/settings/account")
-        assert "Signed in as member" in account.text
+        assert '<h2 id="account-profile-title">member</h2>' in account.text
+        assert f'<bdi>{profile["id"]}</bdi>' in account.text
+        assert '<bdi>@member</bdi>' in account.text
+        assert 'class="account-profile__avatar"' in account.text
         replay = await client.get(oauth.callback_path(provider), params=callback, follow_redirects=False)
         assert "failed=1" in replay.headers["location"]
         assert (await client.post("/auth/sign-out", headers={"Origin": ORIGIN}, follow_redirects=False)).status_code == 303
-        assert "Signed in as member" not in (await client.get("/settings/account")).text
+        assert '<h2 id="account-profile-title">Sign in to Shelf</h2>' in (await client.get("/settings/account")).text
 
 
 async def test_oauth_callback_rejects_state_from_another_browser(monkeypatch):

@@ -1,4 +1,4 @@
-"""Shelf's Discord account settings and private data export."""
+"""Shelf account settings and private data export."""
 
 import asyncio
 from typing import Annotated, Literal
@@ -6,11 +6,11 @@ from typing import Annotated, Literal
 import msgspec
 from litestar import Controller, Request, get, post
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import NotAuthorizedException
-from litestar.params import Body
+from litestar.exceptions import NotAuthorizedException, PermissionDeniedException
+from litestar.params import Body, JSONBody
 from litestar.response import Redirect, Response, Template
 
-from shelf.web import feedback, oauth
+from shelf.web import account_repositories, feedback, oauth, preferences
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
 from shelf.web.controllers.common import HEADERS, base_context, is_owner
@@ -90,6 +90,24 @@ class AccountController(Controller):
             },
         )
 
+    @post("/preferences", name="settings-account-preferences", status_code=200, request_max_body_size=16384)
+    async def save_preferences(self, request: Request, data: JSONBody[preferences.Change]) -> Response:
+        if request.headers.get("x-shelf-preferences") != "1" or (
+            oauth.origin() and request.headers.get("origin") != oauth.origin()
+        ):
+            raise PermissionDeniedException()
+        await preferences.change(request, data)
+        return Response({"saved": True}, headers=HEADERS)
+
+    @post("/repositories", name="settings-account-repositories", status_code=200, request_max_body_size=4096)
+    async def save_repositories(self, request: Request, data: JSONBody[account_repositories.Change]) -> Response:
+        if request.headers.get("x-shelf-preferences") != "1" or (
+            oauth.origin() and request.headers.get("origin") != oauth.origin()
+        ):
+            raise PermissionDeniedException()
+        await account_repositories.change(request, data)
+        return Response({"saved": True}, headers=HEADERS)
+
     @get("/export", name="settings-account-export")
     async def export(self, request: Request) -> Response:
         identity = await feedback.discord_identity(request)
@@ -99,6 +117,11 @@ class AccountController(Controller):
             data = {"github_id": native.subject, "repository_reviews": await repository_reviews(native.author_id)}
         else:
             raise NotAuthorizedException()
+        state = await preferences.context(request, include_recent=True)
+        data["synced_repositories"] = {
+            kind: entry["items"] for kind, entry in state["activity"].items()
+        } if state else {}
+        data["preferences"] = state["values"] if state else None
         return Response(
             data,
             headers={**HEADERS, "Content-Disposition": 'attachment; filename="shelf-account.json"'},

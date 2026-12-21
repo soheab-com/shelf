@@ -20,6 +20,7 @@ from shelf.catalog import health as health_checks
 from shelf.catalog.store import first_catalog_days
 from shelf.catalog.detection import safe_url
 from shelf.catalog.search import normalize
+from shelf.catalog.intent_search import rank_intent
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.refresh.feature_tracking import tracking
 from shelf.web import summary
@@ -69,7 +70,7 @@ RESOURCE_FILTERS = {
 def autocomplete_response(
     request: Request,
     rows: list[dict[str, Any]],
-    scores: dict[int, int],
+    scores: dict[int, int | float],
 ) -> Response[list[dict[str, Any]]]:
     matches = nlargest(
         7, (row for row in rows if scores.get(row["id"])),
@@ -252,6 +253,9 @@ class CatalogController(Controller):
         kind = kind if kind in ("wrapper", "addon") else ""
         fork = fork if fork in ("original", "fork") else ""
 
+        intent = request.query_params.get("intent") == "1"
+        if intent:
+            q = q[:300].strip()
         query = normalize(q)
         terms = query.split()
         compact = query.replace(" ", "")
@@ -329,6 +333,7 @@ class CatalogController(Controller):
         resources = resources if resources in RESOURCE_FILTERS else ""
         filters = dict(
             q=q,
+            intent="1" if intent and q else "",
             language=language,
             kind=kind,
             fork=fork,
@@ -440,7 +445,10 @@ class CatalogController(Controller):
                     "home_fallback": choice(home_repositories) if home_repositories else None,
                 },
             )
-        if terms:
+        if terms and intent:
+            scores = rank_intent(q, scoped_rows)
+            visible = [row for row in scoped_rows if row["id"] in scores]
+        elif terms:
             scores = {
                 row["id"]: row["search_entry"].score(query, terms, compact)
                 for row in scoped_rows

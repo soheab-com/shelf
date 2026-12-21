@@ -31,6 +31,26 @@ def test_home_link_uses_catalog_route(mount: str) -> None:
     assert f'href="{mount}" aria-label="Home"' in html
 
 
+def test_opening_tabs_match_catalog_links() -> None:
+    from litestar.testing import TestClient
+    from shelf.web.app import application
+
+    templates = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
+    tabs = templates.get_template("components/start-tabs.html.jinja2").module.start_tabs
+    assert tabs[0] == ("home", "Home", "")
+    with TestClient(app=application) as client:
+        settings = client.get("/settings/look").text
+        home = client.get("/").text
+        for key, label, query in tabs:
+            assert f'<option value="{key}">{label}</option>' in settings
+            assert f'href="/{query}"' in home
+            if query:
+                assert query.startswith("?")
+                response = client.get("/" + query, follow_redirects=False)
+                assert response.status_code == 200
+                assert 'id="shelf-home-title"' not in response.text
+
+
 def test_admin_navbar_keeps_active_tab_and_request_count() -> None:
     templates = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
     navbar = templates.get_template("components/navbar.html.jinja2")

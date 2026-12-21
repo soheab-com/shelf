@@ -64,6 +64,6 @@
                 {% endif %}
             </div>
         </section>
-        <p class="settings-footnote">Health is worked out from GitHub activity. These choices are saved in this browser.</p>
+        <p class="settings-footnote">{% if preferences and preferences['values'] is not none %}Health display settings sync to your account. Page views and community review scoring stay in this browser.{% else %}These choices are saved in this browser.{% endif %}</p>
     </div>
 {% endblock %}

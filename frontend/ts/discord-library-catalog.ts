@@ -1,3 +1,4 @@
+import { configureSync, savePreference } from './preferences';
 import './health-history.js';
 import { initializeRepositorySearch } from './repository-search.js';
 import { comparisonQuery, initializeComparison } from './comparison.js';
@@ -13,7 +14,10 @@ const navbars = new Map<HTMLElement, ShelfNavbar>();
 /** Page swaps and theme changes cross-fade through the View Transitions API where the browser has it. */
 const viewTransitions = (): boolean => 'startViewTransition' in document && !reducedMotion();
 async function smoothly(update: () => void): Promise<void> {
-  const clear = (): void => { delete document.documentElement.dataset.navDirection; };
+  const clear = (): void => {
+    delete document.documentElement.dataset.navDirection;
+    delete document.documentElement.dataset.homeBrandTransition;
+  };
   if (!viewTransitions()) { update(); clear(); return; }
   const transition = document.startViewTransition(update);
   void transition.finished.finally(clear);
@@ -75,11 +79,11 @@ function springSegmented(root: ParentNode = document): void {
 const colorScheme = matchMedia('(prefers-color-scheme: dark)');
 const floatingNav = document.querySelector<HTMLElement>('.catalog-floating-navigation');
 
-const appearanceKeys = new Set(['discord-libraries-mode', 'discord-libraries-accent', 'catalog-style', 'catalog-style-gradient', 'catalog-font', 'catalog-font-size', 'catalog-corners', 'catalog-borders', 'catalog-shadow', 'catalog-color-accents', 'catalog-navbar-position', 'catalog-navbar-sticky', 'catalog-remember-scroll', 'catalog-news-teaser']);
+const appearanceKeys = new Set(['discord-libraries-mode', 'discord-libraries-accent', 'catalog-style', 'catalog-style-gradient', 'catalog-font', 'catalog-font-size', 'catalog-corners', 'catalog-borders', 'catalog-shadow', 'catalog-color-accents', 'catalog-start-tab', 'catalog-navbar-position', 'catalog-navbar-sticky', 'catalog-remember-scroll', 'catalog-news-teaser']);
 const pendingAppearance = new Map<string, string | null>();
 function choiceValue(key: string): string | null {
   if (pendingAppearance.has(key)) return pendingAppearance.get(key) ?? null;
-  try { return localStorage.getItem(key); } catch { return null; }
+  try { return window.shelfChoice(key); } catch { return null; }
 }
 function updateAppearanceApply(): void {
   const selection = document.querySelector<HTMLElement>('[data-appearance-selection]');
@@ -218,6 +222,8 @@ function syncThemeControl(): void {
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="catalog-borders"]')) {
     radio.checked = radio.value === borders;
   }
+  const startTab = document.querySelector<HTMLSelectElement>('#catalog-start-tab');
+  if (startTab) startTab.value = stored('catalog-start-tab', Array.from(startTab.options, option => option.value), 'home');
   const shadow = document.querySelector<HTMLSelectElement>('#catalog-shadow');
   if (shadow) shadow.value = document.documentElement.dataset.shadow ?? 'default';
   const colorAccents = document.querySelector<HTMLInputElement>('input[name="catalog-color-accents"]');
@@ -252,15 +258,14 @@ function saveChoice(key: string, value: string, fallback: string): void {
   if (document.querySelector('.appearance-page') && appearanceKeys.has(key)) {
     const next = value === fallback ? null : value;
     let saved: string | null = null;
-    try { saved = localStorage.getItem(key); } catch { /* Storage is unavailable. */ }
+    try { saved = window.shelfChoice(key); } catch { /* Storage is unavailable. */ }
     if (saved === next) pendingAppearance.delete(key);
     else pendingAppearance.set(key, next);
     updateAppearanceApply();
     return;
   }
   try {
-    if (value === fallback) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
+    savePreference(key, value === fallback ? null : value);
   } catch { /* The choice still applies to this page. */ }
 }
 
@@ -368,6 +373,10 @@ document.addEventListener('change', event => {
     if (target.value === fallback) delete root.dataset[setting];
     else root.dataset[setting] = target.value;
     syncCatalogView();
+    return;
+  }
+  if (target instanceof HTMLSelectElement && target.name === 'catalog-start-tab') {
+    saveChoice('catalog-start-tab', target.value, 'home');
     return;
   }
   if (target instanceof HTMLSelectElement && target.name === 'catalog-shadow') {
@@ -491,7 +500,7 @@ const navbarSources = new WeakMap<HTMLElement, HTMLElement>();
 
 function orderedItems<T extends HTMLElement>(items: T[], key: string, identify: (item: T) => string): T[] {
   let order: unknown;
-  try { order = JSON.parse(localStorage.getItem(`catalog-navbar-order-${key}`) ?? 'null'); }
+  try { order = JSON.parse(window.shelfChoice(`catalog-navbar-order-${key}`) ?? 'null'); }
   catch { return items; }
   if (!Array.isArray(order)) return items;
   const positions = new Map(order.map((item, index) => [item, index]));
@@ -1147,6 +1156,7 @@ function initializePage(): void {
   document.querySelector<HTMLButtonElement>('.shelf-home__updates')?.removeAttribute('hidden');
   syncStripToCollapse(barsCollapsed());
   scheduleSwipeTip(listeners.signal);
+  configureSync(listeners.signal);
   configureNavbarOrder(listeners.signal);
   syncThemeControl();
   renderRelativeTimes();
@@ -1158,8 +1168,7 @@ function initializePage(): void {
   applyAppearance?.addEventListener('click', () => {
     try {
       for (const [key, value] of pendingAppearance) {
-        if (value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, value);
+        savePreference(key, value);
       }
       pendingAppearance.clear();
       updateAppearanceApply();
@@ -1189,6 +1198,7 @@ function initializePage(): void {
       'catalog-corners',
       'catalog-borders',
       'catalog-shadow',
+      'catalog-start-tab',
       'catalog-color-accents',
       'catalog-navbar-position',
       'catalog-navbar-sticky',
@@ -1361,7 +1371,7 @@ function initializePage(): void {
             template.replaceWith(frame);
           }
         }
-        for (const avatar of nextListing.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
+        for (const avatar of nextListing.querySelectorAll<HTMLImageElement>('.repo-avatar, .account-profile__avatar')) {
           const useFallback = (): void => {
             avatar.hidden = true;
             avatar.parentElement?.classList.remove('has-avatar');
@@ -1436,7 +1446,7 @@ function initializePage(): void {
     const key = `catalog-${setting}`;
     const attribute = `data-${setting}`;
     const defaultValue = toggle.dataset.healthDefault ?? toggle.dataset.cardDefault ?? 'on';
-    try { toggle.checked = (localStorage.getItem(key) ?? defaultValue) === 'on'; } catch { /* Use the markup default. */ }
+    try { toggle.checked = (window.shelfChoice(key) ?? defaultValue) === 'on'; } catch { /* Use the markup default. */ }
     toggle.addEventListener('change', () => {
       const value = toggle.checked ? 'on' : 'off';
       saveChoice(key, value, defaultValue);
@@ -1449,7 +1459,7 @@ function initializePage(): void {
   const root = document.documentElement;
   const newsTeaserShow = document.querySelector<HTMLInputElement>('#catalog-news-teaser-show');
   if (newsTeaserShow) {
-    try { newsTeaserShow.checked = localStorage.getItem('catalog-news-teaser') !== 'off'; } catch { /* Use markup default. */ }
+    try { newsTeaserShow.checked = window.shelfChoice('catalog-news-teaser') !== 'off'; } catch { /* Use markup default. */ }
     newsTeaserShow.addEventListener('change', () => {
       if (newsTeaserShow.checked) {
         saveChoice('catalog-news-teaser', 'on', 'on');
@@ -1539,7 +1549,7 @@ function initializePage(): void {
     if (banner.complete && !banner.naturalWidth) hideBanner();
   }
 
-  for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar')) {
+  for (const avatar of document.querySelectorAll<HTMLImageElement>('.repo-avatar, .account-profile__avatar')) {
     const useFallback = (): void => {
       avatar.hidden = true;
       avatar.parentElement?.classList.remove('has-avatar');
@@ -1691,7 +1701,8 @@ function sameBuild(next: Document): boolean {
   const assets = (doc: Document) => [...doc.head.querySelectorAll(
     'script[type="module"][src*="/discord-library-catalog."], link[rel="stylesheet"]:is([href*="/base."], [href*="/ui."])',
   )].map(el => el.getAttribute('src') ?? el.getAttribute('href')).join('|');
-  return assets(document) === assets(next);
+  return document.body.dataset.syncVersion === next.body.dataset.syncVersion &&
+    document.body.dataset.activityVersion === next.body.dataset.activityVersion && assets(document) === assets(next);
 }
 
 async function loadPageStyles(next: Document): Promise<() => void> {
@@ -1752,8 +1763,8 @@ function rememberActivityTab(page: Document): void {
   const tabs = ['issues', 'pulls', 'commits', 'stars', 'changes'];
   try {
     const key = 'catalog-activity-tab';
-    if (tab && tabs.includes(tab)) localStorage.setItem(key, tab);
-    const remembered = localStorage.getItem(key);
+    if (tab && tabs.includes(tab)) savePreference(key, tab);
+    const remembered = window.shelfChoice(key);
     if (!remembered || !tabs.includes(remembered)) return;
 
     for (const link of page.querySelectorAll<HTMLAnchorElement>('[data-catalog-destination="issues-and-pulls"]')) {
@@ -1955,13 +1966,19 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
     const sameLibrary = here !== undefined && here === next.querySelector<HTMLElement>('.library-page[data-library]')?.dataset.library;
     // A direction left over from a navigation that's still finishing must not leak into this one.
     delete document.documentElement.dataset.navDirection;
-    if (sameLibrary || cached) swap();
+    delete document.documentElement.dataset.homeBrandTransition;
+    const crossesHome = Boolean(document.querySelector('main.shelf-home')) !== Boolean(next.querySelector('main.shelf-home'));
+    const movesBrand = crossesHome && viewTransitions() && innerWidth >= 1100 &&
+      document.documentElement.dataset.navbarPosition === 'top';
+    if ((sameLibrary || cached) && !movesBrand) swap();
     else {
       const currentNavbar = floatingNav?.querySelector<HTMLElement>('.site-navbar');
       const from = currentNavbar && tabPosition(navbarSources.get(currentNavbar) ?? currentNavbar);
       const nextNavbar = next.querySelector('.catalog-floating-navigation .site-navbar');
       const to = nextNavbar && tabPosition(nextNavbar);
-      if (from && to && from[0] === to[0] && from[1] !== to[1]) {
+      if (movesBrand) {
+        document.documentElement.dataset.homeBrandTransition = '';
+      } else if (from && to && from[0] === to[0] && from[1] !== to[1]) {
         document.documentElement.dataset.navDirection = to[1] > from[1] ? 'forward' : 'back';
       }
       await smoothly(swap);
@@ -2386,7 +2403,7 @@ history.scrollRestoration = 'manual';
 // as you leave or hide the page, and restored once the reloaded page has laid out.
 const reloadPositionKey = 'shelf-reload-position';
 function scrollRestoreEnabled(): boolean {
-  try { return localStorage.getItem('catalog-remember-scroll') !== 'off'; } catch { return true; }
+  try { return window.shelfChoice('catalog-remember-scroll') !== 'off'; } catch { return true; }
 }
 function saveReloadPosition(): void {
   if (!scrollRestoreEnabled()) return;

@@ -18,6 +18,7 @@ Save Shelf preferences to the signed-in account so they follow the user across b
 Keep browser-local preferences available for signed-out visitors.
 
 - Start with appearance, catalog display, and navigation preferences.
+- Let users choose the tab Shelf opens by default. Keep direct links opening their linked pages.
 - Decide how to reconcile existing browser preferences with saved account settings on first sign-in.
 - Keep browser-specific privacy controls, such as opting out of visit counting, local to the device.
 

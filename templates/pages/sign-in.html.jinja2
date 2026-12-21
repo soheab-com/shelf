@@ -1,21 +1,54 @@
 {% extends "base.html.jinja2" %}
 {% block title %}Sign in · Shelf{% endblock %}
 {% block styles %}
-<link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
 {% endblock %}
+{% block main_attrs %} class="sign-in-page"{% endblock %}
+{% macro provider_link(label, url, icon) %}
+    <li>
+        <a class="sign-in-provider" href="{{ url }}">
+            <span class="account-icon" data-brand="{{ icon }}"><span data-icon="{{ icon }}" aria-hidden="true"></span></span>
+            <span>{{ label }}</span>
+            <span data-icon="chevron-right" aria-hidden="true"></span>
+        </a>
+    </li>
+{% endmacro %}
 {% block content %}
-<section class="settings-card account-session">
-    <h1>Sign in to Shelf</h1>
-    {% if auth_failed %}<p role="alert">Sign-in couldn’t be completed. Choose a provider to try again.</p>{% endif %}
-    {% if providers %}
-    <div class="row-actions">
-        {% for label, url in providers %}
-        <a class="button primary" href="{{ url }}">Continue with {{ label }}</a>
-        {% endfor %}
+<div class="sign-in-layout">
+    <section class="account-panel sign-in-panel" aria-labelledby="sign-in-title">
+        <header class="sign-in-header">
+            <span class="account-profile__mark"><span data-icon="user" aria-hidden="true"></span></span>
+            <h1 id="sign-in-title">Sign in to Shelf</h1>
+            <p>Use your Shelf account across devices to sync preferences, comparisons, and recently viewed repositories.</p>
+        </header>
+
+        {% if auth_failed %}
+        <p class="sign-in-notice" role="alert">
+            <span data-icon="alert-triangle" aria-hidden="true"></span>
+            <span>Sign-in couldn’t be completed. {% if providers or legacy_discord_url %}Choose a provider to try again.{% endif %}</span>
+        </p>
+        {% endif %}
+
+        {% if providers or legacy_discord_url %}
+        <ul class="sign-in-providers" aria-label="Sign-in providers" role="list">
+            {% for label, url in providers %}
+            {{ provider_link('Continue with ' ~ label, url, label | lower) }}
+            {% endfor %}
+            {% if legacy_discord_url %}
+            {{ provider_link('Use an existing soheab.com Discord sign-in', legacy_discord_url, 'discord') }}
+            {% endif %}
+        </ul>
+        <p class="sign-in-sync-note"><span data-icon="shield-check" aria-hidden="true"></span> Sync is optional and can be enabled in Account settings.</p>
+        {% else %}
+        <div class="sign-in-empty">
+            <h2>Sign-in is unavailable</h2>
+            <p>This Shelf instance has no sign-in providers configured.</p>
+        </div>
+        {% endif %}
+    </section>
+    <div class="sign-in-links">
+        <a href="{{ route_url('catalog-home') }}"><span data-icon="chevron-left" aria-hidden="true"></span> Browse Shelf</a>
+        <a href="{{ route_url('catalog-about-tab', tab='privacy') }}">Privacy information</a>
     </div>
-    {% else %}
-    <p>Shelf’s GitHub and Discord apps are unavailable on this instance.</p>
-    {% endif %}
-    {% if legacy_discord_url %}<p><a href="{{ legacy_discord_url }}">Use an existing soheab.com Discord sign-in</a></p>{% endif %}
-</section>
+</div>
 {% endblock %}

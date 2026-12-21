@@ -9,6 +9,7 @@
     <form id="catalog-query" class="filter-form" action="{{ route_url('catalog-home') }}" method="get">
         {% if sort_choice %}<input type="hidden" name="sort" value="{{ sort_choice }}">{% endif %}
         {% if direction %}<input type="hidden" name="direction" value="{{ direction }}">{% endif %}
+        {% if filters.intent %}<input type="hidden" name="intent" value="1">{% endif %}
         {% if filters.q %}<input type="hidden" name="q" value="{{ filters.q }}">{% endif %}
         {% if not mixed_sections and preview != default_preview_size %}<input type="hidden" name="preview" value="{{ preview }}">{% endif %}
         {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}

@@ -37,3 +37,137 @@ async def test_account_export_and_clear_use_the_verified_session(monkeypatch):
         assert (await client.get("/settings/account/export")).json()["favorites"] == []
         resolve.return_value = ("account-test-second", "member", "", "")
         assert (await client.get("/settings/account/export")).json()["favorites"] == [802]
+
+
+async def test_preferences_require_consent_and_follow_the_verified_account(monkeypatch):
+    from shelf.web.app import application
+    from shelf.web import edge
+    from shelf.web.oauth import Identity
+
+    monkeypatch.setattr(edge, "_window", edge._Window())
+
+    resolve = AsyncMock(return_value=None)
+    monkeypatch.setattr(account.oauth, "current_identity", resolve)
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
+    url = "/settings/account/preferences"
+    headers = {"Origin": "http://testserver.local", "X-Shelf-Preferences": "1"}
+    github = Identity("github", "981234", "test", "", "")
+    discord = Identity("discord", "981234", "test", "", "")
+
+    async with AsyncTestClient(application) as client:
+        async def change(action, version, values):
+            return (await client.post(url, headers=headers, json={
+                "action": action, "version": version, "values": values,
+            })).status_code
+
+        async def version():
+            page = await client.get("/settings/account")
+            assert page.status_code == 200
+            assert "no-store" in page.headers["cache-control"]
+            return page.text.split('data-sync-version="', 1)[1].split('"', 1)[0]
+
+        async def exported():
+            return (await client.get("/settings/account/export")).json()["preferences"]
+
+        assert await change("enable", "", {}) == 401
+        resolve.return_value = github
+        off = await version()
+        assert await exported() is None
+        assert await change("update", off, {}) == 409
+        assert await change("enable", off, {"catalog-health-views": "off"}) == 400
+        assert await exported() is None
+        values = {"catalog-start-tab": "libraries", "catalog-card-compact": "on"}
+        assert await change("enable", off, values) == 200
+        active = await version()
+        assert active != off
+        assert await change("enable", off, {}) == 409
+        assert await exported() == values
+
+        resolve.return_value = discord
+        assert await exported() is None
+        assert await change("update", active, {"catalog-start-tab": "addons"}) == 409
+        resolve.return_value = github
+        for invalid in (
+            {"catalog-start-tab": "//external.example"},
+            {"catalog-reviews": "off"},
+            {"catalog-health-reviews": "off"},
+            {"catalog-activity-tab": "owner/repository"},
+            {"catalog-bars": "hidden"},
+            {"catalog-navbar-order-catalog-links": '["library-news", "library-news"]'},
+        ):
+            assert await change("update", active, invalid) == 400
+        assert await change("update", active, {"catalog-start-tab": None}) == 200
+        assert await change("update", active, {"catalog-navbar-position": "left"}) == 200
+        assert await exported() == {"catalog-card-compact": "on", "catalog-navbar-position": "left"}
+        display = {"catalog-health-history": "off", "catalog-health-sorting": "off",
+                   "catalog-bars": "collapsed", "catalog-activity-tab": "commits"}
+        assert await change("update", active, display) == 200
+        assert display.items() <= (await exported()).items()
+        assert await change("disable", active, {}) == 200
+        assert await exported() is None
+        assert await change("update", active, values) == 409
+        assert await change("enable", await version(), {}) == 200
+        assert await change("update", active, values) == 409
+        assert await exported() == {}
+        assert await change("disable", await version(), {}) == 200
+
+
+async def test_repository_lists_are_private_bounded_and_independently_optional(monkeypatch):
+    from conftest import make_catalog, make_library
+    from shelf.web import preferences
+    from shelf.web.oauth import Identity
+
+    catalog = make_catalog([make_library(i, f"owner/repo{i}") for i in range(1, 13)])
+    catalog.excluded = [12]
+    await database.save_catalog(catalog)
+    resolve = AsyncMock(return_value=None)
+    monkeypatch.setattr(account.oauth, "current_identity", resolve)
+    github = Identity("github", "812345", "test", "", "")
+    off = preferences.disabled_version(github.author_id)
+    app = Litestar([account.AccountController])
+    async with AsyncTestClient(app) as client:
+        async def change(kind, action, version, names=()):
+            response = await client.post(
+                "/settings/account/repositories",
+                headers={"X-Shelf-Preferences": "1", "Origin": "http://testserver.local"},
+                json={"kind": kind, "action": action, "version": version, "repositories": list(names)},
+            )
+            return response.status_code
+
+        async def lists():
+            data = (await client.get("/settings/account/export")).json()
+            assert data["preferences"] is None
+            return data["synced_repositories"]
+
+        async def version(kind):
+            async with database.suggestions_connection() as conn:
+                row = await conn.fetchone(
+                    "SELECT version FROM account_repositories WHERE account = ? AND kind = ?",
+                    (github.author_id, kind),
+                )
+            return row["version"]
+
+        assert await change("recent", "enable", off) == 401
+        resolve.return_value = github
+        assert await lists() == {}
+        assert await change("recent", "update", off, ["owner/repo1"]) == 409
+        assert await change("comparison", "enable", off, ["OWNER/repo1", "owner/repo12"]) == 200
+        comparison = await version("comparison")
+        assert await lists() == {"comparison": ["owner/repo1"]}
+        assert await change("comparison", "update", comparison, ["owner/repo12"]) == 400
+        assert await change("comparison", "update", comparison, [f"owner/repo{i}" for i in range(1, 6)]) == 400
+        assert await change("recent", "enable", off) == 200
+        recent = await version("recent")
+        for i in [*range(1, 12), 5]:
+            assert await change("recent", "update", recent, [f"owner/repo{i}"]) == 200
+        assert (await lists())["recent"] == [f"owner/repo{i}" for i in (5, 11, 10, 9, 8, 7, 6, 4, 3, 2)]
+        resolve.return_value = Identity("discord", github.subject, "test", "", "")
+        assert await lists() == {}
+        assert await change("recent", "clear", recent) == 409
+        resolve.return_value = github
+        assert await change("recent", "clear", recent) == 200
+        assert await change("recent", "update", recent, ["owner/repo2"]) == 409
+        assert await lists() == {"recent": [], "comparison": ["owner/repo1"]}
+        assert await change("recent", "disable", await version("recent")) == 200
+        assert await change("comparison", "disable", comparison) == 200
+        assert await lists() == {}

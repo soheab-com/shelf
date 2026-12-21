@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-    <div class="library-page" data-library="{{ selected.id }}">
+    <div class="library-page" data-library="{{ selected.id }}"{% if not is_excluded %} data-recent-repository="{{ selected.repository }}"{% endif %}>
         {% if surprise_pick %}
         {% set pick_type = 'Fork' if selected.fork else 'Add-on' if selected.parents else 'Library' %}
         {% set upstream = selected.fork_parent or selected.fork_source %}
