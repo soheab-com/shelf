@@ -4,8 +4,8 @@
         ('cards', 'Catalog', 'layout-grid', ['cards', 'health']),
         ('embeds', 'Sharing', 'layers', ['embeds', 'images']),
         ('account', 'Account', 'user', ['account']),
+        ('features', 'What’s new', 'sparkles', ['features']),
     ] %}
-    {% if settings == 'features' %}{% set links = links + [('features', 'What’s new', 'sparkles', ['features'])] %}{% endif %}
     {% for key, label, icon, pages in links %}
     <a href="{{ route_url('settings-' ~ key) }}" data-catalog-destination="settings-{{ key }}" data-navbar-overflow="{{ 'never' if settings in pages else 'auto' }}"{% if settings in pages %} aria-current="{{ 'page' if key == settings else 'location' }}" data-navbar-active="true"{% endif %}>
         <span data-navbar-icon data-icon="{{ icon }}" aria-hidden="true"></span><span data-navbar-label>{{ label }}</span>
