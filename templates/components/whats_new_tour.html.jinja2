@@ -89,8 +89,15 @@
         <b>Filters</b>
         {{ tour_row('library', 'Language', 'Python') }}
     </div>
+    {% elif kind == 'intent-search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="sparkles"></span><i>A Python library for a music bot</i><span class="wn-glass__button">Search</span></div>
+    <div class="wn-feature-preview">
+        {{ tour_row('book-open', 'Voice playback with Lavalink', 'Matches music, voice and Python') }}
+        {{ tour_row('book-open', 'Audio player for discord.py', 'Matches music and Python') }}
+    </div>
     {% elif kind == 'account-activity' %}
     <div class="wn-control-list">
+        {{ tour_row('refresh-cw', 'Sync preferences', 'On for this account') }}
         <b>Your activity</b>
         <div class="wn-preview-counts">
             <div><b>12</b>Favorites</div><div><b>4</b>Suggestions</div>
@@ -528,6 +535,8 @@
         {% set href, label = route_url('catalog-home', query={'browse': '1'}), 'Try filters in Overview' %}
     {% elif kind == 'bottom-sections' %}
         {% set href, label = route_url('settings-look', fragment='prefs-layout'), 'Open Layout settings' %}
+    {% elif kind == 'intent-search' %}
+        {% set href, label = route_url('catalog-home'), 'Describe it on Home' %}
     {% elif kind == 'account-activity' %}
         {% set href, label = route_url('settings-account'), 'Open Account' %}
     {% elif kind == 'search-first-home' %}

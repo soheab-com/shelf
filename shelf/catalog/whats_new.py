@@ -6,12 +6,17 @@ from datetime import date, timedelta
 
 LATEST_RELEASE: dict[str, object] = {
     "date": "2026-12-21",
-    "title": "Two new themes and tabs within thumb’s reach",
+    "title": "New themes, search by description and fairer Health scores",
     "slides": [
         {
             "title": "Try Material 3 or Liquid Glass",
             "mockup": "preview-styles",
             "description": "Material 3 uses your palette to color cards and group related buttons. Liquid Glass lets the page show through menus and navigation. Pick either style here to see its options.",
+        },
+        {
+            "title": "Describe the library you need",
+            "mockup": "intent-search",
+            "description": "On Home, open Describe what you’re looking for and write it in your own words, like a Python library for a music bot that plays audio in voice channels. Shelf ranks repositories by how well their names, descriptions and topics match.",
         },
         {
             "title": "Move section tabs to the bottom",
@@ -34,9 +39,9 @@ LATEST_RELEASE: dict[str, object] = {
             "description": "Health history names each change in plain words, like Fewer contributors or Development slowed, and the chart holds each score until the next check changes it. Tap a change to see what moved. On a phone, the details open from the bottom.",
         },
         {
-            "title": "See your activity in one place",
+            "title": "Take your settings to every device",
             "mockup": "account-activity",
-            "description": "Sign in to see your favorites, reviews, suggestions and refresh requests together. You’ll find visit counting and data downloads under Privacy & data.",
+            "description": "Sign in and turn on sync to keep your preferences, comparison and recently viewed repositories the same everywhere. Each one has its own switch, and turning one off deletes its account copy. Account also gathers your favorites, reviews, suggestions and refresh requests, with visit counting and data downloads under Privacy & data.",
         },
     ],
     "items": [
@@ -47,10 +52,12 @@ LATEST_RELEASE: dict[str, object] = {
         "When you open a repository, its icon marks Libraries, Add-ons or Forks in the main bar. Extra tabs tuck into More while the current tab stays visible. Inside Activity, the second row scrolls away with the page.",
         "Home has a larger Shelf logo. Discord and Burgundy have new card and navigation designs, and Burgundy adds serif headings.",
         "Page and tab changes share a short fade that skips when reduced motion is on. A progress line appears for slower searches, and the previous results stay readable while you wait.",
+        "Choose where Shelf opens under Appearance → Layout → Opening tab: Home, Overview, Libraries, Add-ons, Forks or Languages. Links to a specific page still open that page.",
+        "Text size is now a slider with two smaller steps, Tiny and Extra small, for fitting more on screen.",
         "Pinch and double-tap zoom are off by default. To turn them back on, open Appearance → Display and enable Touch zoom.",
         "Tapping controls no longer leaves extra focus outlines. Keyboard focus stays visible, and the arrow keys adjust the height of open panels.",
         "Health scores are stricter about upkeep. Commits from a repository’s first two weeks count as setup, so a repository nobody has touched since then shows Just created. One burst of updates in an otherwise quiet year shows Occasional. Active now needs updates in at least three separate weeks of the last three months.",
-        "Forks are judged on their own work. Shelf asks GitHub which commits a fork has that the original doesn’t, and only those count toward its score. A fork with no changes of its own shows Copy. If the original is still active and the fork has fallen well behind, Health suggests the original instead.",
+        "Forks are judged on their own work. Shelf asks GitHub which commits a fork has that the original doesn’t, and only those count toward its score. A fork with no changes of its own shows Copy. If the original is still active and the fork has fallen well behind, Health suggests the original instead. Releases from before the fork was made belong to the original and no longer count for the fork.",
         "Development pace now notes how many weeks had updates and the usual gap between them. Last commit shows the repository’s own latest change, and Gaining interest needs at least five new stars.",
         "Because of these changes, some scores moved at once. Health history marks that change so you can tell it apart from changes in the repository.",
     ],
