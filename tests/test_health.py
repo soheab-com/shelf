@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -203,21 +203,42 @@ def test_fork_history_starts_when_the_fork_was_made():
     assert pulse_since(today, "2020-01-01T00:00:00Z", fork=True) == (today - timedelta(days=365)).isoformat()
 
 
-async def test_fork_comparison_reads_ahead_and_behind(monkeypatch):
+async def test_fork_comparison_lists_the_forks_own_commits(monkeypatch):
     from shelf.refresh.github import GitHub
 
     asked = []
 
+    def commit(sha, day, login):
+        return {"sha": sha, "author": {"login": login}, "commit": {"committer": {"date": f"2026-12-{day:02d}T10:00:00Z"}}}
+
     async def fake_get(self, path, *, optional=False, raw=False, **params):
-        asked.append((path, params))
-        return {"ahead_by": 1, "behind_by": 3, "commits": []}
+        asked.append(params)
+        if params["per_page"] == "1":
+            return {"ahead_by": 3, "behind_by": 7, "commits": []}
+        return {"ahead_by": 3, "behind_by": 7, "commits": [
+            commit("a", 1, "me"), commit("b", 2, "dependabot[bot]"), commit("c", 3, "friend")]}
 
     monkeypatch.setattr(GitHub, "get", fake_get)
     details = {"full_name": "envuladu/eris", "default_branch": "dev",
                "parent": {"full_name": "abalabahaha/eris", "default_branch": "dev"}}
-    assert await GitHub(None).fork_comparison(details) == (1, 3)
-    assert asked == [("/repos/abalabahaha/eris/compare/abalabahaha:dev...envuladu:dev", {"per_page": "1"})]
-    assert await GitHub(None).fork_comparison({"full_name": "a/b", "default_branch": "main"}) == (None, None)
+    ahead, behind, commits = await GitHub(None).fork_comparison(details)
+    assert (ahead, behind) == (3, 7)
+    assert commits == [("c", "2026-12-03T10:00:00Z", "friend"), ("a", "2026-12-01T10:00:00Z", "me")]
+    assert asked == [{"per_page": "1"}, {"per_page": "100", "page": "1"}]
+    assert await GitHub(None).fork_comparison({"full_name": "a/b", "default_branch": "main"}) == (None, None, None)
+
+
+def test_a_fork_is_scored_on_its_own_commits_only():
+    row = _row(NOW, created_days=400, activity_days=[2, 9, 16, 23, 30, 37], fork=True,
+               committers_year=6, core_team=3, committers_quarter=5, bot_share=0.7)
+    row["fork_ahead"], row["fork_behind"] = 1, 40
+    row["fork_commits"] = [("x", (NOW - timedelta(days=200)).isoformat(), "me")]
+    report = assess(row, now=NOW)
+    assert report["updates_365d"] == 1
+    assert report["contributor_count"] == 1
+    assert report["status"] not in ("active", "maintained")
+    assert not any("bot commits" in item for item in report["cons"])
+
 
 
 def _upstream(status, score=80, name="stream"):
@@ -264,3 +285,29 @@ def test_a_synced_copy_is_labelled_a_copy_not_abandoned():
     assert report["status_label"] == "Copy"
     assert "original" in report["summary"]
     assert "No maintenance activity" not in report["summary"]
+
+
+async def test_history_explains_a_change_in_how_health_is_measured():
+    from conftest import make_catalog
+    from shelf.catalog.health import HEALTH_MODEL
+    from shelf.db.database import database
+    from shelf.models import ScanRun
+    from shelf.models.library import HealthSnapshot
+    from shelf.refresh.scan import record_health_changes
+
+    lib = make_library(3, health_snapshot=None)
+    catalog = make_catalog([lib])
+    at = "2026-12-21T12:00:00+00:00"
+    old = HealthSnapshot(99, "Active", "Recommended", {"recency": 100.0}, "2026-12-20T12:00:00+00:00", model=1)
+    run = ScanRun("stars", "auto", at, finished=at)
+    record_health_changes(catalog, run, {3: old}, {})
+    reasons = run.changes[0].health
+    assert reasons[0].startswith("Health score 99 → ")
+    assert any(reason.startswith("Shelf changed how Health is measured") for reason in reasons)
+    assert lib.health_snapshot.model == HEALTH_MODEL
+
+    # Later changes under the same model don't repeat the explanation.
+    lib.archived = True
+    later = ScanRun("stars", "auto", "2026-12-22T12:00:00+00:00", finished="2026-12-22T12:00:00+00:00")
+    record_health_changes(catalog, later, {3: lib.health_snapshot}, {})
+    assert not any(reason.startswith("Shelf changed") for reason in later.changes[0].health)

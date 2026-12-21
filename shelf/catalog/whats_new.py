@@ -44,6 +44,10 @@ LATEST_RELEASE: dict[str, object] = {
         "Page and tab changes share a short fade that skips when reduced motion is on. A progress line appears for slower searches, and the previous results stay readable while you wait.",
         "Pinch and double-tap zoom are off by default. To turn them back on, open Appearance → Display and enable Touch zoom.",
         "Tapping controls no longer leaves extra focus outlines. Keyboard focus stays visible, and the arrow keys adjust the height of open panels.",
+        "Health scores are stricter about upkeep. Commits from a repository’s first two weeks count as setup, so a repository nobody has touched since then shows Just created. One burst of updates in an otherwise quiet year shows Occasional. Active now needs updates in at least three separate weeks of the last three months.",
+        "Forks are judged on their own work. Shelf asks GitHub which commits a fork has that the original doesn’t, and only those count toward its score. A fork with no changes of its own shows Copy. If the original is still active and the fork has fallen well behind, Health suggests the original instead.",
+        "Development pace now notes how many weeks had updates and the usual gap between them. Last commit shows the repository’s own latest change, and Gaining interest needs at least five new stars.",
+        "Because of these changes, some scores moved at once. Health history marks that change so you can tell it apart from changes in the repository.",
     ],
 }
 

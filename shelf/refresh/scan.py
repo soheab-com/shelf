@@ -147,7 +147,7 @@ def record_health_changes(
     previous: dict[int, HealthSnapshot | None],
     stars: dict[int, list[tuple[str, int]]],
 ) -> None:
-    from shelf.catalog.health import assess_catalog
+    from shelf.catalog.health import HEALTH_MODEL, MODEL_CHANGES, assess_catalog
 
     rows = [
         display(lib, catalog.edits.get(lib.id, {}))
@@ -175,6 +175,7 @@ def record_health_changes(
             {signal["key"]: signal["score_value"] for signal in report["signals"]},
             (before.recorded if before and before.score == report["score"] and before.recorded
              else run.finished),
+            HEALTH_MODEL,
         )
         catalog.libraries[key].health_snapshot = current
         if before is None:
@@ -190,6 +191,8 @@ def record_health_changes(
         ]
         if not entries:
             continue
+        if before.model != HEALTH_MODEL:
+            entries.insert(1, MODEL_CHANGES[HEALTH_MODEL])
         if before.status != current.status or before.verdict != current.verdict:
             entries.append(report["status_hint"])
         signals = [

@@ -44,7 +44,7 @@
         {% set git = 'https://github.com/' ~ selected.repository %}
         {% set commit = selected.latest_commit %}
         {% set facts = [
-            ('git-commit', 'Last commit', commit.date if commit else (h.last_activity or none), library_url(selected.id, 'commits')),
+            ('git-commit', 'Last commit', (h.last_activity if selected.fork_commits is not none else (commit.date if commit else h.last_activity)) or none, library_url(selected.id, 'commits')),
             ('users', 'Contributors · 1y', h.contributor_count, library_url(selected.id) ~ '#people'),
             ('tag', 'Releases · 1y', h.release_count, git ~ ('/tags' if selected.pulse and selected.pulse.release_dates_from == 'tags' else '/releases')),
             ('calendar-clock', 'Future updates', 'Unlikely' if h.outlook_tone == 'bad' else 'Likely' if h.outlook_tone == 'good' else 'Uncertain', '#health-outlook'),

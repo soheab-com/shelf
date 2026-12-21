@@ -95,6 +95,8 @@ class HealthSnapshot(msgspec.Struct):
     verdict: str
     signals: dict[str, float]
     recorded: str = ""
+    # Which version of Shelf's Health rules produced this reading (see health.HEALTH_MODEL).
+    model: int = 1
 
 
 class PeopleCommitWindow(msgspec.Struct):
@@ -130,6 +132,8 @@ class Library(msgspec.Struct):
     # Commits the fork has that its parent doesn't, and the parent's commits it hasn't taken in.
     fork_ahead: int | None = None
     fork_behind: int | None = None
+    # The fork's own commits (newest first, up to 100, bots and merges left out): [sha, date, login].
+    fork_commits: list[tuple[str, str, str]] | None = None
     open_items: int | None = None
     created: str | None = None
     default_branch: str | None = None

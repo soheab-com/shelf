@@ -21,6 +21,12 @@ STAR_TREND_DAYS = 14
 # Commits in a repository's first two weeks (or a fork's first two weeks) are setting it up: the
 # initial import, a renamed README. They say nothing about whether anyone keeps it going.
 SETUP_DAYS = 14
+# Bump when the rules change enough to move scores, so Health history can say why they moved.
+HEALTH_MODEL = 2
+MODEL_CHANGES = {
+    2: "Shelf changed how Health is measured: commits from a repository's first two weeks, a fork's "
+    "copies of the original's work and one-off bursts no longer count as ongoing maintenance.",
+}
 # A trend needs a few stars behind it; one new star on a tiny repository isn't "gaining interest".
 TREND_MIN_STARS = 5
 
@@ -305,6 +311,10 @@ def assess(
     comparable originals by stars."""
     pulse = row.get("pulse")
     sampled, human_commits = maintenance_activity(row)
+    own_commits = row.get("fork_commits") if row.get("fork") else None
+    if own_commits is not None:
+        # GitHub listed the fork's own commits: everything else in its history is the original's.
+        sampled = [stamp for _, value, _ in own_commits if (stamp := parse(value))]
     created = parse(row.get("created") or "")
     activity, upkeep = own_activity(sampled, created, bool(row.get("fork")))
     if row.get("fork") and row.get("fork_ahead") == 0:
@@ -361,6 +371,16 @@ def assess(
         bot_share = 0.0
         recent_people = len(set(contributors_since(90)))
         core = None
+
+    if own_commits is not None:
+        # The pulse counts everyone in the fork's history, original included; count the fork's own.
+        def own_people(days: int) -> list[str]:
+            return [login or "?" for _, value, login in own_commits
+                    if (stamp := parse(value)) and (now - stamp).days <= days]
+        yearly = own_people(365)
+        people = len(set(yearly))
+        top_share = max((yearly.count(name) for name in set(yearly)), default=0) / len(yearly) if yearly else 0.0
+        recent_people, core, bot_share = len(set(own_people(90))), None, 0.0
 
     if row.get("archived"):
         status = "archived"

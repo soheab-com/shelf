@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import logging
+import math
 import re
 from collections import Counter
 from collections.abc import Iterable
@@ -528,19 +529,36 @@ class GitHub:
 
     async def fork_comparison(
         self, details: dict[str, Any]
-    ) -> tuple[int | None, int | None]:
-        """How many commits a fork is ahead of and behind its parent's default branch."""
+    ) -> tuple[int | None, int | None, list[tuple[str, str, str]] | None]:
+        """How many commits a fork is ahead of and behind its parent's default branch, and the
+        fork's own commits (the newest 100), so its health isn't built on the parent's work."""
         parent = details.get("parent") or {}
         if not parent.get("full_name") or not details.get("full_name"):
-            return None, None
+            return None, None, None
         base = f"{parent['full_name'].split('/')[0]}:{parent.get('default_branch') or 'main'}"
         head = f"{details['full_name'].split('/')[0]}:{details.get('default_branch') or 'main'}"
-        compared = await self.get(
-            f"/repos/{parent['full_name']}/compare/{base}...{head}", optional=True, per_page="1"
-        )
+        path = f"/repos/{parent['full_name']}/compare/{base}...{head}"
+        compared = await self.get(path, optional=True, per_page="1")
         if not isinstance(compared, dict) or "ahead_by" not in compared:
-            return None, None
-        return compared["ahead_by"], compared.get("behind_by")
+            return None, None, None
+        ahead, behind = compared["ahead_by"], compared.get("behind_by")
+        if not ahead:
+            return ahead, behind, []
+        # Compare lists commits oldest first and stops at 250; the last page has the newest.
+        page = await self.get(
+            path, optional=True, per_page="100", page=str(math.ceil(min(ahead, 250) / 100))
+        )
+        own = []
+        for item in (page or {}).get("commits") or []:
+            login = (item.get("author") or {}).get("login") or ""
+            commit = item.get("commit") or {}
+            stamp = (commit.get("committer") or {}).get("date") or (commit.get("author") or {}).get("date")
+            if not stamp or BOT_AUTHOR.search(login or (commit.get("author") or {}).get("name") or ""):
+                continue
+            if is_branch_merge(commit.get("message") or "", len(item.get("parents") or [])):
+                continue
+            own.append((item["sha"], stamp, login))
+        return ahead, behind, own[::-1][:100]
 
     async def people_commit_history(
         self, repository: str, graphql: dict[str, Any]
@@ -976,8 +994,8 @@ class GitHub:
         fork_details = repo
         if repo["fork"] and "parent" not in repo and "network_count" not in repo:
             fork_details = await self.get(path, optional=True) or repo
-        fork_ahead, fork_behind = (
-            await self.fork_comparison(fork_details) if repo["fork"] else (None, None)
+        fork_ahead, fork_behind, fork_commits = (
+            await self.fork_comparison(fork_details) if repo["fork"] else (None, None, None)
         )
         latest = graphql.get("latestRelease")
         if "latestRelease" not in graphql or (
@@ -1332,6 +1350,7 @@ class GitHub:
             fork_count=repo.get("forks_count"),
             fork_ahead=fork_ahead,
             fork_behind=fork_behind,
+            fork_commits=fork_commits,
             open_items=repo.get("open_issues_count"),
             created=repo.get("created_at") or "",
             default_branch=repo["default_branch"],
