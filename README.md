@@ -1,34 +1,32 @@
 # Shelf
 
 Shelf is a catalog of Discord API libraries, add-ons and forks, built from GitHub data. It runs at
-[shelf.soheab.com](https://shelf.soheab.com) as its own web service with its own SQLite databases.
+[shelf.soheab.com](https://shelf.soheab.com) as a standalone web service backed by SQLite.
 
 ## What it does
 
-- **Browse:** Overview, Libraries, Add-ons, Forks, Languages and recent releases, with filters,
-  sorting and four result layouts (cards, list, strips and tiles).
-- **Search:** quick search with repository suggestions, plus a "Describe what you're looking for"
-  search that ranks repositories against a plain-language description. It runs locally with TF-IDF
-  and doesn't use an external service.
-- **Library pages:** overview, Health, Discord features, community and support server, issues and
-  pull requests, packages, add-ons and forks.
-- **Health:** a score built from activity, releases, documentation and community signals, with a
-  history chart and the reasons behind it.
-- **Compare:** up to four repositories side by side.
-- **Accounts:** sign in with GitHub or Discord to keep favorites, write reviews and send
-  suggestions or refresh requests. Signed-in visitors can also sync these to their account, each
-  switched on separately and off by default:
-  - appearance and navigation preferences
-  - their current comparison
-  - the last ten repositories they viewed
+You can browse the catalog by Overview, Libraries, Add-ons, Forks, Languages or recent releases,
+filter and sort it, and show results as cards, a list, strips or tiles. Search suggests
+repositories as you type. If you'd rather describe what you need ("a Python library for a music
+bot"), the description search ranks repositories against that text. It uses TF-IDF on the server,
+so nothing is sent to an outside service.
 
-  Account settings can download all of it as JSON.
-- **Appearance:** Default, Material 3, Liquid Glass, Discord and Burgundy designs, plus light and
-  dark mode, an accent colour, a font choice and a text size slider. Other options cover the
-  navigation position, card contents and which tab Shelf opens on.
-- **What's new:** a release tour and a features page.
-- **Admin:** refresh scheduling, discovery, suggestions, visitor and theme stats, sign-in provider
-  setup and site-wide switches.
+Each library page has an overview and a Health score, which weighs activity, releases,
+documentation and community signals and keeps a history of past scores. The page also covers
+Discord features, community and support server details, issues and pull requests, packages,
+add-ons and forks. Compare puts up to four repositories side by side.
+
+Visitors can sign in with GitHub or Discord to keep favorites, write reviews and send suggestions
+or refresh requests. Once signed in, they can also save their appearance and navigation settings,
+their current comparison and the last ten repositories they viewed to their account. Each of those
+is off until they turn it on, and Account settings can download everything as JSON.
+
+The look is adjustable: Default, Material 3, Liquid Glass, Discord and Burgundy designs, light or
+dark mode, an accent colour, a font, a text size slider, the navigation position, what cards show
+and which tab Shelf opens on. A What's new tour covers each release.
+
+The admin area handles refresh scheduling, discovery, suggestions, visitor and theme stats,
+sign-in setup and site-wide switches.
 
 ## Run locally
 
@@ -41,14 +39,14 @@ npm run build
 SHELF_PATH= SHELF_DEV_MODE=1 uv run --locked uvicorn shelf.web.app:application --host 127.0.0.1 --port 8096
 ```
 
-Open `http://127.0.0.1:8096/`. Without `SHELF_DATABASE`, local runs use the committed catalog in
-`data/catalog.sqlite3`. `SHELF_DEV_MODE=1` turns off GitHub refreshes and discovery, which suits
-`--reload`.
+Then open `http://127.0.0.1:8096/`. If `SHELF_DATABASE` isn't set, Shelf uses the catalog committed
+in `data/catalog.sqlite3`. `SHELF_DEV_MODE=1` stops GitHub refreshes and discovery, which is handy
+with `--reload`.
 
-`npm run build` type-checks the TypeScript in `frontend/` and bundles it into `static/js/`. It also
-builds `static/css/ui.css` with Tailwind. Run it again after changing anything in `frontend/`.
+`npm run build` type-checks and bundles the TypeScript in `frontend/` into `static/js/` and builds
+`static/css/ui.css` with Tailwind, so rerun it whenever you change something in `frontend/`.
 
-Run the tests with:
+To run the tests:
 
 ```sh
 uv run --locked pytest
@@ -78,13 +76,13 @@ Settings come from environment variables:
 | `SHELF_PREVIEW_TOOLS=1` | Shows design preview switches for reviews. |
 | `SHELF_TAILSCALE_OWNER_LOGIN` | For a preview behind Tailscale Serve only. The Tailscale login that counts as the owner. |
 
-The service listens on loopback only. It trusts its local reverse proxy to say whether a request
-comes from the owner.
+Shelf only listens on loopback and relies on the reverse proxy in front of it to mark requests from
+the owner.
 
 ## Sign-in
 
-GitHub and Discord sign-in each use their own registered application. Set `SHELF_ORIGIN` to the
-instance's HTTPS address. If Shelf runs under `SHELF_PATH`, include that prefix in the redirect
+GitHub and Discord sign-in each need their own registered app. Set `SHELF_ORIGIN` to the
+instance's HTTPS address, and if Shelf runs under `SHELF_PATH`, add that prefix to the redirect
 URLs.
 
 | Provider | Registration | Redirect path | Environment variables |
@@ -92,30 +90,31 @@ URLs.
 | GitHub | [OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) | `/auth/github/callback` | `SHELF_GITHUB_OAUTH_CLIENT_ID`, `SHELF_GITHUB_OAUTH_CLIENT_SECRET` |
 | Discord | [Application with an OAuth2 redirect](https://docs.discord.com/developers/topics/oauth2) | `/auth/discord/callback` | `SHELF_DISCORD_OAUTH_CLIENT_ID`, `SHELF_DISCORD_OAUTH_CLIENT_SECRET` |
 
-A provider's sign-in button appears once both of its variables are set. Keep the secrets in a
-restricted runtime environment file. Alternatively, set `SHELF_OAUTH_CONFIG_DIR` and enter them
-under Admin → Tools. Credentials in the environment take precedence. The form never shows saved
-secrets.
+A provider's button shows up once both of its variables are set. Keep the secrets in a runtime
+environment file only the service can read, or set `SHELF_OAUTH_CONFIG_DIR` and enter them under
+Admin → Tools instead. If both exist, the environment wins, and the admin form never shows a saved
+secret back.
 
-Discord sign-in requests only the `identify` scope. Shelf uses the provider's access token once to
-read the identity, then keeps only an expiring Shelf session. GitHub and Discord accounts are
-separate. Discord data is keyed by the Discord user ID, so favorites and reviews carry over.
+Discord sign-in only asks for the `identify` scope. Shelf uses the provider's access token once to
+read who you are and then keeps nothing but its own session, which expires. GitHub and Discord
+accounts stay separate. Discord data is stored by Discord user ID, so existing favorites and reviews
+are still there when you sign in with the same Discord account.
 
-The GitHub sign-in app is separate from the optional GitHub App that sends refresh webhooks.
+This GitHub sign-in app has nothing to do with the optional GitHub App that sends refresh webhooks.
 
 ## Data
 
-Discovery uses GitHub repository search and README evidence. Refreshes fetch repository and fork
-metadata, releases, documentation links and recognized package files. Package files are read as
-static declarations from the repository root, and from the matching JavaScript package in a common
-monorepo layout. Dynamic declarations, transitive dependencies and other workspace packages may be
-missing. The scanner never runs build or package code.
+Shelf finds new libraries through GitHub repository search and what their READMEs say. A refresh
+fetches repository and fork metadata, releases, documentation links and any package files it
+recognizes. It reads those package files as plain declarations from the repository root, plus the
+matching JavaScript package in a typical monorepo, so dynamic declarations, transitive
+dependencies and other workspace packages can be missing. It never runs any build or package code.
 
 The catalog database holds repository metadata, edits, exclusions, scan state and health history.
 A second database, `suggestions.sqlite3` next to the catalog, holds accounts, sessions, favorites,
 reviews, suggestions and synced preferences.
-Both live outside the checkout in production. Shelf refreshes each repository when it's due and
-looks for new ones on a separate schedule.
+In production both live outside the checkout. Each repository is refreshed when it's due, and the
+search for new ones runs on its own schedule.
 
 To compact the catalog database:
 
@@ -140,9 +139,9 @@ uv run python -m shelf.ops.shrink [--dry-run]
 
 ## Deploy
 
-- **App:** `deploy/shelf.service` is a systemd user unit. Install it in `~/.config/systemd/user/`
-  and put `SHELF_GITHUB_TOKEN` in `~/.config/shelf/runtime.env` (mode 600). Then run
-  `uv sync --locked` and `npm ci && npm run build` in the checkout, and
-  `systemctl --user restart shelf`.
-- **Web server:** `deploy/shelf.caddy` serves the pre-rendered page files and hashed assets
-  directly. It sends everything else to the app on `127.0.0.1:8096`.
+`deploy/shelf.service` is a systemd user unit. Install it in `~/.config/systemd/user/` and put
+`SHELF_GITHUB_TOKEN` in `~/.config/shelf/runtime.env` (mode 600). Then run `uv sync --locked` and
+`npm ci && npm run build` in the checkout, and `systemctl --user restart shelf`.
+
+`deploy/shelf.caddy` is the Caddy site. It serves the pre-rendered pages and hashed assets itself
+and passes everything else to the app on `127.0.0.1:8096`.
