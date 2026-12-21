@@ -29,6 +29,11 @@ LATEST_RELEASE: dict[str, object] = {
             "description": "On phones, Filters and Sort open from the bottom. Drag the handle to make room for the list, then pull it back up to keep editing. You can resize repository feature details the same way.",
         },
         {
+            "title": "See what changed a library’s Health",
+            "mockup": "health-history",
+            "description": "Health history names each change in plain words, like Fewer contributors or Development slowed, and the chart holds each score until the next check changes it. Tap a change to see what moved. On a phone, the details open from the bottom.",
+        },
+        {
             "title": "See your activity in one place",
             "mockup": "account-activity",
             "description": "Sign in to see your favorites, reviews, suggestions and refresh requests together. You’ll find visit counting and data downloads under Privacy & data.",

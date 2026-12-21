@@ -147,7 +147,10 @@ export function animateSheet(
 }
 
 /** Temporarily put the original controls in a modal, keeping their state and listeners. */
-export function presentSheet(content: HTMLElement, title: string, signal: AbortSignal, onClose: () => void) {
+export function presentSheet(
+  content: HTMLElement, title: string, signal: AbortSignal, onClose: () => void,
+  { initial = 'medium' }: { initial?: 'full' | 'medium' } = {},
+) {
   const host = document.createElement('dialog');
   host.className = 'control-sheet';
   host.setAttribute('aria-label', title);
@@ -156,7 +159,7 @@ export function presentSheet(content: HTMLElement, title: string, signal: AbortS
   content.before(host);
   host.firstElementChild!.append(content);
   host.showModal();
-  const dismiss = animateSheet(host, host.querySelector<HTMLElement>('.sheet-grip')!, content, signal);
+  const dismiss = animateSheet(host, host.querySelector<HTMLElement>('.sheet-grip')!, content, signal, { initial });
   const restore = () => {
     signal.removeEventListener('abort', restore);
     if (!host.parentNode) return;

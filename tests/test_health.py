@@ -311,3 +311,33 @@ async def test_history_explains_a_change_in_how_health_is_measured():
     later = ScanRun("stars", "auto", "2026-12-22T12:00:00+00:00", finished="2026-12-22T12:00:00+00:00")
     record_health_changes(catalog, later, {3: lib.health_snapshot}, {})
     assert not any(reason.startswith("Shelf changed") for reason in later.changes[0].health)
+
+
+def test_history_events_read_as_plain_changes():
+    from shelf.catalog.health import MODEL_CHANGES
+    from shelf.catalog.health_history import describe
+
+    events = describe([
+        {"at": "2026-12-21T12:00:00+00:00", "score": 45, "reasons": [
+            "Health score 53 → 45", MODEL_CHANGES[2], "Health status Maintained → Just created",
+            "Nothing has changed since its first two weeks.",
+            "Development pace 40 → 12.5 · 1 in the past year. Counts non-bot commits.",
+        ]},
+        {"at": "2026-12-19T12:00:00+00:00", "score": 53, "reasons": [
+            "Health score 54 → 53", "Contributors 60 → 59.6 · 1 person committed in the past year",
+        ]},
+        {"at": "2026-12-04T12:00:00+00:00", "score": 54, "reasons": []},
+    ])
+    newest, middle, first = events
+    assert newest["title"] == "Health measured differently"
+    assert newest["subtitle"] == "Maintained → Just created"
+    assert newest["model"] == MODEL_CHANGES[2]
+    assert newest["notes"] == [
+        "Nothing has changed since its first two weeks.",
+        "Just created repositories score at most 45, however good the other signals look.",
+    ]
+    assert newest["factors"][0] | {"icon": None} == {
+        "name": "Development pace", "icon": None, "delta": -27.5, "shown": "-28", "detail": "1 in the past year",
+    }
+    assert (middle["title"], middle["delta"], middle["factors"][0]["shown"]) == ("Fewer contributors", -1, "slightly down")
+    assert (first["title"], first["previous"], first["delta"]) == ("First score", None, 0)

@@ -1,108 +1,155 @@
-/** Keep the grid, labels, line and hit targets in the same CSS-pixel coordinate system. */
+import { presentSheet } from './components/snap-sheet.js';
+
+const DAY = 86400000;
+const NARROW = 560;
+
+/**
+ * The list of changes is the control; the chart mirrors the selection.
+ * Wide layouts show the details beside the list, narrow ones in a bottom sheet.
+ */
 class HealthHistory extends HTMLElement {
   private observer = new ResizeObserver(() => this.draw());
   private index = 0;
-  private entries: HTMLDetailsElement[] = [];
+  private rows: HTMLButtonElement[] = [];
+  private details: HTMLElement[] = [];
+  private sheet?: { close: () => void; abort: AbortController };
 
   connectedCallback(): void {
-    this.entries = [...this.querySelectorAll<HTMLDetailsElement>('[data-health-at]')].reverse();
-    if (!this.entries.length) return;
-    this.entries.forEach((entry, i) => {
-      entry.querySelector('summary')!.onclick = () => this.select(i, false);
+    this.rows = [...this.querySelectorAll<HTMLButtonElement>('.history-event')];
+    this.details = [...this.querySelectorAll<HTMLElement>('[data-health-detail]')];
+    if (!this.rows.length) return;
+    this.rows.forEach((row, i) => { row.onclick = () => this.open(i); });
+    this.rows.forEach(row => row.addEventListener('keydown', event => this.arrow(event)));
+    this.querySelectorAll<HTMLButtonElement>('[data-history-step]').forEach(button => {
+      button.onclick = () => this.select(this.index + Number(button.dataset.historyStep));
     });
-    this.select(this.entries.length - 1, false);
+    this.select(0);
     this.observer.observe(this);
   }
 
   disconnectedCallback(): void {
     this.observer.disconnect();
+    this.sheet?.abort.abort();
   }
 
-  private select(index: number, expand = true): void {
-    this.index = index;
-    const entry = this.entries[index];
-    const score = Number(entry.dataset.healthScoreValue);
-    const previous = this.entries[index - 1];
-    const delta = previous ? score - Number(previous.dataset.healthScoreValue) : 0;
-    const output = this.querySelector('.history-readout')!;
-    output.querySelector('strong')!.textContent = String(score);
-    const change = output.querySelector('span')!;
-    change.textContent = delta ? `${delta > 0 ? '+' : ''}${delta} ${Math.abs(delta) === 1 ? 'point' : 'points'}` : '';
-    change.classList.toggle('loss', delta < 0);
-    output.querySelector('time')!.textContent = new Date(entry.dataset.healthAt!).toLocaleString(undefined,
-      { year: 'numeric', month: 'short', day: 'numeric' });
-    this.querySelectorAll('[data-point]').forEach((point, i) => {
-      point.setAttribute('aria-pressed', String(i === index));
+  private arrow(event: KeyboardEvent): void {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = Math.max(0, Math.min(this.rows.length - 1, this.index + step));
+    this.rows[next].focus();
+    this.select(next);
+  }
+
+  private open(index: number): void {
+    this.select(index);
+    if (this.clientWidth >= NARROW || this.sheet) return;
+    const panel = this.querySelector<HTMLElement>('.history-detail')!;
+    const abort = new AbortController();
+    const row = this.rows[index];
+    this.sheet = {
+      abort,
+      close: presentSheet(panel, this.sheetTitle(), abort.signal, () => {
+        this.sheet = undefined;
+        abort.abort();
+        this.rows[this.index].focus({ preventScroll: true });
+      }, { initial: 'full' }),
+    };
+    row.setAttribute('aria-expanded', 'true');
+  }
+
+  private sheetTitle(): string {
+    return `Change on ${this.rows[this.index].dataset.healthLabel}`;
+  }
+
+  private select(index: number): void {
+    this.index = Math.max(0, Math.min(this.rows.length - 1, index));
+    this.rows.forEach((row, i) => {
+      row.setAttribute('aria-pressed', String(i === this.index));
+      row.removeAttribute('aria-expanded');
     });
-    if (expand) {
-      this.entries.forEach(item => item.open = item === entry);
-      const list = entry.parentElement!;
-      list.scrollTop = entry.offsetTop;
+    this.details.forEach((detail, i) => { detail.hidden = i !== this.index; });
+    const [older, newer] = this.querySelectorAll<HTMLButtonElement>('[data-history-step]');
+    if (older) older.disabled = this.index === this.rows.length - 1;
+    if (newer) newer.disabled = this.index === 0;
+    const title = this.querySelector('dialog.control-sheet header strong');
+    if (title) title.textContent = this.sheetTitle();
+    this.querySelector('.history-detail')?.scrollTo({ top: 0 });
+    this.mark();
+  }
+
+  /** Points live in chart order: oldest first. */
+  private mark(): void {
+    const chosen = this.rows.length - 1 - this.index;
+    this.querySelectorAll('.score-line [data-point]').forEach((point, i) => {
+      point.toggleAttribute('data-selected', i === chosen);
+    });
+    const guide = this.querySelector<SVGLineElement>('.score-line .guide');
+    const point = this.querySelector<SVGGElement>('.score-line [data-selected]');
+    if (guide && point) {
+      const x = point.dataset.x!;
+      guide.setAttribute('x1', x);
+      guide.setAttribute('x2', x);
     }
   }
 
   private draw(): void {
     const svg = this.querySelector<SVGSVGElement>('svg.score-line');
     if (!svg || !svg.clientWidth) return;
-    const width = svg.clientWidth;
-    const points = this.entries.map(entry => ({
-      date: Date.parse(entry.dataset.healthAt!), score: Number(entry.dataset.healthScoreValue),
-    }));
+    const width = svg.clientWidth, height = svg.clientHeight;
+    const points = this.rows.map(row => ({
+      date: Date.parse(row.dataset.healthAt!), score: Number(row.dataset.healthScoreValue),
+    })).reverse();
     const first = points[0].date;
-    const duration = Math.max(1, points.at(-1)!.date - first);
+    const last = Math.max(Date.now(), points.at(-1)!.date);
+    const duration = Math.max(DAY, last - first);
     const scores = points.map(p => p.score);
-    const low = Math.max(0, Math.min(...scores) - 1);
-    const high = Math.min(100, Math.max(...scores) + 1);
-    const step = Math.max(1, Math.ceil((high - low) / 5));
-    const x = (date: number) => 42 + (width - 76) * (date - first) / duration;
-    const y = (score: number) => 22 + 132 * (high - score) / (high - low);
-    const add = (tag: string, attrs: Record<string, string | number>, parent: Element = svg, label = '') => {
+    // A one-point change should look like one point, so the scale spans at least ten.
+    let low = Math.floor((Math.min(...scores) - 2) / 5) * 5;
+    let high = Math.ceil((Math.max(...scores) + 2) / 5) * 5;
+    if (high - low < 10) { const pad = (10 - (high - low)) / 2; low -= Math.ceil(pad); high += Math.floor(pad); }
+    low = Math.max(0, low); high = Math.min(100, Math.max(high, low + 10));
+    const step = high - low > 30 ? 10 : 5;
+    const left = 30, right = 10, top = 14, bottom = 24;
+    const x = (date: number) => left + (width - left - right) * (date - first) / duration;
+    const y = (score: number) => top + (height - top - bottom) * (high - score) / (high - low);
+    const add = (tag: string, attrs: Record<string, string | number>, parent: Element = svg, text = '') => {
       const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
       for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
-      node.textContent = label;
+      node.textContent = text;
       parent.append(node);
       return node;
     };
     svg.replaceChildren();
-    for (let score = low; score <= high; score += step) {
-      add('line', { x1: 34, x2: width - 25, y1: y(score), y2: y(score), class: 'grid-rule' });
-      add('text', { x: 25, y: y(score) + 4, 'text-anchor': 'end' }, svg, String(score));
+    for (let score = Math.ceil(low / step) * step; score <= high; score += step) {
+      add('line', { x1: left, x2: width - right, y1: y(score), y2: y(score), class: 'grid-rule' });
+      add('text', { x: left - 8, y: y(score) + 4, 'text-anchor': 'end' }, svg, String(score));
     }
-    const coords = points.map(p => `${x(p.date)},${y(p.score)}`).join(' ');
-    add('polygon', { points: `${coords} ${width - 34},154 42,154`, fill: 'currentColor', opacity: .06 });
-    add('polyline', { points: coords, fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linejoin': 'round' });
-    let lastLabel = -Infinity;
+    // A score holds until the next check changes it, so draw steps rather than slopes.
+    let path = `M${x(points[0].date)},${y(points[0].score)}`;
+    for (const p of points.slice(1)) path += `H${x(p.date)}V${y(p.score)}`;
+    path += `H${x(last)}`;
+    const base = height - bottom;
+    add('path', { d: `${path}V${base}H${x(first)}Z`, class: 'area' });
+    add('line', { x1: 0, x2: 0, y1: top - 6, y2: base, class: 'guide' });
+    add('path', { d: path, class: 'trace' });
+    const day = (date: number) => new Date(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    add('text', { x: x(first), y: height - 6, 'text-anchor': 'start' }, svg, day(first));
+    add('text', { x: x(last), y: height - 6, 'text-anchor': 'end' }, svg, last - points.at(-1)!.date < DAY ? day(last) : 'Today');
     points.forEach(({ date, score }, i) => {
       const cx = x(date), cy = y(score);
-      const end = i === points.length - 1;
-      const label = new Date(date).toLocaleString(undefined, duration < 86400000
-        ? { hour: '2-digit', minute: '2-digit' } : { month: 'short', day: 'numeric' });
-      if (end || (cx - lastLabel >= 70 && width - 34 - cx >= 70)) {
-        add('text', { x: cx, y: 180, 'text-anchor': 'middle' }, svg, label);
-        lastLabel = cx;
-      }
-      const group = add('g', { 'data-point': i, role: 'button', tabindex: 0,
-        'aria-label': `${new Date(date).toLocaleString()}, ${score} out of 100` });
-      add('circle', { cx, cy, r: 12, class: 'halo' }, group);
-      add('circle', { cx, cy, r: points.length > 20 ? 3 : 5, class: 'dot' }, group);
-      if ((!i || cx - x(points[i - 1].date) > 32) && (end || x(points[i + 1].date) - cx > 32)) {
-        add('text', { x: cx, y: cy - 13, 'text-anchor': 'middle', class: 'value' }, group, String(score));
-      }
-      group.onkeydown = event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          this.select(i);
-        }
-      };
+      const group = add('g', { 'data-point': i, 'data-x': cx });
+      add('circle', { cx, cy, r: 11, class: 'halo' }, group);
+      add('circle', { cx, cy, r: points.length > 24 ? 3 : 4.5, class: 'dot' }, group);
+      add('text', { x: Math.min(Math.max(cx, left + 10), width - right - 10), y: cy - 12, 'text-anchor': 'middle', class: 'value' }, group, String(score));
     });
-    const inspect = (event: MouseEvent) => {
+    svg.onclick = event => {
       const pos = event.clientX - svg.getBoundingClientRect().left;
-      this.select(points.reduce((best, p, i) =>
-        Math.abs(x(p.date) - pos) < Math.abs(x(points[best].date) - pos) ? i : best, 0));
+      const nearest = points.reduce((best, p, i) =>
+        Math.abs(x(p.date) - pos) < Math.abs(x(points[best].date) - pos) ? i : best, 0);
+      this.open(points.length - 1 - nearest);
     };
-    svg.onclick = inspect;
-    svg.onpointermove = event => { if (event.buttons === 1) inspect(event); };
-    this.select(this.index, false);
+    this.mark();
   }
 }
 customElements.define('shelf-health-history', HealthHistory);

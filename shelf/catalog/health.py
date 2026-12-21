@@ -71,6 +71,8 @@ SIGNALS = {
     "interest": ("Star trend", "trending-up"),
     "basics": ("License & docs", "shield-check"),
 }
+# The highest score each status allows, however good the other signals look.
+STATUS_CAPS = {"archived": 15, "copy": 25, "abandoned": 30, "dormant": 50, "new": 45, "sporadic": 60}
 HEALTH_FILTERS = {
     "healthy": "Healthy (score 60+)",
     "alive": "Active or maintained",
@@ -601,8 +603,7 @@ def assess(
     base_share = 1 - sum(extra_weights.values())
     weights = {key: weight * base_share for key, weight in WEIGHTS.items()} | extra_weights
     score = sum(weights[key] * scores[key] for key in weights) * 100
-    caps = {"archived": 15, "copy": 25, "abandoned": 30, "dormant": 50, "new": 45, "sporadic": 60}
-    score = round(min(score, caps.get(status, 100)))
+    score = round(min(score, STATUS_CAPS.get(status, 100)))
 
     # --- Verdict -------------------------------------------------------------------------------
     if status in ("archived", "copy"):

@@ -32,6 +32,7 @@ from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 
 from shelf.catalog import health as health_checks
+from shelf.catalog import health_history as health_events
 from shelf.catalog.detection import REPOSITORY_NAME
 from shelf.refresh.github import GitHub
 from shelf.db.database import database
@@ -688,7 +689,10 @@ class LibraryController(Controller):
                 "activity_state": activity_state,
                 "activity_calendar": activity_calendar,
                 "star_weeks": star_weeks,
-                "health_history": await database.health_history(library_id) if tab == "health" else [],
+                "health_history": (
+                    history := await database.health_history(library_id) if tab == "health" else []
+                ),
+                "health_events": health_events.describe(history),
                 "health_topics": HEALTH_TOPICS,
                 "health_alternatives": health_checks.alternatives(selected, active_rows)
                 if tab in ("overview", "health")

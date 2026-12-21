@@ -1,44 +1,99 @@
+{% macro delta_pill(delta, unit=False) -%}
+<span class="history-delta {{ 'gain' if delta > 0 else 'loss' }}"><span data-icon="{{ 'arrow-up' if delta > 0 else 'arrow-down' }}"></span>{{ delta | abs }}{% if unit %} {{ 'point' if delta | abs == 1 else 'points' }}{% endif %}<span class="sr-only"> {{ 'up' if delta > 0 else 'down' }}</span></span>
+{%- endmacro %}
+{% set events = health_events %}
+{% set oldest = events[-1] if events else none %}
+{% set net = events[0].score - oldest.score if events | length > 1 else 0 %}
 <details class="health-history">
-    <summary class="health-disclosure"><span data-icon="history"></span>Health history<span data-icon="chevron-down"></span></summary>
+    <summary class="health-disclosure">
+        <span data-icon="history"></span><span class="history-heading">Health history</span>
+        {% if events | length > 1 %}
+        {% set scores = events | map(attribute='score') | list | reverse | list %}
+        {% set low, high = scores | min, scores | max %}
+        {% set span = [high - low, 6] | max %}
+        <span class="history-glance" aria-hidden="true">
+            <svg viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="{% for score in scores %}{{ (loop.index0 * 60 / (scores | length - 1)) | round(1) }},{{ (17 - 14 * (score - low) / span) | round(1) }} {% endfor %}"/></svg>
+            {% if net %}{{ delta_pill(net) }}{% endif %}
+        </span>
+        {% endif %}
+        <span data-icon="chevron-down"></span>
+    </summary>
     <shelf-health-history id="health-history">
-        {% if health_history %}
-        <div class="history-readout" aria-live="polite">
-            <strong>{{ health_history[0].score }}</strong> / 100
-            <span></span><time>{{ (health_history[0].at | as_datetime).strftime('%d %b %Y') }}</time>
-        </div>
-        {% if health_history | length > 1 %}
-        <svg class="score-line" role="group" aria-label="Repository health scores over time. Select a point to see its details."></svg>
-        <div class="history-events">
-            {% for event in health_history %}
-            {% set day = event.at | as_datetime %}
-            {% set change = event.reasons[0].replace('Health score ', '') if event.reasons else '' %}
-            {% set reason = event.reasons[1].split(' · ')[0] if event.reasons | length > 1 else '' %}
-            <details data-health-at="{{ event.at }}" data-health-score-value="{{ event.score }}">
-                <summary class="health-disclosure">
-                    <time datetime="{{ event.at }}">{{ day.strftime('%d %b') }}</time>
-                    <span class="history-title">{{ reason.split(' → ')[0].rsplit(' ', 1)[0] if ' → ' in reason else reason or ('Initial score' if loop.last and not change else 'Score changed') }}</span>
-                    {% if change %}
-                    {% set loss = event.score < change.split(' → ')[0] | int %}
-                    <strong class="{{ 'loss' if loss else 'gain' }}"><span data-icon="{{ 'arrow-down' if loss else 'arrow-up' }}"></span>{{ change }}</strong>
-                    {% else %}<strong>{{ event.score }}/100</strong>{% endif %}
-                    <span data-icon="chevron-down"></span>
-                </summary>
-                {% for reason in event.reasons[1:] %}
-                {% set parts = reason.split(' · ', 1) %}
-                {% if ' → ' in parts[0] %}<p class="history-cause">{{ parts[0] }}</p>{% else %}<p>{{ parts[0] }}</p>{% endif %}
-                {% if parts | length > 1 %}<p>{{ parts[1] }}</p>{% endif %}
-                {% else %}<p>Recorded {{ day.strftime('%d %b %Y at %H:%M') }} UTC.</p>{% endfor %}
-            </details>
-            {% endfor %}
+        {% if events %}
+        <p class="history-readout">
+            <strong>{{ events[0].score }}</strong><span>out of 100</span>
+            {% if events | length > 1 %}
+            <span class="history-net">{% if net %}{{ 'Up' if net > 0 else 'Down' }} {{ net | abs }} since {{ oldest.day.strftime('%-d %b') }}{% else %}Same as on {{ oldest.day.strftime('%-d %b') }}{% endif %}</span>
+            {% endif %}
+        </p>
+        {% if events | length > 1 %}
+        <svg class="score-line" aria-hidden="true"></svg>
+        {% endif %}
+        <div class="history-body">
+            <ol class="history-events" aria-label="Score changes, newest first">
+                {% for event in events %}
+                {% set hint = event.subtitle or ((event.factors | sort(attribute='delta', reverse=event.delta > 0) | first).detail if event.factors else '') %}
+                <li>
+                    <button type="button" class="history-event" aria-controls="history-detail" aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                        data-health-at="{{ event.at }}" data-health-score-value="{{ event.score }}" data-health-label="{{ event.day.strftime('%-d %B') }}">
+                        <time datetime="{{ event.at }}">{{ event.day.strftime('%-d %b') }}</time>
+                        <span class="history-title">{{ event.title }}{% if hint %}<small>{{ hint }}</small>{% endif %}</span>
+                        {% if event.delta %}{{ delta_pill(event.delta) }}{% else %}<span class="history-delta">{{ event.score }}</span>{% endif %}
+                        <span data-icon="chevron-right"></span>
+                    </button>
+                </li>
+                {% endfor %}
+            </ol>
+            <section class="history-detail" id="history-detail" aria-live="polite" aria-label="Change details">
+                {% for event in events %}
+                <article data-health-detail{% if not loop.first %} hidden{% endif %}>
+                    <header>
+                        <time datetime="{{ event.at }}">{{ event.day.strftime('%-d %B %Y') }}</time>
+                        <h4>{{ event.title }}</h4>
+                    </header>
+                    <p class="history-move">
+                        {% if event.previous is not none %}<span>{{ event.previous }}</span><span data-icon="arrow-right"></span>{% endif %}
+                        <strong>{{ event.score }}</strong>
+                        {% if event.delta %}{{ delta_pill(event.delta, True) }}{% endif %}
+                    </p>
+                    {% for label, pair in [('Status', event.status), ('Verdict', event.verdict)] if pair %}
+                    <p class="history-label-change"><span>{{ label }}</span><s>{{ pair[0] }}</s><span data-icon="arrow-right"></span><b>{{ pair[1] }}</b></p>
+                    {% endfor %}
+                    {% for note in event.notes %}<p class="history-text">{{ note }}</p>{% endfor %}
+                    {% if event.model %}
+                    <p class="history-note"><span data-icon="info"></span><span>{{ event.model }} Some of this change comes from the new method rather than from the repository itself.</span></p>
+                    {% endif %}
+                    {% if event.factors %}
+                    <h5>What moved</h5>
+                    <ul class="history-factors">
+                        {% for factor in event.factors %}
+                        <li>
+                            <span data-icon="{{ factor.icon }}"></span>
+                            <span><b>{{ factor.name }}</b>{% if factor.detail %}<small>{{ factor.detail }}</small>{% endif %}</span>
+                            <span class="history-delta {{ 'gain' if factor.delta > 0 else 'loss' }}">{{ factor.shown }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% elif event.previous is none %}
+                    <p class="history-text">Shelf started keeping this repository's score on {{ event.day.strftime('%-d %B %Y') }}. Later changes are listed above it.</p>
+                    {% elif not event.status and not event.model %}
+                    <p class="history-text">Several small changes added up to this, and none stood out on its own.</p>
+                    {% endif %}
+                </article>
+                {% endfor %}
+                {% if events | length > 1 %}
+                <nav class="history-step" aria-label="Browse changes">
+                    <button type="button" class="button" data-history-step="1"><span data-icon="arrow-left"></span>Older</button>
+                    <button type="button" class="button" data-history-step="-1">Newer<span data-icon="arrow-right"></span></button>
+                </nav>
+                {% endif %}
+            </section>
         </div>
         {% else %}
-        {% for reason in health_history[0].reasons %}<p>{{ reason }}</p>{% endfor %}
+        <p class="history-text">No scores recorded yet. Shelf saves the first score at the next check.</p>
         {% endif %}
-        {% else %}
-        <p>No scores recorded yet. Shelf saves the first score at the next assessment.</p>
-        {% endif %}
-        {% if health_history and h.signals | selectattr('key', 'in', ['reviews', 'views']) | list %}
-        <p class="health-footnote">History excludes Shelf views and reviews, which count toward your current score.</p>
+        {% if events and h.signals | selectattr('key', 'in', ['reviews', 'views']) | list %}
+        <p class="health-footnote">History leaves out Shelf views and reviews, which do count toward the current score.</p>
         {% endif %}
     </shelf-health-history>
 </details>
