@@ -21,11 +21,11 @@
             <div class="settings-card">
                 <div class="setting-row">
                     <label for="catalog-health-card"><strong>Health card on library pages</strong><span>The score, verdict and outlook on a library’s overview.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-card" role="switch" data-health-setting="card" checked>
+                    <input type="checkbox" class="switch" id="catalog-health-card" role="switch" name="catalog-health-card" checked>
                 </div>
                 <div class="setting-row">
                     <label for="catalog-health-tab"><strong>Health tab</strong><span>The Health tab in a library’s bottom bar.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-tab" role="switch" data-health-setting="tab" checked>
+                    <input type="checkbox" class="switch" id="catalog-health-tab" role="switch" name="catalog-health-tab" checked>
                 </div>
                 {% for key, title, description in [
                     ('stats', 'Repository stats', 'Links to commits, contributors, releases, issues, pull requests, stars and forks.'),
@@ -38,7 +38,7 @@
                 ] %}
                 <div class="setting-row">
                     <label for="catalog-health-{{ key }}"><strong>{{ title }}</strong><span>{{ description }}</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-{{ key }}" role="switch" data-health-setting="{{ key }}" checked>
+                    <input type="checkbox" class="switch" id="catalog-health-{{ key }}" role="switch" name="catalog-health-{{ key }}" checked>
                 </div>
                 {% endfor %}
             </div>
@@ -48,7 +48,7 @@
             <div class="settings-card">
                 <div class="setting-row">
                     <label for="catalog-health-sorting"><strong>Health sort and filter</strong><span>The Health options in Filters.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-sorting" role="switch" data-health-setting="sorting" checked>
+                    <input type="checkbox" class="switch" id="catalog-health-sorting" role="switch" name="catalog-health-sorting" checked>
                 </div>
                 {% if catalog_views_enabled %}
                 <div class="setting-row">

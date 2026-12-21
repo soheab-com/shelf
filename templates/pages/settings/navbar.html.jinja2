@@ -41,7 +41,7 @@
                 {% for link in links %}
                     {% set destination, label = link[:2] %}
                     <li data-navbar-order-item="{{ 'admin-' if key == 'admin-tabs' else '' }}{{ destination }}">
-                        <span data-navbar-drag-label>{{ label }}</span>
+                        <span data-navbar-drag-label><span class="navbar-order-grip" data-icon="grip" aria-hidden="true"></span>{{ label }}</span>
                         <select data-navbar-placement aria-label="Placement for {{ label }}">
                             <option value="auto">Auto</option>
                             {% if key == 'library-bar' %}

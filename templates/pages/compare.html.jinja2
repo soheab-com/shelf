@@ -21,7 +21,7 @@
             <summary>Edit repositories</summary>
         {% endif %}
             <form class="repository-compare__form" method="get" action="{{ route_url('catalog-compare') }}" data-catalog-quick-filter data-compare-form>
-                <div class="repository-compare__fields" data-compare-fields>
+                <div class="repository-compare__fields" data-no-script>
                     <label for="compare-repos">Repositories</label>
                     <input id="compare-repos" name="repos" value="{{ compare_repositories }}"
                         maxlength="803" placeholder="owner/repo, owner/repo" autocomplete="off">
@@ -36,7 +36,7 @@
             </form>
         {% if comparing %}
         </details>
-        <div class="repository-compare__options" data-compare-options hidden>
+        <div class="repository-compare__options" data-needs-script>
             <label>Sort repositories
                 <select data-compare-sort aria-controls="comparison-table">
                     <option value="selected">Selection order</option>
@@ -52,7 +52,7 @@
                     <option value="stacked">Stacked</option>
                 </select>
             </label>
-            <label class="repository-compare__toggle" data-compare-differences-control hidden>
+            <label class="repository-compare__toggle">
                 <span>Differences only</span>
                 <input type="checkbox" role="switch" data-compare-differences aria-controls="comparison-table">
                 <span class="repository-compare__switch" aria-hidden="true"></span>
@@ -160,5 +160,18 @@
     </section>
     {% elif compare_rows %}
     <p>Choose another repository to start the comparison.</p>
+    {% endif %}
+    {% if compare_ideas %}
+    <section class="compare-ideas" aria-labelledby="compare-ideas-title">
+        <h2 id="compare-ideas-title">Popular comparisons</h2>
+        <ul>
+            {% for libraries in compare_ideas %}
+            <li><a href="{{ route_url('catalog-compare') }}?repos={{ libraries | map(attribute='repository') | join(',') }}"{{ libraries[0].language | language_style }}>
+                <span class="compare-ideas__language"><span data-language-icon="{{ libraries[0].language }}" aria-hidden="true"></span>{{ libraries[0].language }}</span>
+                <span class="compare-ideas__names">{% for row in libraries %}<strong>{{ row.name }}</strong>{% if not loop.last %} <i>vs</i> {% endif %}{% endfor %}</span>
+            </a></li>
+            {% endfor %}
+        </ul>
+    </section>
     {% endif %}
 {% endblock %}

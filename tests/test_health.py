@@ -97,7 +97,7 @@ async def test_health_visibility_switches():
         response = await client.get("/settings/health")
     assert response.status_code == 200
     for key in ("stats", "history", "outlook", "refresh", "reasons", "alternatives", "breakdown"):
-        assert response.text.count(f'data-health-setting="{key}"') == 1
+        assert response.text.count(f'name="catalog-health-{key}"') == 1
         assert f'for="catalog-health-{key}"' in response.text
 
 

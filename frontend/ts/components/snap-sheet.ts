@@ -1,4 +1,4 @@
-import { createSpring, createVelocityTracker, rubberBand } from '../motion.js';
+import { createSpring, createVelocityTracker, rubberBand } from '../core/motion.js';
 
 /** Move the whole surface on the compositor. Its scroll viewport never reflows during a drag. */
 export function animateSheet(
@@ -42,7 +42,6 @@ export function animateSheet(
     stop = to === 'medium' && !medium ? 'full' : to;
     const y = stop === 'closed' ? height + 12 : stop === 'medium' ? medium : 0;
     dialog.dataset.detent = stop;
-    dialog.toggleAttribute('data-feature-sheet-full', stop === 'full' && dialog.hasAttribute('data-feature-sheet'));
     if (stop !== 'closed') {
       grip.setAttribute('aria-valuenow', String(Math.round((height - y) / innerHeight * 100)));
       grip.setAttribute('aria-valuetext', stop === 'full' ? 'Expanded' : 'Half open');
@@ -68,7 +67,6 @@ export function animateSheet(
     surface.style.removeProperty('--sheet-offset');
     dialog.style.removeProperty('--shade');
     delete dialog.dataset.detent;
-    dialog.removeAttribute('data-feature-sheet-full');
     if (dialog.open) dialog.close();
   }
   signal.addEventListener('abort', clean, { once: true });
@@ -144,6 +142,42 @@ export function animateSheet(
   grip.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') release(true); }, options);
   scroll.addEventListener('wheel', e => { if (e.deltaY > 0 && stop === 'medium') snap('full'); }, options);
   return dismiss;
+}
+
+/** The same on a wide screen: a panel that slides in from the right edge. */
+export function animatePanel(dialog: HTMLDialogElement, surface: HTMLElement, signal: AbortSignal) {
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  let closing = false;
+  dialog.classList.add('side-panel');
+  const width = surface.offsetWidth;
+  const position = createSpring(width, x => {
+    surface.style.transform = x ? `translate3d(${x}px,0,0)` : '';
+    dialog.style.setProperty('--shade', Math.max(0, 1 - x / width).toFixed(3));
+    if (closing && x >= width) dialog.close();
+  }, { response: .36, precision: .4, onRest() { if (closing) dialog.close(); } });
+  const dismiss = () => {
+    closing = true;
+    // A little past the edge, so its shadow is gone too.
+    position.to(width + 40);
+  };
+  function clean() {
+    position.stop();
+    events.abort();
+    signal.removeEventListener('abort', clean);
+    dialog.classList.remove('side-panel');
+    surface.style.removeProperty('transform');
+    dialog.style.removeProperty('--shade');
+    if (dialog.open) dialog.close();
+  }
+  position.set(width);
+  position.to(0);
+  signal.addEventListener('abort', clean, { once: true });
+  dialog.addEventListener('close', clean, options);
+  dialog.addEventListener('cancel', e => { e.preventDefault(); dismiss(); }, options);
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog || (e.target instanceof Element && e.target.closest('[data-sheet-close]'))) dismiss();
+  }, options);
 }
 
 /** Temporarily put the original controls in a modal, keeping their state and listeners. */

@@ -39,10 +39,9 @@ from litestar.response import Redirect, Response
 from shelf import config
 from shelf.db.database import CATALOG, _init_connection, load_schema_sections
 from shelf.db.database import database as catalog_database
-from shelf.paths import TEMPLATES
 from shelf.refresh.http import HTTPError, transport
 from shelf.web.addresses import library_path
-from shelf.web import events, oauth
+from shelf.web import assets, events, oauth
 
 PAGE = config.url_prefix()
 ROOT = PAGE + "/feedback"
@@ -515,18 +514,19 @@ body.catalog-auth{display:grid;align-content:center;justify-items:center;padding
 .catalog-auth .cancel{text-align:center}
 @media (max-width:600px){body.catalog-auth{align-content:start;padding-top:clamp(2rem,14svh,7rem)}}
 """
-BRIDGE_THEME = (
-    TEMPLATES / "components" / "catalog-theme.js.jinja2"
-).read_text(encoding="utf-8")
-BRIDGE_STYLE_HASH = base64.b64encode(hashlib.sha256(BRIDGE_CSS.encode()).digest()).decode("ascii")
-BRIDGE_THEME_HASH = base64.b64encode(hashlib.sha256(BRIDGE_THEME.encode()).digest()).decode("ascii")
+
+
+def content_hash(source: str) -> str:
+    """Names an inline script or style in the content security policy."""
+    return "'sha256-" + base64.b64encode(hashlib.sha256(source.encode()).digest()).decode("ascii") + "'"
 
 
 def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_code: int = 200, library: int | None = None) -> Response[str]:
+    theme = assets.inline_script("first-paint")
     return Response(
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<title>Sign in to Reviews</title><link rel="stylesheet" href="{PAGE}/assets/base-style">'
-        '<script>' + BRIDGE_THEME + '</script><style>' + BRIDGE_CSS + '</style></head>'
+        f'<title>Sign in to Reviews</title><link rel="stylesheet" href="{assets.url("/css/base.css")}">'
+        '<script>' + theme + '</script><style>' + BRIDGE_CSS + '</style></head>'
         '<body class="catalog-auth"><main class="surface"><span class="brand">Shelf</span>'  + content + '</main></body></html>',
         status_code=status_code, media_type="text/html", cookies=cookies,
         headers={
@@ -534,8 +534,8 @@ def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_cod
             "Referrer-Policy": "same-origin",
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": (
-                f"default-src 'none'; style-src 'self' 'sha256-{BRIDGE_STYLE_HASH}'; "
-                f"script-src 'sha256-{BRIDGE_THEME_HASH}'; "
+                f"default-src 'none'; style-src 'self' {content_hash(BRIDGE_CSS)}; "
+                f"script-src {content_hash(theme)}; "
                 "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
             ),
         },
@@ -696,9 +696,6 @@ async def submit(request: Request) -> Response[Any]:
     async with reviews_transaction(immediate=True, reviews=True) as db:
         user = await session_user(db, request)
         action = form.get("action")
-        if action == "read":
-            headers = HEADERS
-            return Response(None, status_code=204, headers=headers)
         response_headers = HEADERS
         csrf = str(form.get("csrf", ""))
         if not user or not re.fullmatch(r"[A-Za-z0-9_-]{43}", csrf) or not hmac.compare_digest(user["csrf"], csrf):

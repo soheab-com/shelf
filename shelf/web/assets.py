@@ -9,8 +9,10 @@ from __future__ import annotations
 import hashlib
 import os
 import secrets
+from functools import cache
 
 import brotli
+from markupsafe import Markup
 
 from shelf import config
 from shelf.paths import STATIC
@@ -18,8 +20,8 @@ from shelf.web.pages import SITE
 
 FILES = (
     "/css/base.css", "/css/designs.css", "/css/ui.css", "/css/site-review.css", "/css/catalog.css", "/css/library.css", "/css/settings.css",
-    "/css/news.css", "/css/features.css", "/css/about.css", "/css/tour.css", "/css/bottom-sheet.css",
-    "/css/sharing.css", "/js/discord-library-catalog.js", "/js/feature-sheet.js", "/favicon.svg", "/shelf-banner.png",
+    "/css/news.css", "/css/features.css", "/css/about.css", "/css/tour.css",
+    "/js/main.js", "/js/glass-navbar.js", "/favicon.svg", "/shelf-banner.png",
     "/shelf-banner.webp", "/shelf-banner.svg", "/shelf-logo.png",
 )
 FONTS = (
@@ -78,3 +80,15 @@ def publish() -> None:
 
 def url(path: str) -> str:
     return _urls[path]
+
+
+@cache
+def build_id() -> str:
+    """Changes with any file above. An open tab compares it before it swaps in a page from the server."""
+    return hashlib.sha256("".join(_urls.values()).encode()).hexdigest()[:12]
+
+
+@cache
+def inline_script(name: str) -> Markup:
+    """A script that goes into the page itself, because it has to run before anything is drawn."""
+    return Markup((STATIC / "js" / "inline" / f"{name}.js").read_text(encoding="utf-8").strip())

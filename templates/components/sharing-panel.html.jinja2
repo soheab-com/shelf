@@ -4,7 +4,7 @@
         <h2>{{ 'Share images' if images else 'Discord component embeds' }}</h2>
     </header>
     <form method="get" action="{{ settings_url }}" class="catalog-sharing__fields">
-        <label for="share-library" data-sharing-native>Library
+        <label for="share-library" data-sharing-native data-no-script>Library
             <select name="share_library" id="share-library" onchange="this.form.requestSubmit()">
                 {% for entry in rows %}
                 <option value="{{ entry.id }}"{% if entry.id == row.id %} selected{% endif %}>{{ entry.name }} · {{ entry.repo }}</option>

@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "build": "tsc --noEmit --strict --skipLibCheck --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable frontend/ts/catalog-svg.d.ts frontend/ts/discord-library-catalog.ts && node frontend/build.mjs && npx @tailwindcss/cli -i frontend/css/tailwind.css -o static/css/ui.css --minify"
+    "build": "tsc && node frontend/icons.mjs && node frontend/build.mjs && npx @tailwindcss/cli -i frontend/css/ui.css -o static/css/ui.css --minify"
   },
   "devDependencies": {
     "@phosphor-icons/core": "2.1.1",

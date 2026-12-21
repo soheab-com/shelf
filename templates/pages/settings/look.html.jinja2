@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/style_preview.html.jinja2" import style_preview %}
+{% from "components/style-preview.html.jinja2" import style_preview %}
 
 {% from "components/catalog-font-select.html.jinja2" import font_picker, text_size_picker %}
 
@@ -24,10 +24,10 @@
     <div class="settings-stack settings-page appearance-page" data-detail-content="settings">
         <div class="appearance-save-bar" data-appearance-save-bar hidden>
             <span class="appearance-save-bar__message"><span data-icon="pencil" aria-hidden="true"></span>Unsaved changes</span>
-            <button type="button" class="button primary" data-appearance-apply data-theme-url="{{ route_url('settings-theme-applied') }}">Apply changes</button>
+            <button type="button" class="button primary" data-appearance-apply>Apply changes</button>
         </div>
         <div class="appearance-applied" role="status" data-appearance-status hidden></div>
-        <div class="preferences-tabs" role="tablist" aria-label="Appearance" hidden>
+        <div class="preferences-tabs" role="tablist" aria-label="Appearance" data-needs-script>
             {% for key,label in [('theme','Theme'), ('type','Text'), ('shape','Cards'), ('layout','Layout'), ('display','Display')] %}
             <button type="button" role="tab" id="tab-{{ key }}" aria-controls="prefs-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">{{ label }}</button>
             {% endfor %}
@@ -84,19 +84,19 @@
                 </div>
                 <div class="setting-row" data-theme-option="glass">
                     <label for="catalog-glass-soft-blur"><strong>Lighter backdrop blur</strong><span>Keep more detail visible behind navigation and overlays.</span></label>
-                    <input type="checkbox" class="switch" name="catalog-glass-soft-blur" id="catalog-glass-soft-blur" data-design-switch>
+                    <input type="checkbox" class="switch" name="catalog-glass-soft-blur" id="catalog-glass-soft-blur">
                 </div>
                 <div class="setting-row" data-theme-option="glass">
                     <label for="catalog-glass-flat-panels"><strong>Flat glass panels</strong><span>Remove glossy highlights and beveled edges from glass surfaces.</span></label>
-                    <input type="checkbox" class="switch" name="catalog-glass-flat-panels" id="catalog-glass-flat-panels" data-design-switch>
+                    <input type="checkbox" class="switch" name="catalog-glass-flat-panels" id="catalog-glass-flat-panels">
                 </div>
                 <div class="setting-row" data-theme-option="material">
                     <label for="catalog-material-neutral-surfaces"><strong>Neutral surfaces</strong><span>Use neutral page and card backgrounds while keeping your palette on controls.</span></label>
-                    <input type="checkbox" class="switch" name="catalog-material-neutral-surfaces" id="catalog-material-neutral-surfaces" data-design-switch>
+                    <input type="checkbox" class="switch" name="catalog-material-neutral-surfaces" id="catalog-material-neutral-surfaces">
                 </div>
                 <div class="setting-row" data-theme-option="material">
                     <label for="catalog-material-compact-header"><strong>Compact header</strong><span>Reduce the space above and below the page title.</span></label>
-                    <input type="checkbox" class="switch" name="catalog-material-compact-header" id="catalog-material-compact-header" data-design-switch>
+                    <input type="checkbox" class="switch" name="catalog-material-compact-header" id="catalog-material-compact-header">
                 </div>
                 <div class="setting-row style-gradient">
                     <label for="catalog-style-gradient"><strong>Decorative gradients</strong><span>Add extra color to the page background.</span></label>
@@ -110,9 +110,9 @@
                 <h2 class="settings-group__title" id="settings-appearance">Color mode</h2>
                 <div class="settings-card appearance-card">
                     <div class="segmented" role="radiogroup" aria-label="Color mode">
-                        <label><input type="radio" name="catalog-mode" value="device"><span data-icon="monitor"></span>Device</label>
-                        <label><input type="radio" name="catalog-mode" value="light"><span data-icon="sun"></span>Light</label>
-                        <label><input type="radio" name="catalog-mode" value="dark"><span data-icon="moon"></span>Dark</label>
+                        <label><input type="radio" name="discord-libraries-mode" value="device"><span data-icon="monitor"></span>Device</label>
+                        <label><input type="radio" name="discord-libraries-mode" value="light"><span data-icon="sun"></span>Light</label>
+                        <label><input type="radio" name="discord-libraries-mode" value="dark"><span data-icon="moon"></span>Dark</label>
                     </div>
                     <p class="settings-group__hint">Follows your system preference automatically when set to Device.</p>
                 </div>
@@ -122,13 +122,13 @@
                 <h2 class="settings-group__title" id="settings-accent">Accent color</h2>
                 <div class="settings-card appearance-card">
                     <div class="accent-row appearance-accents" role="radiogroup" aria-labelledby="settings-accent">
-                        <label class="accent-swatch accent-swatch--theme" title="Style default"><input type="radio" name="catalog-accent" value=""><span class="sr-only">Default</span></label>
-                        <label class="accent-swatch" style="--swatch: #5865f2" title="Blurple"><input type="radio" name="catalog-accent" value="#5865f2"><span class="sr-only">Blurple</span></label>
-                        <label class="accent-swatch" style="--swatch: #3ba55d" title="Green"><input type="radio" name="catalog-accent" value="#3ba55d"><span class="sr-only">Green</span></label>
-                        <label class="accent-swatch" style="--swatch: #eb459e" title="Fuchsia"><input type="radio" name="catalog-accent" value="#eb459e"><span class="sr-only">Fuchsia</span></label>
-                        <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="catalog-accent" value="#ed4245"><span class="sr-only">Red</span></label>
-                        <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="catalog-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
-                        <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="catalog-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
+                        <label class="accent-swatch accent-swatch--theme" title="Style default"><input type="radio" name="discord-libraries-accent" value=""><span class="sr-only">Default</span></label>
+                        <label class="accent-swatch" style="--swatch: #5865f2" title="Blurple"><input type="radio" name="discord-libraries-accent" value="#5865f2"><span class="sr-only">Blurple</span></label>
+                        <label class="accent-swatch" style="--swatch: #3ba55d" title="Green"><input type="radio" name="discord-libraries-accent" value="#3ba55d"><span class="sr-only">Green</span></label>
+                        <label class="accent-swatch" style="--swatch: #eb459e" title="Fuchsia"><input type="radio" name="discord-libraries-accent" value="#eb459e"><span class="sr-only">Fuchsia</span></label>
+                        <label class="accent-swatch" style="--swatch: #ed4245" title="Red"><input type="radio" name="discord-libraries-accent" value="#ed4245"><span class="sr-only">Red</span></label>
+                        <label class="accent-swatch" style="--swatch: #00a8fc" title="Sky"><input type="radio" name="discord-libraries-accent" value="#00a8fc"><span class="sr-only">Sky</span></label>
+                        <label class="accent-swatch" style="--swatch: #9b84ff" title="Lavender"><input type="radio" name="discord-libraries-accent" value="#9b84ff"><span class="sr-only">Lavender</span></label>
                     </div>
                     <p class="settings-group__hint">Overrides the active visual style’s accent across buttons, links, and tabs.</p>
                 </div>
@@ -136,7 +136,7 @@
         </div>
 
         </div>
-        <div id="prefs-type" role="tabpanel" aria-labelledby="tab-type">
+        <div id="prefs-type" role="tabpanel" aria-labelledby="tab-type" hidden>
         <section class="settings-group typography-settings" aria-labelledby="settings-typography">
             <h2 class="settings-group__title" id="settings-typography">Typography</h2>
             {{ font_picker() }}
@@ -144,7 +144,7 @@
         </section>
 
         </div>
-        <div id="prefs-shape" role="tabpanel" aria-labelledby="tab-shape">
+        <div id="prefs-shape" role="tabpanel" aria-labelledby="tab-shape" hidden>
             <section class="settings-group" aria-labelledby="settings-corners">
                 <h2 class="settings-group__title" id="settings-corners">Corner radius</h2>
                 <div class="settings-card appearance-card">
@@ -178,7 +178,7 @@
             </section>
         </div>
 
-        <div id="prefs-layout" role="tabpanel" aria-labelledby="tab-layout">
+        <div id="prefs-layout" role="tabpanel" aria-labelledby="tab-layout" hidden>
             <section class="settings-group" aria-labelledby="settings-navbar-position">
                 <h2 class="settings-group__title" id="settings-navbar-position">Navigation layout</h2>
                 <div class="settings-card appearance-card">
@@ -206,7 +206,7 @@
                     </div>
                     <div class="setting-row">
                         <label for="catalog-section-navbar-bottom"><strong>Section navigation at the bottom</strong><span>Move Library, Settings, and other page tabs to the bottom of the screen.</span></label>
-                        <input type="checkbox" class="switch" name="catalog-section-navbar-bottom" id="catalog-section-navbar-bottom" data-design-switch>
+                        <input type="checkbox" class="switch" name="catalog-section-navbar-bottom" id="catalog-section-navbar-bottom">
                     </div>
                     <div class="setting-row navbar-sticky-row">
                         <label for="catalog-navbar-sticky"><strong>Keep top navbar fixed</strong><span>Pin the navigation bar to the top of the screen while scrolling.</span></label>
@@ -217,13 +217,13 @@
 
             <a class="preference-link" href="{{ route_url('settings-navbar') }}">Reorder or hide navigation tabs <span data-icon="chevron-right"></span></a>
         </div>
-        <div id="prefs-display" role="tabpanel" aria-labelledby="tab-display">
+        <div id="prefs-display" role="tabpanel" aria-labelledby="tab-display" hidden>
             <section class="settings-group" aria-labelledby="settings-display">
                 <h2 class="settings-group__title" id="settings-display">Display &amp; community</h2>
                 <div class="settings-card appearance-card">
                     <div class="setting-row">
                         <label for="catalog-touch-zoom"><strong>Touch zoom</strong><span>Pinch or double-tap to zoom in on a page.</span></label>
-                        <input id="catalog-touch-zoom" name="catalog-touch-zoom" type="checkbox" class="switch" role="switch" data-design-switch>
+                        <input id="catalog-touch-zoom" name="catalog-touch-zoom" type="checkbox" class="switch" role="switch">
                     </div>
                     <div class="setting-row">
                         <label for="catalog-color-accents"><strong>Colorful icon accents</strong><span>Tint stat icons, section badges, and footer headings with soft semantic colors.</span></label>
@@ -231,16 +231,12 @@
                     </div>
                     <div class="setting-row">
                         <label for="catalog-remember-scroll"><strong>Remember scroll position</strong><span>Reloading a page brings you back to where you were.</span></label>
-                        <input id="catalog-remember-scroll" type="checkbox" class="switch" role="switch" checked>
-                    </div>
-                    <div class="setting-row">
-                        <label for="catalog-news-teaser-show"><strong>Recent releases strip</strong><span>Show the collapsible weekly releases strip at the top of the home page.</span></label>
-                        <input id="catalog-news-teaser-show" type="checkbox" class="switch" checked>
+                        <input id="catalog-remember-scroll" name="catalog-remember-scroll" type="checkbox" class="switch" role="switch" checked>
                     </div>
                     {% if feedback_preview %}
                     <div class="setting-row">
                         <label for="catalog-show-reviews"><strong>Show library reviews</strong><span>Show review previews and allow posting and voting on this browser.</span></label>
-                        <input type="checkbox" class="switch" id="catalog-show-reviews" role="switch" data-review-setting checked>
+                        <input type="checkbox" class="switch" id="catalog-show-reviews" name="catalog-reviews" role="switch" checked>
                     </div>
                     {% endif %}
                 </div>

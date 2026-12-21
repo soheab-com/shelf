@@ -150,7 +150,7 @@
         <h2>Preferences</h2>
         <div class="setting-row">
             <label for="catalog-card-favorites"><strong>Show favorites</strong><span>Show star buttons and the Favorites tab on this browser. Your saved list stays on your account.</span></label>
-            <input type="checkbox" class="switch" id="catalog-card-favorites" role="switch"{% if account_demo %} disabled{% else %} data-card-setting="favorites"{% endif %} checked>
+            <input type="checkbox" class="switch" id="catalog-card-favorites" role="switch"{% if account_demo %} disabled{% else %} name="catalog-card-favorites"{% endif %} checked>
         </div>
     </section>
     {% endif %}

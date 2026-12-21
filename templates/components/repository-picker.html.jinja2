@@ -1,10 +1,10 @@
 {% macro repository_picker(id, label, endpoint, value='', sharing=false) %}
-<div class="repository-picker" {% if sharing %}data-sharing-picker{% else %}data-compare-picker{% endif %} hidden>
+<div class="repository-picker" {% if sharing %}data-sharing-picker{% else %}data-compare-picker{% endif %} data-needs-script>
     <label for="{{ id }}">{{ label }}</label>
     <div class="repository-picker__input">
         <span data-icon="search" aria-hidden="true"></span>
         <input id="{{ id }}" type="search" value="{{ value }}" placeholder="Search by name or owner/repo" autocomplete="off"
-            data-repository-search="{{ endpoint }}" data-repository-search-icons
+            data-repository-search="{{ endpoint }}"
             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id }}-suggestions">
     </div>
     <ul id="{{ id }}-suggestions" class="repository-suggestions" role="listbox" aria-label="Repository suggestions" hidden></ul>

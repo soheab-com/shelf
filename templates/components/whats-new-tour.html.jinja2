@@ -1,0 +1,647 @@
+{% from "components/style-preview.html.jinja2" import style_preview %}
+{% from "components/macros.html.jinja2" import health_gauge %}
+{% macro tour_row(icon, label, detail) %}
+<div class="wn-card wn-panel-row"><span class="wn-tile"><span data-icon="{{ icon }}"></span></span><span class="wn-lines"><b>{{ label }}</b><i>{{ detail }}</i></span></div>
+{% endmacro %}
+{% macro tour_switch(label, enabled) %}
+<span class="wn-switch-row"><span>{{ label }}</span><span class="wn-switch{% if enabled %} wn-switch--on{% endif %}"></span></span>
+{% endmacro %}
+{% macro tour_repo(repo, style='heart') %}
+<div class="wn-card wn-panel-row">
+    {% if repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+    <span class="wn-lines"><b>{{ repo.name }}</b><i>{{ repo.repository }}</i></span>
+    <span class="card-health wn-card-health">
+        {% if style == 'round' %}{{ health_gauge(repo.health, 'tiny') }}
+        {% else %}
+            {% if style == 'minimal' %}<b>{{ repo.health.score }}</b>{% endif %}
+            <span class="health-status--{{ repo.health.status_tone }}" data-icon="heart-pulse"></span>
+        {% endif %}
+    </span>
+</div>
+{% endmacro %}
+{% macro live_switch(key, label) %}
+<label>{{ label }}
+    <span class="wn-toggle">
+        <input type="checkbox" role="switch" name="catalog-{{ key }}">
+        <span aria-hidden="true"></span>
+    </span>
+</label>
+{% endmacro %}
+{% macro update_controls(kind) %}
+{% if kind in ('preview-styles', 'bottom-sections') %}
+<div class="wn-settings">
+    <small>Changes here save immediately on this browser.</small>
+    {% if kind == 'preview-styles' %}
+    <label>Visual style
+        <select name="catalog-style">
+            <option value="" disabled hidden>Saved style</option>
+            {% for value, name in catalog_styles.items() %}<option value="{{ value }}">{{ name }}</option>{% endfor %}
+        </select>
+    </label>
+    <div data-quick-options="material" hidden>
+        {{ live_switch('material-neutral-surfaces', 'Neutral surfaces') }}
+        {{ live_switch('material-compact-header', 'Compact header') }}
+    </div>
+    <div data-quick-options="glass" hidden>
+        {{ live_switch('glass-soft-blur', 'Lighter backdrop blur') }}
+        {{ live_switch('glass-flat-panels', 'Flat glass panels') }}
+    </div>
+    {% else %}
+    {{ live_switch('section-navbar-bottom', 'Section navigation at the bottom') }}
+    {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+{% macro tour_mockup(kind, repo) %}
+<div class="wn-mock wn-mock--{{ kind }}" aria-hidden="true">
+    {% if kind == 'preview-styles' %}
+    <div class="wn-style-refresh">
+        {% for style in ('material', 'glass') %}
+        <div>{{ style_preview(style) }}<strong>{{ catalog_styles[style] }}</strong></div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'bottom-sections' %}
+    <div class="wn-dock-example">
+        {% for bottom in (false, true) %}
+        <div>
+            <b>{{ 'Bottom' if bottom else 'Top · default' }}</b>
+            <div class="wn-dock-phone">
+                <strong>Repository</strong>
+                <div class="wn-dock-tabs"><span>Overview</span><b>Health</b></div>
+                <div class="wn-dock-content"></div>
+                <div class="wn-dock-main">{% for icon in ('home', 'layout-grid', 'library', 'blocks') %}<span data-icon="{{ icon }}"></span>{% endfor %}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'home-counts' %}
+    <div class="wn-control-list">
+        <div class="wn-mobile-title__field"><span data-icon="search"></span>Search repositories</div>
+        <div class="wn-preview-counts">
+            {% for key, label, icon in [('wrapper','Libraries','library'), ('addon','Add-ons','blocks'), ('fork','Forks','git-fork')] %}
+            <div><span data-icon="{{ icon }}"></span><b>{{ "{:,}".format(navbar_counts[key]) }}</b>{{ label }}</div>
+            {% endfor %}
+        </div>
+    </div>
+    {% elif kind == 'mobile-sheets' %}
+    <div class="wn-chips"><span class="wn-chip wn-chip--on">Filters</span><span class="wn-chip">Sort</span></div>
+    <div class="wn-control-list wn-preview-sheet">
+        <b>Filters</b>
+        {{ tour_row('library', 'Language', 'Python') }}
+    </div>
+    {% elif kind == 'intent-search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="sparkles"></span><i>A Python library for a music bot</i><span class="wn-glass__button">Search</span></div>
+    <div class="wn-feature-preview">
+        {{ tour_row('book-open', 'Voice playback with Lavalink', 'Matches music, voice and Python') }}
+        {{ tour_row('book-open', 'Audio player for discord.py', 'Matches music and Python') }}
+    </div>
+    {% elif kind == 'account-activity' %}
+    <div class="wn-control-list">
+        {{ tour_row('refresh-cw', 'Sync preferences', 'On for this account') }}
+        <b>Your activity</b>
+        <div class="wn-preview-counts">
+            <div><b>12</b>Favorites</div><div><b>4</b>Suggestions</div>
+        </div>
+        {{ tour_row('shield', 'Privacy & data', 'Manage visit counting') }}
+    </div>
+    {% elif kind == 'search-first-home' %}
+    <div class="wn-card wn-draft-home">
+        <b><img src="{{ static_url('/favicon.svg') }}" width="24" height="24" alt="">Shelf</b>
+        <div class="wn-mobile-title__field"><span data-icon="search"></span>Search repositories<span class="wn-chip wn-chip--on">Search</span></div>
+        <div class="wn-chips"><span class="wn-chip">Libraries with docs</span><span class="wn-chip">{{ repo.repository if repo else 'Repository · Health' }}</span><span class="wn-chip">Compare</span></div>
+    </div>
+    {% elif kind == 'repository-comparison' %}
+    <div class="wn-control-list">
+        {{ tour_switch('Only show differences', true) }}
+        <div class="wn-draft-compare">
+            <b>License</b><span>MIT</span><span>Apache-2.0</span>
+            <b>Last push</b><span>Yesterday</span><span>Last week</span>
+        </div>
+    </div>
+    {% elif kind == 'sharing-repository-picker' %}
+    <div class="wn-control-list">
+        <b>Library</b>
+        <div class="wn-mobile-title__field"><span data-icon="search"></span>{{ repo.name if repo else 'Search by name or owner/repo' }}</div>
+        {{ tour_row('library', repo.name if repo else 'Repository', repo.repository if repo else 'owner/repository') }}
+        <span class="wn-chip">Embed design · Full</span>
+    </div>
+    {% elif kind == 'decorative-gradients' %}
+    <div class="wn-control-list">
+        {{ tour_switch('Decorative gradients', false) }}
+        {{ tour_row('layout-grid', 'Flat page and panels', 'Repository artwork stays as supplied') }}
+    </div>
+    {% elif kind == 'repo-redesign' %}
+    <div class="wn-hero-preview">
+        {% if repo and repo.banner %}<img class="wn-hero-preview__banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="wn-hero-preview__banner wn-hero-preview__banner--empty"></div>{% endif %}
+        <div class="wn-hero-preview__body">
+            <div class="wn-hero-preview__head">
+                {% if repo and repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="wn-lines"><b>{{ repo.name if repo else 'Library overview' }}</b><i>{{ repo.repository if repo else '' }}</i></span>
+                {% if repo and repo.language %}<span class="wn-chip">{{ repo.language }}</span>{% endif %}
+            </div>
+            <div class="wn-chips">
+                <span class="wn-chip wn-chip--on"><span data-icon="github"></span> GitHub</span>
+                <span class="wn-chip"><span data-icon="book-open"></span> Docs</span>
+                <span class="wn-chip"><span data-icon="discord"></span> Discord</span>
+            </div>
+            {% if repo %}
+            <div class="wn-hero-preview__stats">
+                <span><b class="wn-tint--amber"><span data-icon="star"></span></b> {{ "{:,}".format(repo.stars) }}</span>
+                {% if repo.fork_count is not none %}<span><b class="wn-tint--sky"><span data-icon="git-fork"></span></b> {{ "{:,}".format(repo.fork_count) }}</span>{% endif %}
+                {% if repo.open_items is not none %}<span><b class="wn-tint--violet"><span data-icon="circle-dot"></span></b> {{ "{:,}".format(repo.open_items) }}</span>{% endif %}
+                {% if repo.release %}<span><b class="wn-tint--emerald"><span data-icon="package"></span></b> {{ repo.release | bare_version }}</span>{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% elif kind == 'features-redesign' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header">
+            <span class="wn-chip wn-chip--on"><span data-icon="arrow-left"></span> Back to repo</span>
+            <span class="wn-chip">All features</span>
+        </div>
+        <div class="wn-bento-preview">
+            <div class="wn-bento-box">
+                <strong><span data-icon="image" class="wn-tint--sky"></span> Preview</strong>
+                <div class="wn-bento-thumbs"><span></span><span></span></div>
+            </div>
+            <div class="wn-bento-box">
+                <strong><span data-icon="code" class="wn-tint--violet"></span> Code sample</strong>
+                <code>type: 11, size: 1</code>
+            </div>
+        </div>
+        <div class="wn-bento-tiles">
+            {% for row in layout_examples %}
+            <span class="wn-bento-tile"><span data-language-icon="{{ row.language }}"></span> {{ row.name }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% elif kind == 'mobile-page-titles' %}
+    <div class="wn-title-comparison">
+        {% for label in ('Before', 'After') %}
+        <div>
+            <span class="wn-seg-label">{{ label }}</span>
+            <div class="wn-card wn-mobile-title{% if loop.last %} wn-mobile-title--centered{% endif %}">
+                <b>Overview</b>
+                <span class="wn-mobile-title__field"><span data-icon="search"></span>Search repositories</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'font-settings' %}
+    <div class="wn-font-specimens">
+        {% for font, name in [('dm-sans', 'DM Sans'), ('saira', 'Saira'), ('atkinson', 'Atkinson Hyperlegible Next')] %}
+        <div class="wn-card wn-font-specimen">
+            <div class="wn-font-specimen__label"><b>{{ name }}</b>{% if loop.first %}<span class="wn-chip">Default</span>{% endif %}</div>
+            <span class="wn-font-specimen__sample wn-font-specimen__sample--{{ font }}">Find your next Discord library</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'catalog-layouts' and layout_examples %}
+    <div class="wn-layout-comparison">
+        {% for view in ('Cards', 'List', 'Strips', 'Tiles') %}
+        <div class="wn-layout-example">
+            <b class="wn-layout-example__label">{{ view }}</b>
+            <div class="wn-layout-results wn-layout-results--{{ view | lower }}">
+                {% for row in layout_examples %}
+                <div class="wn-layout-result">
+                    <div class="wn-layout-result__identity">
+                        <span class="wn-layout-result__icon" data-language-icon="{{ row.language }}"></span>
+                        <b>{{ row.name }}</b>
+                    </div>
+                    <i class="wn-layout-result__language">{{ row.language }}</i>
+                    {% if view in ('Cards', 'List') %}
+                    <span class="wn-layout-result__description">{{ row.description | truncate(95) }}</span>
+                    <i><span data-icon="star"></span> {{ "{:,}".format(row.stars) }}</i>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'appearance-live-preview' %}
+    <div class="wn-feature-preview">
+        <span class="wn-seg-label">Live preview</span>
+        {{ tour_row('code', repo.name, repo.language or repo.repository) if repo else tour_row('code', 'Library preview', 'Appearance sample') }}
+        <div class="wn-chips"><span class="wn-chip">Accent border</span><span class="wn-chip">Soft shadow</span><span class="wn-chip wn-chip--on">Apply changes</span></div>
+    </div>
+    {% elif kind == 'community-activity' %}
+    <div class="wn-feature-preview">
+        {% if community_example %}{{ tour_row('discord', community_example.name, 'Community') }}{% endif %}
+        {{ tour_row('shield-check', 'Server details', 'Invite and verification') }}
+        {{ tour_row('users', 'Discord activity', 'Voice channels and member sample') }}
+    </div>
+    {% elif kind == 'live-search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>discord</i><span class="wn-glass__button">Search</span></div>
+    <div class="wn-live-grid">
+        {% for row in search_examples %}
+        <div class="wn-card wn-live-card"><b>{{ row.name }}</b><i>{{ row.language }} · {{ "{:,}".format(row.stars) }} ★</i></div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'health-history' %}
+    <div class="wn-feature-preview">
+        {{ tour_row('arrow-down', 'Fewer contributors', '83 → 82 · 4 Dec') }}
+        {{ tour_row('heart-pulse', 'First score', '83 · 1 Dec') }}
+        <div class="wn-control-list"><span class="wn-switch-row"><span>Check for updates</span><span data-icon="refresh-cw"></span></span></div>
+    </div>
+    {% elif kind == 'language-pills' %}
+    <div class="wn-feature-preview wn-lang-pills">
+        {% for lang in ['Python', 'JavaScript', 'TypeScript', 'Rust', 'Go', 'Kotlin', 'Java', 'C#'] %}
+        <span class="language-pill"{{ lang | language_style }}><span data-language-icon="{{ lang }}"></span>{{ lang }}</span>
+        {% endfor %}
+    </div>
+    {% elif kind == 'remember-scroll' %}
+    <div class="wn-feature-preview">
+        {{ tour_row('refresh-cw', 'Reload the page', 'You stay where you were') }}
+        <div class="wn-control-list">{{ tour_switch('Remember scroll position', true) }}</div>
+    </div>
+    {% elif kind == 'appearance-controls' %}
+    <div class="wn-feature-preview">
+        <div class="wn-seg-group">
+            <span class="wn-seg-label">Corner radius</span>
+            <div class="wn-seg-mock wn-seg-mock--4"><span>Sharp</span><span>Default</span><span class="is-on">Round</span><span>Extra</span></div>
+        </div>
+        <div class="wn-seg-group">
+            <span class="wn-seg-label">Card borders</span>
+            <div class="wn-seg-mock wn-seg-mock--3"><span>None</span><span class="is-on">Subtle</span><span>Crisp</span></div>
+        </div>
+        <div class="wn-control-list">{{ tour_switch('Colorful icon accents', true) }}</div>
+    </div>
+    {% elif kind == 'shelf-layout-perf' %}
+    <div class="wn-feature-preview">
+        <div class="wn-perf-nav">
+            <span class="is-on"><span data-icon="home"></span> Home</span>
+            <span>Libraries</span>
+            <span>Releases</span>
+            <span>Features</span>
+        </div>
+        {{ tour_row('zap', 'Pre-rendered pages', 'Faster loads and Phosphor icons') }}
+        {{ tour_row('message-square-plus', 'Contact & feedback', 'New footer links and feedback form') }}
+    </div>
+    {% elif kind == 'favorites' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header"><strong><span data-icon="star"></span> Favorites</strong></div>
+        {{ tour_row('star', repo.name ~ ' saved' if repo else 'Repository saved', 'Find it in your Favorites tab') }}
+    </div>
+    {% elif kind == 'discord-features' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header"><strong><span data-icon="sparkles"></span> Discord features</strong></div>
+        {{ tour_row('sparkles', 'Components V2', '34 of 42 libraries released') }}
+        {{ tour_row('sparkles', 'File Type Filtering', '18 of 42 libraries released') }}
+    </div>
+    {% elif kind == 'shelf-brand' %}
+    <picture>
+            <source type="image/webp" srcset="{{ static_url('/shelf-banner.webp') }}">
+            <img class="wn-shelf-banner" src="{{ static_url('/shelf-banner.png') }}" alt="" width="1200" height="630">
+        </picture>
+    {% elif kind == 'about-tabs' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header"><strong><span data-icon="info"></span> About Shelf</strong></div>
+        <div class="wn-chips">
+            {% for label in ('Overview', 'Finding', 'Reading', 'Health', 'Updates', 'Privacy', 'Patterns') %}
+            <span class="wn-chip{% if loop.first %} wn-chip--on{% endif %}">{{ label }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% elif kind == 'refresh-request' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header">
+            <strong><span data-icon="refresh-cw"></span> Freshness</strong>
+            <span class="wn-chip wn-chip--on">Request refresh</span>
+        </div>
+        {{ tour_row('clock', 'Last updated', 'Checked recently') }}
+    </div>
+    {% elif kind == 'library-reviews' %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header">
+            <strong><span data-icon="star"></span> Reviews</strong>
+            <span class="wn-chip">Add my review</span>
+        </div>
+        <div class="wn-chips"><span class="wn-chip wn-chip--on">Latest</span><span class="wn-chip">Most liked</span></div>
+        <div class="wn-feature-preview__body">
+            <div class="wn-feature-person">
+                <span class="wn-feature-avatar">R</span>
+                <span class="wn-lines"><b>River</b><i>Example review</i></span>
+                <span class="wn-review-score"><span data-icon="star"></span> 4.5 / 5</span>
+            </div>
+            <p>The examples helped me get my first slash command running.</p>
+            <div class="wn-chips wn-review-votes"><span class="wn-chip"><span data-icon="thumbs-up"></span> 8</span><span class="wn-chip"><span data-icon="thumbs-down"></span> 1</span></div>
+        </div>
+    </div>
+    {% elif kind == 'people-history' and tour_people_library %}
+    {% set people_repo = tour_people_library %}
+    {% set contributors = people_repo.people | selectattr('commits') | list %}
+    {% set maintainers = people_repo.maintainers | map('lower') | list %}
+    {% set groups = namespace(leads=[], contributors=[]) %}
+    {% for person in contributors | sort(attribute='commits', reverse=true) %}
+        {% if person.login and person.login | lower in maintainers %}{% set _ = groups.leads.append(person) %}
+        {% else %}{% set _ = groups.contributors.append(person) %}{% endif %}
+    {% endfor %}
+    <div class="wn-feature-preview">
+        <div class="wn-feature-preview__header"><strong><span data-icon="users"></span> People</strong><span class="wn-chip wn-people-repository">{{ people_repo.repository }}</span></div>
+        <div class="wn-feature-preview__body wn-people-preview">
+            <span class="wn-people-branch"><span data-icon="git-branch"></span> Default branch{% if people_repo.default_branch %} · <code>{{ people_repo.default_branch }}</code>{% endif %}</span>
+            {% for label, rows in [('Maintainers', groups.leads[:1]), ('Most active in the past year', groups.contributors[:3])] if rows %}
+            <strong class="wn-people-preview__label">{{ label }}</strong>
+            {% for person in rows %}
+            <div class="wn-feature-person"{% if label != 'Maintainers' %} data-contributor-rank="{{ loop.index }}"{% endif %}>
+                {% if person.login %}<img class="wn-feature-avatar" src="https://github.com/{{ person.login | urlencode }}.png?size=72" width="29" height="29" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                {% else %}<span class="wn-feature-avatar">{{ person.name[:1] | upper }}</span>{% endif %}
+                <span class="wn-lines"><b>{{ person.name or person.login }}</b>{% if person.name and person.login and person.name | lower != person.login | lower %}<i>@{{ person.login }}</i>{% endif %}</span>
+                <span class="wn-person-commits">{{ '{:,}'.format(person.commits) }} {{ 'commit' if person.commits == 1 else 'commits' }}</span>
+            </div>
+            {% endfor %}
+            {% endfor %}
+        </div>
+    </div>
+    {% elif kind == 'customize' and repo %}
+    <div class="wn-chips"><span class="wn-chip wn-chip--on">Library</span><span class="wn-chip">Add-on</span><span class="wn-chip">Fork</span></div>
+    {{ tour_repo(repo) }}
+    <div class="wn-control-list">{{ tour_switch('Description', true) }}{{ tour_switch('Last activity', false) }}</div>
+    {% elif kind == 'compact' and repo %}
+    <div class="wn-density">
+        <section><span class="wn-variant">Standard</span>{{ tour_repo(repo) }}<p>{{ repo.description }}</p></section>
+        <section><span class="wn-variant">Compact</span>{{ tour_repo(repo) }}</section>
+    </div>
+    {% elif kind == 'score' and repo %}
+    <div class="wn-variant">Round gauge</div>
+    {{ tour_repo(repo, 'round') }}
+    <div class="wn-variant">Minimal</div>
+    {{ tour_repo(repo, 'minimal') }}
+    {% elif kind == 'artwork' and repo %}
+    <div class="wn-artwork-card">
+        {% if repo.banner %}<img class="wn-repo-banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        {{ tour_repo(repo) }}
+    </div>
+    <div class="wn-control-list">{{ tour_switch('Library icon', true) }}{{ tour_switch('Repository banner', true) }}</div>
+    {% elif kind == 'health' and repo %}
+    {{ tour_repo(repo, 'round') }}
+    <div class="wn-control-list">
+        {% for signal in repo.health.signals[:2] %}
+        <div class="wn-signal"><span>{{ signal.label }}</span><span class="wn-signal__track"><span style="width: {{ signal.score }}%"></span></span></div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'releases' %}
+    {{ tour_row('tag', 'Latest release', repo.name ~ ' · ' ~ (repo.release | bare_version) if repo and repo.release else 'Library releases') }}
+    {% if repo and repo.latest_commit %}{{ tour_row('git-commit', 'Recent commit', repo.latest_commit.message) }}{% endif %}
+    {% elif kind == 'activity-calendar' %}
+    <div class="wn-card wn-calendar">
+        <div class="wn-calendar__month"><span data-icon="chevron-left"></span><b>December 2026</b><span data-icon="chevron-right"></span></div>
+        <div class="wn-calendar__grid">
+            {% for day in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] %}<i>{{ day }}</i>{% endfor %}
+            <span></span>
+            <span class="wn-calendar__selected"><b>1</b><small><span data-icon="star"></span>4</small><small><span data-icon="git-pull-request"></span>2</small></span>
+            {% for day in range(2, 7) %}<span>{{ day }}</span>{% endfor %}
+        </div>
+    </div>
+    <div class="wn-card wn-calendar__detail"><b>1 December</b><span><span data-icon="git-pull-request"></span> Pull requests (2)</span><span><span data-icon="git-fork"></span> New forks (2)</span></div>
+    {% elif kind == 'catalog-recommendations' %}
+    {{ tour_row('list-filter', 'Sort', 'Recommended') }}
+    <div class="wn-chips"><span class="wn-chip">Active or maintained</span><span class="wn-chip">Not archived</span><span class="wn-chip">Last 90 days</span></div>
+    {% elif kind == 'catalog-preview-size' %}
+    <div class="wn-chips"><span>Cards per section</span><span class="wn-chip wn-chip--on">10 <span data-icon="chevron-down"></span></span></div>
+    {% elif kind == 'catalog-search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>discord</i><span class="wn-glass__button">Search</span></div>
+    <div class="wn-card wn-search-results">
+        {% for row in search_examples[:3] %}
+        <div class="wn-search-result">
+            {% if row.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ row.avatar }}" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+            <span class="wn-lines"><span class="wn-search-result__name"><b>{{ row.name }}</b>{% if row.language %}<span class="wn-chip">{{ row.language }}</span>{% endif %}{% if row.fork or row.parents %}<span class="wn-chip">{{ 'Fork' if row.fork else 'Add-on' }}</span>{% endif %}</span><i>{{ row.repository }}</i></span>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'library-refresh' %}
+    {% if repo %}{{ tour_repo(repo, 'round') }}{% else %}{{ tour_row('heart-pulse', 'Library health', 'Score and recommendation') }}{% endif %}
+    <div class="wn-chips"><span class="wn-chip"><span data-icon="github"></span> GitHub</span><span class="wn-chip"><span data-icon="book-open"></span> Docs</span><span class="wn-chip"><span data-icon="discord"></span> Discord</span></div>
+    <div class="wn-library-facts">
+        {{ tour_row('calendar-clock', 'Release frequency', 'Recent releases') }}
+        {{ tour_row('users', 'People', 'Maintainers and contributors') }}
+    </div>
+    {% elif kind == 'search' %}
+    <div class="wn-glass wn-glass--search"><span data-icon="search"></span><i>{{ repo.name if repo else 'Search libraries' }}</i><span class="wn-glass__button">Search</span></div>
+    {% if repo %}{{ tour_repo(repo) }}{% endif %}
+    {% elif kind == 'packages' %}
+    {% set package = (repo.packages | first) if repo and repo.packages else none %}
+    {{ tour_row('package', (package.name or package.file) if package else (repo.name if repo else 'Packages'), package.file if package and package.name else 'Package manifest') }}
+    <div class="wn-chips"><span class="wn-chip wn-chip--on">Metadata</span><span class="wn-chip">Dependencies</span>{% if repo and repo.license %}<span class="wn-chip">{{ repo.license }}</span>{% endif %}</div>
+    {% elif kind == 'people' %}
+    {% set person = (repo.people | first) if repo and repo.people else none %}
+    {{ tour_row('users', (repo.name ~ ' · People') if repo else 'People', (person.name or person.login) if person else 'Maintainers and contributors') }}
+    {% if person and person.roles %}
+    <div class="wn-chips">{% for role in person.roles[:3] %}<span class="wn-chip">{{ role | capitalize }}</span>{% endfor %}</div>
+    {% endif %}
+    {% elif kind == 'feature-tracking' %}
+    {% if repo %}{{ tour_repo(repo) }}{% endif %}
+    <div class="wn-ft-card">
+        <div class="wn-ft-card__head">
+            <b>{{ repo.features | first if repo and repo.features else 'Discord feature tracking' }}</b>
+            {% if repo and repo.features %}<span class="wn-ft-badge">Supported</span>{% endif %}
+        </div>
+        <div class="wn-ft-card__date">Discord · Mar 2025</div>
+        <div class="wn-ft-card__actions">
+            <span class="wn-ft-btn"><span data-icon="git-pull-request"></span>PR</span>
+            <span class="wn-ft-btn"><span data-icon="git-commit"></span>Commit</span>
+            <span class="wn-ft-btn"><span data-icon="bar-chart-3"></span>Charts</span>
+        </div>
+    </div>
+    {% elif kind == 'community' %}
+    {% set repo = community_example %}
+    <div class="wn-comm-card">
+        {% if repo and repo.banner %}
+        <div class="wn-comm-card__banner wn-comm-card__banner--img"><img src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
+        {% else %}
+        <div class="wn-comm-card__banner"></div>
+        {% endif %}
+        <div class="wn-comm-card__body">
+            {% if repo and repo.avatar %}
+            <img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+            {% else %}
+            <span class="wn-comm-card__icon"><span data-icon="discord"></span></span>
+            {% endif %}
+            <span class="wn-lines">
+                <b>{{ repo.name if repo else 'Support server' }}</b>
+                <i><span class="wn-comm-dot"></span>Online · Members · Widget</i>
+            </span>
+            <span class="wn-comm-join">Join</span>
+        </div>
+    </div>
+    {% elif kind == 'navbar' %}
+    <div class="wn-nav-stage">
+        <div class="wn-nav-pill">
+            <span class="wn-nav-item wn-nav-item--on"><span data-icon="home"></span>Home</span>
+            <span class="wn-nav-item"><span data-icon="newspaper"></span>Releases</span>
+            <span class="wn-nav-item"><span data-icon="plus-circle"></span>Suggest</span>
+            <span class="wn-nav-item"><span data-icon="settings"></span>Settings</span>
+        </div>
+        {% if repo %}{{ tour_repo(repo) }}{% endif %}
+    </div>
+    {% elif kind == 'banners' %}
+    <div class="wn-artwork-card">
+        {% if repo and repo.banner %}
+        <img class="wn-repo-banner" src="{{ repo.banner }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        {% else %}
+        <div class="wn-repo-banner wn-repo-banner--sample"><span>Full-fit banner</span></div>
+        {% endif %}
+        {% if repo %}{{ tour_repo(repo) }}{% else %}{{ tour_row('image', 'Repository card', 'No stretching or cropping') }}{% endif %}
+    </div>
+    {% elif kind == 'embeds' %}
+    {% set h = repo.health if repo else none %}
+    <div class="wn-embed wn-embed--{{ h.tone if h else 'good' }}">
+        <div class="wn-embed__head">
+            <span class="wn-lines"><i>HEALTH SCORE</i><b class="wn-embed__score">{{ h.score if h else 97 }} / 100</b><b>{{ (h.verdict_label ~ ' · ' ~ h.status_label) if h else 'Recommended · Active' }}</b></span>
+            {% if repo and repo.avatar %}<img class="wn-avatar wn-avatar--img" src="{{ repo.avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        </div>
+        <div class="wn-ft-card__actions"><span class="wn-ft-btn">Health details</span><span class="wn-ft-btn">View on Shelf</span></div>
+    </div>
+    {% elif kind == 'style-refresh' %}
+    <div class="wn-style-refresh">
+        {% for style, name in [('burgundy', 'Burgundy'), ('nord', 'Nord'), ('solarized', 'Solarized'), ('rose-pine', 'Rosé Pine')] %}
+        <div>{{ style_preview(style) }}<strong>{{ name }}</strong></div>
+        {% endfor %}
+    </div>
+    {% elif kind == 'styles' %}
+    <div class="wn-styles">
+        {% for name, light, dark in [('Default', ('#ffffff', '#5865f2'), ('#212328', '#8891f8')), ('Matte', ('#f6f6f3', '#c8282e'), ('#1e1e1e', '#e5484d')), ('Discord', ('#ffffff', '#5865f2'), ('#2b2d31', '#5865f2')), ('Nord', ('#ffffff', '#5e81ac'), ('#3b4252', '#5e81ac')), ('Solarized', ('#fffbf0', '#268bd2'), ('#073642', '#268bd2')), ('Rosé Pine', ('#fffaf3', '#907aa9'), ('#1f1d2e', '#8a6fc7'))] %}
+        <span class="wn-style{% if loop.index == 2 %} wn-style--on{% endif %}"><span class="wn-style__swatch"><i style="background: {{ light[0] }}; --dot: {{ light[1] }}"></i><i style="background: {{ dark[0] }}; --dot: {{ dark[1] }}"></i></span>{{ name }}</span>
+        {% endfor %}
+    </div>
+    {% elif kind == 'favicon' %}
+    <div class="wn-fav-stage">
+        <div class="wn-browser-bar">
+            <span class="wn-browser-dots"><i></i><i></i><i></i></span>
+            <span class="wn-browser-tab">
+                <img src="{{ static_url('/favicon.svg') }}" alt="" width="16" height="16">
+                <span>{{ (repo.name ~ ' · Shelf') if repo else 'Shelf · Discord libraries, tracked properly' }}</span>
+            </span>
+        </div>
+        <div class="wn-fav-showcase">
+            <img class="wn-fav-large" src="{{ static_url('/favicon.svg') }}" alt="" width="44" height="44">
+            <span class="wn-lines"><b>Shelf</b><i>Vector SVG favicon</i></span>
+        </div>
+    </div>
+    {% elif kind == 'discovery' %}
+    {{ tour_row('search', 'Recent sweep', 'Find recently updated repositories') }}
+    {{ tour_row('layers', 'Deep crawl', 'Search beyond the newest results') }}
+    {% endif %}
+</div>
+{% endmacro %}
+{% macro featured_link(kind, repo, dismiss=false) %}
+    {% if kind == 'preview-styles' %}
+        {% set href, label = route_url('settings-look', fragment='prefs-theme'), 'More theme settings' %}
+    {% elif kind == 'home-counts' %}
+        {% set href, label = route_url('catalog-home'), 'Browse from Home' %}
+    {% elif kind == 'mobile-sheets' %}
+        {% set href, label = route_url('catalog-home', query={'browse': '1'}), 'Try filters in Overview' %}
+    {% elif kind == 'bottom-sections' %}
+        {% set href, label = route_url('settings-look', fragment='prefs-layout'), 'Open Layout settings' %}
+    {% elif kind == 'intent-search' %}
+        {% set href, label = route_url('catalog-home'), 'Describe it on Home' %}
+    {% elif kind == 'account-activity' %}
+        {% set href, label = route_url('settings-account'), 'Open Account' %}
+    {% elif kind == 'search-first-home' %}
+        {% set href, label = route_url('catalog-home'), 'Try Home search' %}
+    {% elif kind == 'repository-comparison' %}
+        {% if layout_examples | length > 1 %}
+            {% set href = comparison_url(layout_examples[0].repository, layout_examples[1].repository) %}
+        {% else %}
+            {% set href = route_url('catalog-compare') %}
+        {% endif %}
+        {% set label = 'Open Compare' %}
+    {% elif kind == 'sharing-repository-picker' %}
+        {% set href, label = route_url('settings-embeds', query={'share_library': repo.id} if repo else {}), 'Open Discord Embeds' %}
+    {% elif kind == 'decorative-gradients' %}
+        {% set href, label = route_url('settings-look', fragment='catalog-style-gradient'), 'Open Decorative gradients' %}
+    {% elif kind == 'repo-redesign' %}
+        {% set href, label = (library_url(repo.id), 'Open ' ~ repo.name) if repo else (route_url('catalog-home'), 'Browse libraries') %}
+    {% elif kind == 'features-redesign' %}
+        {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
+    {% elif kind == 'catalog-layouts' %}
+        {% set href, label = route_url('catalog-home', fragment='results'), 'Open catalog results' %}
+    {% elif kind == 'mobile-page-titles' %}
+        {% set href, label = route_url('catalog-home'), 'Open Overview' %}
+    {% elif kind == 'font-settings' %}
+        {% set href, label = route_url('settings-look', fragment='settings-typography'), 'Open Typography settings' %}
+    {% elif kind == 'appearance-live-preview' %}
+        {% set href, label = route_url('settings-look'), 'Open Appearance settings' %}
+    {% elif kind in ('community-activity', 'community') and community_example %}
+        {% set href, label = library_url(community_example.id, 'community'), 'See the ' ~ community_example.name ~ ' Community tab' %}
+    {% elif kind == 'live-search' %}
+        {% set href, label = route_url('catalog-home'), 'Try live search' %}
+    {% elif kind == 'health-history' %}
+        {% set href, label = (library_url(repo.id, 'health'), 'Open ' ~ repo.name ~ ' health') if repo else (route_url('catalog-home'), 'Browse libraries') %}
+    {% elif kind == 'language-pills' %}
+        {% set href, label = route_url('catalog-home', query={'language': 'Python'}), 'Show Python libraries' %}
+    {% elif kind == 'remember-scroll' %}
+        {% set href, label = route_url('settings-look'), 'Open Appearance settings' %}
+    {% elif kind == 'appearance-controls' %}
+        {% set href, label = route_url('settings-look'), 'Open Appearance settings' %}
+    {% elif kind == 'shelf-layout-perf' %}
+        {% set href, label = route_url('catalog-contact'), 'Open Contact & feedback' %}
+    {% elif kind == 'favorites' %}
+        {% set href, label = route_url('catalog-favorites'), 'Open Favorites' %}
+    {% elif kind == 'discord-features' %}
+        {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
+    {% elif kind == 'shelf-brand' %}
+        {% set href, label = route_url('catalog-home'), 'Browse Shelf' %}
+    {% elif kind == 'about-tabs' %}
+        {% set href, label = route_url('catalog-about'), 'Open About' %}
+    {% elif kind == 'refresh-request' %}
+        {% if repo and not repo.archived %}
+            {% set href, label = library_url(repo.id) ~ '#refresh', 'See Freshness on ' ~ repo.name %}
+        {% else %}
+            {% set href, label = route_url('catalog-about-tab', tab='updates', fragment='refreshing'), 'How refreshing works' %}
+        {% endif %}
+    {% elif kind == 'catalog-recommendations' %}
+        {% set href, label = route_url('catalog-home', query={'kind': 'wrapper'}, fragment='results'), 'Open the Libraries tab' %}
+    {% endif %}
+    {% if href %}<a class="wn-slide__link" href="{{ href }}"{% if dismiss %} data-tour-done{% endif %}>{{ label }} <span data-icon="chevron-right" aria-hidden="true"></span></a>{% endif %}
+{% endmacro %}
+<dialog class="wn-tour" aria-labelledby="wn-tour-title" data-whats-new-tour>
+    <section class="wn-tour__sheet sheet-surface">
+        <div class="sheet-grip" role="slider" tabindex="0" aria-label="What’s new sheet height" aria-orientation="vertical"></div>
+        <header class="wn-tour__head">
+            <h2 id="wn-tour-title"><span data-icon="sparkles" aria-hidden="true"></span>What's new</h2>
+            <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
+        </header>
+        <div class="wn-tour__slides" data-tour-slides tabindex="0" aria-label="New features, swipe for more">
+            {% for entry in latest_slides %}
+            <article class="wn-slide" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ entry.title }}">
+                {% if tour_library or entry.mockup not in ('customize', 'compact', 'score', 'artwork', 'health') %}{{ tour_mockup(entry.mockup, tour_library) }}{% endif %}
+                <h3>{{ entry.title }}</h3>
+                <p>{{ entry.description | safe }}</p>
+                {{ update_controls(entry.mockup) }}
+                {% if entry.mockup == 'library-reviews' and tour_library and feedback_preview %}
+                <a class="wn-slide__link" href="{{ library_url(tour_library.id, 'reviews') }}" data-tour-done>Open Reviews <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'people-history' and tour_people_library %}
+                <a class="wn-slide__link" href="{{ library_url(tour_people_library.id) }}#people" data-tour-done>Open People for {{ tour_people_library.name }} <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'activity-calendar' and tour_library %}
+                <a class="wn-slide__link" href="{{ library_url(tour_library.id, 'stars') }}" data-tour-done>Open Activity Calendar <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'library-refresh' and tour_library %}
+                <a class="wn-slide__link" href="{{ library_url(tour_library.id) }}" data-tour-done>Open library overview <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup in ('customize', 'compact', 'score', 'artwork', 'banners') %}
+                <a class="wn-slide__link" href="{{ page }}/settings/cards" data-tour-done>Open Cards settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup in ('styles', 'style-refresh') %}
+                <a class="wn-slide__link" href="{{ page }}/settings/look" data-tour-done>Open Appearance settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'embeds' %}
+                <a class="wn-slide__link" href="{{ page }}/settings/embeds" data-tour-done>Open Embeds settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'catalog-preview-size' %}
+                <a class="wn-slide__link" href="{{ route_url('catalog-home') }}#results" data-tour-done>Browse Shelf <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'favorites' %}
+                <a class="wn-slide__link" href="{{ route_url('settings-account') }}#favorites-setting" data-tour-done>Turn favorites on or off <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% elif entry.mockup == 'navbar' %}
+                <a class="wn-slide__link" href="{{ page }}/settings/navbar" data-tour-done>Open Navbar settings <span data-icon="chevron-right" aria-hidden="true"></span></a>
+                {% else %}
+                {{ featured_link(entry.mockup, tour_library, true) }}
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        <footer class="wn-tour__foot">
+            <button type="button" class="button" data-tour-step="-1">Back</button>
+            <span class="wn-tour__middle"><span class="wn-tour__count" data-tour-count aria-live="polite">1 of {{ latest_slides | length }}</span><span class="wn-tour__hint" data-tour-hint><span class="wn-hint--touch">Swipe for more</span><span class="wn-hint--keys">Or use the ← → keys</span></span></span>
+            <button type="button" class="button primary" data-tour-step="1" data-next-label="Next" data-done-label="Done">Next</button>
+        </footer>
+        <a class="wn-tour__all" href="{{ page }}/settings/features" data-tour-done>See everything in What's new</a>
+    </section>
+</dialog>

@@ -51,11 +51,11 @@ def test_opening_tabs_match_catalog_links() -> None:
                 assert 'id="shelf-home-title"' not in response.text
 
 
-def test_admin_navbar_keeps_active_tab_and_request_count() -> None:
+def test_admin_tabs_keep_active_tab_and_request_count() -> None:
     templates = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
-    navbar = templates.get_template("components/navbar.html.jinja2")
+    tabs = templates.get_template("components/section-tabs.html.jinja2")
     for key in ("overview", "refresh", "review", "site-reviews", "visitors", "updates", "stats", "tools"):
-        html = navbar.render(
+        html = tabs.render(
             nav_section="admin", admin=key, owner=True, admin_counts={"requests": 3},
             page="/discord/libraries", route_url=lambda _: "/discord/libraries/",
         )
@@ -180,3 +180,11 @@ async def test_comparison_uses_tracked_discord_features(monkeypatch):
     assert 'Released' in response.text
     assert "Not tracked" in response.text
     assert "Old catalog tag" not in response.text
+
+
+def test_app_starts_in_a_fresh_process() -> None:
+    """The other tests import modules in another order, which can hide a circular import."""
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, "-c", "import shelf.web.app"], cwd=Path(__file__).parents[1], check=True)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import UTC, date, datetime
 from heapq import nlargest
 from math import log10
@@ -25,6 +25,7 @@ from shelf.web.controllers.favorites import favorite_ids
 from shelf.refresh.feature_tracking import tracking
 from shelf.web import summary
 from shelf.web.assessment import catalog_search_rows
+from shelf.web.icons import language_color, language_icon
 from shelf.web.controllers.common import (
     alphabetical,
     HEADERS,
@@ -83,6 +84,8 @@ def autocomplete_response(
                 "name": row["name"],
                 "repo": row["repository"],
                 "lang": row["language"],
+                "lang_icon": language_icon(row["language"]),
+                "lang_color": language_color(row["language"]),
                 "href": library_url(request.app, row["id"]),
                 "avatar": safe_url(row["avatar"] or ""),
                 "fork": row["fork"],
@@ -126,6 +129,16 @@ def comparison_value(row: dict[str, Any], key: str) -> Any:
     return value.strip().casefold() if isinstance(value, str) else value
 
 
+def comparison_ideas(rows: list[dict[str, Any]], excluded: set[int]) -> list[list[dict[str, Any]]]:
+    """Up to six languages with their three most starred active libraries. The closest contests come first."""
+    languages = defaultdict(list)
+    for row in sorted(rows, key=lambda row: row["stars"] or 0, reverse=True):
+        if row["language"] and row["id"] not in excluded and not (row["parents"] or row["fork"] or row["archived"]):
+            languages[row["language"]].append(row)
+    contests = [libraries[:3] for libraries in languages.values() if len(libraries) > 1]
+    return sorted(contests, key=lambda libraries: libraries[1]["stars"] or 0, reverse=True)[:6]
+
+
 class CatalogController(Controller):
     path = "/"
 
@@ -140,7 +153,7 @@ class CatalogController(Controller):
         excluded = set(catalog.excluded)
         active = [row for row in rows if row["id"] not in excluded]
         return Template(
-            "components/whats_new_tour.html.jinja2",
+            "components/whats-new-tour.html.jinja2",
             headers={**HEADERS, "Cache-Control": "no-store"},
             context={
                 **await base_context(request, nav_section="catalog", owner=False, busy=False),
@@ -197,6 +210,7 @@ class CatalogController(Controller):
                 "compare_repositories": ",".join(fields),
                 "compare_rows": selected,
                 "compare_missing": missing,
+                "compare_ideas": comparison_ideas(rows, excluded) if not selected else [],
                 "compare_groups": COMPARE_FIELDS,
                 "compare_tracked_features": tracked_features,
                 "compare_same": {
@@ -697,7 +711,7 @@ class CatalogController(Controller):
                 "catalog_is_overview": overview_preview and not excluded,
                 "favorite_ids": await favorite_ids(request) if not excluded else set(),
                 "search_params": url_params(q="", p=0),
-                "sort_params": url_params(sort="", direction="", p=0),
+                "sort_params": url_params(q="", sort="", direction="", p=0),
                 "resource_filters": RESOURCE_FILTERS,
                 "push_windows": PUSH_WINDOWS,
                 "rows": wrappers,

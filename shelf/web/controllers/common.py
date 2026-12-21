@@ -415,7 +415,6 @@ async def base_context(
         "preview_tools": config.flag("PREVIEW_TOOLS"),
         "feature_updates": updates,
         "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),
-        "features_latest": f"{latest['date']}:{latest['title']}",
         "latest_slides": latest["slides"],
         "tracking_source": TRACKING_SOURCE,
     }

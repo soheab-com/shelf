@@ -92,7 +92,7 @@ async def test_preferences_require_consent_and_follow_the_verified_account(monke
             {"catalog-reviews": "off"},
             {"catalog-health-reviews": "off"},
             {"catalog-activity-tab": "owner/repository"},
-            {"catalog-bars": "hidden"},
+            {"catalog-shadow": "hidden"},
             {"catalog-navbar-order-catalog-links": '["library-news", "library-news"]'},
         ):
             assert await change("update", active, invalid) == 400
@@ -100,7 +100,7 @@ async def test_preferences_require_consent_and_follow_the_verified_account(monke
         assert await change("update", active, {"catalog-navbar-position": "left"}) == 200
         assert await exported() == {"catalog-card-compact": "on", "catalog-navbar-position": "left"}
         display = {"catalog-health-history": "off", "catalog-health-sorting": "off",
-                   "catalog-bars": "collapsed", "catalog-activity-tab": "commits"}
+                   "catalog-shadow": "soft", "catalog-activity-tab": "commits"}
         assert await change("update", active, display) == 200
         assert display.items() <= (await exported()).items()
         assert await change("disable", active, {}) == 200
@@ -187,3 +187,25 @@ async def test_account_demo_requires_preview_owner(monkeypatch):
         response = await account.AccountController.page.fn(None, request)
         assert response.context["account_demo"] is (preview and owner)
         assert response.context["allow_account_demo"] is (preview and owner)
+
+
+def test_account_accepts_display_choices() -> None:
+    """The browser's table of settings and the server's list of valid values are written by hand, in two languages."""
+    import re
+    from pathlib import Path
+
+    from shelf.web import preferences, visits
+
+    source = (Path(__file__).parents[1] / "frontend/ts/appearance/root-choices.ts").read_text(encoding="utf-8")
+    choices: dict[str, list[str]] = {}
+    for key, values in re.findall(r"\['([\w-]+)', \[(.*?)\]\]", source, re.S):
+        choices[key] = re.findall(r"'([\w-]+)'", values)[2:]  # After the attribute and the default, which is saved as no value.
+    for names in re.findall(r"switches\('[\w-]*',(.*?)'(?:on|off)'\)", source, re.S):
+        for name in " ".join(re.findall(r"'([\w -]+)'", names)).split():
+            choices[f"catalog-{name}"] = ["on", "off"]
+    del choices["catalog-reviews"]  # Stays in the browser.
+    assert len(choices) > 40
+    for key, values in choices.items():
+        for value in values:
+            assert preferences.valid(key, value), (key, value)
+    assert set(visits.THEMES) - {"default"} <= set(choices["catalog-style"])

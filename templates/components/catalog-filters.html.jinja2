@@ -10,7 +10,7 @@
         {% if sort_choice %}<input type="hidden" name="sort" value="{{ sort_choice }}">{% endif %}
         {% if direction %}<input type="hidden" name="direction" value="{{ direction }}">{% endif %}
         {% if filters.intent %}<input type="hidden" name="intent" value="1">{% endif %}
-        {% if filters.q %}<input type="hidden" name="q" value="{{ filters.q }}">{% endif %}
+        <input type="hidden" name="q" value="{{ filters.q }}"{% if not filters.q %} disabled{% endif %}>
         {% if not mixed_sections and preview != default_preview_size %}<input type="hidden" name="preview" value="{{ preview }}">{% endif %}
         {% if excluded %}<input type="hidden" name="excluded" value="true">{% endif %}
         {% if filters.parent and strip_kind != 'addon' %}<input type="hidden" name="parent" value="{{ filters.parent }}">{% endif %}
@@ -60,7 +60,7 @@
                     <div class="filter-score">
                         <label for="catalog-min-health">Minimum health score</label>
                         <div class="filter-score__row">
-                            <input id="catalog-min-health-range" type="range" min="0" max="100" step="1" value="{{ filters.min_health or 0 }}" aria-label="Minimum health score slider" hidden>
+                            <input id="catalog-min-health-range" type="range" min="0" max="100" step="1" value="{{ filters.min_health or 0 }}" aria-label="Minimum health score slider" data-needs-script>
                             <input id="catalog-min-health" name="min_health" type="number" min="0" max="100" step="1" value="{{ filters.min_health }}" placeholder="Any">
                         </div>
                     </div>
@@ -71,7 +71,7 @@
                         {% for days, label in push_windows.items() %}<option value="{{ days }}"{% if days == filter_choices.activity %} selected{% endif %}>{{ label }}</option>{% endfor %}
                         <option value="-2"{% if custom_window %} selected{% endif %}>Custom number of days</option>
                     </select></label>
-                    <label data-custom-push-window>Days since last push<input name="custom_activity" type="number" min="1" step="1" value="{{ filter_choices.activity if custom_window else '' }}" placeholder="Enter days"></label>
+                    <label data-custom-push-window{% if not custom_window %} hidden{% endif %}>Days since last push<input name="custom_activity" type="number" min="1" step="1" value="{{ filter_choices.activity if custom_window else '' }}" placeholder="Enter days"></label>
                     <label>Minimum stars<input name="min_stars" type="number" min="0" max="999999999" value="{{ filters.min_stars or '' }}" placeholder="Any"></label>
                 </div>
             </fieldset>

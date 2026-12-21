@@ -1,47 +1,27 @@
-{% set card_preferences = [
-    ('avatar', 'Library icon'),
-    ('banner', 'Repository banner'),
-    ('repository', 'Repository name'),
-    ('description', 'Description'),
-    ('language', 'Language label'),
-    ('language-icon', 'Language icon'),
-    ('relationship', 'Fork and add-on labels'),
-    ('archived', 'Archived label'),
-    ('stars', 'Stars'),
-    ('forks', 'Fork count'),
-    ('activity', 'Last activity'),
-] -%}
 <!doctype html>
-<html lang="en"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
+<html lang="en" data-build="{{ build_id() }}" data-glass-navbar="{{ static_url('/js/glass-navbar.js') }}"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <link rel="icon" type="image/svg+xml" href="{{ static_url('/favicon.svg') }}">
     <title>{% block title %}Shelf · Discord libraries, tracked properly{% endblock %}</title>
-    <script>
-        window.shelfPreferences = {{ (preferences or none) | tojson }};
-        window.shelfChoice = key => {
-            const account = window.shelfPreferences;
-            if (account?.values && account.keys.includes(key)) return account.values[key] ?? null;
-            try { return localStorage.getItem(key); } catch { return null; }
-        };
-    </script>
-    <script>try{const saved=window.shelfChoice('catalog-navbar-position');const position=saved&&['top','bottom','left','right'].includes(saved)?saved:(matchMedia('(min-width: 900px)').matches?'top':'bottom');if(position!=='bottom')document.documentElement.dataset.navbarPosition=position;if(window.shelfChoice('catalog-navbar-sticky')==='off')document.documentElement.dataset.navbarSticky='off'}catch{}</script>
-    <script>if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) document.documentElement.dataset.motion = 'off';if (navigator.connection && navigator.connection.saveData) document.documentElement.dataset.saveData = '';</script>
-    <script>{% include "components/catalog-theme.js.jinja2" %}</script>
-    <script>try{const s={getItem:window.shelfChoice},r=document.documentElement;const cn=s.getItem('catalog-corners');if(['sharp','round','extra'].includes(cn))r.dataset.corners=cn;const bd=s.getItem('catalog-borders');if(['off','subtle','crisp'].includes(bd))r.dataset.borders=bd;if(s.getItem('catalog-color-accents')==='off')r.dataset.colorAccents='off';if(s.getItem('catalog-reviews')==='off')r.dataset.catalogReviews='off';const rv=s.getItem('catalog-card-review-style');if(rv==='stars'||rv==='count'||rv==='off')r.dataset.cardReviewStyle=rv;const nt=s.getItem('catalog-news-teaser');if(nt==='off'||nt==='collapsed')r.dataset.newsTeaser=nt;if(!window.shelfPreferences?.values&&s.getItem('catalog-artwork')==='off'){for(const k of ['avatar','banner'])if(s.getItem('catalog-card-'+k)===null)localStorage.setItem('catalog-card-'+k,'off');localStorage.removeItem('catalog-artwork')}for(const k of ['icon','card','tab','stats','history','outlook','refresh','reasons','alternatives','breakdown','sorting'])if(s.getItem('catalog-health-'+k)==='off')r.setAttribute('data-health-'+k,'off');r.setAttribute('data-health-score',s.getItem('catalog-health-score')==='off'?'off':'on');if(s.getItem('catalog-health-score-style')==='minimal')r.dataset.healthScoreStyle='minimal';if(s.getItem('catalog-card-favorites')==='off')r.dataset.cardFavorites='off';if(s.getItem('catalog-card-compact')==='on')r.dataset.cardCompact='on';if(s.getItem('catalog-card-preview')==='collapsed')r.dataset.cardPreview='collapsed';const bp=s.getItem('catalog-card-banner-placement');if(bp==='background'||bp==='above')r.dataset.cardBannerPlacement=bp;const bs=s.getItem('catalog-banner-size');if(bs==='small'||bs==='large')r.dataset.bannerSize=bs;for(const k of {{ card_preferences | map(attribute=0) | list | tojson }})if(s.getItem('catalog-card-'+k)==='off')r.setAttribute('data-card-'+k,'off')}catch{}</script>
+    <script>window.shelfPreferences = {{ (preferences or none) | tojson }};{{ inline_script('first-paint') }}</script>
     <style>{% include "components/catalog-fonts.css.jinja2" %}</style>
     <link rel="stylesheet" href="{{ static_url('/css/base.css') }}">
     {% if nav_section in ('catalog', 'review', 'repository-reviews') or admin == 'site-reviews' or (selected and detail_tab == 'overview' and feedback_preview) %}
     <link rel="stylesheet" href="{{ static_url('/css/site-review.css') }}" data-page-style>
     {% endif %}
     {% block styles %}{% endblock %}
-    <link rel="stylesheet" href="{{ static_url('/css/ui.css') }}">
+    <link rel="stylesheet" href="{{ static_url('/css/ui.css') }}" data-after-page-styles>
     <link rel="stylesheet" href="{{ static_url('/css/designs.css') }}">
-    {% set catalog_script = static_url('/js/discord-library-catalog.js') %}
-    <script type="module" src="{{ catalog_script }}"></script>
+    <script type="module" src="{{ static_url('/js/main.js') }}"></script>
     <noscript><style>
+        [data-needs-script] { display: none !important; }
+        [data-no-script] { display: revert !important; }
+        [role="tabpanel"][hidden] { display: block !important; }
+        :root:root main.catalog-home #catalog-filters.filter-panel { display: block !important; }
+        :root:root main.catalog-home #catalog-filters [data-manual-filter-submit] { display: inline-flex !important; }
         .catalog-floating-navigation { position: static !important; padding: .5rem; }
         [data-catalog-navbar] { visibility: visible !important; }
         .catalog-floating-navigation nav, .catalog-floating-navigation [data-navbar-section] { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem .6rem; }
@@ -50,6 +30,10 @@
 {{ share_head or '' }}
 </head>
 <body{% if preferences %} data-sync-version="{{ preferences.version }}" data-activity-version="{{ preferences.activity.comparison.version if preferences.activity.comparison else '' }}.{{ preferences.activity.recent.version if preferences.activity.recent else '' }}"{% endif %} data-catalog-base="{{ page }}"{% if busy %} data-catalog-busy{% endif %}>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+    <linearGradient id="lang-gradient-python" x2="1" y2="1"><stop offset=".5" stop-color="#3776AB"/><stop offset=".5" stop-color="#FFD43B"/></linearGradient>
+    <linearGradient id="lang-gradient-kotlin" x2="1" y2="1"><stop stop-color="#7F52FF"/><stop offset=".5" stop-color="#C711E1"/><stop offset="1" stop-color="#E44857"/></linearGradient>
+</defs></svg>
 <div class="page-progress" data-page-progress aria-hidden="true"></div>
 <div class="sync-error" data-activity-failure role="alert" hidden>Couldn’t sync repository activity. Reload to see the saved list.</div>
 <div class="sync-error" data-sync-error role="alert" hidden>
@@ -145,7 +129,7 @@
         <div class="media-lightbox__bar">
             <span class="media-lightbox__caption" data-lightbox-caption></span>
             <div class="media-lightbox__controls">
-                <span class="media-lightbox__count" data-lightbox-count hidden></span>
+                <span class="media-lightbox__count" data-lightbox-count></span>
                 <div class="media-lightbox__zoom" role="group" aria-label="Zoom controls">
                     <button type="button" class="icon-button media-lightbox__btn" data-lightbox-zoom="out" title="Zoom out (-)" aria-label="Zoom out"><span data-icon="zoom-out" aria-hidden="true"></span></button>
                     <button type="button" class="media-lightbox__scale" data-lightbox-zoom="reset" title="Reset zoom (0)" aria-label="Reset zoom">100%</button>
@@ -157,13 +141,12 @@
             </div>
         </div>
         <div class="media-lightbox__stage" data-lightbox-stage>
-            <button type="button" class="icon-button media-lightbox__nav media-lightbox__nav--prev" data-lightbox-step="-1" aria-label="Previous image" hidden><span data-icon="chevron-left" aria-hidden="true"></span></button>
-            <img class="media-lightbox__img" data-lightbox-img src="" alt="" draggable="false" referrerpolicy="no-referrer">
-            <button type="button" class="icon-button media-lightbox__nav media-lightbox__nav--next" data-lightbox-step="1" aria-label="Next image" hidden><span data-icon="chevron-right" aria-hidden="true"></span></button>
+            <button type="button" class="icon-button media-lightbox__nav media-lightbox__nav--prev" data-lightbox-step="-1" aria-label="Previous image"><span data-icon="chevron-left" aria-hidden="true"></span></button>
+            <div class="media-lightbox__slide" data-lightbox-slide><img class="media-lightbox__img" alt="" draggable="false" referrerpolicy="no-referrer"></div>
+            <button type="button" class="icon-button media-lightbox__nav media-lightbox__nav--next" data-lightbox-step="1" aria-label="Next image"><span data-icon="chevron-right" aria-hidden="true"></span></button>
         </div>
     </div>
 </dialog>
-{% block overlays %}{% endblock %}
 {% if preview_tools %}<button type="button" class="wn-preview-button" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>What's new</button>{% endif %}
 </body>
 </html>

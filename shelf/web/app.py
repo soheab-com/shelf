@@ -18,7 +18,7 @@ from shelf.db.database import database
 from shelf.paths import PROJECT
 from shelf.refresh.scan import is_dev_mode
 from shelf.refresh.scheduler import scheduler
-from shelf.web import assets, edge, error_alerts, feedback, pages, visits
+from shelf.web import assets, edge, error_alerts, feedback, icons, pages, visits
 from shelf.web.controllers import CONTROLLERS
 from shelf.web.controllers.common import assessed_catalog
 
@@ -55,7 +55,10 @@ catalog_router = Router(
 def configure_templates(engine: JinjaTemplateEngine) -> None:
     engine.engine.trim_blocks = True
     engine.engine.lstrip_blocks = True
+    engine.engine.add_extension(icons.IconExtension)
     engine.engine.globals["static_url"] = assets.url
+    engine.engine.globals["inline_script"] = assets.inline_script
+    engine.engine.globals["build_id"] = assets.build_id
     engine.engine.globals["catalog_styles"] = visits.THEMES
     engine.engine.filters["card_avatar"] = card_avatar
     engine.engine.filters["as_datetime"] = datetime.fromisoformat

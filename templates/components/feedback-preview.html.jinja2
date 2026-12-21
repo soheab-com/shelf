@@ -62,7 +62,7 @@
             <strong>{{ kind | capitalize }} {{ 'published' if feedback.result == 'posted' else 'removed' }}</strong>
             <span>{{ 'Visible to others on Shelf.' if feedback.result == 'posted' else 'It’s no longer visible on Shelf.' }}</span>
         </div>
-        <button type="button" data-dismiss-notice aria-label="Dismiss notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
+        <button type="button" data-dismiss-notice aria-label="Dismiss notification" data-needs-script><span data-icon="x" aria-hidden="true"></span></button>
     </aside>
     {% elif feedback.message %}<p class="status" role="alert">{{ feedback.message }}</p>{% endif %}
 
@@ -126,7 +126,7 @@
                     <time datetime="{{ item.posted }}" data-relative-time>{{ item.posted[:10] }}</time>{% if item.edited %} <span>Edited</span>{% endif %}
                 </div>
             </div>
-            <p class="feedback-preview__post-body"{% if not feedback_samples %} data-review-text data-review-author="{{ item.author_id }}" data-review-library="{{ selected.id }}" data-review-endpoint="{{ feedback.action }}"{% endif %}>{{ item.body }}</p>
+            <p class="feedback-preview__post-body">{{ item.body }}</p>
             <div class="review-actions">
             {% if feedback.user and feedback.user.author_id != item.author_id %}
             <form method="post" action="{{ feedback.action }}" class="review-votes" data-review-vote="{{ item.my_vote }}">

@@ -1,0 +1,254 @@
+/** Opens Shelf's pages in place: fetches the next one and swaps the part that differs. */
+import { leavePage, showPage } from '../core/page.js';
+import { focusedByPointer } from '../core/pointer-focus.js';
+import { revealContent } from '../core/motion.js';
+import { startProgress } from '../core/progress.js';
+import { skipTransition, smoothly, viewTransitions } from '../core/transitions.js';
+import { queueNavbar } from './navbar.js';
+import { forgetPages, loadPage, rememberPage } from './pages.js';
+import { preparePageStyles } from './page-styles.js';
+import { isListing, listingKey } from './routes.js';
+import { positionOf, rememberPosition, restorePosition, revealAnchor } from './scroll.js';
+
+const DETAIL = '[data-detail-content]';
+
+let pending: AbortController | undefined;
+let shown = new URL(location.href);
+
+export const visiting = (): boolean => Boolean(pending);
+/** The address of the page that is showing. During back and forward, `location` is already ahead of it. */
+export const shownUrl = (): URL => shown;
+export function setShownUrl(url: URL): void { shown = url; }
+/** Another address for the same page, without a new step in the history. */
+export function replaceAddress(address: URL | string): void {
+  shown = new URL(address, location.href);
+  if (shown.href !== location.href) history.replaceState(null, '', shown);
+}
+
+export const readPage = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
+
+/**
+ * A tab can outlive a deployment, and settings can change in another tab.
+ * Only swap markup that belongs with this page's scripts, styles and settings.
+ */
+export function sameBuild(next: Document): boolean {
+  const { syncVersion, activityVersion } = document.body.dataset;
+  return document.documentElement.dataset.build === next.documentElement.dataset.build
+    && syncVersion === next.body.dataset.syncVersion && activityVersion === next.body.dataset.activityVersion;
+}
+
+/** Says out loud how many results there are now. */
+export function announceResults(): void {
+  const announcement = document.querySelector('[data-catalog-announcement]');
+  const summary = document.querySelector('#results > p')?.textContent?.trim();
+  if (announcement && summary) announcement.textContent = summary;
+}
+
+/** Puts the next page in place. Returns whether only the detail panel, or the library around it, was refreshed. */
+export function replacePage(next: Document): boolean {
+  const main = document.querySelector('main')!, nextMain = next.querySelector('main')!;
+  const detail = main.querySelector<HTMLElement>(DETAIL), nextDetail = nextMain.querySelector<HTMLElement>(DETAIL);
+  const library = main.querySelector<HTMLElement>('.library-page[data-library]');
+  const nextLibrary = nextMain.querySelector<HTMLElement>('.library-page[data-library]');
+  const sameDetail = Boolean(detail && nextDetail && detail.dataset.detailContent === nextDetail.dataset.detailContent);
+  const sameLibrary = Boolean(detail && nextDetail && library && library.dataset.library === nextLibrary?.dataset.library);
+
+  leavePage();
+  if (sameDetail) {
+    const status = nextMain.querySelector('[data-scan-status]');
+    main.querySelector('[data-scan-status]')?.remove();
+    detail!.replaceWith(nextDetail!);
+    if (status) nextDetail!.before(status);
+  } else if (sameLibrary) {
+    for (const part of ['[data-library-header]', '.repository-sections']) {
+      const replacement = nextLibrary!.querySelector(part);
+      if (replacement) library!.querySelector(part)?.replaceWith(replacement);
+    }
+    detail!.replaceWith(nextDetail!);
+  } else main.replaceWith(nextMain);
+  const footer = next.querySelector('.site-footer');
+  if (footer) document.querySelector('.site-footer')?.replaceWith(footer);
+  document.title = next.title;
+  document.body.toggleAttribute('data-catalog-busy', next.body.hasAttribute('data-catalog-busy'));
+  queueNavbar(next);
+  showPage();
+  return sameDetail || sameLibrary;
+}
+
+/** Remembers what has the focus, and returns a function that finds it again in the new page. */
+function followFocus(filters: boolean): () => void {
+  const focused = document.activeElement;
+  const section = focusedByPointer() ? undefined : focused?.closest('.section-tabs')?.getAttribute('aria-label');
+  const field = filters && (focused instanceof HTMLInputElement || focused instanceof HTMLSelectElement) && focused.form?.id === 'catalog-query'
+    ? focused.id ? `#${CSS.escape(focused.id)}` : `[name="${CSS.escape(focused.name)}"]` : undefined;
+  return () => {
+    const tabs = section && [...document.querySelectorAll('.section-tabs')].find(nav => nav.getAttribute('aria-label') === section);
+    if (tabs) tabs.querySelector<HTMLElement>('a[aria-current]')?.focus({ preventScroll: true });
+    if (field) document.querySelector<HTMLElement>(`#catalog-query ${field}`)?.focus({ preventScroll: true });
+  };
+}
+
+/** Scrolls the new page to where the visitor expects to be. */
+function settle(partial: boolean, keepTop: number | undefined): void {
+  if (revealAnchor(location.hash)) return;
+  if (keepTop !== undefined) {
+    scrollTo({ top: keepTop, behavior: 'instant' });
+    announceResults();
+    return;
+  }
+  if (partial) {
+    const detail = document.querySelector(DETAIL);
+    if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start', behavior: 'instant' });
+    return;
+  }
+  const position = listingKey(shown) ? positionOf(shown) : undefined;
+  if (position?.top) {
+    restorePosition(position);
+    return;
+  }
+  scrollTo({ top: 0, behavior: 'instant' });
+  const heading = document.querySelector<HTMLElement>('main h1');
+  heading?.setAttribute('tabindex', '-1');
+  heading?.focus({ preventScroll: true });
+}
+
+const swappedContent = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`main ${DETAIL}, main .catalog-listing`) ?? document.querySelector('main');
+
+/** Without view transitions, only what changed fades in. Search, filters and the bars stay as they are. */
+function fadeIn(): void {
+  const detail = document.querySelector(`main ${DETAIL}`);
+  const parts = detail ? [detail] : document.querySelectorAll(document.querySelector('main .catalog-listing')
+    ? 'main .catalog-listing > :not(.catalog-toolbar, template, [hidden])'
+    : 'main > :not(header, nav, template, dialog, script, [hidden])');
+  parts.forEach(revealContent);
+}
+
+let named: HTMLElement | null = null;
+let swaps = 0;
+function nameForTransition(element: HTMLElement | null): void {
+  named?.style.removeProperty('view-transition-name');
+  element?.style.setProperty('view-transition-name', 'page-content');
+  named = element;
+}
+
+/** Cross-fades only the part that changes; the bars, header and search stay as they are. */
+async function swapWithTransition(swap: () => void): Promise<void> {
+  const { classList } = document.documentElement;
+  const id = ++swaps;
+  nameForTransition(swappedContent());
+  classList.add('page-swap');
+  await smoothly(() => {
+    swap();
+    nameForTransition(swappedContent());
+  }, () => {
+    if (id !== swaps) return;
+    classList.remove('page-swap');
+    nameForTransition(null);
+  });
+}
+
+export interface VisitOptions {
+  /** The address is in the history already: back, forward, or a refresh of this page. */
+  back?: boolean;
+  /** Sent with POST. */
+  body?: URLSearchParams;
+  /** Keep the focus on the filter that was changed. */
+  filters?: boolean;
+}
+
+export async function visit(url: URL, { back = false, body, filters = false }: VisitOptions = {}): Promise<void> {
+  const top = scrollY;
+  rememberPosition(shown);
+  pending?.abort();
+  skipTransition();
+  const controller = new AbortController();
+  const { signal } = controller;
+  pending = controller;
+  const finishProgress = startProgress();
+  const main = document.querySelector('main');
+  main?.setAttribute('aria-busy', 'true');
+  try {
+    const page = await loadPage(url, signal, { back, body });
+    if (signal.aborted) return;
+    const next = readPage(page.html);
+    if (!next.querySelector('main') || !next.querySelector('.catalog-floating-navigation')) throw new Error('Shelf response was incomplete.');
+    if (!sameBuild(next)) {
+      if (back) location.replace(page.url);
+      else location.assign(page.url);
+      return;
+    }
+    if (body) forgetPages();
+    else if (!next.body.hasAttribute('data-catalog-busy')) rememberPage(page);
+    const styles = preparePageStyles(next);
+    await styles.loaded;
+    if (signal.aborted) return;
+
+    const target = new URL(page.url);
+    if (!back) target.hash = url.hash;
+    // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
+    const keepTop = isListing(shown) && isListing(url) ? top : undefined;
+    const swap = (): void => {
+      if (signal.aborted) return;
+      const refocus = followFocus(filters);
+      if (!back && target.href !== location.href) history.pushState(null, '', target);
+      styles.apply();
+      const partial = replacePage(next);
+      shown = new URL(location.href);
+      if (back) {
+        const position = positionOf(shown);
+        if (position) restorePosition(position);
+        else if (!revealAnchor(location.hash)) scrollTo({ top: 0, behavior: 'instant' });
+      } else if (!body) settle(partial, keepTop);
+      refocus();
+    };
+    if (viewTransitions()) await swapWithTransition(swap);
+    else {
+      swap();
+      fadeIn();
+    }
+  } catch (error) {
+    if (signal.aborted) return;
+    console.error(error);
+    if (!body) {
+      location.assign(url);
+      return;
+    }
+    const notice = document.createElement('p');
+    notice.className = 'status';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = 'Could not start the GitHub refresh. Try again in a moment.';
+    main?.prepend(notice);
+  } finally {
+    finishProgress();
+    if (pending === controller) {
+      pending = undefined;
+      main?.removeAttribute('aria-busy');
+      watchScan();
+    }
+  }
+}
+
+// While the server scans GitHub, look now and then whether it has finished.
+let scanTimer: number | undefined;
+
+export function watchScan(): void {
+  clearTimeout(scanTimer);
+  if (document.body.hasAttribute('data-catalog-busy')) scanTimer = window.setTimeout(checkScan, 2500);
+}
+
+async function checkScan(): Promise<void> {
+  const { href } = location;
+  const current = (): boolean => location.href === href && !pending;
+  try {
+    const response = await fetch(href, { cache: 'no-store', headers: { 'X-Catalog-Background': 'scan-poll' } });
+    if (response.ok && current()) {
+      const next = readPage(await response.text());
+      if (!next.body.hasAttribute('data-catalog-busy') && current()) replacePage(next);
+    }
+  } catch {
+    // Keep the current page during a temporary network failure.
+  } finally {
+    watchScan();
+  }
+}

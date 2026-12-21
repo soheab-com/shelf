@@ -42,11 +42,11 @@
             <div class="settings-card">
                 <div class="setting-row">
                     <label for="catalog-card-compact"><strong>Compact cards</strong><span>Use less space for each card.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-card-compact" role="switch" data-card-setting="compact" data-card-default="off">
+                    <input type="checkbox" class="switch" id="catalog-card-compact" role="switch" name="catalog-card-compact">
                 </div>
                 <div class="setting-row setting-row--banner-size">
                     <label for="catalog-banner-size"><strong>Banner size</strong><span>How tall repository banners can get, on cards and library pages.</span></label>
-                    <select id="catalog-banner-size">
+                    <select id="catalog-banner-size" name="catalog-banner-size">
                         <option value="small">Small</option>
                         <option value="medium">Medium</option>
                         <option value="large">Large</option>
@@ -54,7 +54,7 @@
                 </div>
                 <div class="setting-row">
                     <label for="catalog-banner-placement"><strong>Banner placement</strong><span>Choose where artwork appears on library cards.</span></label>
-                    <select id="catalog-banner-placement">
+                    <select id="catalog-banner-placement" name="catalog-card-banner-placement">
                         <option value="top-right">Top-right overlay</option>
                         <option value="above">Above the avatar</option>
                         <option value="background">Behind the header</option>
@@ -63,7 +63,7 @@
                 {% for key, label in card_preferences %}
                 <div class="setting-row">
                     <label for="catalog-card-{{ key }}"><strong>{{ label }}</strong></label>
-                    <input type="checkbox" class="switch" id="catalog-card-{{ key }}" role="switch" data-card-setting="{{ key }}" checked>
+                    <input type="checkbox" class="switch" id="catalog-card-{{ key }}" role="switch" name="catalog-card-{{ key }}" checked>
                 </div>
                 {% endfor %}
             </div>
@@ -73,15 +73,15 @@
             <div class="settings-card">
                 <div class="setting-row">
                     <label for="catalog-health-icon"><strong>Health indicator</strong><span>Show the heart when the round score gauge is off.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-icon" role="switch" data-health-setting="icon" checked>
+                    <input type="checkbox" class="switch" id="catalog-health-icon" role="switch" name="catalog-health-icon" checked>
                 </div>
                 <div class="setting-row">
                     <label for="catalog-health-score"><strong>Health score</strong><span>Round gauge replaces the heart. Minimal shows the score beside it.</span></label>
-                    <input type="checkbox" class="switch" id="catalog-health-score" role="switch" data-health-setting="score">
+                    <input type="checkbox" class="switch" id="catalog-health-score" role="switch" name="catalog-health-score" checked>
                 </div>
                 <div class="setting-row setting-row--score-style">
                     <label for="catalog-health-score-style"><strong>Card score style</strong></label>
-                    <select id="catalog-health-score-style">
+                    <select id="catalog-health-score-style" name="catalog-health-score-style">
                         <option value="round">Round gauge</option>
                         <option value="minimal">Minimal</option>
                     </select>
@@ -94,7 +94,7 @@
             <div class="settings-card">
                 <div class="setting-row setting-row--review-style">
                     <label for="catalog-card-review-style"><strong>Review display</strong><span>The preview uses an example rating.</span></label>
-                    <select id="catalog-card-review-style">
+                    <select id="catalog-card-review-style" name="catalog-card-review-style">
                         <option value="compact">Rating and count</option>
                         <option value="stars">Star rating</option>
                         <option value="count">Review count only</option>

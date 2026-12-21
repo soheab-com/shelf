@@ -18,9 +18,9 @@ Visitors can sign in with GitHub or Discord to keep favorites, write reviews and
 or refresh requests. Account settings can download all of that as JSON. Appearance settings stay in
 the browser.
 
-The look is adjustable: eight designs (Default, Matte, Discord, Nord, Solarized, Rosé Pine,
-Midnight and Burgundy), light or dark mode, an accent colour, a font, the text size, the navigation
-position and what cards show. A What's new tour covers each release.
+The look is adjustable: five designs (Default, Material 3, Liquid Glass, Discord and Burgundy),
+light or dark mode, an accent colour, a font, the text size, the navigation position and what cards
+show. A What's new tour covers each release.
 
 The admin area handles refresh scheduling, discovery, suggestions, visitor stats,
 sign-in setup and site-wide switches.
@@ -40,8 +40,10 @@ Then open `http://127.0.0.1:8096/`. If `SHELF_DATABASE` isn't set, Shelf uses th
 in `data/catalog.sqlite3`. `SHELF_DEV_MODE=1` stops GitHub refreshes and discovery, which is handy
 with `--reload`.
 
-`npm run build` type-checks and bundles the TypeScript in `frontend/` into `static/js/` and builds
-`static/css/ui.css` with Tailwind, so rerun it whenever you change something in `frontend/`.
+`npm run build` type-checks `frontend/`, bundles its TypeScript into `static/js/` and its stylesheets
+into `static/css/`, and writes the icons the templates use to `shelf/web/icons.json`. Rerun it
+whenever you change something in `frontend/`, and commit what it writes: the server has no build
+step.
 
 To run the tests:
 
@@ -127,8 +129,12 @@ uv run python -m shelf.ops.shrink [--dry-run]
 - `shelf/web`: the Litestar app, controllers, sign-in, reviews and visitor counts.
 - `shelf/ops`: database maintenance.
 - `templates`: Jinja pages and components.
-- `frontend`: TypeScript and Tailwind sources.
-- `static`: built scripts, stylesheets, fonts and images.
+- `frontend/ts`: the TypeScript. `main.ts` starts everything, `navigation` loads pages in place,
+  `pages` and `components` hold what is on them, `appearance` applies the design settings, `core`
+  is shared, and `inline` is what runs before the first paint.
+- `frontend/css`: the stylesheets. `base.css` is on every page, `designs.css` has the designs, and
+  `ui.css` goes through Tailwind.
+- `static`: built scripts and stylesheets, fonts and images.
 - `data`: the committed catalog for local runs.
 - `deploy`: the systemd unit and Caddy site configuration.
 - `tests`: the pytest suite.

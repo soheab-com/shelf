@@ -1,0 +1,89 @@
+/** Draws the visitor's choices on <html>. Used by the head script and again whenever a choice changes. */
+import { palette, textOn } from './colors.js';
+import { ROOT_CHOICES } from './root-choices.js';
+
+/** Reads a saved choice. `null` means the default. */
+export type ReadChoice = (key: string) => string | null;
+
+const EDGES = ['top', 'bottom', 'left', 'right'] as const;
+export type NavbarEdge = (typeof EDGES)[number];
+
+/** The swatches Settings offers ('' is the design's own). Anything else saved earlier is ignored. */
+const ACCENTS = ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'];
+const PALETTES = ['iris', 'lagoon', 'berry', 'citrus', 'ocean', 'forest', 'crimson', 'amber', 'slate', 'custom'];
+const CUSTOM = '#6045ba';
+const TINT = 45;
+
+/** The defaults of the choices that aren't a plain attribute. */
+export const FALLBACKS: Record<string, string> = {
+  'discord-libraries-accent': '', 'catalog-material': PALETTES[0], 'catalog-custom': CUSTOM, 'catalog-glass': String(TINT),
+  'catalog-navbar-position': '', 'catalog-start-tab': 'home', 'catalog-remember-scroll': 'on',
+};
+
+const root = document.documentElement;
+
+function setAttribute(name: string, value: string | undefined): void {
+  if (value === undefined) root.removeAttribute(`data-${name}`);
+  else if (root.getAttribute(`data-${name}`) !== value) root.setAttribute(`data-${name}`, value);
+}
+
+function setProperty(name: string, value: string | undefined): void {
+  if (value === undefined) root.style.removeProperty(name);
+  else if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
+}
+
+export const accentOf = (read: ReadChoice): string => {
+  const accent = (read('discord-libraries-accent') ?? '').toLowerCase();
+  return ACCENTS.includes(accent) ? accent : '';
+};
+
+export const paletteOf = (read: ReadChoice): string => {
+  const color = read('catalog-material') ?? '';
+  return PALETTES.includes(color) ? color : PALETTES[0];
+};
+
+export const customColorOf = (read: ReadChoice): string => {
+  const color = read('catalog-custom') ?? '';
+  return /^#[0-9a-f]{6}$/i.test(color) ? color : CUSTOM;
+};
+
+export function tintOf(read: ReadChoice): number {
+  const tint = read('catalog-glass') ?? '';
+  // Early versions saved two names instead of a percentage.
+  if (tint === 'clear') return 0;
+  if (tint === 'opaque') return 100;
+  return /^(100|\d{1,2})$/.test(tint) ? Number(tint) : TINT;
+}
+
+export function navbarPositionOf(read: ReadChoice): NavbarEdge {
+  const position = EDGES.find(edge => edge === read('catalog-navbar-position'));
+  if (position) return position;
+  const { style } = root.dataset;
+  if (style === 'material') return matchMedia('(min-width: 840px)').matches ? 'left' : 'bottom';
+  if (style === 'glass' || !matchMedia('(min-width: 900px)').matches) return 'bottom';
+  return style === 'discord' ? 'left' : 'top';
+}
+
+export function applyNavbarPosition(read: ReadChoice): void {
+  const position = navbarPositionOf(read);
+  setAttribute('navbar-position', position === 'bottom' ? undefined : position);
+}
+
+export function applyAppearance(read: ReadChoice): void {
+  for (const [key, [attribute, , ...others]] of ROOT_CHOICES) {
+    setAttribute(attribute, others.find(value => value === read(key)));
+  }
+  applyNavbarPosition(read);
+
+  // Material takes its accent from its palette.
+  const accent = root.dataset.style === 'material' ? '' : accentOf(read);
+  setProperty('--accent', accent || undefined);
+  setProperty('--on-accent', accent ? textOn(accent) : undefined);
+
+  const color = paletteOf(read);
+  setAttribute('material', color);
+  for (const [name, value] of Object.entries(palette(customColorOf(read)))) {
+    setProperty(name, color === 'custom' ? value : undefined);
+  }
+  setProperty('--tint', `${tintOf(read)}%`);
+}

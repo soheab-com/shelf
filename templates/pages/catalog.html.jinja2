@@ -32,11 +32,11 @@
     {% set active_filters = [filters.kind, filters.fork, filters.language, filters.parent, filters.upstream, filters.health, filters.min_health, filters.status, filters.activity, filters.license, filters.feature, filters.resources, filters.dependency, filters.min_stars, group, view != 'catalog'] | select | list | length %}
     <aside class="catalog-refine" aria-label="Filter and sort results">
             <div class="catalog-controls__actions">
-                <a class="glass glass--button catalog-filter-btn" id="open-catalog-filters" href="#catalog-filters" aria-controls="catalog-filters"{% if active_filters %} data-has-filters aria-label="Filters, {{ active_filters }} active"{% endif %}><span data-icon="sliders-horizontal" aria-hidden="true"></span><span class="glass__label">Filters</span>{% if active_filters %}<span class="filter-count" aria-hidden="true">{{ active_filters }}</span>{% endif %}</a>
-                <a class="glass glass--button catalog-filter-fallback" href="#catalog-controls" aria-controls="catalog-filters" aria-expanded="true">Filters</a>
+                <a class="glass glass--button catalog-filter-btn" id="open-catalog-filters" href="#catalog-filters" aria-controls="catalog-filters" data-needs-script{% if active_filters %} data-has-filters aria-label="Filters, {{ active_filters }} active"{% endif %}><span data-icon="sliders-horizontal" aria-hidden="true"></span><span class="glass__label">Filters</span>{% if active_filters %}<span class="filter-count" aria-hidden="true">{{ active_filters }}</span>{% endif %}</a>
                 <details class="catalog-sort" id="catalog-sort">
                     <summary class="glass glass--button catalog-sort-btn"><span data-icon="list-filter" aria-hidden="true"></span><span>Sort<span class="catalog-sort__current"> · {{ sort_label }}</span></span></summary>
                     <form class="surface catalog-sort__menu" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
+                        <input type="hidden" name="q" value="{{ filters.q }}"{% if not filters.q %} disabled{% endif %}>
                         {% for key, value in sort_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
                         <label>Sort by<select name="sort">
                             <option value="">Automatic</option>
@@ -64,7 +64,7 @@
         <a class="subfilter" href="{{ strip_url('') }}"{% if not strip_current %} aria-current="true"{% endif %}>All</a>
         {% for value, count in strip_options %}
         {% set known = by_repository.get(value | lower) if strip_kind != 'language' else none %}
-        <a class="subfilter" href="{{ strip_url(value) }}" title="{{ value }}"{% if strip_current and strip_current | lower == value | lower %} aria-current="true"{% endif %}>{% if strip_kind == 'language' %}<span data-language-icon="{{ value }}"></span>{% endif %}{{ known.name if known else value.split('/')[-1] }}<span class="subfilter__count">{{ count }}</span></a>
+        <a class="subfilter" href="{{ strip_url(value) }}" title="{{ value }}"{% if strip_current and strip_current | lower == value | lower %} aria-current="true"{% endif %}{% if strip_kind == 'language' %}{{ value | language_style }}{% endif %}>{% if strip_kind == 'language' %}<span data-language-icon="{{ value }}"></span>{% endif %}{{ known.name if known else value.split('/')[-1] }}<span class="subfilter__count">{{ count }}</span></a>
         {% endfor %}
     </nav>
     {% endif %}
@@ -75,7 +75,7 @@
             <a class="text-button" href="{{ url(group='', p=0) }}">Show all groups</a>
         </div>
         {% endif %}
-        <div class="catalog-view-controls" data-catalog-view-controls hidden>
+        <div class="catalog-view-controls" data-needs-script>
             <label for="catalog-result-view">View
                 <select id="catalog-result-view" name="catalog-result-view">
                     <option value="cards">Cards</option>
@@ -84,7 +84,7 @@
                     <option value="tiles">Tiles</option>
                 </select>
             </label>
-            <label for="catalog-grid-columns" data-catalog-column-control>Columns
+            <label for="catalog-grid-columns" class="catalog-view-controls__columns">Columns
                 <select id="catalog-grid-columns" name="catalog-grid-columns">
                     <option value="auto">Auto</option>
                     <option value="1">1</option>

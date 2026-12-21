@@ -22,7 +22,7 @@
                 {% elif selected.parents %}<span>Add-on for {{ selected.parents | join(', ') }}</span>
                 {% elif selected.language %}<span>{{ selected.language }} · {{ '{:,}'.format(selected.stars) }} {{ 'star' if selected.stars == 1 else 'stars' }}</span>{% endif %}
             </div>
-            <button type="button" data-dismiss-surprise aria-label="Dismiss surprise notification" hidden><span data-icon="x" aria-hidden="true"></span></button>
+            <button type="button" data-dismiss-surprise aria-label="Dismiss surprise notification" data-needs-script><span data-icon="x" aria-hidden="true"></span></button>
         </aside>
         {% endif %}
         {% if detail_tab == 'overview' %}
