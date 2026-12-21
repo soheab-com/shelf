@@ -127,6 +127,9 @@ class Library(msgspec.Struct):
     fork_parent: str | None = None
     fork_source: str | None = None
     fork_count: int | None = None
+    # Commits the fork has that its parent doesn't, and the parent's commits it hasn't taken in.
+    fork_ahead: int | None = None
+    fork_behind: int | None = None
     open_items: int | None = None
     created: str | None = None
     default_branch: str | None = None

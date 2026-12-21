@@ -57,11 +57,11 @@ def test_update_info_uses_rolling_windows(recent, status):
     row["recent_commits"] = row["recent_pulls"] = []
     row["pulse"]["maintenance_commits"] = [
         (str(day), (now - timedelta(days=day)).isoformat())
-        for day in [*range(1, recent + 1), 90, 91, 365, 366]
+        for day in [*range(1, recent * 12, 12), 92, 93, 360, 366]
     ]
     report = assess(row, now=now)
     assert report["status"] == status
-    assert report["updates_90d"] == recent + 1
+    assert report["updates_90d"] == recent
     assert report["updates_365d"] == recent + 3
     assert report["activity_reason"] in report["pros"]
 
@@ -114,3 +114,153 @@ async def test_history_hides_repeated_scores_but_keeps_reversals():
     assert [(item["at"], item["score"]) for item in history] == [
         ("2026-12-05", 83), ("2026-12-03", 82), ("2026-12-01", 83),
     ]
+
+
+def _row(now, *, created_days, activity_days, fork=False, stars=1, **pulse):
+    from datetime import timedelta
+
+    row = display(make_library(1, stars=stars, fork=fork, fork_parent="up/stream" if fork else ""), {})
+    row["created"] = (now - timedelta(days=created_days)).isoformat()
+    row["latest_commit"] = None
+    row["recent_commits"] = row["recent_pulls"] = []
+    row["star_weeks"] = []
+    row["pulse"].update(pulse)
+    row["pulse"]["maintenance_commits"] = [
+        (f"sha{index}", (now - timedelta(days=day)).isoformat()) for index, day in enumerate(activity_days)
+    ]
+    return row
+
+
+NOW = datetime(2026, 12, 21, tzinfo=UTC)
+
+
+def test_commits_from_the_first_two_weeks_are_setup_not_upkeep():
+    # A fork pushed once right after it was made, then left alone (envuladu/eris).
+    report = assess(_row(NOW, created_days=43, activity_days=[43], fork=True), now=NOW)
+    assert report["status"] == "new"
+    assert report["status_label"] == "Just created"
+    assert report["verdict"] != "new"
+    assert report["outlook_tone"] != "good"
+    assert not any(item.startswith("Still maintained") for item in report["pros"])
+
+
+def test_a_fork_is_not_credited_with_the_originals_commits():
+    report = assess(_row(NOW, created_days=60, activity_days=[70, 80, 90, 100, 200], fork=True), now=NOW)
+    assert report["updates_365d"] == 0
+    assert report["status"] == "new"
+
+
+def test_one_burst_of_commits_is_occasional_not_maintained():
+    report = assess(_row(NOW, created_days=900, activity_days=[30, 31, 32]), now=NOW)
+    assert report["status"] == "sporadic"
+    assert report["outlook_tone"] == "warn"
+
+
+@pytest.mark.parametrize("days, status", [
+    ([2, 3, 4, 5, 6], "sporadic"),         # one busy week and nothing else all year
+    ([2, 20, 40, 60], "active"),           # several separate weeks in the last 3 months
+    ([10, 100, 200], "maintained"),
+])
+def test_status_depends_on_how_activity_is_spread(days, status):
+    assert assess(_row(NOW, created_days=900, activity_days=days), now=NOW)["status"] == status
+
+
+def test_development_reports_the_typical_gap_between_updates():
+    report = assess(_row(NOW, created_days=900, activity_days=[5, 35, 65, 95]), now=NOW)
+    detail = next(signal["detail"] for signal in report["signals"] if signal["key"] == "development")
+    assert "about every 4 weeks" in detail
+
+
+def test_last_activity_is_exposed_for_the_last_commit_tile():
+    report = assess(_row(NOW, created_days=900, activity_days=[10, 40]), now=NOW)
+    assert report["last_activity"] == "2026-12-11"
+
+
+def test_a_couple_of_stars_is_not_gaining_interest():
+    row = _row(NOW, created_days=40, activity_days=[2, 20, 30], stars=1)
+    row["star_weeks"] = [["2026-11-08", 1]]
+    report = assess(row, now=NOW)
+    assert not any(item.startswith("Gaining interest") for item in report["pros"])
+
+
+def test_a_fork_with_no_changes_of_its_own_has_no_upkeep():
+    row = _row(NOW, created_days=400, activity_days=[5, 40, 80, 150], fork=True)
+    row["fork_ahead"], row["fork_behind"] = 0, 12
+    report = assess(row, now=NOW)
+    assert report["updates_365d"] == 0
+    assert report["status"] not in ("active", "maintained")
+    assert any("no changes of its own" in item for item in report["cons"])
+
+
+def test_fork_history_starts_when_the_fork_was_made():
+    from datetime import timedelta
+
+    from shelf.refresh.github import pulse_since
+
+    today = datetime(2026, 12, 21, tzinfo=UTC)
+    assert pulse_since(today, "2026-11-08T17:04:29Z", fork=True) == "2026-11-08T17:04:29+00:00"
+    assert pulse_since(today, "2026-11-08T17:04:29Z", fork=False) == (today - timedelta(days=365)).isoformat()
+    assert pulse_since(today, "2020-01-01T00:00:00Z", fork=True) == (today - timedelta(days=365)).isoformat()
+
+
+async def test_fork_comparison_reads_ahead_and_behind(monkeypatch):
+    from shelf.refresh.github import GitHub
+
+    asked = []
+
+    async def fake_get(self, path, *, optional=False, raw=False, **params):
+        asked.append((path, params))
+        return {"ahead_by": 1, "behind_by": 3, "commits": []}
+
+    monkeypatch.setattr(GitHub, "get", fake_get)
+    details = {"full_name": "envuladu/eris", "default_branch": "dev",
+               "parent": {"full_name": "abalabahaha/eris", "default_branch": "dev"}}
+    assert await GitHub(None).fork_comparison(details) == (1, 3)
+    assert asked == [("/repos/abalabahaha/eris/compare/abalabahaha:dev...envuladu:dev", {"per_page": "1"})]
+    assert await GitHub(None).fork_comparison({"full_name": "a/b", "default_branch": "main"}) == (None, None)
+
+
+def _upstream(status, score=80, name="stream"):
+    return {"name": name, "health": {"status": status, "status_label": status.capitalize(), "score": score}}
+
+
+def test_a_fork_behind_an_active_original_points_to_it():
+    row = _row(NOW, created_days=400, activity_days=[200], fork=True)
+    row["fork_ahead"], row["fork_behind"] = 4, 120
+    report = assess(row, now=NOW, upstream=_upstream("active"))
+    assert any("120 commits behind stream" in item and "still active" in item for item in report["cons"])
+
+
+def test_a_fork_is_only_compared_while_still_connected_to_its_original():
+    row = _row(NOW, created_days=400, activity_days=[200], fork=True)
+    row["fork_ahead"] = row["fork_behind"] = None   # detached, or GitHub couldn't compare
+    report = assess(row, now=NOW, upstream=_upstream("active"))
+    assert not any("behind stream" in item for item in report["cons"])
+    assert not any("The original" in item for item in report["cons"])
+
+
+def test_a_fork_ahead_of_a_quiet_original_gets_credit():
+    row = _row(NOW, created_days=400, activity_days=[5, 40, 80, 150, 250], fork=True)
+    row["fork_ahead"], row["fork_behind"] = 37, 0
+    report = assess(row, now=NOW, upstream=_upstream("dormant", score=30))
+    assert any("37 commits ahead of stream" in item for item in report["pros"])
+
+
+def test_a_fork_does_not_inherit_the_originals_releases():
+    row = _row(NOW, created_days=43, activity_days=[43], fork=True)
+    row["pulse"]["releases"] = ["2024-05-01", "2023-01-01", "2022-06-01"]
+    row["released"] = "2024-05-01T00:00:00Z"
+    report = assess(row, now=NOW)
+    assert report["release_count"] == 0
+    detail = next(signal["detail"] for signal in report["signals"] if signal["key"] == "releases")
+    assert "No releases since the fork was made" in detail
+
+
+def test_a_synced_copy_is_labelled_a_copy_not_abandoned():
+    row = _row(NOW, created_days=1500, activity_days=[25, 30, 35], fork=True)
+    row["fork_ahead"], row["fork_behind"] = 0, 8
+    report = assess(row, now=NOW, upstream=_upstream("active"))
+    assert report["status"] == "copy"
+    assert report["status_label"] == "Copy"
+    assert "original" in report["summary"]
+    assert "No maintenance activity" not in report["summary"]

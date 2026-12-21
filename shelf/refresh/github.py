@@ -223,6 +223,19 @@ GRAPHQL_PULSE = f"""
 """
 
 
+def pulse_since(today: datetime, created: str, *, fork: bool) -> str:
+    """Where the past year's commit history starts. A fork's history includes the original's commits,
+    so for a fork made within the year it starts when the fork was made."""
+    since = today - timedelta(days=365)
+    if fork and created:
+        try:
+            made = datetime.fromisoformat(created.replace("Z", "+00:00"))
+        except ValueError:
+            made = since
+        since = max(since, made)
+    return since.isoformat()
+
+
 def committers(nodes: Iterable[Any]) -> list[tuple[str, str, int]]:
     active: Counter[str] = Counter()
     names: dict[str, str] = {}
@@ -449,6 +462,7 @@ class GitHub:
         *,
         details: bool = False,
         issues_enabled: bool = True,
+        fork_created: str = "",
     ) -> dict[str, Any]:
         if not self.authorization:
             return {}
@@ -488,7 +502,7 @@ class GitHub:
         """,
         )
         today = datetime.now(UTC).replace(microsecond=0)
-        since = (today - timedelta(days=365)).isoformat()
+        since = pulse_since(today, fork_created, fork=bool(fork_created))
         until = today.isoformat()
         data = await self.http.graphql(
             query,
@@ -511,6 +525,22 @@ class GitHub:
         if repo and not data.get("errors"):
             repo["_year_window"] = (since, until)
         return repo
+
+    async def fork_comparison(
+        self, details: dict[str, Any]
+    ) -> tuple[int | None, int | None]:
+        """How many commits a fork is ahead of and behind its parent's default branch."""
+        parent = details.get("parent") or {}
+        if not parent.get("full_name") or not details.get("full_name"):
+            return None, None
+        base = f"{parent['full_name'].split('/')[0]}:{parent.get('default_branch') or 'main'}"
+        head = f"{details['full_name'].split('/')[0]}:{details.get('default_branch') or 'main'}"
+        compared = await self.get(
+            f"/repos/{parent['full_name']}/compare/{base}...{head}", optional=True, per_page="1"
+        )
+        if not isinstance(compared, dict) or "ahead_by" not in compared:
+            return None, None
+        return compared["ahead_by"], compared.get("behind_by")
 
     async def people_commit_history(
         self, repository: str, graphql: dict[str, Any]
@@ -929,7 +959,10 @@ class GitHub:
         issues_enabled = bool(repo.get("has_issues"))
         if graphql is None:
             graphql = await self.graphql_repository(
-                name, details=True, issues_enabled=issues_enabled
+                name,
+                details=True,
+                issues_enabled=issues_enabled,
+                fork_created=(repo.get("created_at") or "") if repo["fork"] else "",
             )
         readme = self.graphql_readme(graphql)
         if readme is None:
@@ -943,6 +976,9 @@ class GitHub:
         fork_details = repo
         if repo["fork"] and "parent" not in repo and "network_count" not in repo:
             fork_details = await self.get(path, optional=True) or repo
+        fork_ahead, fork_behind = (
+            await self.fork_comparison(fork_details) if repo["fork"] else (None, None)
+        )
         latest = graphql.get("latestRelease")
         if "latestRelease" not in graphql or (
             latest and (latest["isDraft"] or latest["isPrerelease"])
@@ -1203,7 +1239,11 @@ class GitHub:
                     (package.license for package in packages if package.license), ""
                 )
         if not graphql:
-            graphql = await self.graphql_repository(name, issues_enabled=issues_enabled)
+            graphql = await self.graphql_repository(
+                name,
+                issues_enabled=issues_enabled,
+                fork_created=(repo.get("created_at") or "") if repo["fork"] else "",
+            )
         issues, pulls, commits, open_issue_count, open_pull_count = (
             self.graphql_activity(graphql)
         )
@@ -1290,6 +1330,8 @@ class GitHub:
             fork_parent=(fork_details.get("parent") or {}).get("full_name", ""),
             fork_source=(fork_details.get("source") or {}).get("full_name", ""),
             fork_count=repo.get("forks_count"),
+            fork_ahead=fork_ahead,
+            fork_behind=fork_behind,
             open_items=repo.get("open_issues_count"),
             created=repo.get("created_at") or "",
             default_branch=repo["default_branch"],
@@ -1321,7 +1363,11 @@ class GitHub:
     async def refresh(self, library: Library, *, slim: bool = False) -> Library | None:
         """Fetch a library again. `slim` skips the activity lists (commits, issues, pulls, forks)
         and drops any stored ones; the pulse summary and counts are kept."""
-        graphql = await self.graphql_repository(library.repository, details=True)
+        graphql = await self.graphql_repository(
+            library.repository,
+            details=True,
+            fork_created=library.created if library.fork else "",
+        )
         repo = self.graphql_metadata(graphql, library.id)
         if repo is None or (repo["fork"] and "source" not in repo):
             repo = await self.get("/repositories/" + str(library.id), optional=True)

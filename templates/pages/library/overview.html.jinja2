@@ -16,7 +16,7 @@
             </div>
             {% set hc = selected.latest_commit %}
             {% set hfacts = [
-                ('git-commit', 'Last commit', hc.date if hc else none, library_url(selected.id, 'commits')),
+                ('git-commit', 'Last commit', hc.date if hc else (h.last_activity or none), library_url(selected.id, 'commits')),
                 ('tag', 'Releases · 1y', h.release_count, library_url(selected.id, 'health')),
                 ('users', 'Contributors · 1y', h.contributor_count, library_url(selected.id) ~ '#people'),
                 ('calendar-clock', 'Outlook', 'Unlikely' if h.outlook_tone == 'bad' else 'Likely' if h.outlook_tone == 'good' else 'Uncertain', library_url(selected.id, 'health') ~ '#health-outlook')

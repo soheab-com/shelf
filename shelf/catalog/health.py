@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from statistics import median
 from typing import Any
 
 from shelf.catalog.detection import BOT_AUTHOR, is_branch_merge
@@ -17,14 +18,22 @@ from shelf.catalog.detection import BOT_AUTHOR, is_branch_merge
 # then predates most of today's API (application commands only became common around the same time).
 MESSAGE_CONTENT_CHANGE = "2022-09-01"
 STAR_TREND_DAYS = 14
+# Commits in a repository's first two weeks (or a fork's first two weeks) are setting it up: the
+# initial import, a renamed README. They say nothing about whether anyone keeps it going.
+SETUP_DAYS = 14
+# A trend needs a few stars behind it; one new star on a tiny repository isn't "gaining interest".
+TREND_MIN_STARS = 5
 
 STATUSES = {
     "active": ("Active", "good", "Maintenance activity is frequent."),
     "maintained": ("Maintained", "good", "Still gets occasional updates."),
+    "sporadic": ("Occasional", "warn", "Only one short burst of updates in the past year."),
+    "new": ("Just created", "warn", "Nothing has changed since its first two weeks."),
     "slowing": ("Slowing down", "warn", "No maintenance activity for months."),
     "dormant": ("Dormant", "bad", "No maintenance activity for over a year."),
     "abandoned": ("Abandoned", "bad", "No maintenance activity for over two years."),
     "archived": ("Archived", "bad", "Read-only on GitHub."),
+    "copy": ("Copy", "bad", "No changes of its own: everything here is also in the original."),
 }
 VERDICTS = {
     "recommended": ("Recommended", "good"),
@@ -59,8 +68,8 @@ SIGNALS = {
 HEALTH_FILTERS = {
     "healthy": "Healthy (score 60+)",
     "alive": "Active or maintained",
-    "risky": "Slowing down or dormant",
-    "dead": "Abandoned or archived",
+    "risky": "Slowing down, occasional, dormant or just created",
+    "dead": "Abandoned, archived or copies",
 }
 
 
@@ -185,6 +194,12 @@ def release_rhythm(
     )
     if not dates and row.get("released"):
         dates = [row["released"][:10]]
+    inherited = False
+    if row.get("fork") and row.get("created"):
+        # A fork's tags include the original's releases from before it was forked.
+        own = [stamp for stamp in dates if stamp >= row["created"][:10]]
+        inherited = len(own) < len(dates)
+        dates = own
     last = days_since(dates[0], now) if dates else None
     gaps = [
         (date.fromisoformat(newer) - date.fromisoformat(older)).days
@@ -201,7 +216,8 @@ def release_rhythm(
         / (len(dates) - 1)
         if len(dates) >= 3
         else None,
-        "versioned": bool(row.get("release")),
+        "versioned": bool(row.get("release")) and not (inherited and not dates),
+        "inherited": inherited,
         "from": (pulse or {}).get("release_dates_from")
         or ("releases" if dates else ""),
     }
@@ -253,6 +269,26 @@ def maintenance_activity(
     ], human_commits
 
 
+def own_activity(
+    activity: list[datetime], created: datetime | None, fork: bool
+) -> tuple[list[datetime], list[datetime]]:
+    """Split activity into (development, upkeep). A fork's history includes the original's commits
+    from before it was forked, which aren't the fork's work. Upkeep leaves out the setup weeks."""
+    if created and fork:
+        activity = [stamp for stamp in activity if stamp >= created]
+    if not created:
+        return activity, activity
+    settled = created + timedelta(days=SETUP_DAYS)
+    return activity, [stamp for stamp in activity if stamp > settled]
+
+
+def typical_gap(activity: list[datetime]) -> float | None:
+    """Median days between active days: one long pause or a busy afternoon doesn't skew it."""
+    days = sorted({stamp.date() for stamp in activity})
+    gaps = [(newer - older).days for older, newer in zip(days, days[1:])]
+    return float(median(gaps)) if len(gaps) >= 2 else None
+
+
 def assess(
     row: dict[str, Any],
     *,
@@ -268,16 +304,28 @@ def assess(
     add-on's library row (both already assessed when given) and `rank` its (position, out of) among
     comparable originals by stars."""
     pulse = row.get("pulse")
-    activity, human_commits = maintenance_activity(row)
-    last_activity = max(activity, default=None)
-    quiet = (
-        max(0.0, (now - last_activity).total_seconds() / 86_400)
-        if last_activity
-        else 9e9
-    )
+    sampled, human_commits = maintenance_activity(row)
+    created = parse(row.get("created") or "")
+    activity, upkeep = own_activity(sampled, created, bool(row.get("fork")))
+    if row.get("fork") and row.get("fork_ahead") == 0:
+        # GitHub says the fork has no commits its parent lacks: anything here came from the parent.
+        activity = upkeep = []
+    last_activity = max(upkeep, default=None)
+    if last_activity:
+        quiet = max(0.0, (now - last_activity).total_seconds() / 86_400)
+    elif activity and created:
+        # Only setup commits: the repository has been left alone since its first two weeks.
+        quiet = max(0.0, (now - created).total_seconds() / 86_400 - SETUP_DAYS)
+    else:
+        quiet = 9e9
     age = days_since(row.get("created") or "", now)
     wrapper = not row.get("parents")
     kind = "fork" if row.get("fork") else "add-on" if not wrapper else "library"
+    year_ago, quarter_ago = now - timedelta(days=365), now - timedelta(days=90)
+    weeks_quarter = len({stamp.isocalendar()[:2] for stamp in upkeep if stamp >= quarter_ago})
+    weeks_year = len({stamp.isocalendar()[:2] for stamp in activity if stamp >= year_ago})
+    months_year = len({(stamp.year, stamp.month) for stamp in upkeep if stamp >= year_ago})
+    gap = typical_gap([stamp for stamp in activity if stamp >= year_ago])
 
     commits_year = sum(
         (now - stamp).total_seconds() <= 365 * 86_400 for stamp in activity
@@ -285,7 +333,6 @@ def assess(
     commits_quarter = sum(
         (now - stamp).total_seconds() <= 90 * 86_400 for stamp in activity
     )
-    full_sample = pulse is not None and pulse.get("maintenance_commits") is not None
     if pulse:
         people, top_share, bot_share = (
             pulse["committers_year"],
@@ -317,10 +364,16 @@ def assess(
 
     if row.get("archived"):
         status = "archived"
-    elif quiet <= 45 and commits_quarter >= (6 if full_sample else 3):
+    elif row.get("fork") and row.get("fork_ahead") == 0:
+        status = "copy"
+    elif not upkeep and age is not None and age <= 120:
+        status = "new"
+    elif quiet <= 45 and weeks_quarter >= 3:
         status = "active"
-    elif quiet <= 180:
+    elif quiet <= 180 and months_year >= 2:
         status = "maintained"
+    elif quiet <= 180:
+        status = "sporadic"
     elif quiet <= 365:
         status = "slowing"
     elif quiet <= 730:
@@ -348,19 +401,25 @@ def assess(
     details["recency"] = (
         f"Last maintenance activity {ago(quiet)}"
         if last_activity
+        else "No updates since its first two weeks"
+        if activity
         else "No maintenance activity found in the available history"
     )
 
-    scores["development"] = log_score(commits_year, 150)
+    # Commit counts reward one busy afternoon; active weeks reward steady work. Use both.
+    scores["development"] = log_score(commits_year, 150) * 0.4 + log_score(weeks_year, 40) * 0.6
     if commits_year and commits_quarter * 4 >= commits_year * 1.3 and commits_year >= 8:
         pace = ", speeding up"
     elif commits_year >= 8 and commits_quarter * 4 <= commits_year * 0.5:
         pace = ", slowing down"
     else:
         pace = ""
+    rhythm = f", about every {span(gap)}" if gap else ""
     details["development"] = (
-        f"{commits_year:,} in the past year, {commits_quarter:,} in the last 3 months{pace}. "
+        f"{commits_year:,} in the past year across {plural(weeks_year, 'week')}{rhythm}, "
+        f"{commits_quarter:,} in the last 3 months{pace}. "
         "Counts non-bot commits and pull requests with human involvement from the available history."
+        + (" Commits from before the fork was made aren't counted." if row.get("fork") and len(activity) < len(sampled) else "")
     )
 
     # Breadth (how many people) and depth (how many carry the work) both count, and so does who's around now.
@@ -401,7 +460,11 @@ def assess(
 
     if releases["last_days"] is None:
         scores["releases"] = 0.35 if releases["versioned"] else 0.15
-        details["releases"] = "No dated releases, version tags or changelog entries"
+        details["releases"] = (
+            "No releases since the fork was made; earlier ones belong to the original"
+            if releases["inherited"]
+            else "No dated releases, version tags or changelog entries"
+        )
     else:
         scores["releases"] = ramp(
             releases["last_days"],
@@ -457,7 +520,10 @@ def assess(
         )
     details["responsiveness"] = "; ".join(bits) or "Too few issues to judge"
 
-    if trend["per_month"] is not None:
+    if trend["per_month"] is not None and abs(trend["change"]) < TREND_MIN_STARS:
+        scores["interest"] = 0.3
+        details["interest"] = f"{plural(trend['change'], 'new star')} over the last {span(trend['tracked_days'])}: too few to show a trend"
+    elif trend["per_month"] is not None:
         monthly = trend["per_month"]
         expected = (trend["lifetime_per_year"] or 0) / 12
         scores["interest"] = min(
@@ -515,11 +581,11 @@ def assess(
     base_share = 1 - sum(extra_weights.values())
     weights = {key: weight * base_share for key, weight in WEIGHTS.items()} | extra_weights
     score = sum(weights[key] * scores[key] for key in weights) * 100
-    caps = {"archived": 15, "abandoned": 30, "dormant": 50}
+    caps = {"archived": 15, "copy": 25, "abandoned": 30, "dormant": 50, "new": 45, "sporadic": 60}
     score = round(min(score, caps.get(status, 100)))
 
     # --- Verdict -------------------------------------------------------------------------------
-    if status == "archived":
+    if status in ("archived", "copy"):
         verdict = "dead"
     elif is_new and status in ("active", "maintained"):
         verdict = "new"
@@ -527,7 +593,7 @@ def assess(
         verdict = "recommended"
     elif score >= 55 and status in ("active", "maintained"):
         verdict = "solid"
-    elif score >= 35 and status in ("active", "maintained", "slowing"):
+    elif score >= 35 and status in ("active", "maintained", "slowing", "sporadic", "new"):
         verdict = "care"
     else:
         verdict = "avoid"
@@ -538,10 +604,25 @@ def assess(
             "No more updates. The owner made the repository read-only.",
             "bad",
         )
+    elif status == "copy":
+        outlook, outlook_tone = (
+            "Follow the original for updates. This copy only gets them when someone syncs it.",
+            "bad",
+        )
     elif status in ("abandoned", "dormant"):
         outlook, outlook_tone = (
             "Updates are unlikely. No maintenance activity was found in the past year.",
             "bad",
+        )
+    elif status == "new":
+        outlook, outlook_tone = (
+            "Too early to tell. Nothing has changed since it was set up.",
+            "warn",
+        )
+    elif status == "sporadic":
+        outlook, outlook_tone = (
+            "Updates are uncertain. Changes have come in one short burst this year.",
+            "warn",
         )
     elif (
         releases["every"]
@@ -586,13 +667,20 @@ def assess(
         )
 
     # --- Why use it / why not ------------------------------------------------------------------
+    # Only compare with the original while GitHub still links the fork to it and could compare them.
+    connected = kind == "fork" and upstream is not None and row.get("fork_ahead") is not None
+    ahead, behind = row.get("fork_ahead") or 0, row.get("fork_behind") or 0
+    original_alive = connected and upstream["health"]["status"] in ("active", "maintained")
     pros: list[str] = []
     cons: list[str] = []
     activity_reason = ""
     if status == "active":
         activity_reason = f"Actively developed: {plural(commits_quarter, 'update')} in the last 3 months."
     elif status == "maintained" and commits_year:
-        activity_reason = f"Still maintained: {plural(commits_year, 'update')} in the past year."
+        activity_reason = (
+            f"Still maintained: {plural(commits_year, 'update')} in the past year, "
+            f"spread over {months_year} months."
+        )
     if activity_reason:
         pros.append(activity_reason)
     if people >= 3 and (core or 2) >= 2:
@@ -633,11 +721,21 @@ def assess(
     if (
         trend["per_month"]
         and trend["per_month"] > 0
+        and trend["change"] >= TREND_MIN_STARS
         and trend["lifetime_per_year"]
         and trend["per_month"] * 12 > trend["lifetime_per_year"] * 1.2
     ):
         pros.append(
             f"Gaining interest: {trend['per_month']:+,.1f} stars a month, faster than its average."
+        )
+    if (
+        connected
+        and ahead >= 5
+        and upstream["health"]["status"] not in ("active", "maintained")
+    ):
+        pros.insert(
+            1 if activity_reason else 0,
+            f"{plural(ahead, 'commit')} ahead of {upstream['name']}, which is {upstream['health']['status_label'].lower()}.",
         )
     if (
         kind == "fork"
@@ -699,11 +797,27 @@ def assess(
         cons.append(
             f"Few users: {plural(row['stars'], 'star')}, so you may hit untested bugs alone."
         )
-    if is_new:
+    if kind == "fork" and row.get("fork_ahead") == 0:
+        cons.append(
+            "A copy with no changes of its own"
+            + (f", {plural(behind, 'commit')} behind the original" if behind else "")
+            + (f". {upstream['name']} is still {upstream['health']['status_label'].lower()}: use that instead." if original_alive else ".")
+        )
+    elif original_alive and behind >= 20:
+        cons.append(
+            f"{plural(behind, 'commit')} behind {upstream['name']}, which is still "
+            f"{upstream['health']['status_label'].lower()}: you'd miss its newer fixes. Consider using {upstream['name']}."
+        )
+    if status == "new":
+        cons.append(f"Created {ago(age or 0)} and not changed since its first two weeks.")
+    elif is_new:
         cons.append(f"Very new (created {ago(age or 0)}): expect breaking changes.")
+    if status == "sporadic":
+        cons.append("Updates came in one short burst, with quiet months on either side.")
     if (
-        kind == "fork"
-        and upstream
+        connected
+        and row.get("fork_ahead")
+        and behind < 20
         and upstream["health"]["score"] > score + 10
         and upstream["health"]["status"] in ("active", "maintained")
     ):
@@ -787,6 +901,8 @@ def assess(
         "summary": summary(row, kind, status, verdict, people, releases, quiet),
         "star_rank": star_rank,
         "activity_reason": activity_reason,
+        "last_activity": max(activity).date().isoformat() if activity else "",
+        "typical_gap": span(gap) if gap else "",
         "updates_90d": commits_quarter,
         "updates_365d": commits_year,
         "pros": pros[:6],
@@ -832,6 +948,12 @@ def summary(
     )
     if status == "archived":
         return f"This {kind} is archived. Existing code keeps running until Discord changes something, but nothing will be fixed."
+    if status == "copy":
+        return "This fork has no changes of its own. Everything in it is also in the original, so use that instead."
+    if status == "new":
+        return f"This {kind} was set up recently and hasn't changed since. Too early to judge."
+    if status == "sporadic":
+        return f"This {kind} had one short burst of updates this year and has been quiet otherwise."
     if status in ("abandoned", "dormant"):
         if quiet >= 9e9:
             return f"No maintenance activity was found in the available history for this {kind}."
@@ -946,6 +1068,6 @@ def matches(health: dict[str, Any], wanted: str) -> bool:
     return {
         "healthy": health["score"] >= 60,
         "alive": health["status"] in ("active", "maintained"),
-        "risky": health["status"] in ("slowing", "dormant"),
-        "dead": health["status"] in ("abandoned", "archived"),
+        "risky": health["status"] in ("slowing", "dormant", "sporadic", "new"),
+        "dead": health["status"] in ("abandoned", "archived", "copy"),
     }.get(wanted, True)
