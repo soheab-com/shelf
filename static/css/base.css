@@ -2101,3 +2101,14 @@ a.language-pill:hover, a.info-language:hover { filter: brightness(.95) saturate(
 :root:not([data-catalog-touch-zoom]) :where(dialog, [data-tour-slides]) {
     touch-action: pan-x pan-y;
 }
+
+/* In-app page changes: only the changing content cross-fades and rises a little. The rest of the
+   page swaps underneath in one frame, which is invisible because it looks the same. */
+html.page-swap::view-transition-old(root) { display: none; }
+html.page-swap::view-transition-new(root) { animation: none; }
+::view-transition-group(page-content) { animation: none; }
+::view-transition-image-pair(page-content) { isolation: auto; }
+::view-transition-old(page-content) { animation: page-out .09s ease-in both; mix-blend-mode: normal; }
+::view-transition-new(page-content) { animation: page-in .26s cubic-bezier(.2, 0, 0, 1) .05s both; mix-blend-mode: normal; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; translate: 0 10px; } }

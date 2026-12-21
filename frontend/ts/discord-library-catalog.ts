@@ -2199,6 +2199,14 @@ function revealAnchor(hash: string): boolean {
   return true;
 }
 
+let swapContent: HTMLElement | null = null;
+function markSwapContent(clear = false): void {
+  swapContent?.style.removeProperty('view-transition-name');
+  swapContent = clear ? null : document.querySelector<HTMLElement>('main [data-detail-content], main .catalog-listing')
+    ?? document.querySelector<HTMLElement>('main');
+  swapContent?.style.setProperty('view-transition-name', 'page-content');
+}
+
 async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, preserveFilterFocus = false): Promise<void> {
   const outgoingScroll = scrollY;
   rememberPagePosition(renderedUrl, outgoingScroll);
@@ -2292,8 +2300,18 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
       }
       if (control) document.querySelector<HTMLElement>(`#catalog-query ${control}`)?.focus({ preventScroll: true });
     };
-    swap();
-    if (!controller.signal.aborted) {
+    if (viewTransitions()) {
+      // Cross-fade only the part that changes; the bars, header and search stay as they are.
+      markSwapContent();
+      document.documentElement.classList.add('page-swap');
+      const done = smoothly(() => { swap(); markSwapContent(); });
+      void activeTransition?.finished.finally(() => {
+        document.documentElement.classList.remove('page-swap');
+        markSwapContent(true);
+      });
+      await done;
+    } else swap();
+    if (!controller.signal.aborted && !document.documentElement.classList.contains('page-swap')) {
       const detail = document.querySelector('main [data-detail-content]');
       const listing = document.querySelector('main .catalog-listing');
       if (detail) revealContent(detail);
