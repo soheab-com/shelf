@@ -13,7 +13,8 @@
     </aside>
     {% if not repository %}
     <dialog class="site-review-dialog" aria-labelledby="catalog-review-dialog-title">
-        <button class="site-review-close" type="button" data-review-close aria-label="Close review"><span data-icon="x" aria-hidden="true"></span></button>
+        <div data-sheet-scroll>
+        <button class="site-review-close" type="button" data-dialog-close aria-label="Close review"><span data-icon="x" aria-hidden="true"></span></button>
         <header class="site-review-intro">
             <span class="site-review-mark" aria-hidden="true">★</span>
             <h2 tabindex="-1" autofocus id="catalog-review-dialog-title">How’s the site working for you?</h2>
@@ -21,6 +22,7 @@
         <div class="site-review-body">
             {{ review.form("catalog-review-popup", page, "popup") }}
             {{ review.embed_tip(page) }}
+        </div>
         </div>
     </dialog>
     {% endif %}

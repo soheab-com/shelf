@@ -55,7 +55,7 @@
                     <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close member details" autofocus><span data-icon="x" aria-hidden="true"></span></button>
                 </header>
                 {% if voice_channel or (member.activity and member.activity.name) %}
-                <div class="feature-dialog__body">
+                <div class="feature-dialog__body" data-sheet-scroll>
                     <dl class="community-facts">
                         {% if voice_channel %}{{ community_fact('Voice channel', voice_channel.name, 'volume-2', 'purple') }}{% endif %}
                         {% if member.activity and member.activity.name %}{{ community_fact('Activity', member.activity.name, 'activity', 'green') }}{% endif %}
@@ -160,7 +160,7 @@
                                 </div>
                                 <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close member roster" autofocus><span data-icon="x" aria-hidden="true"></span></button>
                             </header>
-                            <div class="feature-dialog__body">
+                            <div class="feature-dialog__body" data-sheet-scroll>
                                 {{ community_members(s.widget_members[12:], s.widget_channels, 12) }}
                             </div>
                         </div>

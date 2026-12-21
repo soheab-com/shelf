@@ -34,7 +34,7 @@
             <div class="catalog-controls__actions">
                 <a class="glass glass--button catalog-filter-btn" id="open-catalog-filters" href="#catalog-filters" aria-controls="catalog-filters" data-needs-script{% if active_filters %} data-has-filters aria-label="Filters, {{ active_filters }} active"{% endif %}><span data-icon="sliders-horizontal" aria-hidden="true"></span><span class="glass__label">Filters</span>{% if active_filters %}<span class="filter-count" aria-hidden="true">{{ active_filters }}</span>{% endif %}</a>
                 <details class="catalog-sort" id="catalog-sort">
-                    <summary class="glass glass--button catalog-sort-btn"><span data-icon="list-filter" aria-hidden="true"></span><span>Sort<span class="catalog-sort__current"> · {{ sort_label }}</span></span></summary>
+                    <summary class="glass glass--button catalog-sort-btn"><span data-icon="list-filter" aria-hidden="true"></span><span>Sort<span class="catalog-sort__view"> and view</span><span class="catalog-sort__current"> · {{ sort_label }}</span></span></summary>
                     <form class="surface catalog-sort__menu" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
                         <input type="hidden" name="q" value="{{ filters.q }}"{% if not filters.q %} disabled{% endif %}>
                         {% for key, value in sort_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}

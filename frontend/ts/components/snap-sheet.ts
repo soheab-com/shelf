@@ -1,4 +1,26 @@
+/** Sheets: what a small screen opens from its lower edge, where a thumb can reach and drag it. */
 import { createSpring, createVelocityTracker, rubberBand } from '../core/motion.js';
+import { pageSignal } from '../core/page.js';
+
+/** Below this width menus, popovers and dialogs open as a sheet. */
+export const sheets = matchMedia('(max-width: 899px)');
+
+const CLOSERS = '[data-sheet-close], [data-dialog-close]';
+/** A dialog can hold others, which report their events to it as well. */
+const belongsTo = (dialog: HTMLDialogElement, target: EventTarget | null): target is Element =>
+  target instanceof Element && target.closest('dialog') === dialog;
+const closes = (dialog: HTMLDialogElement, event: Event): boolean =>
+  event.target === dialog || (belongsTo(dialog, event.target) && Boolean(event.target.closest(CLOSERS)));
+
+function createGrip(): HTMLElement {
+  const grip = document.createElement('div');
+  grip.className = 'sheet-grip';
+  grip.setAttribute('role', 'slider');
+  grip.tabIndex = 0;
+  grip.setAttribute('aria-label', 'Sheet height');
+  grip.setAttribute('aria-orientation', 'vertical');
+  return grip;
+}
 
 /** Move the whole surface on the compositor. Its scroll viewport never reflows during a drag. */
 export function animateSheet(
@@ -72,11 +94,9 @@ export function animateSheet(
   signal.addEventListener('abort', clean, { once: true });
   dialog.addEventListener('close', clean, options);
   dialog.addEventListener('cancel', e => { e.preventDefault(); dismiss(); }, options);
-  dialog.addEventListener('click', e => {
-    if (e.target === dialog || (e.target instanceof Element && e.target.closest('[data-sheet-close]'))) dismiss();
-  }, options);
+  dialog.addEventListener('click', e => { if (closes(dialog, e)) dismiss(); }, options);
   dialog.addEventListener('focusin', e => {
-    if (stop === 'medium' && e.target instanceof HTMLElement &&
+    if (stop === 'medium' && belongsTo(dialog, e.target) &&
         (e.target.matches('input,select,textarea') || e.target.getBoundingClientRect().bottom > innerHeight - 8)) snap('full');
   }, options);
   grip.addEventListener('keydown', e => {
@@ -120,7 +140,7 @@ export function animateSheet(
   };
   dialog.addEventListener('touchstart', event => {
     if (event.touches.length !== 1) { release(true); return; }
-    if (!(event.target instanceof Element) || event.target === dialog || event.target.closest('input[type=range],textarea,video,pre')) return;
+    if (!belongsTo(dialog, event.target) || event.target === dialog || event.target.closest('input[type=range],textarea,video,pre')) return;
     const touch = event.touches[0];
     begin(touch.clientX, touch.clientY, grip.contains(event.target));
   }, { ...options, passive: true });
@@ -175,32 +195,63 @@ export function animatePanel(dialog: HTMLDialogElement, surface: HTMLElement, si
   signal.addEventListener('abort', clean, { once: true });
   dialog.addEventListener('close', clean, options);
   dialog.addEventListener('cancel', e => { e.preventDefault(); dismiss(); }, options);
-  dialog.addEventListener('click', e => {
-    if (e.target === dialog || (e.target instanceof Element && e.target.closest('[data-sheet-close]'))) dismiss();
-  }, options);
+  dialog.addEventListener('click', e => { if (closes(dialog, e)) dismiss(); }, options);
 }
 
 /** Temporarily put the original controls in a modal, keeping their state and listeners. */
 export function presentSheet(
   content: HTMLElement, title: string, signal: AbortSignal, onClose: () => void,
-  { initial = 'medium' }: { initial?: 'full' | 'medium' } = {},
+  { initial = 'medium', outside = false }: {
+    initial?: 'full' | 'medium';
+    /** Take the content out of where it is, when that place is closed or styles what is in it. */
+    outside?: boolean;
+  } = {},
 ) {
   const host = document.createElement('dialog');
   host.className = 'control-sheet';
   host.setAttribute('aria-label', title);
-  host.innerHTML = '<div class="sheet-surface"><div class="sheet-grip" role="slider" tabindex="0" aria-label="Sheet height" aria-orientation="vertical"></div><header><strong></strong><button type="button" aria-label="Close" data-sheet-close>×</button></header></div>';
+  host.innerHTML = '<div class="sheet-surface"><header><strong></strong><button type="button" aria-label="Close" data-sheet-close>×</button></header></div>';
   host.querySelector('strong')!.textContent = title;
-  content.before(host);
+  const grip = createGrip();
+  const place = outside ? document.createComment('in a sheet') : host;
+  content.before(place);
+  if (outside) document.body.append(host);
+  host.firstElementChild!.prepend(grip);
   host.firstElementChild!.append(content);
   host.showModal();
-  const dismiss = animateSheet(host, host.querySelector<HTMLElement>('.sheet-grip')!, content, signal, { initial });
+  const dismiss = animateSheet(host, grip, content, signal, { initial });
+  // A link opens its page under the sheet, so the sheet makes way.
+  host.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('a[href]')) dismiss();
+  });
   const restore = () => {
     signal.removeEventListener('abort', restore);
     if (!host.parentNode) return;
-    host.replaceWith(content);
+    place.replaceWith(content);
+    host.remove();
     onClose();
   };
   host.addEventListener('close', restore, { once: true });
   signal.addEventListener('abort', restore, { once: true });
   return dismiss;
+}
+
+/** Opens a dialog from the markup: in the middle of a wide screen, as a sheet on a small one. */
+export function openDialog(dialog: HTMLDialogElement): void {
+  if (dialog.open) return;
+  const signal = pageSignal();
+  const surface = dialog.firstElementChild;
+  if (!sheets.matches || !signal || !(surface instanceof HTMLElement)) {
+    dialog.showModal();
+    return;
+  }
+  const grip = createGrip();
+  surface.prepend(grip);
+  surface.classList.add('sheet-surface');
+  dialog.addEventListener('close', () => {
+    grip.remove();
+    surface.classList.remove('sheet-surface');
+  }, { once: true });
+  dialog.showModal();
+  animateSheet(dialog, grip, surface.querySelector<HTMLElement>('[data-sheet-scroll]') ?? surface, signal);
 }

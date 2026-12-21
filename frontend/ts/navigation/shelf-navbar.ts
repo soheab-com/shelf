@@ -1,4 +1,4 @@
-import { presentSheet } from '../components/snap-sheet.js';
+import { presentSheet, sheets } from '../components/snap-sheet.js';
 import { setIcon } from '../core/icons.js';
 import { createSpring, revealContent } from '../core/motion.js';
 
@@ -32,7 +32,6 @@ interface Measurements {
 
 const RANKS: Record<string, number> = { low: 0, medium: 1, high: 2 };
 const CURRENT = '[aria-current="page"], [aria-current="location"], [data-navbar-active="true"]';
-const phone = matchMedia('(max-width: 899px)');
 
 export const onSide = (): boolean => ['left', 'right'].includes(document.documentElement.dataset.navbarPosition ?? '');
 
@@ -264,7 +263,7 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
     if (!spilled.length) return;
     menuOpen = true;
     moreButton.setAttribute('aria-expanded', 'true');
-    if (phone.matches) {
+    if (sheets.matches) {
       menu.hidden = false;
       dismissSheet = presentSheet(menu, nav.getAttribute('aria-label') ?? 'More', signal, () => {
         dismissSheet = undefined;

@@ -30,6 +30,7 @@ const ICONS = {
   'circle-dot': 'regular/circle',
   clock: 'regular/clock',
   code: 'regular/code',
+  copy: 'regular/copy',
   'external-link': 'regular/arrow-square-out',
   gauge: 'regular/gauge',
   'git-branch': 'regular/git-branch',

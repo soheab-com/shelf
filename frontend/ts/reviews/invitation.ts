@@ -1,4 +1,5 @@
 /** Now and then asks how the site, or a library, is working out. */
+import { openDialog } from '../components/snap-sheet.js';
 import { base, plainClick } from '../core/base.js';
 import { onPage } from '../core/page.js';
 
@@ -65,11 +66,10 @@ onPage(signal => {
     if (!dialog) log('repository_clicked');
     else if (plainClick(event)) {
       event.preventDefault();
-      dialog.showModal();
+      openDialog(dialog);
       log('opened');
     }
   }, options);
-  dialog?.querySelector('[data-review-close]')!.addEventListener('click', () => dialog.close(), options);
   dialog?.addEventListener('close', () => {
     log('closed');
     if (!invite.hidden) opener.focus({ preventScroll: true });

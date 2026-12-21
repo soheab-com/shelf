@@ -56,7 +56,7 @@
                     {% if not is_excluded %}
                     <div class="cover-tools">
                         <a class="button" href="{{ comparison_url(selected.repository) }}" data-compare-repository="{{ selected.repository }}" aria-label="Add {{ selected.repository }} to comparison"><span data-icon="layers" aria-hidden="true"></span><span data-compare-label>Compare</span></a>
-                        <a class="button cover-tools__icon" href="{{ page }}/settings/embeds?share_library={{ selected.id }}" aria-label="Share {{ selected.name }}" title="Share"><span data-icon="share" aria-hidden="true"></span></a>
+                        <a class="button cover-tools__icon" href="{{ page }}/settings/embeds?share_library={{ selected.id }}" data-dialog-open="share-library" aria-haspopup="dialog" aria-label="Share {{ selected.name }}" title="Share"><span data-icon="share" aria-hidden="true"></span></a>
                         {% if favorites_enabled %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
                     </div>
                     {% endif %}
@@ -77,6 +77,29 @@
                 </div>
             </div>
         </section>
+        {% if not is_excluded %}
+        <dialog class="feature-dialog share-dialog" id="share-library" aria-labelledby="share-library-title" data-share="{{ selected.name }}">
+            <div class="feature-dialog__inner">
+                <header class="feature-dialog__head">
+                    <h3 id="share-library-title">Share {{ selected.name }}</h3>
+                    <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
+                </header>
+                <div class="feature-dialog__body" data-sheet-scroll>
+                    <div class="share-dialog__link">
+                        <input type="text" readonly value="{{ share_link }}" aria-label="Link to {{ selected.name }}" data-share-url>
+                        <button type="button" class="button primary" data-share-copy><span data-icon="copy" aria-hidden="true"></span><span data-share-label>Copy link</span></button>
+                    </div>
+                    <p class="share-dialog__note">In Discord, this link unfolds into a card with the library’s details.</p>
+                    <ul class="share-dialog__more">
+                        <li><button type="button" data-share-native hidden><span data-icon="share" aria-hidden="true"></span>Share with an app</button></li>
+                        <li><a href="{{ page }}/settings/embeds?share_library={{ selected.id }}"><span data-icon="discord" aria-hidden="true"></span>Choose a Discord card design</a></li>
+                        <li><a href="{{ page }}/settings/images?share_library={{ selected.id }}"><span data-icon="image" aria-hidden="true"></span>Make a share image</a></li>
+                    </ul>
+                    <p class="sr-only" role="status"></p>
+                </div>
+            </div>
+        </dialog>
+        {% endif %}
         {% else %}
         {% set subpage_titles = {
             'health': 'Health',

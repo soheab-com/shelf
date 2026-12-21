@@ -53,7 +53,7 @@
                 <h3 id="activity-title-{{ key }}">{{ day.strftime('%d %B %Y').lstrip('0') }}</h3>
                 <button type="button" class="icon-button feature-dialog__close" data-dialog-close aria-label="Close"><span data-icon="x"></span></button>
             </div>
-            <div class="feature-dialog__body">
+            <div class="feature-dialog__body" data-sheet-scroll>
                 {% if stars is not none %}
                 <p class="activity-day-sheet__stars"><span data-icon="star"></span><strong>{{ "{:+,}".format(stars) }}</strong> {{ 'star' if stars == 1 else 'stars' }} gained on GitHub</p>
                 {% endif %}

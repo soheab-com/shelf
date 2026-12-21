@@ -1,7 +1,8 @@
 /** The links under a page's title. What doesn't fit goes to More. */
+import { presentSheet, sheets } from '../components/snap-sheet.js';
 import { onChoicesChanged } from '../core/choices.js';
 import { revealContent } from '../core/motion.js';
-import { onPageLayout } from '../core/page.js';
+import { onPageLayout, pageSignal } from '../core/page.js';
 import { navbarPlacement, orderedItems } from './navbar.js';
 
 interface Tab {
@@ -61,6 +62,12 @@ function mount(nav: HTMLElement): Row {
   }
   nav.hidden = !group.childElementCount && !own.length;
   details?.addEventListener('toggle', () => { if (details.open) revealContent(menu!); });
+  details?.querySelector('summary')!.addEventListener('click', event => {
+    const signal = pageSignal();
+    if (!sheets.matches || !signal) return;
+    event.preventDefault();
+    presentSheet(menu!, 'More', signal, () => {}, { initial: 'full', outside: true });
+  });
   const more = details && menu ? { details, menu, own, summary: details.querySelector('summary')! } : undefined;
   // It counts as visible until it is measured, so everything is known after one layout.
   if (more) details!.hidden = false;
@@ -132,8 +139,8 @@ function showCurrent({ scroll, group }: Row): void {
   else if (current.right > view.right) scroll.scrollBy({ left: current.right - view.right + 4 });
 }
 
-function setCurrent({ nav }: Row, currentOf: (link: HTMLAnchorElement) => string | null | undefined): void {
-  for (const link of nav.querySelectorAll('a')) {
+function setCurrent({ nav, more }: Row, currentOf: (link: HTMLAnchorElement) => string | null | undefined): void {
+  for (const link of new Set([...nav.querySelectorAll('a'), ...more?.menu.querySelectorAll('a') ?? []])) {
     const current = currentOf(link);
     if (current) link.setAttribute('aria-current', current);
     else link.removeAttribute('aria-current');
@@ -156,8 +163,8 @@ export function keepTabs(shown: Element, next: Element): boolean {
 
 /** Marks the tab that was chosen right away; its page follows when it arrives. */
 export function selectTab(link: HTMLAnchorElement): void {
-  const nav = link.closest('.section-tabs');
-  const row = nav && rows.get(nav);
+  // The links in More can be in a sheet, outside their bar.
+  const row = [...rows.values()].find(each => each.nav.contains(link) || each.more?.menu.contains(link));
   if (row) setCurrent(row, each => destination(each) === destination(link) ? 'page' : null);
 }
 

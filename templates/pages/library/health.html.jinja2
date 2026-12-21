@@ -9,7 +9,7 @@
 {%- endmacro %}
 <div class="overview">
     {% set h = selected.health %}
-    <div id="health-update-info" class="health-info" popover>
+    <div id="health-update-info" class="health-info" popover data-sheet-title="What counts as an update?">
         <strong>What counts as an update?</strong>
         {% if h.updates_90d is defined and h.updates_365d is defined %}<p>Last 90 days: <b>{{ "{:,}".format(h.updates_90d) }}</b> · Last 365 days: <b>{{ "{:,}".format(h.updates_365d) }}</b></p>{% endif %}
         <p>Shelf counts human commits and pull requests merged into the default branch with human involvement. A merge and its matching commit count once. Bot-only activity and routine branch merges are excluded.</p>
@@ -17,7 +17,7 @@
         <p><a href="{{ library_url(selected.id, 'commits') }}">Commits</a> · <a href="{{ library_url(selected.id, 'pulls', activity_state='merged') }}">Merged pull requests</a></p>
     </div>
     {% if h.star_rank %}
-    <div id="star-rank-info" class="health-info" popover>
+    <div id="star-rank-info" class="health-info" popover data-sheet-title="{{ h.star_rank }}">
         <strong>{{ h.star_rank }}</strong>
         <p>Shelf ranks the projects in this group from most to fewest GitHub stars. The total includes this project and excludes forks. Stars contribute to the Health score, but the ranking itself has no effect.</p>
     </div>

@@ -1,4 +1,5 @@
 /** Settings → Design: choices show on the page right away and are saved with Apply. */
+import { ask } from '../components/ask.js';
 import { applyChoices, discardDrafts, drafts, fallbackOf, isChoice, keepChoice, onDesignPage, onDraftsChanged } from '../core/choices.js';
 import { revealContent } from '../core/motion.js';
 import { onPage } from '../core/page.js';
@@ -102,25 +103,33 @@ onPage(signal => {
 });
 
 const unsaved = (): boolean => drafts.size > 0 && onDesignPage();
-/** Asks before unsaved choices are lost, and puts the saved ones back when they may be. */
-function mayLeave(): boolean {
-  if (!confirm('You have unsaved appearance changes. Leave without applying them?')) return false;
-  discardDrafts();
-  return true;
+/** Asks before unsaved choices are lost. Resolves whether the visitor wants to go on. */
+async function mayLeave(): Promise<boolean> {
+  const answer = await ask('Keep your changes?', 'You changed the design but haven’t applied it yet.', [
+    { value: 'apply', label: 'Apply and continue', primary: true },
+    { value: 'discard', label: 'Continue without applying' },
+    { value: 'stay', label: 'Stay here' },
+  ]);
+  if (answer === 'apply') apply();
+  else if (answer === 'discard') discardDrafts();
+  else return false;
+  // Saving can fail, and then there is still something to lose.
+  return !drafts.size;
 }
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   if (!unsaved() || !(event.target instanceof Element)) return;
   const link = event.target.closest<HTMLAnchorElement>('a[href]');
   if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
   const { origin, pathname, search } = new URL(link.href);
   if (origin === location.origin && pathname === location.pathname && search === location.search) return;
-  if (mayLeave()) return;
   event.preventDefault();
   event.stopImmediatePropagation();
+  if (await mayLeave()) link.click();
 }, { capture: true });
-addEventListener('popstate', event => {
-  if (!unsaved() || mayLeave()) return;
+addEventListener('popstate', async event => {
+  if (!unsaved()) return;
   event.stopImmediatePropagation();
   history.pushState(null, '', shownUrl());
+  if (await mayLeave()) history.back();
 }, { capture: true });

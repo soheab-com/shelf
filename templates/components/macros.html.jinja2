@@ -61,7 +61,7 @@
                             {{ health_gauge(h, 'tiny') }}
                         </button>
                     </span>
-                    <div class="health-peek" id="health-peek-{{ row.id }}" popover role="dialog" aria-label="{{ row.name }} health">
+                    <div class="health-peek" id="health-peek-{{ row.id }}" popover role="dialog" aria-label="{{ row.name }} health" data-sheet-title="{{ row.name }}">
                         <div class="health-peek__head">{{ health_gauge(h, 'tiny') }}<span><strong class="health-status health-status--{{ h.status_tone }}">{{ h.status_label }}</strong><span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span></div>
                         <p class="health-peek__summary">{{ h.summary }}</p>
                         <p class="health-peek__line">{{ h.release_frequency }}.</p>

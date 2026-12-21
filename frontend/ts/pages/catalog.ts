@@ -1,8 +1,7 @@
 /** The catalog's filters: a sidebar when there is room, a panel on tablets and a sheet on phones. */
-import { presentSheet } from '../components/snap-sheet.js';
+import { presentSheet, sheets } from '../components/snap-sheet.js';
 import { onPage } from '../core/page.js';
 
-const phone = matchMedia('(max-width: 899px)');
 const sidebar = matchMedia('(min-width: 1100px)');
 
 /** Whether the visitor opened or closed the panel. Until then the stylesheet shows it as a sidebar only. */
@@ -44,7 +43,7 @@ onPage(signal => {
   const syncFields = linkFields(form, signal);
   let closeSheet: (() => void) | undefined;
 
-  const isOpen = (): boolean => Boolean(closeSheet) || (!phone.matches && (expanded ?? sidebar.matches));
+  const isOpen = (): boolean => Boolean(closeSheet) || (!sheets.matches && (expanded ?? sidebar.matches));
   function update(): void {
     if (expanded === undefined) delete panel!.dataset.open;
     else panel!.dataset.open = String(expanded);
@@ -67,7 +66,7 @@ onPage(signal => {
     update();
   }
   const toggle = (): void => {
-    if (phone.matches) openSheet();
+    if (sheets.matches) openSheet();
     else expand(!isOpen());
   };
 
@@ -77,7 +76,7 @@ onPage(signal => {
     event.preventDefault();
     toggle();
   }, options);
-  phone.addEventListener('change', () => {
+  sheets.addEventListener('change', () => {
     if (closeSheet) closeSheet();
     else update();
   }, options);
@@ -104,18 +103,26 @@ onPage(signal => {
   form.addEventListener('submit', () => closeSheet?.(), options);
 });
 
+// On a phone the sheet also holds how the results look, which saves a row above them.
 onPage(signal => {
   const sort = document.querySelector<HTMLDetailsElement>('#catalog-sort');
   const form = sort?.querySelector('form');
+  const look = document.querySelector<HTMLElement>('.catalog-view-controls');
   if (!sort || !form) return;
   sort.querySelector('summary')!.addEventListener('click', event => {
-    if (!phone.matches) return;
+    if (!sheets.matches) return;
     event.preventDefault();
-    sort.open = true;
-    const close = presentSheet(form, 'Sort results', signal, () => {
-      sort.open = false;
+    const places = [form, look].filter(part => part !== null).map(part => ({ part, place: document.createComment('in a sheet') }));
+    for (const { part, place } of places) part.before(place);
+    const panel = document.createElement('div');
+    panel.className = 'sort-sheet';
+    panel.append(...places.map(({ part }) => part));
+    document.body.append(panel);
+    const close = presentSheet(panel, look ? 'Sort and view' : 'Sort results', signal, () => {
+      for (const { part, place } of places) place.replaceWith(part);
+      panel.remove();
       form.reset();
-    });
+    }, { initial: 'full' });
     form.addEventListener('submit', close, { once: true, signal });
   }, { signal });
 });

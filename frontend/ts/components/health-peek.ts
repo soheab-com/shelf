@@ -1,4 +1,5 @@
-/** The heart on a card opens a short health summary: with a click, a tap, or a mouse that rests on it. */
+/** The heart on a card opens a short health summary: with a click, or a mouse that rests on it. See also popovers.ts. */
+import { sheets } from './snap-sheet.js';
 
 const GAP = 12;
 const EDGE = 8;
@@ -35,7 +36,7 @@ const within = (target: EventTarget | null): boolean =>
   Boolean(shown && target instanceof Node && (shown.panel.contains(target) || shown.button.contains(target)));
 
 document.addEventListener('click', event => {
-  const button = heartAt(event.target);
+  const button = event.defaultPrevented ? null : heartAt(event.target);
   if (!button) return;
   // The browser would open it first and move it into place a frame later.
   event.preventDefault();
@@ -53,7 +54,7 @@ addEventListener('scroll', event => { if (shown && !within(event.target)) close(
 addEventListener('resize', () => { if (shown) close(); });
 
 document.addEventListener('pointerover', event => {
-  if (!hoverable.matches) return;
+  if (!hoverable.matches || sheets.matches) return;
   const button = heartAt(event.target);
   if (!button && !within(event.target)) return;
   clearTimeout(timer);

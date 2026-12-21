@@ -1,4 +1,5 @@
 /** Writing, editing and deleting a review. The buttons stay off without this script, because every step asks first. */
+import { openDialog } from '../components/snap-sheet.js';
 import { onPage } from '../core/page.js';
 import { containsProfanity } from './profanity.js';
 
@@ -9,7 +10,7 @@ interface Question { title: string; copy: string; accept: string; danger?: boole
 const QUESTIONS: Record<Action, Question> = {
   create: {
     title: 'Publish your review?',
-    copy: 'Your avatar, display name, username and Discord ID will be visible to people who can view Shelf.',
+    copy: 'Your avatar, display name, username and account ID will be visible to people who can view Shelf.',
     accept: 'Publish review',
   },
   edit: {
@@ -105,7 +106,7 @@ onPage(signal => {
     accept.classList.toggle('feedback-confirmation__danger', Boolean(question.danger));
     asking = form;
     dialog!.returnValue = '';
-    dialog!.showModal();
+    openDialog(dialog!);
   }
 
   dialog.addEventListener('close', () => {

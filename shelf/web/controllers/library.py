@@ -42,6 +42,7 @@ from shelf.catalog.package_view import package_views
 from shelf.refresh.support_server import support_servers
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.web import assessment
+from shelf.web.share import meta
 from shelf.web.controllers.common import (
     ACTIVITY_LIMIT,
     DETAIL_TABS,
@@ -642,6 +643,7 @@ class LibraryController(Controller):
                 if tab == "overview"
                 else None,
                 "show_freshness": tab == "overview",
+                "share_link": meta.origin() + library_url(request.app, library_id),
                 "favorite_ids": await favorite_ids(request),
                 "refresh_result": (
                     request.query_params.get("refresh", "")
