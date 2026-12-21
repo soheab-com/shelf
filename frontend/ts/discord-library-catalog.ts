@@ -988,6 +988,8 @@ function mountGlassBar(element: HTMLElement): ShelfNavbar {
   });
   return {
     sync: () => navbar.sync(),
+    // The glass bar moves its own selection on tap.
+    select() {},
     update(next) { flatten(next); navbar.update(next); },
     setTransparency: value => navbar.setTransparency(value),
     setOverflow() { navbar.sync(); },
@@ -2275,8 +2277,12 @@ async function visit(url: URL, mode: 'push' | 'pop', body?: URLSearchParams, pre
     swap();
     if (!controller.signal.aborted) {
       const detail = document.querySelector('main [data-detail-content]');
+      const listing = document.querySelector('main .catalog-listing');
       if (detail) revealContent(detail);
-      else {
+      else if (listing) {
+        // Search, filters and view controls stay put; only the results fade in.
+        listing.querySelectorAll(':scope > :not(.catalog-toolbar, template, [hidden])').forEach(revealContent);
+      } else {
         // Leave app bars stationary even on pages without a detail panel.
         document.querySelectorAll('main > :not(header, nav, template, dialog, script, [hidden])').forEach(revealContent);
       }
@@ -2586,7 +2592,12 @@ document.addEventListener('click', event => {
     || (url.pathname === location.pathname && url.search === location.search && url.hash)
   ) return;
   event.preventDefault();
-  if (url.href !== location.href) void visit(url, 'push');
+  if (url.href === location.href) return;
+  // Answer the tap right away; the page follows when it arrives.
+  for (const [element, navbar] of navbars) {
+    if (element.contains(link)) navbar.select(link);
+  }
+  void visit(url, 'push');
 });
 
 document.addEventListener('change', event => {

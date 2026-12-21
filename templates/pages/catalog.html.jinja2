@@ -24,7 +24,7 @@
             <div class="catalog-search glass glass--field">
                 <span data-icon="search" aria-hidden="true"></span>
                 <label class="sr-only" for="catalog-search-input">Search repositories</label>
-                <input id="catalog-search-input" name="q" type="search" value="{{ filters.q }}" {% if filters.intent %}maxlength="300" placeholder="Describe the repository you want"{% else %}placeholder="Search repositories"{% endif %} autocomplete="off">
+                <input id="catalog-search-input" name="q" type="search" value="{{ filters.q }}" {% if filters.intent %}maxlength="300" placeholder="Describe the repository you want"{% else %}placeholder="{{ 'Search libraries' if filters.kind == 'wrapper' else 'Search add-ons' if filters.kind == 'addon' else 'Search forks' if filters.fork == 'fork' else 'Search repositories' }}"{% endif %} autocomplete="off">
             </div>
             <button class="glass--primary" type="submit">Search</button>
         </form>

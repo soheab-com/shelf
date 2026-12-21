@@ -9,6 +9,8 @@ export interface ShelfNavbarOptions {
 export interface ShelfNavbar {
   setTransparency?(value: number): void;
   sync(): void;
+  /** Move the active state to a tapped item before its page arrives. */
+  select(item: HTMLElement): void;
   update(next: HTMLElement): void;
   setOverflow(enabled: boolean): void;
   setItemHidden(item: HTMLElement, hidden: boolean): void;
@@ -99,6 +101,39 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
         });
       }
     }
+  }
+
+  const ACTIVE_STATE = ['aria-current', 'data-navbar-active', 'data-navbar-overflow'];
+  const sectionShape = (section: Element): string =>
+    section.getAttributeNames().filter(name => name !== 'hidden').sort().map(name => `${name}=${section.getAttribute(name)}`).join(' ');
+  const itemShape = (el: HTMLElement): string => [
+    el.tagName, el.getAttribute('href'), el.getAttribute('aria-label'), el.textContent?.trim(),
+    el.dataset.catalogDestination, el.dataset.navbarPriority, el.dataset.navbarGenerated,
+  ].join('|');
+
+  function sameItems(next: HTMLElement): boolean {
+    const nextSections = [...next.querySelectorAll<HTMLElement>(':scope > [data-navbar-section]')];
+    const sections = [...nav.querySelectorAll<HTMLElement>(':scope > [data-navbar-section]')];
+    if (nextSections.length !== sections.length
+      || sections.some((section, i) => !nextSections[i] || sectionShape(section) !== sectionShape(nextSections[i]))) return false;
+    const nextItems = nextSections.flatMap(section =>
+      [...section.querySelectorAll<HTMLElement>(':scope > a, :scope > button')].filter(el => !el.hasAttribute('data-navbar-generated')));
+    if (nextItems.length !== managed.length
+      || managed.some((item, i) => itemShape(item.el) !== itemShape(nextItems[i]))) return false;
+    managed.forEach((item, i) => {
+      for (const name of ACTIVE_STATE) {
+        const value = nextItems[i].getAttribute(name);
+        if (value === null) item.el.removeAttribute(name);
+        else item.el.setAttribute(name, value);
+      }
+      item.neverOverflow = item.el.dataset.navbarOverflow === 'never'
+        || item.el.getAttribute('aria-current') === 'page' || item.el.dataset.navbarActive === 'true';
+    });
+    // A current item tucked into More has to come back out, which needs the full layout.
+    if (managed.some(item => item.neverOverflow && item.el.parentElement === menu)) return false;
+    moreBtn.toggleAttribute('data-navbar-overflow-current', Boolean(menu.querySelector('[aria-current="page"], [data-navbar-active="true"]')));
+    placeIndicator(true);
+    return true;
   }
 
   function restoreAll(): void {
@@ -392,8 +427,9 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
   }, { signal });
 
   // Keep indicator aligned if fonts or icons finish loading after initial mount
+  // Follow size changes without cutting short a slide that is already under way.
   const navResizeObserver = new ResizeObserver(() => {
-    placeIndicator(false);
+    placeIndicator(true);
   });
   navResizeObserver.observe(nav);
 
@@ -404,7 +440,19 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
     sync() {
       layout();
     },
+    select(item: HTMLElement) {
+      if (item.parentElement?.parentElement !== nav || !item.parentElement.matches('[data-navbar-section]')) return;
+      for (const other of nav.querySelectorAll<HTMLElement>('[data-navbar-section] > [aria-current], [data-navbar-section] > [data-navbar-active]')) {
+        other.removeAttribute('aria-current');
+        other.removeAttribute('data-navbar-active');
+      }
+      item.setAttribute('aria-current', 'page');
+      placeIndicator(true);
+    },
     update(next: HTMLElement) {
+      // Moving between pages usually changes only which item is current. Copy that over and slide
+      // the indicator instead of rebuilding and re-measuring the bar, which costs a full layout per item.
+      if (sameItems(next)) return;
       closeMenu();
       restoreAll();
       // Swap section children cleanly while keeping indicator & moreWrap mounted
@@ -424,11 +472,12 @@ export function mountShelfNavbar(nav: HTMLElement, initialOptions: ShelfNavbarOp
       layout();
     },
     setItemHidden(item: HTMLElement, hidden: boolean) {
+      if (hiddenItems.has(item) === hidden && item.hidden === hidden) return;
       if (hidden) hiddenItems.add(item);
       else hiddenItems.delete(item);
       item.hidden = hidden;
       refreshEmptySections();
-      placeIndicator(false);
+      placeIndicator(true);
     },
     destroy() {
       closeMenu();
