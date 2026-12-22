@@ -1379,7 +1379,7 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
     font-size: clamp(1rem, 1.5vw, 1.18rem);
     text-wrap: balance;
 }
-.shelf-home__tagline:has(+ .book-row) { margin-block-end: 1rem; }
+:root:not([data-home-books="off"]) .shelf-home__tagline:has(+ .book-row) { margin-block-end: 1rem; }
 /* Settings can leave the releases out of Home. */
 :root[data-news-teaser="off"] .shelf-home__releases { display: none; }
 .shelf-home__search {

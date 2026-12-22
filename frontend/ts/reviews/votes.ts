@@ -3,6 +3,7 @@ import { plainClick } from '../core/base.js';
 import { fieldsOf } from '../core/forms.js';
 import { moveSmoothly } from '../core/motion.js';
 import { onPage } from '../core/page.js';
+import { rememberedTab, rememberTab } from '../core/remembered-tab.js';
 import { replaceAddress } from '../navigation/visit.js';
 
 /** What the server counts, with the visitor's own vote (-1, 0 or 1) in it. */
@@ -137,12 +138,17 @@ onPage(signal => {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-review-filter]')];
   const lists = document.querySelectorAll<HTMLElement>('[data-review-list]');
   const all = document.querySelector<HTMLAnchorElement>('[data-all-reviews]');
+  const show = (filter: string): void => {
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.reviewFilter === filter));
+    for (const list of lists) list.hidden = list.dataset.reviewList !== filter;
+    if (all) all.search = filter === 'popular' ? '?review_sort=popular' : '';
+  };
+  const remembered = rememberedTab('reviews');
+  if (remembered && buttons.some(button => button.dataset.reviewFilter === remembered)) show(remembered);
   for (const button of buttons) {
     button.addEventListener('click', () => {
-      const { reviewFilter } = button.dataset;
-      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
-      for (const list of lists) list.hidden = list.dataset.reviewList !== reviewFilter;
-      if (all) all.search = reviewFilter === 'popular' ? '?review_sort=popular' : '';
+      show(button.dataset.reviewFilter!);
+      rememberTab('reviews', button.dataset.reviewFilter!);
     }, { signal });
   }
 });

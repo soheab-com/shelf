@@ -918,7 +918,7 @@ main .site-header:not(.surface) + * { margin-top: 0; }
     clip-path: inset(-6rem -3rem 0);
     &::before { content: ""; height: var(--row); margin-inline-end: -2px; }
     @media (prefers-reduced-motion: no-preference) {
-        :root:not([data-motion=off], [data-motion-all=off]) &:not(.falling-books *) > * { animation: var(--arrive, book-rise) .55s var(--spring) backwards; animation-delay: calc(sibling-index() * 26ms); }
+        :root:not([data-motion=off], [data-motion-all=off], [data-motion-books=off]) &:not(.falling-books *) > * { animation: var(--arrive, book-rise) .55s var(--spring) backwards; animation-delay: calc(sibling-index() * 26ms); }
         &[data-arrive=drop] { --arrive: book-drop; }
         &[data-arrive=stand] { --arrive: book-stand; & > * { transform-origin: 100% 100%; } }
         &[data-arrive=slide] { --arrive: book-slide; }
@@ -966,6 +966,8 @@ main .site-header:not(.surface) + * { margin-top: 0; }
     & + & { border-radius: 0 6px 2px 0; transform: skewY(-5deg); transform-origin: 0 100%; background: linear-gradient(90deg, #00000040, #0000 24%), var(--paper); }
 }
 :root[data-color-accents="off"] .book-row .book { --tone: var(--c-secondary); }
+:root[data-home-books="off"] .book-row { display: none; }
+:root[data-motion-books="off"] .book-row .book:hover { translate: none; }
 @keyframes book-rise { from { translate: 0 110%; } }
 @keyframes book-drop { from { translate: 0 -5rem; opacity: 0; } 60% { opacity: 1; } }
 @keyframes book-stand { from { rotate: 84deg; opacity: 0; } 30% { opacity: 1; } }

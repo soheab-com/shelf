@@ -1133,3 +1133,8 @@ a.sign-in-provider:focus-visible { outline: 2px solid var(--c-accent); outline-o
     }
     .account-page :is(.account-demo, .account-session, .account-activity) { grid-column: 1 / -1; }
 }
+
+/* Quick setup: a card for each switch, with what it changes under it. */
+.quick-setup + .quick-setup { margin-block-start: .75rem; }
+.quick-setup .card-fold { margin-top: .2rem; }
+.quick-setup .card-fold ul { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: .3rem; color: var(--c-secondary); font-size: var(--size-meta); }

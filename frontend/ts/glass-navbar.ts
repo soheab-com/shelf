@@ -31,7 +31,8 @@ export function mountGlassNavbar(element: HTMLElement): Navbar {
     transparency: 100 - parseFloat(document.documentElement.style.getPropertyValue('--tint') || '45'),
     colors: { selected: 'var(--accent)', unselected: 'var(--text)' },
     overflow: { maxVisible: width => {
-      const slots = Math.floor((width - 20) / 60);
+      // A phone's labels are smaller, and "Languages" is in its More menu.
+      const slots = Math.floor((width - 20) / (width < 500 ? 60 : 72));
       return Math.max(1, slots - pinned - Number(total > slots));
     } },
   });

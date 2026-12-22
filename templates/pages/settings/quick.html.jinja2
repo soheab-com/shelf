@@ -1,0 +1,37 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}Quick setup · Shelf{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/library-cards.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header">
+        <div>
+            <h1 class="site-header__title">Quick setup</h1>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <div class="settings-stack settings-page" data-detail-content="settings-quick">
+        <section class="settings-group" aria-labelledby="settings-quick">
+            <h2 class="settings-group__title" id="settings-quick">Change many settings at once</h2>
+            {% for preset in presets %}
+            <div class="settings-card quick-setup" data-needs-script>
+                <div class="setting-row">
+                    <label for="quick-{{ preset.key }}"><strong>{{ preset.title }}</strong><span>{{ preset.description }}</span></label>
+                    <input type="checkbox" class="switch" role="switch" id="quick-{{ preset.key }}" data-quick-setup="{{ preset.key }}" data-values="{{ preset.values | tojson | forceescape }}" autocomplete="off">
+                </div>
+                <details class="card-fold">
+                    <summary><span>What changes</span><span class="count">{{ preset.changes | length }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
+                    <ul class="card-fold__body">{% for change in preset.changes %}<li>{{ change.label }}</li>{% endfor %}</ul>
+                </details>
+            </div>
+            {% endfor %}
+        </section>
+        <p class="settings-footnote">You can combine them. Turning one off brings your earlier choices back, and you can still change each setting under Design and Catalog.</p>
+    </div>
+{% endblock %}

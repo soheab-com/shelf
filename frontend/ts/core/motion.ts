@@ -31,7 +31,7 @@ export function rubberBanded(value: number, min: number, max: number, dimension:
 }
 
 /** What Settings → Display can turn off on its own. Effects on buttons and cards are CSS. */
-export type MotionKind = 'pages' | 'shared' | 'sheets' | 'highlights';
+export type MotionKind = 'pages' | 'shared' | 'sheets' | 'highlights' | 'books';
 
 /** The device, a slow device or the visitor asks for no movement, at all or of this kind. */
 export function reducedMotion(kind?: MotionKind): boolean {

@@ -1,5 +1,5 @@
 /**
- * The books on Home's search box: other libraries, in another arrangement, on every visit.
+ * The books on Home's search box, unless Settings turned them off: other libraries, in another arrangement, on every visit.
  * Most show their spine. Some lean, lie in a pile, face the room, stand the wrong way round or lie open with a library on each page.
  */
 import { reducedMotion } from '../core/motion.js';
@@ -44,7 +44,7 @@ function together(className: string, ...books: HTMLElement[]): HTMLElement {
 
 export function stockShelf(libraries: ShelfBook[]): void {
   const row = document.querySelector<HTMLElement>('.book-row');
-  if (!row) return;
+  if (!row || document.documentElement.dataset.homeBooks === 'off') return;
   // Some repositories share a name, and two of the same book look like a mistake.
   const stock = shuffled([...new Map(shuffled([...libraries]).map(item => [item.name, item])).values()]);
   /** The next libraries whose names fit, or none when there aren't enough. */
@@ -88,7 +88,7 @@ export function stockShelf(libraries: ShelfBook[]): void {
     pieces.push(...plain.splice(0, Math.round(before)), piece);
   });
   row.replaceChildren(...pieces, ...plain);
-  row.dataset.arrive = styled() ? another(ARRIVALS, 'shelf-books-arrive')! : 'rise';
+  row.dataset.arrive = another(ARRIVALS, 'shelf-books-arrive')!;
 }
 
 const ARRIVALS = ['rise', 'drop', 'stand', 'slide'];
@@ -96,8 +96,6 @@ const EXITS = ['tumble', 'topple', 'fly'] as const;
 /** Pixels per second, twice over. */
 const GRAVITY = 5000;
 const FRAMES = 14;
-
-const styled = (): boolean => document.documentElement.dataset.motionDesign !== 'off';
 
 /** Where a book is after `t` seconds. */
 type Path = (t: number) => { x?: number; y: number; turn: number; scale?: number };
@@ -113,7 +111,7 @@ function leave(piece: HTMLElement, seconds: number, delay: number, path: Path, f
 /** Leaving Home, its books come off the shelf in front of the next page. The page never waits for them. */
 export function emptyShelf(to: URL): (() => void) | undefined {
   const row = document.querySelector<HTMLElement>('main .book-row');
-  if (!row || !styled() || reducedMotion('pages')) return undefined;
+  if (!row || reducedMotion('books') || reducedMotion('pages')) return undefined;
   const { top, left, width, height } = row.getBoundingClientRect();
   if (!height || top + height < 0 || top > innerHeight) return undefined;
   const places = new Map([...row.children as HTMLCollectionOf<HTMLElement>].map(piece => [piece, piece.getBoundingClientRect()]));

@@ -107,7 +107,7 @@
                     <input type="checkbox" class="switch" name="catalog-style-gradient" id="catalog-style-gradient">
                 </div>
                 <div class="setting-row style-gradient motion-kind">
-                    <label for="catalog-motion-design"><strong>Style animations</strong><span>Every style moves in its own way: Burgundy turns pages like a book, Discord slides them in from the side, and Home’s books fall off their shelf. Off, they all move like Default.</span></label>
+                    <label for="catalog-motion-design"><strong>Style animations</strong><span>Every style moves in its own way: Burgundy turns pages like a book, Discord slides them in from the side. Off, they all move like Default.</span></label>
                     <input type="checkbox" class="switch" role="switch" name="catalog-motion-design" id="catalog-motion-design" checked>
                 </div>
             </div>
@@ -242,6 +242,10 @@
                         <input id="catalog-news-teaser" name="catalog-news-teaser" type="checkbox" class="switch" role="switch" checked>
                     </div>
                     <div class="setting-row">
+                        <label for="catalog-home-books"><strong>Books on Home</strong><span>The shelf above the search box, with other libraries on every visit.</span></label>
+                        <input id="catalog-home-books" name="catalog-home-books" type="checkbox" class="switch" role="switch" checked>
+                    </div>
+                    <div class="setting-row">
                         <label for="catalog-remember-scroll"><strong>Remember scroll position</strong><span>Reloading a page brings you back to where you were.</span></label>
                         <input id="catalog-remember-scroll" name="catalog-remember-scroll" type="checkbox" class="switch" role="switch" checked>
                     </div>
@@ -270,6 +274,7 @@
                         ('sheets', 'Sheets and menus', 'They slide open and closed. You can still drag them.'),
                         ('highlights', 'Moving highlights', 'The marker behind the current tab and the knob of a switch slide.'),
                         ('press', 'Buttons and cards', 'They move slightly when you press or point at them.'),
+                        ('books', 'Home’s books', 'They come onto the shelf when Home opens, lift when you point at them and fall when you leave. Falling needs page changes to be on.'),
                     ] %}
                     <div class="setting-row motion-kind">
                         <label for="catalog-motion-{{ key }}"><strong>{{ label }}</strong><span>{{ hint }}</span></label>

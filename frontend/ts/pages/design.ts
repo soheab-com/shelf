@@ -4,6 +4,7 @@ import { applyChoices, discardDrafts, drafts, fallbackOf, isChoice, keepChoice, 
 import { revealContent } from '../core/motion.js';
 import { onPage } from '../core/page.js';
 import { savePreference } from '../core/preferences.js';
+import { rememberedTab, rememberTab } from '../core/remembered-tab.js';
 import { recordTheme } from '../core/signals.js';
 import { shownUrl } from '../navigation/visit.js';
 
@@ -64,21 +65,27 @@ function mountTabs(page: HTMLElement, signal: AbortSignal): void {
   const list = page.querySelector<HTMLElement>('[role=tablist]');
   if (!list) return;
   const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const panelOf = (tab: HTMLElement): string => tab.getAttribute('aria-controls')!;
   const activate = (tab: HTMLButtonElement, animate: boolean): void => {
     for (const each of tabs) {
       const current = each === tab;
       each.setAttribute('aria-selected', String(current));
       each.tabIndex = current ? 0 : -1;
-      const panel = document.getElementById(each.getAttribute('aria-controls')!)!;
+      const panel = document.getElementById(panelOf(each))!;
       panel.hidden = !current;
       if (current && animate) revealContent(panel);
     }
   };
+  const choose = (tab: HTMLButtonElement, animate: boolean): void => {
+    activate(tab, animate);
+    rememberTab('appearance', panelOf(tab));
+  };
   list.hidden = false;
-  activate(tabs.find(tab => tab.getAttribute('aria-controls') === location.hash.slice(1)) ?? tabs[0], false);
+  const wanted = rememberedTab('appearance') ?? location.hash.slice(1);
+  activate(tabs.find(tab => panelOf(tab) === wanted) ?? tabs[0], false);
   list.addEventListener('click', event => {
     const tab = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[role=tab]') : null;
-    if (tab) activate(tab, tab.tabIndex !== 0);
+    if (tab) choose(tab, tab.tabIndex !== 0);
   }, { signal });
   list.addEventListener('keydown', event => {
     const index = tabs.indexOf(document.activeElement as HTMLButtonElement);
@@ -87,7 +94,7 @@ function mountTabs(page: HTMLElement, signal: AbortSignal): void {
     event.preventDefault();
     const tab = tabs[(next + tabs.length) % tabs.length];
     tab.focus();
-    activate(tab, true);
+    choose(tab, true);
   }, { signal });
 }
 

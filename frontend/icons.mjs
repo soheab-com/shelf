@@ -81,6 +81,7 @@ const ICONS = {
   'shield-check': 'regular/shield-check',
   'sliders-horizontal': 'regular/faders-horizontal',
   sparkles: 'regular/sparkle',
+  sliders: 'regular/sliders-horizontal',
   star: 'regular/star',
   'star-fill': 'fill/star-fill',
   sun: 'regular/sun',
