@@ -548,9 +548,9 @@
     {% elif kind == 'features-redesign' %}
         {% set href, label = route_url('catalog-features'), 'Open Discord features' %}
     {% elif kind == 'catalog-layouts' %}
-        {% set href, label = route_url('catalog-home', fragment='results'), 'Open catalog results' %}
+        {% set href, label = route_url('catalog-home', query={'browse': '1'}, fragment='results'), 'Open catalog results' %}
     {% elif kind == 'mobile-page-titles' %}
-        {% set href, label = route_url('catalog-home'), 'Open Overview' %}
+        {% set href, label = route_url('catalog-home', query={'browse': '1'}), 'Open Overview' %}
     {% elif kind == 'font-settings' %}
         {% set href, label = route_url('settings-look', fragment='settings-typography'), 'Open Typography settings' %}
     {% elif kind == 'appearance-live-preview' %}
