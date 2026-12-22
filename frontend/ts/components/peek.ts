@@ -1,8 +1,7 @@
 /** Short explanations next to what they explain, like the heart on a card: a click opens one, or a mouse that rests on it. See also popovers.ts. */
+import { placeBeside } from './place.js';
 import { sheets } from './snap-sheet.js';
 
-const GAP = 12;
-const EDGE = 8;
 const hoverable = matchMedia('(hover: hover) and (pointer: fine)');
 let shown: { button: HTMLElement; panel: HTMLElement } | undefined;
 let timer = 0;
@@ -18,16 +17,7 @@ function open(button: HTMLElement): void {
   close();
   panel.showPopover();
   shown = { button, panel };
-  const opener = button.getBoundingClientRect();
-  const { offsetWidth, offsetHeight } = panel;
-  const middle = opener.left + opener.width / 2;
-  const left = Math.min(Math.max(EDGE, middle - offsetWidth / 2), innerWidth - offsetWidth - EDGE);
-  const below = opener.bottom + GAP + offsetHeight <= innerHeight;
-  panel.style.left = `${left}px`;
-  panel.style.top = `${below ? opener.bottom + GAP : Math.max(EDGE, opener.top - GAP - offsetHeight)}px`;
-  // The arrow points at the button, also when the panel had to stay inside the window.
-  panel.style.setProperty('--peek-arrow-x', `${Math.min(Math.max(16, middle - left), offsetWidth - 16)}px`);
-  panel.dataset.side = below ? 'below' : 'above';
+  placeBeside(panel, button);
 }
 
 const openerAt = (target: EventTarget | null): HTMLElement | null =>

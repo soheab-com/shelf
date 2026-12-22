@@ -6,7 +6,7 @@ import { signalOff } from '../core/signals.js';
 import { forgetPages } from '../navigation/pages.js';
 import { readPage, sameBuild } from '../navigation/visit.js';
 
-const scoreOf = (page: HTMLElement): string => page.querySelector('.health-hero .health-gauge strong')?.textContent ?? '';
+const scoreOf = (page: HTMLElement): string => page.querySelector('.health-panel .health-gauge strong')?.textContent ?? '';
 
 /** Reads the latest saved assessment. This doesn't ask for a new scan of the repository. */
 async function check(button: HTMLButtonElement): Promise<void> {
@@ -34,10 +34,7 @@ async function check(button: HTMLButtonElement): Promise<void> {
     page.replaceWith(next);
     revealContent(next);
     next.querySelector('[data-health-result]')!.textContent = `${message} · ${scoreOf(next)}/100`;
-    // The button in the library's header stays; the one in this panel was replaced.
-    const again = button.isConnected ? button : next.querySelector<HTMLButtonElement>('[data-health-check]');
-    if (again) again.disabled = false;
-    again?.focus({ preventScroll: true });
+    next.querySelector<HTMLButtonElement>('[data-health-check]')?.focus({ preventScroll: true });
   } catch {
     result.textContent = 'Could not check for updates. Try again.';
     button.disabled = false;

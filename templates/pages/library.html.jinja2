@@ -49,15 +49,15 @@
                         <div class="cover-name__row">
                             <h1>{{ selected.name }}</h1>
                             {% if selected.language %}<span class="badge"><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</span>{% endif %}
-                            {% if selected.fork %}<span class="kind-badge kind-badge--fork"><span data-icon="git-fork"></span>Fork</span>{% elif selected.parents %}<span class="kind-badge kind-badge--addon"><span data-icon="blocks"></span>Add-on</span>{% endif %}
-                            {% if selected.archived %}<span class="kind-badge kind-badge--archived">Archived</span>{% endif %}
+                            {% if selected.fork %}<span class="kind-badge kind-badge--fork" data-tip="Someone’s own copy of another repository, often with changes"><span data-icon="git-fork"></span>Fork</span>{% elif selected.parents %}<span class="kind-badge kind-badge--addon" data-tip="Needs another library to work"><span data-icon="blocks"></span>Add-on</span>{% endif %}
+                            {% if selected.archived %}<span class="kind-badge kind-badge--archived" data-tip="The owner made it read-only, so nothing will change anymore">Archived</span>{% endif %}
                         </div>
                         <a class="cover-name__repository" href="https://github.com/{{ selected.repository }}" rel="noopener">{{ selected.repository }}</a>
                     </div>
                     {% if not is_excluded %}
                     <div class="cover-tools">
-                        <a class="button" href="{{ comparison_url(selected.repository) }}" data-compare-repository="{{ selected.repository }}" aria-label="Add {{ selected.repository }} to comparison"><span data-icon="layers" aria-hidden="true"></span><span data-compare-label>Compare</span></a>
-                        <a class="button cover-tools__icon" href="{{ page }}/settings/embeds?share_library={{ selected.id }}" data-dialog-open="share-library" aria-haspopup="dialog" aria-label="Share {{ selected.name }}" title="Share"><span data-icon="share" aria-hidden="true"></span></a>
+                        <a class="button" href="{{ comparison_url(selected.repository) }}" data-compare-repository="{{ selected.repository }}" data-nudge="compare" data-tip="Add {{ selected.name }} to a comparison. Pick up to four, then open Compare to see them side by side." data-tip-chosen="{{ selected.name }} is in your comparison. Choose this again to take it out." aria-label="Add {{ selected.repository }} to comparison"><span data-icon="layers" aria-hidden="true"></span><span data-compare-label>Compare</span></a>
+                        <a class="button cover-tools__icon" href="{{ page }}/settings/embeds?share_library={{ selected.id }}" data-dialog-open="share-library" aria-haspopup="dialog" aria-label="Share {{ selected.name }}" data-tip="Copy a link, or make a card or image to share"><span data-icon="share" aria-hidden="true"></span></a>
                         {% if favorites_enabled %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
                     </div>
                     {% endif %}
@@ -71,10 +71,10 @@
                     <a class="button" href="{{ community_url }}"><span data-icon="discord"></span>Discord</a>
                 </nav>
                 <div class="cover-facts" role="group" aria-label="Repository stats">
-                    <div><strong>{{ "{:,}".format(selected.stars) }}</strong><span><span data-icon="star"></span>Stars</span></div>
-                    {% if selected.fork_count is not none %}<a href="{{ library_url(selected.id, 'forks') }}"><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span><span data-icon="git-fork"></span>Forks</span></a>{% endif %}
-                    {% if selected.open_items is not none %}<a href="{{ library_url(selected.id, 'issues') }}" title="Open issues and pull requests"><strong>{{ "{:,}".format(selected.open_items) }}</strong><span><span data-icon="git-pull-request"></span>Open<span class="sr-only"> issues and pull requests</span></span></a>{% endif %}
-                    {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}"><strong>{{ release_text(selected.release) }}</strong><span><span data-icon="package"></span>Latest</span></a>{% endif %}
+                    <div data-tip="People who starred it on GitHub"><strong>{{ "{:,}".format(selected.stars) }}</strong><span><span data-icon="star"></span>Stars</span></div>
+                    {% if selected.fork_count is not none %}<a href="{{ library_url(selected.id, 'forks') }}" data-tip="Copies others made on GitHub, to change something or to contribute"><strong>{{ "{:,}".format(selected.fork_count) }}</strong><span><span data-icon="git-fork"></span>Forks</span></a>{% endif %}
+                    {% if selected.open_items is not none %}<a href="{{ library_url(selected.id, 'issues') }}" data-tip="Issues and pull requests that are still open"><strong>{{ "{:,}".format(selected.open_items) }}</strong><span><span data-icon="git-pull-request"></span>Open<span class="sr-only"> issues and pull requests</span></span></a>{% endif %}
+                    {% if selected.release %}<a href="{{ selected.release_url or selected.changelog or ('https://github.com/' ~ selected.repository) }}" data-tip="The newest version Shelf found"><strong>{{ release_text(selected.release) }}</strong><span><span data-icon="package"></span>Latest</span></a>{% endif %}
                 </div>
             </div>
         </section>
@@ -131,11 +131,6 @@
                 <p class="site-header__sub"><a href="{{ home_url }}">{{ selected.repository }}</a></p>
             </div>
             <div class="library-title__actions">
-                {% if detail_tab == 'health' %}
-                <button type="button" class="button library-subpage-check" data-health-check aria-label="Check health for updates">
-                    <span data-icon="refresh-cw" aria-hidden="true"></span>
-                </button>
-                {% endif %}
                 {% if favorites_enabled and not is_excluded %}{{ favorite_button(selected, route_url('catalog-favorites'), selected.id in favorite_ids, 'repository', icon_only=true) }}{% endif %}
             </div>
         </header>

@@ -1,5 +1,5 @@
 {% from "components/library-cards.html.jinja2" import card_head, face, fold, person_sheet, roster, server_identity %}
-{% from "components/macros.html.jinja2" import info_row %}
+{% from "components/macros.html.jinja2" import hint, info_row %}
 {% if support_server %}
 {% set s = support_server %}
 {% macro member_face(member) %}
@@ -32,7 +32,7 @@
         {% if s.widget_enabled %}
         {% set members = s.widget_members %}
         <section class="info-group support-widget-box" aria-labelledby="online-title">
-            {{ card_head('online-title', 'activity', 'Online now', link='See all ' ~ members | length, label='Everyone in Discord’s public member list', dialog='community-member-roster' if members | length > 5 else '') }}
+            {{ card_head('online-title', 'activity', 'Online now', link='See all ' ~ members | length, label='Everyone in Discord’s public member list', dialog='community-member-roster' if members | length > 5 else '', hint=hint('online', 'Online now', 'The list Discord shares with everyone when a server turns its widget on. It has at most 100 people, so a big server has more online than you see here.')) }}
             {% if members %}<ul class="faces faces--card faces--two-rows">{% for member in members[:16] %}{{ member_face(member) }}{% endfor %}</ul>
             {% else %}<p class="card-text">Discord’s public member list is empty right now.</p>{% endif %}
             {% if s.widget_channels %}
@@ -52,10 +52,10 @@
                 {% if s.channel_name %}{% call info_row('Invite opens') %}#{{ s.channel_name }}{% endcall %}{% endif %}
                 {% if s.invite_json %}{% call info_row('Invite expires') %}{% if s.expires_at %}<time datetime="{{ s.expires_at }}" data-relative-time>{{ s.expires_at[:10] }}</time>{% else %}Never{% endif %}{% endcall %}{% endif %}
                 {% if s.invite_creator %}{% call info_row('Invite by') %}{{ s.invite_creator }}{% endcall %}{% endif %}
-                {% if s.verification_label %}{% call info_row('Verification') %}{{ s.verification_label }}{% endcall %}{% endif %}
-                {% if s.boost_level is not none %}{% call info_row('Boost level') %}{{ s.boost_level or 'None' }}{% endcall %}{% endif %}
+                {% if s.verification_label %}{% call info_row('Verification', hint('verification', 'Verification', 'What Discord asks of new members before they can write. At “Low” a verified email is enough. At “Highest” they need a verified phone number.')) %}{{ s.verification_label }}{% endcall %}{% endif %}
+                {% if s.boost_level is not none %}{% call info_row('Boost level', hint('boosts', 'Boost level', 'Members can boost a server with Discord Nitro. More boosts raise the level, up to 3, and that unlocks things like better audio and more emoji.')) %}{{ s.boost_level or 'None' }}{% endcall %}{% endif %}
                 {% if s.age_restriction %}{% call info_row('Age restriction') %}{{ s.age_restriction }}{% endcall %}{% endif %}
-                {% if s.detected_from %}{% call info_row('Found in') %}{{ s.detected_from }}{% endcall %}{% endif %}
+                {% if s.detected_from %}{% call info_row('Found in', hint('found-in', 'Found in', 'Where in the repository Shelf found the invite.')) %}{{ s.detected_from }}{% endcall %}{% endif %}
             </dl>
             {% if s.feature_labels %}{% call fold('Server features', s.feature_labels | length) %}<ul class="chips">{% for label in s.feature_labels %}<li>{{ label }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
             {% call fold('For developers') %}

@@ -42,7 +42,7 @@ CHOICES = {
     **{key: "on off" for key in (
         "catalog-glass-soft-blur", "catalog-glass-flat-panels", "catalog-material-neutral-surfaces",
         "catalog-material-compact-header", "catalog-section-navbar-bottom", "catalog-touch-zoom",
-        "catalog-motion", "catalog-motion-pages", "catalog-motion-shared", "catalog-motion-sheets",
+        "catalog-hints", "catalog-motion", "catalog-motion-pages", "catalog-motion-shared", "catalog-motion-sheets",
         "catalog-motion-highlights", "catalog-motion-press",
     )},
     "catalog-health-score-style": "round minimal",

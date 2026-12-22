@@ -188,11 +188,14 @@
             <h3>Status</h3>
             <p>Status follows the most recent non-bot commit or qualifying pull request merge in the available history.</p>
             <table class="about-table"><tbody>
-                <tr><th>Active</th><td>An update in the last 45 days and at least 6 in the last 3 months, or at least 3 when only the short commit sample is available.</td></tr>
-                <tr><th>Maintained</th><td>An update in the last 6 months.</td></tr>
+                <tr><th>Active</th><td>An update in the last 45 days, and updates in at least 3 different weeks of the last 3 months.</td></tr>
+                <tr><th>Maintained</th><td>An update in the last 6 months, and updates in at least 2 different months of the past year.</td></tr>
+                <tr><th>Occasional</th><td>An update in the last 6 months, but only in one month of the past year.</td></tr>
+                <tr><th>Just created</th><td>Under 4 months old, and nothing has changed since its first 2 weeks.</td></tr>
                 <tr><th>Slowing down</th><td>The last maintenance activity was 6 to 12 months ago.</td></tr>
                 <tr><th>Dormant</th><td>1 to 2 years ago.</td></tr>
                 <tr><th>Abandoned</th><td>More than 2 years ago or no qualifying activity in the available history.</td></tr>
+                <tr><th>Copy</th><td>A fork with no changes of its own.</td></tr>
                 <tr><th>Archived</th><td>The owner made the repository read-only.</td></tr>
             </tbody></table>
             <h3>Score</h3>
@@ -210,7 +213,7 @@
                 <li><strong>Star trend</strong> is stars gained per month recently, against the library's lifetime pace.</li>
                 <li><strong>License &amp; docs</strong>: a licence, a documentation link and a changelog or release.</li>
             </ul>
-            <p>The score is capped by status: archived libraries at 15, abandoned at 30 and dormant at 50. Libraries younger than four months aren't marked down for few stars, releases or issues yet.</p>
+            <p>The score is capped by status: archived at 15, a copy at 25, abandoned at 30, just created at 45, dormant at 50 and occasional at 60. Libraries younger than four months aren't marked down for few stars, releases or issues yet.</p>
             <h3>Verdict</h3>
             <table class="about-table"><tbody>
                 <tr><th>Recommended</th><td>Active or maintained, score 72 or more.</td></tr>
@@ -220,7 +223,7 @@
                 <tr><th>Avoid for new projects</th><td>Everything else that isn't archived.</td></tr>
                 <tr><th>Don't start with it</th><td>Archived.</td></tr>
             </tbody></table>
-            <p>The Health tab also lists pros and cons in plain words, such as a library untouched since Discord made message content a privileged intent (1 September 2022), a fork that keeps a dead original going, or an add-on built for a library that's been abandoned. Anything not recommended gets up to 3 healthier alternatives of the same kind: same language for libraries, same library for add-ons. A guess at the next release appears when releases come regularly. If something looks wrong, “Something wrong with this health check?” at the bottom of the Health tab sends a report to the same review queue as suggestions. Which parts show up can be changed in Settings → Health.</p>
+            <p>The Health tab also lists pros and cons in plain words, such as a library untouched since Discord made message content a privileged intent (1 September 2022), a fork that keeps a dead original going, or an add-on built for a library that's been abandoned. Anything not recommended gets up to 3 healthier alternatives of the same kind: same language for libraries, same library for add-ons. A guess at the next release appears when releases come regularly. If something looks wrong, “Something looks wrong?” on the Health tab sends a report to the same review queue as suggestions. Which parts show up can be changed in Settings → Health.</p>
         </section>
         <section class="settings-card" id="about-activity">
             <h2>Stars and activity</h2>

@@ -77,7 +77,7 @@ async def test_update_info_links_to_activity():
     async with AsyncTestClient(application) as client:
         response = await client.get("/library/owner/repo/health")
     assert response.status_code == 200
-    assert '<details class="health-history">' in response.text
+    assert 'id="health-history"' in response.text
     assert "The graph will appear" not in response.text
     assert "<summary>Details</summary>" not in response.text
     trend = response.text.split('data-factor="interest"', 1)[1].split('</li>', 1)[0]
@@ -341,3 +341,11 @@ def test_history_events_read_as_plain_changes():
     }
     assert (middle["title"], middle["delta"], middle["factors"][0]["shown"]) == ("Fewer contributors", -1, "slightly down")
     assert (first["title"], first["previous"], first["delta"]) == ("First score", None, 0)
+
+
+def test_licenses_are_explained_by_family():
+    from shelf.web.licenses import NAMED, meaning
+
+    assert meaning("GPL-3.0-or-later") == NAMED["GPL"] != meaning("LGPL-2.1")
+    assert meaning("MIT") == NAMED["MIT"]
+    assert meaning("SomethingElse-1.0") == ""

@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import release_text %}
+{% from "components/macros.html.jinja2" import hint, release_text %}
 {% macro dep_chip(d) %}<li class="dep-chip"{% if d.note %} title="{{ d.note }}"{% endif %}>{% if d.url %}<a class="dep-chip__name" href="{{ d.url }}" rel="noopener" title="Open {{ d.name }} on its registry">{{ d.name }}</a>{% else %}<span class="dep-chip__name">{{ d.name }}</span>{% endif %}{% if d.source %}<a class="dep-chip__version" href="{{ d.source }}" rel="noopener" title="See it in the manifest">{{ d.version or ('line ' ~ d.line) }}</a>{% elif d.version %}<span class="dep-chip__version">{{ d.version }}</span>{% endif %}{% if d.note %}<span class="dep-chip__note" aria-hidden="true">•</span><span class="sr-only">, {{ d.note }}</span>{% endif %}</li>{% endmacro %}
 {% macro section_key(section) %}{% if section.source %}{% if section.source_url %}<a class="dep-source" href="{{ section.source_url }}" rel="noopener" title="See this section in the manifest"><code>{{ section.source }}</code></a>{% else %}<code class="dep-source">{{ section.source }}</code>{% endif %}{% endif %}{% endmacro %}
 {% macro package_head(pkg) %}
@@ -22,6 +22,8 @@
 <div class="package-stack">
 {% for pkg in package_views %}
 {% set pkg_index = loop.index %}
+{% set kinds = ['What the library needs, and when.'] %}
+{% for key, text in [('runtime', 'Runtime: installed along with the library.'), ('optional', 'Optional: only for extras you turn on.'), ('peer', 'Peer: your own project has to have it.'), ('dev', 'Development: only for people who work on the library.'), ('test', 'Test: only to run its tests.'), ('build', 'Build: only to put the package together.'), ('indirect', 'Indirect: something else it needs brings this in.')] if pkg.sections | selectattr('group', 'equalto', key) | list %}{% set _ = kinds.append(text) %}{% endfor %}
 <section class="info-group package-card">
     {{ package_head(pkg) }}
     {% if pkg.sections %}
@@ -35,6 +37,7 @@
         <div class="dep-overview__filters" role="radiogroup" aria-label="Show">
             <label class="dep-filter"><input type="radio" name="dep-mix-{{ pkg_index }}" value="all" checked><span>All</span><span class="dep-count">{{ pkg.count }}</span></label>
             {% for g in groups %}<label class="dep-filter dep-filter--{{ g }}"><input type="radio" name="dep-mix-{{ pkg_index }}" value="{{ g }}"><i aria-hidden="true"></i><span>{{ group_names.get(g, g) }}</span><span class="dep-count">{{ pkg.sections | selectattr('group', 'equalto', g) | map(attribute='items') | map('length') | sum }}</span></label>{% endfor %}
+            {{ hint('packages-' ~ pkg_index, 'Kinds of dependencies', kinds) }}
         </div>
         {% endif %}
         {% for section in pkg.sections %}

@@ -1,11 +1,33 @@
 {# What the cards on a library's pages share: the heading with its link, and a person as a face with a name. #}
-{% macro card_head(id, icon, title, url='', link='Details', label='', dialog='') %}
+{% macro card_head(id, icon, title, url='', link='Details', label='', dialog='', hint='') %}
 <div class="card-head">
-    <h2 class="info-title" id="{{ id }}"><span data-icon="{{ icon }}" aria-hidden="true"></span>{{ title }}</h2>
+    <div class="card-head__title"><h2 class="info-title" id="{{ id }}"><span data-icon="{{ icon }}" aria-hidden="true"></span>{{ title }}</h2>{{ hint }}</div>
     {% if url or dialog %}
     <{{ 'a' if url else 'button type="button"' | safe }} class="card-more"{% if url %} href="{{ url }}"{% endif %}{% if dialog %} data-dialog-open="{{ dialog }}" aria-haspopup="dialog"{% endif %}{% if label %} aria-label="{{ label }}"{% endif %}>{{ link }}<span data-icon="chevron-right" aria-hidden="true"></span></{{ 'a' if url else 'button' }}>
     {% endif %}
 </div>
+{% endmacro %}
+
+{# The score with what it comes down to. The caller can add a line. #}
+{% macro health_panel(h) %}
+{% from "components/macros.html.jinja2" import health_gauge, health_pill %}
+<div class="health-panel">
+    {{ health_gauge(h, 'small') }}
+    <div class="health-panel__text">
+        <p class="health-panel__labels">{{ health_pill(h, false) }}<span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
+        <p class="health-panel__summary">{{ h.summary }}</p>
+        {% if caller %}{{ caller() }}{% endif %}
+    </div>
+</div>
+{% endmacro %}
+
+{# Numbers that lead somewhere: icon, label, value and address. A value Shelf doesn't know is left out. #}
+{% macro fact_tiles(facts) %}
+<ul class="fact-tiles">
+    {% for icon, label, value, target in facts if value is defined and value is not none %}
+    <li><a href="{{ target }}"><span data-icon="{{ icon }}" aria-hidden="true"></span><span class="fact-tiles__label">{{ label }}</span><strong>{% if icon == 'git-commit' %}<time datetime="{{ value }}" data-relative-time>{{ value[:10] }}</time>{% elif value is number %}{{ "{:,}".format(value) }}{% else %}{{ value }}{% endif %}</strong></a></li>
+    {% endfor %}
+</ul>
 {% endmacro %}
 
 {# `person` is what the sheet shows: name, handle, avatar, url, login, commits, status and facts. #}

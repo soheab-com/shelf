@@ -481,9 +481,8 @@
         & .language-badge__name { color: inherit; }
     }
     &:root main .info-language :is(.language-pill, .language-badge) { background: none; }
-    &:root main .health-hero__badges {
+    &:root main .health-panel__labels {
         display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
-        & .health-status-sep { display: none; }
         & :is(.health-status, .health-verdict) { padding: .15rem .55rem; border-radius: 999px; font-size: var(--size-compact); line-height: 1.35; background: var(--wash); }
         & :is(.health-status--good, .health-verdict--good) { background: #008545; color: #fff; }
     }
@@ -923,14 +922,14 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     border: 0; border-radius: 0; background: none; box-shadow: none; overflow-y: auto; overscroll-behavior: contain;
     font-size: var(--size-body); line-height: 1.5;
     &::before { content: none; }
-    & > :is(strong:first-child, p) { margin: 0; }
+    & > p { margin: 0; }
 }
-.control-sheet .health-info > strong:first-child { display: none; }
 .control-sheet .peek .health-gauge { width: 3.25rem; height: 3.25rem; }
 :root:root .control-sheet .peek__more {
     justify-content: center; min-height: 48px; margin-top: .3rem; border-radius: var(--control-radius, var(--radius-inner));
     background: var(--c-accent-fill); color: var(--c-on-accent);
 }
+:root:root .control-sheet .peek__more + .peek__more { margin-top: 0; background: var(--secondary, var(--c-muted-tint)); color: var(--c-text); }
 
 /* Dialogs from the markup bring their own header, so only the grip is new. */
 .snap-sheet > :is(.feature-dialog__inner, .question > div).sheet-surface { padding-inline: 0; }

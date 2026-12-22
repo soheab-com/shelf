@@ -42,6 +42,7 @@ class HealthHistory extends HTMLElement {
   }
 
   private open(index: number): void {
+    this.querySelector('details')!.open = true;
     this.select(index);
     if (this.clientWidth >= NARROW || this.sheet) return;
     const panel = this.querySelector<HTMLElement>('.history-detail')!;

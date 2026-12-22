@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import feature_progress_ring, release_text %}
+{% from "components/macros.html.jinja2" import feature_progress_ring, hint, release_text %}
 {% if feature_tracking %}
 {% set total_feats = feature_tracking | length %}
 {% set released_count = feature_tracking | selectattr('status.value', 'equalto', 'Released') | list | length %}
@@ -12,7 +12,7 @@
         <div class="feature-summary__stats">
             {{ feature_progress_ring(released_pct, released_pct, 'feature-summary__ring') }}
             <div class="feature-summary__copy">
-                <h3>{{ released_count }} of {{ total_feats }} tracked features released</h3>
+                <h3>{{ released_count }} of {{ total_feats }} tracked features released{{ hint('statuses', 'Statuses', ['How far this library is with something new in Discord.', 'Released: in a version you can install.', 'Ready: finished and merged, but no version has it yet.', 'In review: the pull request is waiting for approval.', 'In progress: someone is still working on it.', 'Not started: Shelf found no pull request or release for it.'], route_url('catalog-features'), 'All Discord features') }}</h3>
                 <span class="feature-summary__label">Open any feature to compare adoption across libraries.</span>
             </div>
             <a class="button feature-summary__all" href="{{ route_url('catalog-features') }}"><span data-icon="sparkles" aria-hidden="true"></span>All Discord features</a>

@@ -1,0 +1,12 @@
+{# Libraries of the same kind that score better, on the Overview and Health pages of one that isn't recommended. #}
+{% from "components/library-cards.html.jinja2" import card_head %}
+{% from "components/macros.html.jinja2" import health_gauge, hint %}
+{% set kind = 'add-ons for ' ~ selected.parents[0].split('/')[-1] if selected.parents else selected.language ~ ' libraries' if selected.language else 'libraries' %}
+<section class="info-group health-alternatives" aria-labelledby="alternatives-title">
+    {{ card_head('alternatives-title', 'layers', 'Alternatives', comparison_url(selected.repository, health_alternatives[0].repository), 'Compare', 'Compare ' ~ selected.name ~ ' with ' ~ health_alternatives[0].name, hint=hint('alternatives', 'Alternatives', 'Other ' ~ kind ~ ' with a better score. They may work differently, so look at one before you switch.')) }}
+    <ul>
+        {% for other in health_alternatives %}
+        <li><a href="{{ library_url(other.id, 'health') }}">{{ health_gauge(other.health, 'tiny') }}<span><strong>{{ other.name }}</strong><small>{{ other.health.status_label }} · {{ "{:,}".format(other.stars) }} star{{ 's' if other.stars != 1 }}</small></span><span data-icon="chevron-right" aria-hidden="true"></span></a></li>
+        {% endfor %}
+    </ul>
+</section>

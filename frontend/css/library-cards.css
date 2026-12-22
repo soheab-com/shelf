@@ -1,11 +1,12 @@
 /* The cards on a library's Overview and Discord pages: headings, faces, folds and the sheets they open. */
 
 /* A card's heading, with the way to more of the same. */
-.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; margin-bottom: .75rem; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem .75rem; margin-bottom: .75rem; }
 .card-head .info-title { margin: 0; }
-.health-card--overview .card-head { margin: 0; }
+.card-head__title { display: flex; align-items: center; min-width: 0; }
+.card-head__title .hint [data-icon] { width: 1.15rem; vertical-align: -.2em; }
 :root:root main .card-more {
-    display: inline-flex; align-items: center; gap: .15rem; min-height: 0; padding: .45rem .5rem .45rem .75rem; border: 0;
+    flex: none; display: inline-flex; align-items: center; gap: .15rem; min-height: 0; padding: .45rem .5rem .45rem .75rem; border: 0;
     border-radius: var(--radius-capsule); background: var(--c-accent-soft, var(--c-muted-tint)); color: var(--c-accent-text, var(--link));
     font-size: var(--size-meta); font-weight: 650; line-height: inherit; text-decoration: none; cursor: pointer;
 }
@@ -17,7 +18,111 @@
 :root:root main .card-action { display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; margin-top: .85rem; }
 .card-action [data-icon] { display: inline-grid; width: 1.1rem; }
 
+/* Health: the score with what it comes down to, on the Overview and Health pages. */
+.health-panel {
+    --tone: var(--c-good); display: flex; flex-wrap: wrap; align-items: center; gap: .85rem 1.1rem; padding: .85rem 1rem;
+    border-radius: var(--radius-inner); background: color-mix(in srgb, var(--tone) 9%, var(--c-surface));
+}
+.health-panel:has(.health-gauge--warn) { --tone: var(--c-warning); }
+.health-panel:has(.health-gauge--bad) { --tone: var(--c-bad); }
+[data-color-accents="off"] .health-page { --c-good: var(--c-text); --c-warning: var(--c-text); --c-bad: var(--c-text); }
+[data-color-accents="off"] .health-panel { --tone: var(--c-text); }
+.health-panel .health-gauge { width: 3.75rem; }
+.health-page .health-panel .health-gauge { width: 5rem; }
+.health-page .health-panel .health-gauge strong { font-size: 1.45rem; }
+.health-panel__text { flex: 1 1 14ch; display: grid; gap: .3rem; min-width: 0; }
+.health-panel__text p { margin: 0; }
+.health-panel__labels { display: flex; flex-wrap: wrap; gap: .35rem; }
+.health-panel__labels > * { padding: .15rem .6rem; border-radius: var(--radius-capsule); background: color-mix(in srgb, currentColor 14%, transparent); }
+.health-panel__summary { font-size: var(--size-body); font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+.health-change { display: inline-flex; align-items: center; gap: .3rem; justify-self: start; color: var(--link); font-size: var(--size-meta); }
+.health-change [data-icon] { display: inline-grid; width: 1rem; }
+.fact-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, (100% - .4rem) / 2)), 1fr)); gap: .4rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+.fact-tiles a {
+    display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: .55rem; height: 100%; padding: .5rem .65rem;
+    border-radius: var(--radius-inner); background: var(--field, var(--c-muted-tint)); color: inherit; text-decoration: none;
+}
+@media (hover: hover) { .fact-tiles a:hover strong { text-decoration: underline; } }
+.fact-tiles [data-icon] { grid-row: span 2; display: inline-grid; width: 1.15rem; color: var(--c-secondary); }
+.fact-tiles__label { color: var(--c-secondary); font-size: var(--size-caption); line-height: 1.2; overflow-wrap: anywhere; }
+.fact-tiles strong { font-size: var(--size-summary); font-weight: 650; line-height: 1.25; }
+@media (min-width: 700px) { .health-page .fact-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Health: one column has the numbers first, then what they come down to. */
+.health-reasons { display: grid; gap: inherit; }
+@media (max-width: 959px) {
+    .health-page > :is(.overview-main, .overview-sidebar) { display: contents; }
+    .health-page .health-card { order: -3; }
+    .health-page .health-reasons { order: -2; }
+    .health-page .health-alternatives { order: -1; }
+}
+.reasons { display: grid; margin: 0; padding: 0; list-style: none; }
+.reasons li { --mark: var(--c-good); position: relative; display: grid; gap: .1rem; padding: .6rem 0 .6rem 1.35rem; border-top: 1px solid var(--c-separator); font-size: var(--size-summary); line-height: 1.45; text-wrap: pretty; }
+.reasons li:first-child { padding-top: 0; border-top: 0; }
+.reasons li:last-child { padding-bottom: 0; }
+.reasons li::before { content: ""; position: absolute; left: .1rem; top: 1.15rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--mark); }
+.reasons li:first-child::before { top: .5rem; }
+.reasons--cons li { --mark: var(--c-warning); }
+.reasons strong { font-weight: 650; }
+.reasons strong + span { color: var(--c-secondary); font-size: var(--size-meta); }
+
+.health-signals { display: grid; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 700px) {
+    .health-signals { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; column-gap: 1.75rem; }
+    /* An open part takes the full row, so its neighbour isn't left above an empty gap. */
+    .health-signal:has(> details[open]) { grid-column: 1 / -1; }
+}
+.health-signal { --tone: var(--c-good); }
+.health-signal--warn { --tone: var(--c-warning); }
+.health-signal--bad { --tone: var(--c-bad); }
+.health-signal summary {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto 1rem; align-items: center; gap: .35rem .6rem; padding: .5rem 0;
+    font-size: var(--size-summary); font-weight: 550; list-style: none; cursor: pointer;
+}
+.health-signal summary::-webkit-details-marker { display: none; }
+.health-signal summary strong { font-variant-numeric: tabular-nums; }
+.health-signal summary [data-icon] { width: 1rem; color: var(--c-secondary); }
+.health-signal details[open] > summary [data-icon] { rotate: 180deg; }
+.health-signal meter { grid-column: 1 / -1; width: 100%; height: 5px; appearance: none; border: 0; border-radius: 1rem; background: var(--c-muted-tint); overflow: hidden; }
+.health-signal meter::-webkit-meter-bar { height: 5px; border: 0; background: transparent; }
+.health-signal meter::-webkit-meter-optimum-value { border-radius: 1rem; background: var(--tone); }
+.health-signal meter::-moz-meter-bar { border-radius: 1rem; background: var(--tone); }
+.health-signal__body { display: grid; gap: .5rem; padding: .15rem 0 .85rem; font-size: var(--size-meta); line-height: 1.5; overflow-wrap: anywhere; }
+.health-signal__body p { margin: 0; }
+.health-signal__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; color: var(--c-secondary); }
+.health-signal__foot a { display: inline-flex; align-items: center; gap: .15rem; color: var(--link); font-weight: 650; }
+.health-signal__foot [data-icon] { display: inline-grid; width: .95rem; }
+.factor-trend { min-width: 0; margin: .25rem 0; }
+.health-spark { display: block; width: 100%; height: 72px; margin: .4rem 0 .6rem; overflow: visible; }
+.health-spark polyline { fill: none; stroke: var(--c-accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.factor-trend figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; font-size: var(--size-caption); }
+.factor-trend figcaption + p { margin-top: .35rem; font-size: var(--size-caption); }
+
+.outlook { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.outlook--good { color: var(--c-good); }
+.outlook--warn { color: var(--c-warning); }
+.outlook--bad { color: var(--c-bad); }
+.outlook + .card-text { margin-top: .35rem; }
+#health-outlook { scroll-margin-block-start: 9rem; }
+[data-health-result]:empty { display: none; }
+.health-alternatives ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.health-alternatives li a { display: flex; align-items: center; gap: .8rem; padding: .55rem 0; border-top: 1px solid var(--c-separator); color: inherit; text-decoration: none; }
+.health-alternatives li:first-child a { padding-top: 0; border-top: 0; }
+.health-alternatives li:last-child a { padding-bottom: 0; }
+@media (hover: hover) { .health-alternatives li a:hover strong { text-decoration: underline; } }
+.health-alternatives li a > span:nth-child(2) { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.health-alternatives small { color: var(--c-secondary); font-size: var(--size-meta); }
+.health-alternatives li [data-icon] { flex: none; display: inline-grid; width: 1rem; color: var(--c-secondary); }
+.health-report { display: grid; gap: .8rem; }
+.health-report fieldset { display: grid; gap: .1rem; margin: 0; padding: 0; border: 0; }
+.health-report legend { margin-bottom: .25rem; font-weight: 650; }
+.health-report fieldset label { display: flex; align-items: center; gap: .6rem; min-height: 40px; font-weight: 400; }
+.health-report input { flex: none; width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--c-accent); }
+.health-report > label { display: grid; gap: .35rem; font-weight: 650; }
+.health-report textarea { padding: .6rem .75rem; border: 1px solid var(--c-separator); border-radius: var(--radius-inner); background: var(--c-bg); color: var(--c-text); font: inherit; font-weight: 400; resize: vertical; }
+
 /* More of a card, closed until it's asked for. */
+.card-fold[hidden] { display: none; }
 .card-fold { margin-top: .6rem; border-top: 1px solid var(--c-separator); }
 .card-fold > summary {
     display: flex; align-items: center; gap: .5rem; min-height: 44px; list-style: none; cursor: pointer;

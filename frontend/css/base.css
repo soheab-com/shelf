@@ -1048,8 +1048,6 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 
 .health-status--bad { color: var(--c-bad); }
 
-.health-status-sep { color: var(--c-secondary); margin-inline: .35rem; }
-
 .health-status .health-pill__score { border: 0; padding: 0; margin-inline-start: .3rem; color: var(--c-secondary); }
 
 .empty-state { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; border-radius: var(--radius-card); border: 1px dashed var(--c-separator); }
@@ -1575,14 +1573,14 @@ body:has(.media-lightbox[open]) {
 }
 
 /* These preferences also apply when a repository is opened directly. */
-:root[data-health-card="off"] .health-card:not(.health-page),
+:root[data-health-card="off"] .overview-workspace:not(.health-page) .health-card,
 :root[data-health-tab="off"] [data-catalog-destination="health"],
-:root[data-health-stats="off"] .health-facts,
+:root[data-health-stats="off"] .health-page .fact-tiles,
 :root[data-health-history="off"] :is(.health-history, .health-change),
-:root[data-health-outlook="off"] :is(#health-outlook, .health-facts a[href="#health-outlook"]),
+:root[data-health-outlook="off"] #health-outlook,
 :root[data-health-refresh="off"] :is([data-health-check], [data-health-result]),
 :root[data-health-reasons="off"] .health-reasons,
-:root[data-health-alternatives="off"] :is(.health-alternatives, .health-alternatives-title),
+:root[data-health-alternatives="off"] .health-alternatives,
 :root[data-health-breakdown="off"] .health-details { display: none !important; }
 
 /* Language pills in their brand colour. Lightness is clamped per theme so pale (JavaScript, Nim) and
@@ -1890,3 +1888,53 @@ body:has(.feature-dialog[open]) {
 .question p { margin: 0; color: var(--c-secondary); text-wrap: pretty; }
 .question__answers { display: grid; gap: .5rem; margin-top: .7rem; }
 .question__answers .button { width: 100%; min-height: 46px; justify-content: center; }
+
+/* Explanations: a bubble beside what they explain, or a sheet on a phone (components/peek.ts, tips.ts). */
+.peek {
+    position: fixed; inset: auto; margin: 0; width: min(19rem, calc(100vw - 16px)); padding: .9rem 1rem;
+    border: 1px solid var(--c-separator); border-radius: 14px; color: var(--c-text);
+    background: var(--glass-solid, var(--c-surface)); box-shadow: 0 12px 32px var(--glass-shadow, #0003);
+    font-size: var(--size-meta); line-height: 1.4;
+}
+.peek:popover-open { display: grid; gap: .45rem; }
+.peek__head { display: flex; align-items: center; gap: .6rem; }
+.peek__summary { font-weight: 600; text-wrap: pretty; }
+.peek__line { color: var(--c-secondary); text-wrap: pretty; }
+.peek__con { color: var(--c-bad); }
+.peek__more { display: inline-flex; align-items: center; gap: .25rem; font-weight: 650; color: var(--link); text-decoration: none; }
+.peek__more [data-icon] { display: inline-grid; width: .9rem; }
+.peek__more svg { width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+    .peek:popover-open { animation: peek-in .18s cubic-bezier(.32, 1.25, .5, 1); }
+}
+@keyframes peek-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+
+/* Arrow from the text to what opened it */
+.peek { overflow: visible; }
+.peek::before {
+    content: ""; position: absolute; left: var(--peek-arrow-x, 50%); width: 14px; height: 14px;
+    background: inherit; border: inherit; border-right: 0; border-bottom: 0;
+    transform: translateX(-50%) rotate(45deg); border-radius: 3px 0 0 0;
+}
+.peek[data-side="below"]::before { top: -8px; }
+.peek[data-side="above"]::before { bottom: -8px; transform: translateX(-50%) rotate(225deg); }
+
+/* What opens an explanation: a word with an icon, or only the icon. */
+:root:root:root :is(main, dialog) .hint {
+    display: inline; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit;
+    font: inherit; text-align: start; cursor: help;
+}
+.hint [data-icon] { display: inline-grid; width: 1rem; margin-inline-start: .3rem; vertical-align: -.15em; color: var(--c-secondary); }
+:root:root:root :is(main, dialog) .hint--icon { position: relative; }
+/* A finger needs more room than the icon takes. */
+.hint--icon::after { content: ""; position: absolute; inset: -.6rem -.5rem -.6rem -.3rem; }
+.hint:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 3px; border-radius: 4px; }
+@media (hover: hover) { .hint:hover [data-icon] { color: var(--link); } }
+/* An explanation can sit in a heading or a list, and doesn't look like one. */
+span.peek { color: var(--c-text); font-size: var(--size-meta); font-weight: 400; letter-spacing: normal; line-height: 1.4; text-align: start; text-transform: none; white-space: normal; }
+
+/* What a control does. The nudge is the same bubble, showing up by itself once. */
+.tip { width: max-content; max-width: min(17rem, calc(100vw - 16px)); padding: .5rem .75rem; border-radius: 10px; pointer-events: none; text-wrap: pretty; }
+.tip.tip--nudge { padding: .85rem 1rem; pointer-events: auto; }
+.tip.tip--nudge:popover-open { justify-items: end; }
+:root:root:root .tip--nudge button { min-height: 36px; padding: .3rem 1rem; border: 0; border-radius: var(--radius-capsule); background: var(--c-accent-fill, var(--c-accent)); color: var(--c-on-accent, #fff); font: inherit; font-weight: 650; cursor: pointer; }

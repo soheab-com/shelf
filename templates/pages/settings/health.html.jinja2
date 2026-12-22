@@ -28,10 +28,10 @@
                     <input type="checkbox" class="switch" id="catalog-health-tab" role="switch" name="catalog-health-tab" checked>
                 </div>
                 {% for key, title, description in [
-                    ('stats', 'Repository stats', 'Links to commits, contributors, releases, issues, pull requests, stars and forks.'),
+                    ('stats', 'Repository stats', 'Links to commits, contributors, releases, issues, pull requests and stars.'),
                     ('history', 'Health history', 'The score graph, past changes and the “See why” link. Shelf still records changes.'),
-                    ('outlook', 'Future updates', 'The update forecast and its shortcut in repository stats.'),
-                    ('refresh', 'Check for updates', 'The button that checks for a newer score on Shelf.'),
+                    ('outlook', 'Future updates', 'A guess at whether more updates will come.'),
+                    ('refresh', 'Check for a newer score', 'The button that checks for a newer score on Shelf.'),
                     ('reasons', 'Why use it and what to watch', 'Strengths and potential concerns.'),
                     ('alternatives', 'Healthier alternatives', 'Suggestions shown for weaker libraries.'),
                     ('breakdown', 'Score breakdown', 'Individual scores and weights, including the graph under Star trend.')

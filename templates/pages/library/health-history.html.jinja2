@@ -1,24 +1,14 @@
+{% from "components/library-cards.html.jinja2" import card_head %}
+{% from "components/macros.html.jinja2" import hint %}
 {% macro delta_pill(delta, unit=False) -%}
 <span class="history-delta {{ 'gain' if delta > 0 else 'loss' }}"><span data-icon="{{ 'arrow-up' if delta > 0 else 'arrow-down' }}"></span>{{ delta | abs }}{% if unit %} {{ 'point' if delta | abs == 1 else 'points' }}{% endif %}<span class="sr-only"> {{ 'up' if delta > 0 else 'down' }}</span></span>
 {%- endmacro %}
 {% set events = health_events %}
 {% set oldest = events[-1] if events else none %}
 {% set net = events[0].score - oldest.score if events | length > 1 else 0 %}
-<details class="health-history">
-    <summary class="health-disclosure">
-        <span data-icon="history"></span><span class="history-heading">Health history</span>
-        {% if events | length > 1 %}
-        {% set scores = events | map(attribute='score') | list | reverse | list %}
-        {% set low, high = scores | min, scores | max %}
-        {% set span = [high - low, 6] | max %}
-        <span class="history-glance" aria-hidden="true">
-            <svg viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="{% for score in scores %}{{ (loop.index0 * 60 / (scores | length - 1)) | round(1) }},{{ (17 - 14 * (score - low) / span) | round(1) }} {% endfor %}"/></svg>
-            {% if net %}{{ delta_pill(net) }}{% endif %}
-        </span>
-        {% endif %}
-        <span data-icon="chevron-down"></span>
-    </summary>
-    <shelf-health-history id="health-history">
+<section class="info-group health-history" id="health-history" aria-labelledby="history-title">
+    {{ card_head('history-title', 'history', 'Health history', hint=hint('history', 'Health history', ['Every change in the score since Shelf started keeping it for this library.', 'Page views and reviews on Shelf count towards the score at the top, but they are left out here.'])) }}
+    <shelf-health-history>
         {% if events %}
         <p class="history-readout">
             <strong>{{ events[0].score }}</strong><span>out of 100</span>
@@ -29,6 +19,9 @@
         {% if events | length > 1 %}
         <svg class="score-line" aria-hidden="true"></svg>
         {% endif %}
+        {% if events | length == 1 %}<p class="card-text">Shelf has kept this score since {{ oldest.day.strftime('%-d %B %Y') }}, and it hasn’t changed yet.</p>{% endif %}
+        <details class="card-fold"{% if events | length == 1 %} hidden{% endif %}>
+        <summary><span>All changes</span><span class="count">{{ events | length }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
         <div class="history-body">
             <ol class="history-events" aria-label="Score changes, newest first">
                 {% for event in events %}
@@ -89,11 +82,9 @@
                 {% endif %}
             </section>
         </div>
+        </details>
         {% else %}
         <p class="history-text">No scores recorded yet. Shelf saves the first score at the next check.</p>
         {% endif %}
-        {% if events and h.signals | selectattr('key', 'in', ['reviews', 'views']) | list %}
-        <p class="health-footnote">History leaves out Shelf views and reviews, which do count toward the current score.</p>
-        {% endif %}
     </shelf-health-history>
-</details>
+</section>

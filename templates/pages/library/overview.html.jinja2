@@ -1,17 +1,11 @@
-{% from "components/library-cards.html.jinja2" import card_head %}
-{% from "components/macros.html.jinja2" import health_gauge, health_pill, info_row, parent_link, release_text %}
+{% from "components/library-cards.html.jinja2" import card_head, fact_tiles, health_panel %}
+{% from "components/macros.html.jinja2" import hint, info_row, parent_link %}
 <div class="overview-workspace">
     <div class="overview-main">
         {% set h = selected.health %}
-        <section class="info-group health-card health-card--overview health-card--{{ h.tone }}" aria-labelledby="health-title">
-            {{ card_head('health-title', 'heart-pulse', 'Health', library_url(selected.id, 'health'), label="Health details: why use it, why not, and how it's scored") }}
-            <div class="health-summary-panel">
-                {{ health_gauge(h, 'small') }}
-                <span class="health-hero__body">
-                    <span class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span>
-                    <span class="health-hero__summary">{{ h.summary }}</span>
-                </span>
-            </div>
+        <section class="info-group health-card" aria-labelledby="health-title">
+            {{ card_head('health-title', 'heart-pulse', 'Health', library_url(selected.id, 'health'), label="Health details: why use it, why not, and how it's scored", hint=hint('health', 'Health', ['How well the project is kept up, from 0 to 100.', 'It counts recent work, releases, contributors, issues and stars on GitHub. It says nothing about how good the code is.'], page ~ '/about#about-health', 'How the score works')) }}
+            {{ health_panel(h) }}
             {% set hc = selected.latest_commit %}
             {% set hfacts = [
                 ('git-commit', 'Last commit', (h.last_activity if selected.fork_commits is not none else (hc.date if hc else h.last_activity)) or none, library_url(selected.id, 'commits')),
@@ -19,13 +13,9 @@
                 ('users', 'Contributors · 1y', h.contributor_count, library_url(selected.id) ~ '#people'),
                 ('calendar-clock', 'Outlook', 'Unlikely' if h.outlook_tone == 'bad' else 'Likely' if h.outlook_tone == 'good' else 'Uncertain', library_url(selected.id, 'health') ~ '#health-outlook')
             ] %}
-            <ul class="health-card__facts">
-                {% for icon, label, value, target in hfacts if value is not none %}
-                <li><a href="{{ target }}"><span data-icon="{{ icon }}" aria-hidden="true"></span><span class="health-card__fact-label">{{ label }}</span><strong>{% if icon == 'git-commit' %}<time datetime="{{ value }}" data-relative-time>{{ value[:10] }}</time>{% elif value is number %}{{ "{:,}".format(value) }}{% else %}{{ value }}{% endif %}</strong></a></li>
-                {% endfor %}
-            </ul>
-            <p class="health-basis">{{ h.basis }}</p>
-            <p class="health-hint">Hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings</a>.</p>
+            {{ fact_tiles(hfacts) }}
+            <p class="card-text">{{ h.basis }}</p>
+            <p class="card-text">Hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings</a>.</p>
         </section>
 
         {% set commit = selected.latest_commit %}
@@ -53,29 +43,22 @@
             <dl class="info-list">
                 {% if selected.fork %}
                 {% if selected.fork_parent %}{% call info_row('Forked from') %}{{ parent_link(selected.fork_parent, by_repository, library_url, true) }}{% endcall %}{% endif %}
-                {% if selected.fork_source and selected.fork_source != selected.fork_parent %}{% call info_row('Original upstream') %}{{ parent_link(selected.fork_source, by_repository, library_url, true) }}{% endcall %}{% endif %}
+                {% if selected.fork_source and selected.fork_source != selected.fork_parent %}{% call info_row('Original upstream', hint('upstream', 'Original upstream', 'This was forked from another fork. The upstream is where the code started.')) %}{{ parent_link(selected.fork_source, by_repository, library_url, true) }}{% endcall %}{% endif %}
                 {% endif %}
                 {% call info_row('GitHub owner') %}<a href="https://github.com/{{ selected.repository.split('/')[0] }}">{{ selected.repository.split('/')[0] }}</a>{% endcall %}
-                {% if selected.parents %}{% call info_row('Works with') %}{% for parent in selected.parents %}{{ parent_link(parent, by_repository, library_url) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
+                {% if selected.parents %}{% call info_row('Works with', hint('works-with', 'Works with', 'This is an add-on. You install it next to the library named here.')) %}{% for parent in selected.parents %}{{ parent_link(parent, by_repository, library_url) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endcall %}{% endif %}
                 {% if selected.language %}{% call info_row('Language') %}<a class="info-language" href="/?language={{ selected.language | urlencode }}" title="Show {{ selected.language }} libraries"{{ selected.language | language_style }}><span data-language-icon="{{ selected.language }}"></span>{{ selected.language }}</a>{% endcall %}{% endif %}
-                {% if selected.license %}{% call info_row('License') %}{{ selected.license }}{% endcall %}{% endif %}
+                {% if selected.license %}{% set license_text = selected.license | license_meaning %}{% call info_row('License', hint('license', selected.license, [license_text, 'A short summary, not legal advice. The license file has the full terms.']) if license_text else '') %}{{ selected.license }}{% endcall %}{% endif %}
                 {% if selected.default_branch %}{% call info_row('Default branch') %}<a href="https://github.com/{{ selected.repository }}/tree/{{ selected.default_branch | urlencode }}">{{ selected.default_branch }}</a>{% endcall %}{% endif %}
                 {% if selected.created %}{% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}{% call info_row('Created') %}<time datetime="{{ selected.created }}">{{ selected.created[8:10] | int }} {{ months[(selected.created[5:7] | int) - 1] }} {{ selected.created[:4] }}</time>{% endcall %}{% endif %}
-                {% if selected.pushed and (not commit or not commit.date or selected.pushed[:10] != commit.date[:10]) %}{% call info_row('Last push') %}<time datetime="{{ selected.pushed }}" data-relative-time>{{ selected.pushed[:10] }}</time>{% endcall %}{% endif %}
-                {% if selected.released %}{% call info_row('Released') %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endcall %}{% endif %}
+                {% if selected.pushed and (not commit or not commit.date or selected.pushed[:10] != commit.date[:10]) %}{% call info_row('Last push', hint('pushed', 'Last push', 'The last time code arrived on any branch. That can be newer than the latest commit, which is the one on the default branch.')) %}<time datetime="{{ selected.pushed }}" data-relative-time>{{ selected.pushed[:10] }}</time>{% endcall %}{% endif %}
+                {% if selected.released %}{% call info_row('Released', hint('released', 'Released', 'When the newest version Shelf found came out. Commits made since then aren’t in it.')) %}<time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endcall %}{% endif %}
                 {% if selected.archived or is_excluded or (selected.fork and not (selected.fork_parent or selected.fork_source)) %}{% call info_row('Status') %}{{ [ 'Archived' if selected.archived else '', 'Excluded' if is_excluded else '', 'Fork' if selected.fork and not (selected.fork_parent or selected.fork_source) else '' ] | reject('equalto', '') | join(' · ') }}{% endcall %}{% endif %}
             </dl>
         </section>
 
         {% if not is_excluded and health_alternatives %}
-        <section class="info-group" aria-labelledby="alternatives-title">
-            {{ card_head('alternatives-title', 'layers', 'Healthier alternatives') }}
-            <ul class="health-alternatives">
-                {% for alternative in health_alternatives %}
-                <li><a href="{{ comparison_url(selected.repository, alternative.repository) }}">Compare with {{ alternative.name }}</a></li>
-                {% endfor %}
-            </ul>
-        </section>
+        {% include "components/health-alternatives.html.jinja2" %}
         {% endif %}
 
         {% if support_server_pending %}

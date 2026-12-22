@@ -1,101 +1,55 @@
-{% from "components/macros.html.jinja2" import health_gauge, health_pill %}
-{% macro update_info() -%}
-    <button type="button" class="rank-info" popovertarget="health-update-info" aria-label="How Shelf counts updates"><span data-icon="info" aria-hidden="true"></span></button>
+{% from "components/library-cards.html.jinja2" import card_head, fact_tiles, fold, health_panel %}
+{% from "components/macros.html.jinja2" import hint, info_row %}
+{% set h = selected.health %}
+{% set git = 'https://github.com/' ~ selected.repository %}
+{% set commit = selected.latest_commit %}
+{% macro explain(target, label) -%}
+<button type="button" class="hint hint--icon" popovertarget="{{ target }}" data-peek aria-label="{{ label }}"><span data-icon="info" aria-hidden="true"></span></button>
 {%- endmacro %}
-{% macro rank_info(text, rank) -%}
-    {% if rank and rank in text %}
-    <button type="button" class="rank-info" popovertarget="star-rank-info" aria-label="How the GitHub star ranking works"><span data-icon="info" aria-hidden="true"></span></button>
-    {% endif %}
-{%- endmacro %}
-<div class="overview">
-    {% set h = selected.health %}
-    <div id="health-update-info" class="health-info" popover data-sheet-title="What counts as an update?">
-        <strong>What counts as an update?</strong>
-        {% if h.updates_90d is defined and h.updates_365d is defined %}<p>Last 90 days: <b>{{ "{:,}".format(h.updates_90d) }}</b> · Last 365 days: <b>{{ "{:,}".format(h.updates_365d) }}</b></p>{% endif %}
-        <p>Shelf counts human commits and pull requests merged into the default branch with human involvement. A merge and its matching commit count once. Bot-only activity and routine branch merges are excluded.</p>
-        <p>The yearly count includes the last 90 days. Both counts use the history Shelf has collected. Releases are tracked separately.</p>
-        <p><a href="{{ library_url(selected.id, 'commits') }}">Commits</a> · <a href="{{ library_url(selected.id, 'pulls', activity_state='merged') }}">Merged pull requests</a></p>
-    </div>
-    {% if h.star_rank %}
-    <div id="star-rank-info" class="health-info" popover data-sheet-title="{{ h.star_rank }}">
-        <strong>{{ h.star_rank }}</strong>
-        <p>Shelf ranks the projects in this group from most to fewest GitHub stars. The total includes this project and excludes forks. Stars contribute to the Health score, but the ranking itself has no effect.</p>
-    </div>
-    {% endif %}
-    <section class="health-card health-page health-card--{{ h.tone }}" aria-label="Health summary">
-        <div class="health-actions">
-            <h2 class="health-heading"><span data-icon="heart-pulse"></span>{{ selected.name }} · Health</h2>
-            <button type="button" class="button" data-health-check aria-label="Check for updates"><span data-icon="refresh-cw"></span>Check for updates</button>
-            <span role="status" data-health-result></span>
-        </div>
-        <div class="health-summary-panel">
-            <div class="health-hero">
-                {{ health_gauge(h) }}
-                <div class="health-hero__body">
-                    <p class="health-hero__badges">{{ health_pill(h, false) }}<span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></p>
-                    <p class="health-hero__summary">{{ h.summary }}</p>
-                    {% if health_history | length > 1 %}
-                    {% set delta = health_history[0].score - health_history[1].score %}
-                    {% if delta %}<a class="health-change" href="#health-history"><span data-icon="{{ 'arrow-up' if delta > 0 else 'arrow-down' }}"></span>Repository score {{ "%+d" | format(delta) }} · See why</a>{% endif %}
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        {% set git = 'https://github.com/' ~ selected.repository %}
-        {% set commit = selected.latest_commit %}
-        {% set facts = [
-            ('git-commit', 'Last commit', (h.last_activity if selected.fork_commits is not none else (commit.date if commit else h.last_activity)) or none, library_url(selected.id, 'commits')),
-            ('users', 'Contributors · 1y', h.contributor_count, library_url(selected.id) ~ '#people'),
-            ('tag', 'Releases · 1y', h.release_count, git ~ ('/tags' if selected.pulse and selected.pulse.release_dates_from == 'tags' else '/releases')),
-            ('calendar-clock', 'Future updates', 'Unlikely' if h.outlook_tone == 'bad' else 'Likely' if h.outlook_tone == 'good' else 'Uncertain', '#health-outlook'),
-            ('circle-dot', 'Open issues', selected.open_issue_count, library_url(selected.id, 'issues')),
-            ('git-pull-request', 'Open PRs', selected.open_pull_count, library_url(selected.id, 'pulls')),
-            ('star', 'GitHub stars', selected.stars, library_url(selected.id, 'stars')),
-            ('git-fork', 'Forks', selected.fork_count, git ~ '/forks')
-        ] %}
-        <div class="health-facts">
-            {% for icon, label, value, target in facts %}
-            <a href="{{ target }}">
-                <span data-icon="{{ icon }}"></span>
-                <span>{{ label }}</span>
-                <strong>{% if value is undefined or value is none %}—{% elif icon == 'git-commit' %}<time datetime="{{ value }}" data-relative-time>{{ value[:10] }}</time>{% elif value is number %}{{ '{:,}'.format(value) }}{% else %}{{ value }}{% endif %}</strong>
-            </a>
-            {% endfor %}
-        </div>
-        {% include "pages/library/health-history.html.jinja2" %}
-        <details id="health-outlook" class="health-outlook">
-            <summary class="health-disclosure"><span data-icon="calendar-clock"></span>Future updates<span data-icon="chevron-down"></span></summary>
-            <p>{{ h.outlook }}</p><p>{{ h.release_frequency }}{% if h.age %} · Project age: {{ h.age }}{% endif %}</p>
-            <p>{{ h.contributors }} · <a href="{{ library_url(selected.id) }}#people">People</a> · <a href="{{ git }}/tags">Version tags</a></p>
-        </details>
-        <div class="health-columns health-reasons">
-            <div class="health-list health-list--pros"><h3 class="info-subtitle"><span data-icon="badge-check"></span>Why use it</h3>
-                {% if h.pros %}<ul>{% for item in h.pros %}<li>{{ item }}{{ rank_info(item, h.star_rank) }}{% if item == h.activity_reason %}{{ update_info() }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="info-empty">Nothing stands out in its favour.</p>{% endif %}</div>
-            <div class="health-list health-list--cons"><h3 class="info-subtitle"><span data-icon="alert-triangle"></span>What to watch</h3>
-                {% if h.cons %}<ul>{% for item in h.cons %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p class="info-empty">No red flags in the data.</p>{% endif %}</div>
-        </div>
-        {% if health_alternatives %}
-        <h3 class="info-subtitle health-alternatives-title"><span data-icon="layers"></span>Healthier {% if selected.parents %}add-ons for {{ selected.parents[0].split('/')[-1] }}{% else %}{{ selected.language }} libraries{% endif %}</h3>
-        <ul class="health-alternatives">{% for alt in health_alternatives %}
-            <li><a class="health-alt" href="{{ library_url(alt.id, 'health') }}">{{ health_gauge(alt.health, 'tiny') }}<span class="health-alt__body"><strong>{{ alt.name }}</strong><span>{{ alt.repository }} · {{ "{:,}".format(alt.stars) }} stars</span></span>{{ health_pill(alt.health, false) }}</a></li>
-        {% endfor %}</ul>
-        {% endif %}
-        <details class="health-details" open>
-            <summary class="health-disclosure"><span data-icon="chart-bar"></span>Score breakdown<span data-icon="chevron-down"></span></summary>
-            <p class="health-basis">{{ h.basis }} {{ update_info() }}</p>
+{% macro update_info() %}{{ explain('health-update-info', 'What counts as an update') }}{% endmacro %}
+{% macro rank_info(text) %}{% if h.star_rank and h.star_rank in text %}{{ explain('star-rank-info', 'How the star ranking works') }}{% endif %}{% endmacro %}
+{# "Ships often: 14 releases in the past year." The part before the colon is the point, the rest is the proof. #}
+{% macro reason(text) %}
+{% set point, _, proof = text.partition(': ') %}
+<li>{% if proof and point | length < 45 %}<strong>{{ point }}</strong><span>{{ proof[:1] | upper }}{{ proof[1:] }}{% else %}<span>{{ text }}{% endif %}{{ rank_info(text) }}{% if text == h.activity_reason %}{{ update_info() }}{% endif %}</span></li>
+{% endmacro %}
+{# The first few say the most. One more than fits isn't worth a tap. #}
+{% macro reasons(items, kind='') %}
+{% set first = items if items | length <= 5 else items[:4] %}
+<ul class="reasons {{ kind }}">{% for item in first %}{{ reason(item) }}{% endfor %}</ul>
+{% if first | length < items | length %}{% call fold((items | length - first | length) ~ ' more') %}<ul class="reasons {{ kind }}">{% for item in items[4:] %}{{ reason(item) }}{% endfor %}</ul>{% endcall %}{% endif %}
+{% endmacro %}
+<div class="overview-workspace health-page">
+    <div class="overview-main">
+        <section class="info-group health-card" aria-labelledby="health-title">
+            {{ card_head('health-title', 'heart-pulse', 'Score', page ~ '/about#about-health', 'How it works', 'How the Health score works') }}
+            {% call health_panel(h) %}
+            {% set delta = health_history[0].score - health_history[1].score if health_history | length > 1 else 0 %}
+            {% if delta %}<a class="health-change" href="#health-history"><span data-icon="{{ 'arrow-up' if delta > 0 else 'arrow-down' }}" aria-hidden="true"></span>{{ delta | abs }} {{ 'point' if delta | abs == 1 else 'points' }} {{ 'up' if delta > 0 else 'down' }}. See why</a>{% endif %}
+            {% endcall %}
+            {{ fact_tiles([
+                ('git-commit', 'Last commit', (h.last_activity if selected.fork_commits is not none else (commit.date if commit else h.last_activity)) or none, library_url(selected.id, 'commits')),
+                ('users', 'Contributors · 1y', h.contributor_count, library_url(selected.id) ~ '#people'),
+                ('tag', 'Releases · 1y', h.release_count, git ~ ('/tags' if selected.pulse and selected.pulse.release_dates_from == 'tags' else '/releases')),
+                ('circle-dot', 'Open issues', selected.open_issue_count, library_url(selected.id, 'issues')),
+                ('git-pull-request', 'Open PRs', selected.open_pull_count, library_url(selected.id, 'pulls')),
+                ('star', 'GitHub stars', selected.stars, library_url(selected.id, 'stars')),
+            ]) }}
+        </section>
+
+        <section class="info-group health-details" aria-labelledby="breakdown-title">
+            {{ card_head('breakdown-title', 'chart-bar', 'Score breakdown', hint=hint('breakdown', 'Score breakdown', ['Each part gets its own score, and some count for more than others.', 'Open one to see how much it counts and what it is based on.'], page ~ '/about#about-health', 'How the score works')) }}
             <ul class="health-signals">{% for signal in h.signals %}
                 <li data-factor="{{ signal.key }}" class="health-signal health-signal--{{ 'good' if signal.score >= 65 else 'warn' if signal.score >= 35 else 'bad' }}">
                     <details>
-                        <summary class="health-disclosure">
-                            <span class="health-signal__icon" data-icon="{{ signal.icon }}" aria-hidden="true"></span>
-                            <span class="factor-label">{{ signal.label }}</span>
-                            <span class="health-signal__score">{{ signal.score }}<span class="sr-only"> out of 100</span></span>
-                            <span data-icon="chevron-down"></span>
+                        <summary{% if loop.first %} data-nudge="health-breakdown" data-tip="Open a part to see how much it counts and what it is based on."{% endif %}>
+                            <span>{{ signal.label }}</span>
+                            <strong>{{ signal.score }}<span class="sr-only"> out of 100</span></strong>
+                            <span data-icon="chevron-down" aria-hidden="true"></span>
                             <meter min="0" max="100" value="{{ signal.score }}" aria-label="{{ signal.label }}"></meter>
                         </summary>
                         <div class="health-signal__body">
-                            <span class="health-signal__weight">{{ signal.weight }}% of the overall score</span>
-                            <p>{{ signal.detail }}{{ rank_info(signal.detail, h.star_rank) }}{% if signal.key == "development" %}{{ update_info() }}{% endif %}</p>
+                            <p>{{ signal.detail }}{{ rank_info(signal.detail) }}{% if signal.key == "development" %}{{ update_info() }}{% endif %}</p>
                             {% if signal.key == 'interest' and h.trend.points %}
                             <figure class="factor-trend">
                                 <svg class="health-spark" viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="GitHub stars since {{ h.trend.since }}">
@@ -109,30 +63,80 @@
                             </figure>
                             {% endif %}
                             {% set destination = {'people': library_url(selected.id) ~ '#people', 'development': library_url(selected.id,'commits'), 'recency': library_url(selected.id,'commits'), 'responsiveness': library_url(selected.id,'issues'), 'releases': git ~ '/tags', 'interest': library_url(selected.id,'stars'), 'reviews': library_url(selected.id,'reviews'), 'adoption': git, 'basics': library_url(selected.id)}.get(signal.key) %}
-                            {% if destination %}<a href="{{ destination }}">View {{ signal.label | lower }} →</a>{% endif %}
+                            {% set shown = {'people': 'See the people', 'development': 'See the commits', 'recency': 'See the commits', 'responsiveness': 'See the issues', 'releases': 'See the versions', 'interest': 'See the calendar', 'reviews': 'Read the reviews', 'adoption': 'Open on GitHub', 'basics': 'See the details'}.get(signal.key) %}
+                            <p class="health-signal__foot"><span>{{ signal.weight }}% of the score</span>{% if destination %}<a href="{{ destination }}">{{ shown }}<span data-icon="chevron-right" aria-hidden="true"></span></a>{% endif %}</p>
                         </div>
                     </details>
                 </li>
             {% endfor %}</ul>
-            <p class="health-footnote">Worked out from GitHub data collected on every refresh. It measures upkeep and popularity, not code quality.</p>
-        </details>
-        {% if h.checked %}<p class="health-hint">Repository data updated <time datetime="{{ h.checked }}" data-relative-time>{{ h.checked[:10] }}</time>.</p>{% endif %}
-        <p class="health-hint">You can hide health, or parts of it, in <a href="{{ page }}/settings/health">Settings → Health</a>.</p>
-    </section>
+        </section>
+
+        {% include "pages/library/health-history.html.jinja2" %}
+    </div>
+
+    <aside class="overview-sidebar" aria-label="More about this score">
+        <div class="health-reasons">
+            {% if h.pros %}
+            <section class="info-group" aria-labelledby="pros-title">
+                {{ card_head('pros-title', 'badge-check', 'Why use it') }}
+                {{ reasons(h.pros) }}
+                {% if not h.cons %}<p class="card-text">Shelf found no warning signs in the data.</p>{% endif %}
+            </section>
+            {% endif %}
+            {% if h.cons or not h.pros %}
+            <section class="info-group" aria-labelledby="cons-title">
+                {{ card_head('cons-title', 'alert-triangle', 'What to watch') }}
+                {% if h.cons %}{{ reasons(h.cons, 'reasons--cons') }}
+                {% else %}<p class="card-text">Nothing stands out in the data, good or bad.</p>{% endif %}
+            </section>
+            {% endif %}
+        </div>
+
+        {% if health_alternatives %}{% include "components/health-alternatives.html.jinja2" %}{% endif %}
+
+        <section class="info-group" id="health-outlook" aria-labelledby="outlook-title">
+            {{ card_head('outlook-title', 'calendar-clock', 'Future updates', hint=hint('outlook', 'Future updates', ['A guess at whether more updates will come.', 'It follows from how regular releases have been and how much work is going on now. The maintainers haven’t promised anything here.'])) }}
+            <p class="outlook outlook--{{ h.outlook_tone }}">{{ 'Unlikely' if h.outlook_tone == 'bad' else 'Likely' if h.outlook_tone == 'good' else 'Uncertain' }}</p>
+            <p class="card-text">{{ h.outlook }}</p>
+            {% if h.age %}<dl class="info-list">{% call info_row('Project age') %}{{ h.age }}{% endcall %}</dl>{% endif %}
+        </section>
+
+        <section class="info-group" aria-labelledby="score-data-title">
+            {{ card_head('score-data-title', 'refresh-cw', 'About this score', page ~ '/settings/health', 'Settings', 'Choose which parts of Health you see') }}
+            <p class="card-text">{{ h.basis }} {{ update_info() }}</p>
+            <p class="card-text">It measures upkeep and popularity. How good the code is, you’ll have to judge yourself.</p>
+            {% if h.checked %}<dl class="info-list">{% call info_row('GitHub data from') %}<time datetime="{{ h.checked }}" data-relative-time>{{ h.checked[:10] }}</time>{% endcall %}</dl>{% endif %}
+            <button type="button" class="button card-action" data-health-check data-needs-script data-tip="Looks whether Shelf has a newer score. It doesn’t fetch anything from GitHub."><span data-icon="refresh-cw" aria-hidden="true"></span>Check for a newer score</button>
+            <p class="card-text" role="status" data-health-result></p>
+            {% call fold('Something looks wrong?', open=suggestion_error) %}
+            <form method="post" action="{{ page }}/suggest" class="health-report">
+                <input type="hidden" name="kind" value="health">
+                <input type="hidden" name="library" value="{{ selected.id }}">
+                <fieldset>
+                    <legend>What is it about?</legend>
+                    {% for key, label in health_topics.items() %}
+                    <label><input type="radio" name="topic" value="{{ key }}" required{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
+                    {% endfor %}
+                </fieldset>
+                <label>Details<textarea name="note" rows="3" minlength="5" maxlength="1000" required placeholder="For example: it had a release last week, or it moved to a new repository."></textarea></label>
+                <p class="card-text">This goes to Shelf’s owner. Say what the data misses, because every refresh works the score out again.</p>
+                <button class="button primary card-action" type="submit">Send report</button>
+            </form>
+            {% endcall %}
+        </section>
+    </aside>
+
+    <div id="health-update-info" class="peek" popover role="dialog" aria-label="What counts as an update" data-sheet-title="What counts as an update?">
+        <p class="peek__summary">A commit by a person, or a pull request merged into the default branch.</p>
+        <p class="peek__line">A merge and its commit count once. Bots and routine branch merges don’t count, and releases are counted separately.</p>
+        {% if h.updates_90d is defined and h.updates_365d is defined %}<p class="peek__line">{{ "{:,}".format(h.updates_90d) }} in the last 90 days, {{ "{:,}".format(h.updates_365d) }} in the last year, as far as Shelf’s history goes back.</p>{% endif %}
+        <a class="peek__more" href="{{ library_url(selected.id, 'commits') }}">Commits<span data-icon="chevron-right" aria-hidden="true"></span></a>
+        <a class="peek__more" href="{{ library_url(selected.id, 'pulls', activity_state='merged') }}">Merged pull requests<span data-icon="chevron-right" aria-hidden="true"></span></a>
+    </div>
+    {% if h.star_rank %}
+    <div id="star-rank-info" class="peek" popover role="dialog" aria-label="Star ranking" data-sheet-title="Star ranking">
+        <p class="peek__summary">{{ h.star_rank }}.</p>
+        <p class="peek__line">This project is counted, forks aren’t. Stars are part of the Health score, but the place in this list doesn’t change it.</p>
+    </div>
+    {% endif %}
 </div>
-<details class="health-report"{% if suggestion_error %} open{% endif %}>
-    <summary>Something wrong with this health check? <span>Tell us</span></summary>
-    <form method="post" action="{{ page }}/suggest" class="health-report__form">
-        <input type="hidden" name="kind" value="health">
-        <input type="hidden" name="library" value="{{ selected.id }}">
-        <fieldset>
-            <legend>What looks wrong?</legend>
-            {% for key, label in health_topics.items() %}
-            <label class="health-report__topic"><input type="radio" name="topic" value="{{ key }}" required{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
-            {% endfor %}
-        </fieldset>
-        <label class="health-report__note">Details<textarea name="note" rows="3" minlength="5" maxlength="1000" required placeholder="For example: it had a release last week, or it moved to a new repository."></textarea></label>
-        <p class="health-report__hint">Reports go to the Shelf owner. Health is recalculated from GitHub on every refresh, so tell us what the data is missing.</p>
-        <div class="actions"><button class="primary" type="submit">Send report</button></div>
-    </form>
-</details>

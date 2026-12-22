@@ -1,5 +1,6 @@
 {# Who is behind the library. The card shows faces; everyone, and what is known about them, is in the sheets. #}
 {% from "components/library-cards.html.jinja2" import card_head, face, fold, person_sheet, roster %}
+{% from "components/macros.html.jinja2" import hint %}
 {% set role_names = {'maintainer': 'maintainer', 'codeowner': 'code owner', 'author': 'author', 'sponsorable': 'accepts sponsorships', 'owner': 'owns the repository', 'member': 'organisation member', 'committer': 'active committer', 'team': 'code-owner team'} %}
 {% macro commit_count(n) %}<span data-icon="git-commit" aria-hidden="true"></span>{{ "{:,}".format(n) }}<span class="sr-only"> commit{{ 's' if n != 1 }}</span>{% endmacro %}
 {% macro person_face(p, note='') %}
@@ -32,7 +33,7 @@
 {% if shown or named or teams or org %}
 {% set total = shown | length + named | length %}
 <section class="info-group people-card" id="people" aria-labelledby="people-title">
-    {{ card_head('people-title', 'users', 'People', 'https://github.com/' ~ selected.repository ~ '/graphs/contributors', 'See all ' ~ total if total > 1 else 'Details', 'Everyone behind ' ~ selected.name, 'people-roster') }}
+    {{ card_head('people-title', 'users', 'People', 'https://github.com/' ~ selected.repository ~ '/graphs/contributors', 'See all ' ~ total if total > 1 else 'Details', 'Everyone behind ' ~ selected.name, 'people-roster', hint=hint('people', 'People', ['Who maintains it, and who has worked on it in the past year.', 'Shelf finds them in the repository’s own files, on GitHub and in the commits. Choose someone to see what they did.'])) }}
     {% if not shown %}
     {% if named %}<ul class="faces faces--card">{% for p in named[:16] %}{{ person_face(p) }}{% endfor %}</ul>
     {% elif org %}<p class="card-text">Owned by the <a href="https://github.com/{{ org }}">{{ selected.owner_name or org }}</a> organisation.</p>{% endif %}
@@ -44,7 +45,7 @@
     {% else %}
     {% if leads %}
     <h3 class="faces-label">Maintainers</h3>
-    <ul class="faces faces--card faces--two-rows">{% for p in leads[:16] %}{{ person_face(p) }}{% endfor %}</ul>
+    <ul class="faces faces--card faces--two-rows" data-nudge="people" data-tip="Choose a face to see that person’s role and commits.">{% for p in leads[:16] %}{{ person_face(p) }}{% endfor %}</ul>
     {% endif %}
     {% if committers %}
     <h3 class="faces-label">Most commits in the past year</h3>

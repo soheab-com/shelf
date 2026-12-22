@@ -18,7 +18,7 @@ from shelf.db.database import database
 from shelf.paths import PROJECT
 from shelf.refresh.scan import is_dev_mode
 from shelf.refresh.scheduler import scheduler
-from shelf.web import assets, edge, error_alerts, feedback, icons, pages, visits
+from shelf.web import assets, edge, error_alerts, feedback, icons, licenses, pages, visits
 from shelf.web.controllers import CONTROLLERS
 from shelf.web.controllers.common import assessed_catalog
 
@@ -61,6 +61,7 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
     engine.engine.globals["build_id"] = assets.build_id
     engine.engine.globals["catalog_styles"] = visits.THEMES
     engine.engine.filters["card_avatar"] = card_avatar
+    engine.engine.filters["license_meaning"] = licenses.meaning
     engine.engine.filters["as_datetime"] = datetime.fromisoformat
     # Monorepo tags read "package@1.2.0"; the library's own name already says which package it is.
     engine.engine.filters["bare_version"] = lambda text: TAG_PREFIX.sub("", str(text))
