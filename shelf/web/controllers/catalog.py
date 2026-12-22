@@ -28,6 +28,7 @@ from shelf.web.assessment import catalog_search_rows
 from shelf.web.compare_hints import feature_hint, hints
 from shelf.web.icons import language_color, language_icon
 from shelf.web.controllers.common import (
+    card_avatar,
     alphabetical,
     HEADERS,
     PAGE_SIZES,
@@ -449,6 +450,7 @@ class CatalogController(Controller):
                     "name": row["name"],
                     "language": row["language"] or "",
                     "stars": row["stars"],
+                    "avatar": card_avatar(row["avatar"]) if row["avatar"] else "",
                 }
                 for row in scoped_rows
             ]

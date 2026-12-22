@@ -1,20 +1,3 @@
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
-
-@source "../../templates/**/*.jinja2";
-@source "../ts/**/*.ts";
-
-@theme {
-  --color-surface: var(--c-surface);
-  --color-bg: var(--c-bg);
-  --color-text: var(--c-text);
-  --color-secondary: var(--c-secondary);
-  --color-accent: var(--c-accent);
-  --color-separator: var(--c-separator);
-  --radius-card: var(--radius-card);
-  --radius-inner: var(--radius-inner);
-}
-
 /* ============================================================================
    1. Shared page layout & unified page header (one consistent width everywhere)
    ============================================================================ */
@@ -242,7 +225,7 @@
     0 10px 28px -10px var(--glass-shadow, rgb(0 0 0 / .22));
   pointer-events: auto;
   touch-action: manipulation;
-  user-select: none;
+  -webkit-user-select: none; user-select: none;
 }
 
 .shelf-nav__indicator {
@@ -859,18 +842,10 @@
   gap: 1.35rem;
 }
 
-/* Live interactive preview canvas */
+/* The example beside the settings. Its ground and corners come from the design. */
 .appearance-preview {
-  padding: 1.15rem;
-  border-radius: 20px;
+  padding: .75rem 1rem;
   border: 1px solid var(--c-separator);
-  background: var(--c-bg);
-}
-
-:root[data-style-gradient] .appearance-preview {
-  background:
-    radial-gradient(90% 100% at 15% 0%, color-mix(in srgb, var(--c-accent) 12%, transparent), transparent 65%),
-    var(--c-bg);
 }
 
 .appearance-preview__chrome {
@@ -1088,30 +1063,27 @@
   --radius-inner: 18px;
 }
 
-:root:root[data-borders="off"] main :is(
-  .surface, .info-group, .settings-card, .activity-section,
+:root:root[data-borders="off"] main :is(.surface, .info-group, .settings-card, .activity-section,
   .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
-  .site-review-panel, .feature-card, .feature-summary, .feature-adoption-chart,
-  .feature-source, .settings-navigation, .catalog-controls, .gf-tile
+  .site-review-panel, .feature-card, .feature-summary,
+  .feature-source, .catalog-controls, .gf-tile
 ) {
   border-color: transparent !important;
   box-shadow: 0 2px 12px -4px rgb(0 0 0 / .12);
 }
 
-:root:root[data-borders="subtle"] main :is(
-  .surface, .info-group, .settings-card, .activity-section,
+:root:root[data-borders="subtle"] main :is(.surface, .info-group, .settings-card, .activity-section,
   .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
-  .site-review-panel, .feature-card, .feature-summary, .feature-adoption-chart,
-  .feature-source, .settings-navigation, .catalog-controls, .gf-tile
+  .site-review-panel, .feature-card, .feature-summary,
+  .feature-source, .catalog-controls, .gf-tile
 ) {
   border: 1px solid color-mix(in srgb, var(--c-separator) 52%, transparent) !important;
 }
 
-:root:root[data-borders="crisp"] main :is(
-  .surface, .info-group, .settings-card, .activity-section,
+:root:root[data-borders="crisp"] main :is(.surface, .info-group, .settings-card, .activity-section,
   .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
-  .site-review-panel, .feature-card, .feature-summary, .feature-adoption-chart,
-  .feature-source, .settings-navigation, .catalog-controls, .gf-tile
+  .site-review-panel, .feature-card, .feature-summary,
+  .feature-source, .catalog-controls, .gf-tile
 ) {
   border: 1px solid var(--c-separator) !important;
 }
@@ -1144,15 +1116,6 @@
 [aria-label="Card borders"] label:has([value="bold"])::before { border-width: 2px; }
 [aria-label="Card borders"] label:has([value="accent"])::before { border: 2px solid var(--c-accent); }
 
-/* The appearance example stays nearby without taking over a small screen. */
-:root:root main .appearance-preview {
-  position: sticky;
-  z-index: 20;
-  padding: .65rem;
-  background: var(--c-bg);
-  border: 1px solid var(--c-separator);
-  box-shadow: 0 5px 16px rgb(0 0 0 / .15);
-}
 .appearance-preview__heading { cursor: pointer; color: var(--c-text); font-size: var(--size-meta); font-weight: 700; }
 .appearance-preview[open] .appearance-preview__heading { margin-bottom: .45rem; }
 .appearance-preview__chrome { gap: .45rem; }
@@ -1170,10 +1133,6 @@
 @media (max-width: 600px) {
   .appearance-preview .appearance-preview__bar, .appearance-preview .description, .appearance-preview .card-meta { display: none !important; }
   .appearance-preview .language-badge { display: none; }
-}
-
-:root:root main .appearance-preview {
-  top: calc(var(--catalog-navbar-top, 0px) + max(.5rem, env(safe-area-inset-top)));
 }
 
 .appearance-save-bar {
@@ -1218,21 +1177,6 @@
   outline: 2px solid #452b07;
   outline-offset: 2px;
 }
-:root[data-navbar-position="top"] .appearance-save-bar {
-  top: calc(var(--catalog-navbar-top, 0px) + max(.5rem, env(safe-area-inset-top)));
-  bottom: auto;
-}
-:root[data-navbar-position="top"]:has(.appearance-save-bar:not([hidden])) main .appearance-preview {
-  top: calc(var(--catalog-navbar-top, 0px) + max(.5rem, env(safe-area-inset-top)) + 4.5rem);
-}
-
-@media (max-width: 639px) {
-  :root:root main .appearance-preview {
-    position: static;
-    box-shadow: none;
-  }
-}
-
 .appearance-preview__selection { margin: 0 0 .4rem; color: var(--c-secondary); font-size: var(--size-caption); }
 :root:root main .appearance-preview .library-card {
   transition: none;
@@ -1261,10 +1205,6 @@
   font-weight: 650;
 }
 .appearance-applied[hidden] { display: none; }
-:root[data-navbar-position="top"] .appearance-applied {
-  top: calc(var(--catalog-navbar-top, 0px) + max(.5rem, env(safe-area-inset-top)));
-  bottom: auto;
-}
 
 /* Draw a complete rounded outline around catalog cards and their preview. */
 :root:root main :is(.catalog-listing .library-card, .appearance-preview .library-card, .card-preview .library-card) {

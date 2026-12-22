@@ -20,17 +20,9 @@ from shelf.refresh.scan import is_dev_mode
 from shelf.refresh.scheduler import scheduler
 from shelf.web import assets, edge, error_alerts, feedback, icons, licenses, not_found, pages, visits
 from shelf.web.controllers import CONTROLLERS
-from shelf.web.controllers.common import assessed_catalog
+from shelf.web.controllers.common import assessed_catalog, card_avatar
 
 TAG_PREFIX = re.compile(r"(?<![\w@/.-])@?[\w.-]+(?:/[\w.-]+)?@(?=v?\d)")
-GITHUB_AVATAR = re.compile(r"https://avatars[.]githubusercontent[.]com/u/[0-9]+(?:[?]v=[0-9]+)?")
-
-
-def card_avatar(url: str) -> str:
-    if not GITHUB_AVATAR.fullmatch(url):
-        return url
-    separator = "&" if "?" in url else "?"
-    return f"{url}{separator}s=96"
 
 
 assets.publish()

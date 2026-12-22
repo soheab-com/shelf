@@ -409,6 +409,17 @@ async def base_context(
     }
 
 
+GITHUB_AVATAR = re.compile(r"https://avatars[.]githubusercontent[.]com/u/[0-9]+(?:[?]v=[0-9]+)?")
+
+
+def card_avatar(url: str) -> str:
+    """A GitHub avatar at the size a card needs, and any other picture as it is."""
+    if not GITHUB_AVATAR.fullmatch(url):
+        return url
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}s=96"
+
+
 def recent_releases(rows: list[dict[str, Any]], limit: int = 8) -> dict[str, Any]:
     """The home page's release strip: the newest releases first, and how many landed this week."""
     released = sorted(
@@ -884,6 +895,7 @@ __all__ = [
     "news_feed",
     "next_runs",
     "page_redirect",
+    "card_avatar",
     "recent_releases",
     "repo_name",
     "repository_slug",

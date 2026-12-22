@@ -1,5 +1,6 @@
 /** Everything Shelf does after the page is drawn. Features register themselves in `core/page.ts`. */
 import './core/pointer-focus.js';
+import './appearance/holographic.js';
 import './components/controls.js';
 import './components/dialogs.js';
 import './components/favorites.js';

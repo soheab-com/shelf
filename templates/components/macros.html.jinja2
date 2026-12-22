@@ -26,7 +26,7 @@
 {% macro health_gauge(h, size='large') %}<span class="health-gauge health-gauge--{{ size }} health-gauge--{{ h.tone }}" role="img" aria-label="Health score {{ h.score }} out of 100"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="health-gauge__track" cx="18" cy="18" r="15.5" pathLength="100"/><circle class="health-gauge__value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="{{ h.score }} 100"/></svg><strong aria-hidden="true">{{ h.score }}</strong></span>{% endmacro %}
 
 {# An empty page's picture: a shelf with a gap where the thing you came for would stand. #}
-{% macro empty_shelf(icon) %}<span class="empty-shelf" aria-hidden="true"><i class="book"></i><i class="book"></i><i class="book"></i><span class="empty-shelf__gap" data-icon="{{ icon }}"></span><i class="book"></i><i class="book"></i></span>{% endmacro %}
+{% macro empty_shelf(icon) %}<span class="empty-shelf" aria-hidden="true">{% for shade in [0, 1, 3] %}<i class="book" data-shade="{{ shade }}"></i>{% endfor %}<span class="empty-shelf__gap" data-icon="{{ icon }}"></span>{% for shade in [2, 3] %}<i class="book" data-shade="{{ shade }}"></i>{% endfor %}</span>{% endmacro %}
 
 {# An info icon that explains a word or a number: a bubble with a mouse, a sheet on a phone. `text` can be several paragraphs. #}
 {% macro hint(id, title, text, url='', link='') -%}

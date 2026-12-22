@@ -137,8 +137,8 @@ uv run python -m shelf.ops.shrink [--dry-run]
 - `frontend/ts`: the TypeScript. `main.ts` starts everything, `navigation` loads pages in place,
   `pages` and `components` hold what is on them, `appearance` applies the design settings, `core`
   is shared, and `inline` is what runs before the first paint.
-- `frontend/css`: the stylesheets. `base.css` is on every page, `designs.css` has the designs, and
-  `ui.css` goes through Tailwind.
+- `frontend/css`: the stylesheets. `base.css` and `ui.css` are on every page, `designs.css` has the
+  designs.
 - `static`: built scripts and stylesheets, fonts and images.
 - `data`: the committed catalog for local runs.
 - `deploy`: the systemd unit and Caddy site configuration.

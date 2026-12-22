@@ -1,5 +1,5 @@
 /** Opens Shelf's pages in place: fetches the next one and swaps the part that differs. */
-import { leavePage, prepareContent, showPage } from '../core/page.js';
+import { beforeLeaving, leavePage, prepareContent, showPage } from '../core/page.js';
 import { focusedByPointer } from '../core/pointer-focus.js';
 import { moveSmoothly, revealContent } from '../core/motion.js';
 import { startProgress } from '../core/progress.js';
@@ -300,13 +300,15 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       // Between tabs the real bar stays, and glides if it has another place.
       moveSmoothly([bar], swap, 'highlights');
       fadeIn(bar);
-    } else if (viewTransitions()) {
+    } else {
       const part = changingPart(next);
-      await swapWithTransition(swap, part, back && target.href !== shown.href, part === 'main' ? sharedParts(shown, target) : undefined);
-    }
-    else {
-      swap();
-      fadeIn();
+      const arrive = part === 'main' ? beforeLeaving(target) : undefined;
+      if (viewTransitions()) await swapWithTransition(swap, part, back && target.href !== shown.href, part === 'main' ? sharedParts(shown, target) : undefined);
+      else {
+        swap();
+        fadeIn();
+      }
+      arrive?.();
     }
   } catch (error) {
     if (signal.aborted) return;

@@ -4,76 +4,10 @@
 
 .news-intro { margin: 0; padding: 0; font-size: var(--size-body); color: var(--c-secondary); line-height: 1.5; }
 
-:root:root main .news-list { list-style: none; margin: 0; padding: var(--space-1) var(--space-4); }
-
-.news-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
-
-.news-item + .news-item { border-top: 1px solid var(--c-separator); }
-
-.news-body { display: grid; gap: 2px; min-width: 0; }
-
-.news-title { font-size: var(--size-body); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.news-title a { color: var(--c-text); text-decoration: none; }
-
-.news-title a:hover { text-decoration: underline; }
-
-.news-what { font-size: var(--size-meta); color: var(--c-secondary); }
-
-.news-what a { color: var(--c-accent-text); font-weight: 600; text-decoration: none; }
-
-/* What's new: one card group per run */
-.news-run { display: grid; gap: var(--space-3); }
-
-:root:root main .news-block { padding: var(--space-3) var(--space-4); }
-
-.news-block h3 { margin: var(--space-1) 0 var(--space-1); font-size: var(--size-meta); font-weight: 600; color: var(--c-secondary); }
-
-:root:root main .news-block .news-list { padding: 0; }
-
-.news-changes { flex-wrap: wrap; }
-
-.news-change { font-size: var(--size-meta); }
-
-.news-change + .news-change::before { margin-inline-end: var(--space-1); }
-
 .news-note { margin: 0; padding: 0; font-size: var(--size-caption); color: var(--c-secondary); }
-
-.news-block .news-note { padding: var(--space-2) 0 var(--space-1); }
-
-.news-repo { font-size: var(--size-meta); color: var(--c-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.news-changes { display: grid; gap: 2px; margin-top: var(--space-1); }
-
-.news-change { color: var(--c-text); }
-
-.news-change + .news-change::before { content: none; }
-
-:root:root main .news-item { align-items: start; }
-
-:root:root main .news-item > .status-badge { margin-top: 2px; }
 
 /* ---------- What's new: segmented tabs, card lists ---------- */
 :root:root main .news-page { gap: var(--space-4); width: 100%; max-width: none; margin-inline: 0; }
-
-.news-tabs {
-    position: sticky; top: max(var(--space-2), env(safe-area-inset-top)); z-index: 5;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); padding: var(--space-1);
-    border-radius: var(--radius-capsule);
-    background: var(--glass-bg); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%); backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-    border: 1px solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 6px 20px var(--glass-shadow);
-}
-
-.news-tabs a {
-    display: grid; place-items: center; min-height: 36px; padding: 0 var(--space-2); border-radius: var(--radius-capsule);
-    color: var(--c-text); text-decoration: none; font-size: var(--size-meta); font-weight: 600; white-space: nowrap;
-}
-
-.news-tabs a[aria-current] { background: var(--c-surface); color: var(--c-glass-accent); box-shadow: 0 1px 4px var(--glass-shadow); }
-
-.news-tabs a:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
-
-@media (prefers-reduced-transparency: reduce) { .news-tabs { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 :root:root main .news-intro { padding: 0; margin: 0; }
 

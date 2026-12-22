@@ -1,8 +1,10 @@
 import { repositorySearch } from '../components/repository-search.js';
-import { onPage } from '../core/page.js';
+import { onPage, onPageLeave } from '../core/page.js';
 import { visit } from '../navigation/visit.js';
+import { emptyShelf } from './home-shelf.js';
 import { suggest } from './home-suggestions.js';
 
+onPageLeave(emptyShelf);
 onPage(signal => {
   // Already done when Home was loaded in full, but not when it opened in place.
   suggest();

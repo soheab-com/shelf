@@ -29,7 +29,6 @@
     --style-control-radius: 6px;
     --style-backdrop: linear-gradient(160deg, color-mix(in srgb, var(--link) 12%, transparent), transparent 70%);
     --style-card-shadow: none;
-    --glass-blur: 0px;
     --glass-bg: var(--surface);
     --glass-highlight: transparent;
 }
@@ -54,7 +53,6 @@
     --style-control-radius: 8px;
     --style-backdrop: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent 28rem);
     --style-card-shadow: none;
-    --glass-blur: 0px;
 }
 
 :root:root[data-style="nord"]:where(:not([data-palette])),
@@ -76,7 +74,6 @@
     --style-control-radius: 12px;
     --style-backdrop: linear-gradient(150deg, color-mix(in srgb, var(--ocean) 18%, transparent), transparent 60%);
     --style-card-shadow: inset 0 1px 0 var(--style-highlight), 0 4px 12px var(--style-shadow);
-    --glass-blur: 18px;
 }
 
 :root:root[data-style="solarized"]:where(:not([data-palette])),
@@ -98,7 +95,6 @@
     --style-control-radius: 8px;
     --style-backdrop: radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--amber) 24%, transparent), transparent 65%);
     --style-card-shadow: inset 3px 0 0 var(--style-trim);
-    --glass-blur: 0px;
     --glass-bg: var(--surface);
     --glass-highlight: transparent;
 }
@@ -122,7 +118,6 @@
     --style-control-radius: 999px;
     --style-backdrop: radial-gradient(ellipse at 86% 0%, color-mix(in srgb, var(--rose) 27%, transparent), transparent 68%);
     --style-card-shadow: inset 0 1px 0 var(--style-highlight), 0 5px 16px var(--style-shadow);
-    --glass-blur: 24px;
 }
 
 :root:root[data-style="midnight"]:where(:not([data-palette])),
@@ -144,7 +139,6 @@
     --style-control-radius: 10px;
     --style-backdrop: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--link) 22%, transparent), transparent 65%);
     --style-card-shadow: 0 1px 2px var(--style-shadow), inset 0 1px 0 var(--style-highlight);
-    --glass-blur: 16px;
 }
 
 :root:root[data-style="burgundy"]:where(:not([data-palette])),
@@ -167,7 +161,6 @@
     --style-backdrop: linear-gradient(180deg, light-dark(#6d20411f, #6d204166), transparent 24rem);
     --style-card-shadow: 0 1px 2px light-dark(#2d0d1814, #0000004d);
     --glass-bg: var(--surface);
-    --glass-blur: 0px;
 }
 
 :root:root[data-style="material"]:where(:not([data-palette])),
@@ -187,7 +180,6 @@
     --style-card-shadow: none;
     --style-backdrop: linear-gradient(135deg, var(--material-tone), transparent 55%, var(--material-pop));
     --glass-bg: var(--surface);
-    --glass-blur: 0px;
 }
 
 :root:root[data-style="glass"]:where(:not([data-palette])),
@@ -202,7 +194,6 @@
     --design-radius: 23px;
     --design-inner: 15px;
     --style-control-radius: 999px;
-    --glass-blur: 18px;
     --style-card-shadow: inset 0 1px 1px light-dark(#ffffffed, #ffffff35), inset 1px 0 1px light-dark(#ffffff94, #ffffff18), 0 5px 22px #12204014;
     --aurora:
         radial-gradient(ellipse 75% 52% at 8% -4%, light-dark(#95d7ff, #16446d), transparent 90%),
@@ -227,7 +218,6 @@
     --style-card-shadow: 0 1px 2px #0000000d, 0 4px 16px #0000000a;
     --style-backdrop: linear-gradient(150deg, light-dark(#fff3e8, #392419), transparent 65%);
     --glass-bg: var(--surface);
-    --glass-blur: 0px;
 }
 
 :root:root:not([data-corners]), .style-preview {
@@ -242,7 +232,7 @@
 :root[data-style=classic] { --design-font: "Inter", var(--font-system); }
 :root:not([data-catalog-font]), [data-sample-font=default] { --catalog-font: var(--design-font); }
 
-.shelf-books, .catalog-totals, :root:root:not([data-style=glass]) main.settings-workspace .settings-page .setting-row.glass-density { display: none; }
+.catalog-totals, :root:root:not([data-style=glass]) main.settings-workspace .settings-page .setting-row.glass-density { display: none; }
 :root:root:not([data-palette]) {
     --control-radius: var(--style-control-radius);
     --field-radius: min(16px, var(--radius-inner));
@@ -266,7 +256,7 @@
 
     & main :is(.settings-card, .info-group, .activity-section, .news-teaser, .news-card,
         .library-hero, .gf-card, .gf-toolbar, .gf-tile, .feature-source,
-        .feature-summary, .feature-adoption-chart, .site-review-panel, .repository-compare__form,
+        .feature-summary, .site-review-panel, .repository-compare__form,
         .repository-compare__scroll, .repository-compare__options, .compare-ideas a, .appearance-preview),
     & main .catalog-listing .library-card, & main .card-preview .library-card {
         background: var(--panel);
@@ -339,6 +329,12 @@
     & .catalog-floating-navigation > .shelf-nav {
         background: var(--surface); border-radius: var(--nav-radius,var(--radius-card)); border-color: var(--border);
         box-shadow: var(--nav-depth,0 6px 22px -8px var(--glass-shadow)); backdrop-filter: none; -webkit-backdrop-filter: none;
+    }
+    /* At the top the name floats over the page beside the bar, on the same ground. */
+    &[data-navbar-position=top]:not([data-style=classic]) .catalog-nav-brand {
+        align-self: stretch; padding-inline: .6rem .95rem;
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--nav-radius,var(--radius-card));
+        box-shadow: var(--nav-depth,0 6px 22px -8px var(--glass-shadow));
     }
     & .shelf-nav__menu { border-radius: var(--radius-inner); }
     & .shelf-nav__menu-item { border-radius: var(--control-radius); }
@@ -645,6 +641,7 @@
 
     /* The bar is cloth too, with the current page on a gold label. */
     & .catalog-floating-navigation > .shelf-nav { background: var(--satin); border-color: var(--cloth-edge); }
+    &[data-navbar-position=top] .catalog-floating-navigation > .catalog-nav-brand { background: var(--satin); border-color: var(--cloth-edge); color: var(--on-cloth); }
     & .catalog-floating-navigation > .shelf-nav :is([data-navbar-section] > a, summary, button) { color: var(--on-cloth); }
     & .shelf-nav__indicator { background: var(--foil); }
     & .catalog-floating-navigation .tab-count { background: transparent; color: #f8e8e4b8; }
@@ -676,19 +673,18 @@
     --outline: transparent;
     --secondary: color-mix(in srgb, var(--material-tone) 65%, var(--surface));
     --title-tracking: -.035em;
+    --cookie: polygon(50% 0%, 54.3% 1.2%, 58.1% 3.9%, 61.9% 5.8%, 66% 6%, 70.7% 5.6%, 75% 6.7%, 78.1% 9.9%, 80.1% 14.1%, 82.4% 17.6%, 85.9% 19.9%, 90.1% 21.9%, 93.3% 25%, 94.4% 29.3%, 94% 34%, 94.2% 38.1%, 96.1% 41.9%, 98.8% 45.7%, 100% 50%, 98.8% 54.3%, 96.1% 58.1%, 94.2% 61.9%, 94% 66%, 94.4% 70.7%, 93.3% 75%, 90.1% 78.1%, 85.9% 80.1%, 82.4% 82.4%, 80.1% 85.9%, 78.1% 90.1%, 75% 93.3%, 70.7% 94.4%, 66% 94%, 61.9% 94.2%, 58.1% 96.1%, 54.3% 98.8%, 50% 100%, 45.7% 98.8%, 41.9% 96.1%, 38.1% 94.2%, 34% 94%, 29.3% 94.4%, 25% 93.3%, 21.9% 90.1%, 19.9% 85.9%, 17.6% 82.4%, 14.1% 80.1%, 9.9% 78.1%, 6.7% 75%, 5.6% 70.7%, 6% 66%, 5.8% 61.9%, 3.9% 58.1%, 1.2% 54.3%, 0% 50%, 1.2% 45.7%, 3.9% 41.9%, 5.8% 38.1%, 6% 34%, 5.6% 29.3%, 6.7% 25%, 9.9% 21.9%, 14.1% 19.9%, 17.6% 17.6%, 19.9% 14.1%, 21.9% 9.9%, 25% 6.7%, 29.3% 5.6%, 34% 6%, 38.1% 5.8%, 41.9% 3.9%, 45.7% 1.2%);
 
     & main .shelf-home__hero {
-        display: grid; grid-template-columns: minmax(0,1fr) 32%; align-items: center;
         background: var(--material-tone); border: 0; border-radius: calc(var(--radius-card) * 1.5);
-        text-align: left; padding: clamp(1.25rem,4vw,3rem); gap: .65rem 1.5rem;
+        text-align: left; padding: clamp(1.25rem,4vw,3rem);
     }
-    & main .shelf-books { display: block; grid-column: 2; grid-row: 1 / 4; width: 100%; }
     & main .shelf-home__intro h1 { justify-content: start; font-size: clamp(2.5rem,6.6vw,5.25rem); font-weight: 810; }
     & main .shelf-home__logo { display: none; }
-    & main .shelf-home__tagline { margin: 0 0 .75rem; color: var(--text); }
-    & main .shelf-home__search { width: 100%; margin: 0; }
+    & main .shelf-home__tagline { margin: 0 0 1rem; color: var(--text); }
+    & main .shelf-home__intent:not([open]) { margin-inline: 0; }
     & main.catalog-home .catalog-search.glass--field { border-radius: 999px; }
-    & main .shelf-home__recommendations { grid-column: 1 / -1; margin: .7rem 0 0; padding: 0; border: 0; }
+    & main .shelf-home__recommendations { margin: .7rem 0 0; padding: 0; border: 0; }
     & main .shelf-home__recommendations h2 { display: none; }
     & main .shelf-home__pills { justify-content: start; }
     & main .shelf-home__pill { background: var(--surface); }
@@ -720,10 +716,16 @@
     & .site-footer { background: var(--material-tone); }
 }
 @media (max-width: 700px) {
-    :root:root[data-style=material] main .shelf-home__hero { gap: .6rem .25rem; }
-    :root:root[data-style=material] main .shelf-books { grid-row: 1 / 3; }
-    :root:root[data-style=material] main .shelf-home__search { grid-column: 1 / -1; }
-    :root:root[data-style=material] main .shelf-home__tagline { font-size: var(--size-meta); }
+    :root:root[data-style=material] main .shelf-home__tagline { font-size: var(--size-meta); min-height: 0; }
+}
+@media (min-width: 900px) {
+    /* The headline and the books stand on the search box, side by side. */
+    :root:root[data-style=material] main .shelf-home__hero {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: end; column-gap: 1.5rem;
+        & > :is(.shelf-home__search, .shelf-home__intent, .shelf-home__recommendations) { grid-column: 1 / -1; }
+        & > .shelf-home__tagline { grid-row: 2; }
+        & > .book-row { grid-column: 2; grid-row: 1 / 3; padding-inline-start: 0; &::after { inset-inline-end: 1.75rem; } }
+    }
 }
 
 /* Liquid Glass. Only moving layers use blur; scrolling a long catalog stays cheap. */
@@ -748,7 +750,7 @@
     background-attachment: fixed;
 
     &[data-style-gradient] { background-image: var(--style-backdrop); }
-    & :is(.shelf-nav,.shelf-nav__menu,.repository-suggestions,.catalog-sort__menu,.peek,.feature-sheet__frame,.appearance-preview) {
+    & :is(.shelf-nav,.shelf-nav__menu,.repository-suggestions,.catalog-sort__menu,.peek,.feature-sheet__frame) {
         -webkit-backdrop-filter: blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(165%);
         backdrop-filter: blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(165%);
     }
@@ -873,7 +875,6 @@
 .appearance-layout, .appearance-options, .appearance-options [role=tabpanel]:not([hidden]) {
     display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr); min-width: 0; align-items: start;
 }
-:root:root main.settings-workspace .appearance-preview { position: static; box-shadow: none; padding: .75rem 1rem; }
 :root:root main.settings-workspace .appearance-preview__selection { margin-block: .4rem; }
 :root:root main.settings-workspace .appearance-preview__chrome { width: 100%; }
 :root:root main.settings-workspace .appearance-preview .library-card { max-width: 100%; min-width: 0; }
@@ -895,7 +896,10 @@
 .order-group[open] .settings-card { margin-top: .25rem; }
 @container (min-width: 60rem) {
     .appearance-layout { grid-template-columns: minmax(0,1fr) 21rem; }
-    :root:root main.settings-workspace .appearance-layout .appearance-preview { grid-column: 2; grid-row: 1; position: sticky; }
+    /* It stays beside the settings, under the tabs. */
+    :root:root main.settings-workspace .appearance-layout .appearance-preview {
+        grid-column: 2; grid-row: 1; position: sticky; top: var(--under-tabs);
+    }
     .appearance-options { grid-column: 1; grid-row: 1; }
 }
 @media (max-width: 480px) {
@@ -1029,7 +1033,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 .shelf-nav :is([aria-current=page], [data-navbar-active=true]) .when-current, .section-tabs [aria-current] .when-current { display: inline; }
 [data-icon] .soft { opacity: .22; }
 /* Thin lines fade at the size of the small figures. */
-:root[data-style=glass] main :is(.card-meta, .cover-stats) [data-icon] > svg { stroke: currentColor; stroke-width: 7; }
+:root[data-style=glass] main :is(.card-meta) [data-icon] > svg { stroke: currentColor; stroke-width: 7; }
 :root[data-style=burgundy] main [data-icon] .soft { fill: light-dark(#e2bd74c0, #e2bd7466); opacity: 1; }
 :root[data-style=burgundy] main :is(button.primary, .button.primary, .glass--primary) .soft { fill: currentColor; opacity: .3; }
 
@@ -1228,6 +1232,11 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         backdrop-filter:blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(175%); -webkit-backdrop-filter:blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(175%);
         padding:6px; gap:2px;
     }
+    &[data-navbar-position=top] .catalog-floating-navigation > .catalog-nav-brand {
+        background:linear-gradient(160deg,var(--rim),transparent 30%,transparent 76%,var(--rim)),var(--chrome);
+        box-shadow:var(--style-card-shadow); border:0; border-radius:999px;
+        backdrop-filter:blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(175%);
+    }
     & .catalog-floating-navigation .shelf-nav__indicator {
         border-radius:999px; background:light-dark(#141d3612,#ffffff24);
         box-shadow:var(--bevel),0 2px 6px #19389514;
@@ -1251,9 +1260,9 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 @media (prefers-reduced-transparency:reduce) {
     :root:root[data-style=glass] { --chrome:var(--surface); --pane:var(--surface); }
 }
-/* A named ancestor isolates backdrop sampling. Capture the main bar instead. */
+/* A name cuts the bar's glass off from the page behind it. It has one only while a page changes, when its picture blurs what is behind it instead. */
 :root[data-style=glass] .catalog-floating-navigation { view-transition-name:none; }
-:root[data-style=glass] .site-navbar { view-transition-name:catalog-navigation; }
+:root[data-style=glass].page-swap .site-navbar { view-transition-name:catalog-navigation; }
 :root:root[data-style=glass] .shelf-nav__more [data-icon=ellipsis] {
     display:grid; place-items:center;
 }
@@ -1266,12 +1275,30 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     :root:root[data-style=material] .palette-options label { font-size:.72rem; }
 }
 
+/* The bar library draws this bar and its More menu, with the colors it finds here. */
+:root:root[data-style=glass] .catalog-floating-navigation {
+    --lg-nav-surface:var(--surface); --lg-nav-tint-surface:var(--surface); --lg-nav-opaque:var(--surface); --lg-nav-background:var(--glass-bg);
+    --lg-nav-rim:var(--glass-rim); --lg-nav-highlight:var(--glass-highlight); --lg-nav-shadow:var(--glass-shadow); --lg-nav-halo:transparent;
+    --lg-nav-on-dark-rim:var(--glass-rim); --lg-nav-on-dark-highlight:var(--glass-highlight); --lg-nav-on-dark-halo:transparent;
+    --lg-nav-icon-color:var(--c-text); --lg-nav-label-color:var(--c-text);
+    --lg-nav-icon-accent:var(--c-glass-accent); --lg-nav-label-accent:var(--c-glass-accent);
+    --lg-nav-lens-background:var(--c-accent-soft); --lg-nav-lens-accent:transparent;
+    --lg-nav-font:var(--catalog-font, var(--font-system));
+}
+@media (prefers-reduced-transparency:reduce) {
+    :root:root[data-style=glass] .catalog-floating-navigation {
+        --lg-nav-background:var(--surface);
+        & > nav.lg-navbar--enabled::before { backdrop-filter:none; }
+    }
+}
+:root[data-style=glass] { --lg-popover-background:var(--surface); --lg-popover-color:var(--text); }
+.lg-popover { --lg-nav-accent:var(--accent-ink); box-shadow:0 12px 32px #0000004d, 0 0 0 1px color-mix(in srgb,var(--lg-popover-color) 12%,transparent); }
+.lg-navbar__overflow--menu > :is(a,button):is(:hover,:focus-visible,.lg-navbar__preview,[aria-current=page]) { background:var(--accent-soft); color:var(--accent-ink); }
 :root:root[data-style=glass] .catalog-floating-navigation > nav.lg-navbar--enabled {
     pointer-events:auto;
     width:min(100%, 64rem);
     max-width:calc(100vw - 20px);
     flex-shrink:0;
-    --lg-nav-surface:var(--surface);
     & .tab-count { display:none; }
     & > :is(a,button) { padding-inline:2px; }
     & [data-navbar-icon] svg { width:22px; height:22px; }
@@ -1282,6 +1309,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     :root[data-style=glass] .catalog-floating-navigation > nav.lg-navbar--enabled::before {
         backdrop-filter:blur(calc(14px * var(--lg-nav-tint, .45) * var(--glass-backdrop-scale,1))) var(--lg-nav-refraction-filter, blur(0px)) saturate(135%);
     }
+    :root[data-style=glass]::view-transition-group(catalog-navigation) { backdrop-filter:blur(calc(6.3px * var(--glass-backdrop-scale,1))) saturate(135%); border-radius:32px; }
 }
 
 /* Material's selection belongs to the icon, leaving its label on the bar. */
@@ -1380,7 +1408,6 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         & .appearance-reset-btn {font-size:0;gap:0;display:flex;justify-content:center;background:transparent;}
     }
     & main.shelf-home:has(.material-header) .shelf-home__intro {padding-top:0;}
-    & main.shelf-home:has(.material-header) .shelf-home__hero {grid-template-rows:auto auto;}
     & main.shelf-home:has(.material-header) #shelf-home-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
     & main.shelf-home:has(.material-header) .shelf-home__tagline {font-size:clamp(1.75rem,5vw,3rem);font-weight:800;letter-spacing:-.045em;line-height:1.08;text-wrap:balance;}
     @media (max-width:699px) {
@@ -1555,6 +1582,9 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     top:var(--catalog-navbar-top, 0px);
     z-index:19;
 }
+/* Where the bars pinned to the top end. What stays in view beside the text starts here. */
+:root { --under-tabs:calc(var(--catalog-navbar-top, 0px) + var(--app-bar-height, 0px) + 78px); }
+:root[data-catalog-section-navbar-bottom] { --under-tabs:calc(var(--catalog-navbar-top, 0px) + var(--app-bar-height, 0px) + .75rem); }
 :root[data-style=material] main .section-tabs:not(.section-tabs--activity) {
     top:calc(var(--catalog-navbar-top, 0px) + var(--section-header-height, var(--app-bar-height)));
 }
@@ -1656,9 +1686,20 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     --section-tab-radius:24px;
     background:var(--panel);
 }
+/* What scrolls under the tabs would show through their labels. In the picture of a changing page, a blur would leave the bar out. */
+@media (prefers-reduced-transparency: no-preference) {
+    :root[data-style=glass]:not(.page-swap) .section-tabs:not(.section-tabs--activity) {
+        backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
+    }
+}
 @media (max-width:480px) {
     .section-tabs [data-navbar-key=settings-tabs] > a {padding-inline:.5rem;}
     .section-tabs [data-navbar-key=settings-tabs] [data-navbar-icon] {display:none;}
+}
+@media (max-width:640px) {
+    .section-tabs [data-navbar-key=news-tabs] > a {flex:1;}
+    /* With the tabs at the bottom this line stands right under the centered title. */
+    :root[data-catalog-section-navbar-bottom]:not([data-style=material]) main .news-intro {text-align:center;text-wrap:balance;}
 }
 
 @media (pointer:coarse) {
@@ -1704,7 +1745,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         inset-block-start: auto;
         inset-block-end: calc(100% + .3rem);
     }
-    &:not([data-navbar-position=top]) :is(.appearance-save-bar, .appearance-applied) {
+    & :is(.appearance-save-bar, .appearance-applied) {
         bottom: calc(var(--catalog-navbar-bottom) + var(--section-dock-space) + .5rem);
     }
 }
@@ -1733,16 +1774,21 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 /* ---- Books, bound by each design ---- */
 :root:is([data-style=classic], [data-style=matte], [data-style=solarized]) .book-row { justify-content: start; padding-inline: 1rem; }
 :root[data-style=glass] .book {
-    --dye: linear-gradient(90deg, #ffffff8c, #ffffff1f 34%, #ffffff00 62%, #ffffff52), color-mix(in srgb, var(--tone, var(--c-accent)) 42%, light-dark(#ffffff80, #0c123066));
+    --dye: linear-gradient(var(--round, 90deg), #ffffff8c, #ffffff1f 34%, #ffffff00 62%, #ffffff52), color-mix(in srgb, var(--tone, var(--c-accent)) 42%, light-dark(#ffffff80, #0c123066));
     --title: light-dark(oklch(from var(--tone, var(--c-accent)) .27 min(c, .1) h), #fff);
     border-radius: 9px 9px 4px 4px; box-shadow: inset 0 0 0 1px light-dark(#ffffffb8, #ffffff4d), inset 0 6px 7px -5px #fff;
+    &[data-side=flat] { --round: 180deg; border-radius: 7px; }
 }
+:root[data-style=glass] .book-row { --paper: light-dark(#ffffff9e, #ffffff2b); --ink: light-dark(#14203a, #fff); }
+:root[data-style=glass] .book-row .book:is([data-side=cover], [data-side=page], [data-side=edge]) { box-shadow: inset 0 0 0 1px light-dark(#ffffffb8, #ffffff4d); --board: color-mix(in srgb, var(--tone, var(--c-accent)) 55%, transparent); }
 :root[data-style=discord] {
     & .book {
         --dye: oklch(from var(--tone, var(--c-accent)) .52 max(c, .17) h); --title: #fff;
-        border-radius: 8px 8px 0 0; transition: border-radius .2s ease;
-        @media (hover: hover) { &:hover { border-radius: 14px 14px 0 0; } }
+        border-radius: 8px 8px 0 0;
     }
+    & .book-row { --paper: light-dark(#ececee, #3a3a41); --ink: light-dark(#28282d, #fbfbfb); }
+    & .book-row .book[data-side=flat] { border-radius: 8px; }
+    & .book-row .book[data-side=cover] { border-radius: 4px 14px 14px 4px; }
 }
 :root[data-style=burgundy] .book {
     --title: #f3dba4;
@@ -1752,26 +1798,61 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         linear-gradient(var(--gilt) 0 0) 0 calc(100% - 5px) / 100% 1px no-repeat, linear-gradient(var(--gilt) 0 0) 0 calc(100% - 8px) / 100% 1px no-repeat,
         linear-gradient(90deg, #00000059, #ffffff24 38%, #00000052), var(--leather);
     border-radius: 2px 2px 0 0; font-family: var(--stamped); font-weight: 400; font-synthesis: none;
-    &:nth-child(3n) { --leather: oklch(from var(--tone, #a03058) .27 min(c, .06) h); }
+    &[data-shade="3"] { --leather: oklch(from var(--tone, #a03058) .27 min(c, .06) h); }
 }
-:root:root[data-style=burgundy] .book-row { height: 9rem; }
-:root:root[data-style=burgundy] .book-row > .book {
-    height: calc(var(--tall) + 1rem);
-    & > span { max-height: calc(100% - 1.9rem); translate: .22em 0; }
+:root:root[data-style=burgundy] .book-row {
+    --row: 9rem; --nudge: .22em; --paper: #f4e8d0; --ink: #46152a;
+    & .book {
+        --board: var(--leather);
+        &:is(:not([data-side]), [data-side=spine], [data-side=edge]) { height: calc(var(--tall) + 1rem); & > span { max-height: calc(100% - 1.9rem); } }
+        &[data-lean] { --tall: clamp(5.1rem, 3rem + .46rem * var(--letters), 9rem); height: var(--tall); }
+    }
+    /* Lying down, the gold rules run the other way. */
+    & .book[data-side=flat] {
+        width: calc(var(--tall) + 1.2rem); padding-inline: .9rem;
+        background: linear-gradient(90deg, #0000 5px, var(--gilt) 5px 6px, #0000 6px 8px, var(--gilt) 8px 9px, #0000 9px calc(100% - 9px), var(--gilt) 0 calc(100% - 8px), #0000 0 calc(100% - 6px), var(--gilt) 0 calc(100% - 5px), #0000 0),
+            linear-gradient(#ffffff2e, #0000 40%, #00000059), var(--leather);
+    }
+    /* A gold frame stamped on the front, and gilt on the edges of the pages. */
+    & .book[data-side=cover] { background: linear-gradient(90deg, #0000 5px, #00000052 5px 7px, #0000 7px), var(--leather); outline: 1px solid var(--gilt); outline-offset: -5px; }
+    & .book[data-side=edge] { --paper: linear-gradient(90deg, #b98a3c, #f3dba4 45%, #c99a49); }
 }
 :root[data-style=burgundy] .empty-shelf { border-block-end-color: var(--gilt); }
 :root[data-style=material] {
     & .book {
-        --dye: var(--accent); border-radius: 10px;
-        &:nth-child(2) { --dye: var(--material-pop); }
-        &:nth-child(3) { --dye: color-mix(in srgb, var(--accent) 55%, var(--material-tone)); }
-        &:nth-child(5) { --dye: var(--material-tone); }
-        &:nth-child(6) { --dye: var(--c-accent-text); }
+        --dye: var(--accent); --title: var(--primary-ink); --board: var(--accent); border-radius: 10px;
+        &[data-shade="1"] { --dye: oklch(from var(--spark) .77 calc(c * 1.9) h); --title: #1d1a24; }
+        &[data-shade="1"]:is(:not([data-side]), [data-side=spine]) { border-radius: 99px 99px 10px 10px; }
+        &[data-shade="2"] { --dye: light-dark(oklch(from var(--seed) .36 c h), oklch(from var(--seed) .5 c h)); --title: #fff; }
+        &[data-shade="3"] { --dye: var(--surface); --title: var(--text); }
+    }
+    & .book-row {
+        --paper: var(--surface); --ink: var(--text); --sun: 17rem;
+        position: relative; isolation: isolate;
+        @media (min-width: 900px) { --sun: 20rem; }
+        /* The sun comes up behind the search box. */
+        &::after {
+            content: ""; position: absolute; z-index: -1; inset-inline: 0; bottom: calc(var(--sun) / -2); width: var(--sun); height: var(--sun); margin-inline: auto;
+            clip-path: var(--cookie); background: var(--material-pop);
+        }
+        & .book[data-side=flat] { border-radius: 10px; }
+        & .book[data-side=cover] {
+            padding-inline-start: 1rem; border-radius: 8px 18px 18px 8px;
+            background: linear-gradient(90deg, #0000 8px, #0000002e 8px 10px, #0000 10px), var(--dye);
+        }
+        & .book[data-side=edge] { --paper: light-dark(var(--surface), var(--petal)); --board: var(--seed); border-radius: 6px 6px 3px 3px; }
+        & .book > img { border-radius: 50%; }
+    }
+    & .falling-books .book-row::after { content: none; }
+    & .falling-books .book { box-shadow: 0 2px 8px #0000002e; }
+    @media (prefers-reduced-motion: no-preference) {
+        &:not([data-motion=off], [data-motion-all=off], [data-motion-design=off]) main .book-row[data-arrive]::after { animation: sun-rise 1.1s var(--spring) backwards; }
     }
     & .empty-shelf { gap: 4px; border: 0; padding-block-end: 12px; background: linear-gradient(var(--material-tone) 0 0) 0 100% / 100% 8px no-repeat; border-radius: 0 0 4px 4px; }
     & main .empty-shelf__gap.empty-shelf__gap { border: 0; border-radius: 20px 20px 10px 10px; background: var(--material-tone); color: var(--c-accent-text); }
-    & main .book-row { display: none; } /* It has a picture of its own. */
+    & .empty-shelf > .book[data-shade="3"] { --dye: var(--material-tone); }
 }
+@keyframes sun-rise { from { translate: 0 45%; rotate: -70deg; } }
 
 /* ---- The health score: a wax and gold seal in Burgundy, a cookie in Material, a thick ring in Glass ---- */
 :root:is([data-style=burgundy], [data-style=material]) {
@@ -1793,7 +1874,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     &.health-gauge--bad { --stamp: #ffe9e4; --seal: radial-gradient(circle, transparent 61%, #0000004d 62% 65%, transparent 66%), linear-gradient(135deg, #b3263f, #8c1530 50%, #6f0d24); }
 }
 :root[data-style=material] .health-gauge {
-    --scalloped: polygon(50.0% 0.0%, 54.8% 1.1%, 59.2% 3.9%, 63.0% 7.1%, 66.8% 9.3%, 71.2% 10.4%, 76.1% 10.9%, 81.2% 12.0%, 85.4% 14.6%, 88.0% 18.8%, 89.1% 23.9%, 89.6% 28.8%, 90.7% 33.2%, 92.9% 37.0%, 96.1% 40.8%, 98.9% 45.2%, 100.0% 50.0%, 98.9% 54.8%, 96.1% 59.2%, 92.9% 63.0%, 90.7% 66.8%, 89.6% 71.2%, 89.1% 76.1%, 88.0% 81.2%, 85.4% 85.4%, 81.2% 88.0%, 76.1% 89.1%, 71.2% 89.6%, 66.8% 90.7%, 63.0% 92.9%, 59.2% 96.1%, 54.8% 98.9%, 50.0% 100.0%, 45.2% 98.9%, 40.8% 96.1%, 37.0% 92.9%, 33.2% 90.7%, 28.8% 89.6%, 23.9% 89.1%, 18.8% 88.0%, 14.6% 85.4%, 12.0% 81.2%, 10.9% 76.1%, 10.4% 71.2%, 9.3% 66.8%, 7.1% 63.0%, 3.9% 59.2%, 1.1% 54.8%, 0.0% 50.0%, 1.1% 45.2%, 3.9% 40.8%, 7.1% 37.0%, 9.3% 33.2%, 10.4% 28.8%, 10.9% 23.9%, 12.0% 18.8%, 14.6% 14.6%, 18.8% 12.0%, 23.9% 10.9%, 28.8% 10.4%, 33.2% 9.3%, 37.0% 7.1%, 40.8% 3.9%, 45.2% 1.1%);
+    --scalloped: var(--cookie);
     --seal: color-mix(in srgb, var(--tone) 20%, var(--surface));
     & svg { inset: 12%; width: 76%; height: 76%; }
     & .health-gauge__track { stroke: color-mix(in srgb, var(--tone) 18%, transparent); }
@@ -1801,3 +1882,69 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 /* Beside a title there is only room for the number. */
 :root:is([data-style=burgundy], [data-style=material]) .card-health .health-icon .health-gauge svg { display: none; }
 :root[data-style=glass] .health-gauge circle { stroke-width: 4.6; }
+
+/* ---- Holographic, a switch for Liquid Glass: foil behind the glass, along its edges and on what you press ---- */
+:root:root[data-style=glass][data-catalog-glass-holographic] {
+    /* Pink, violet, blue, aqua and mint with a glint of lemon: what pearl and oil show as they turn. */
+    --holo: #ffa6de, #cfa9ff, #a3b8ff, #94e2ff, #a8f2d2, #fbf3a6, #ffc3b0, #ffa6de;
+    --holo-ink: #1b1340;
+    --shine-on-foil: linear-gradient(#ffffff8c, #fff0 45%);
+    --rays: linear-gradient(light-dark(#ffffff47, #08070f40) 0 0),
+        repeating-conic-gradient(from 38deg at 14% -6% in oklab, light-dark(#ffc6ec, #5c1766) 0, light-dark(#d9c6ff, #35209a) 4deg, light-dark(#bdd0ff, #0f3f9e) 8deg,
+            light-dark(#b0edff, #065a80) 12deg, light-dark(#c2f7df, #0b4f5c) 16deg, light-dark(#f8f7c6, #17306e) 19deg, light-dark(#ffd8ca, #401a72) 22deg, light-dark(#ffc6ec, #5c1766) 26deg);
+    --glass-density: calc(44% + .5 * var(--tint,45%));
+    background: light-dark(#f4f2fb,#08070f);
+    & body::before {
+        content: ""; position: fixed; z-index: -1; inset: -14lvh -8vw; pointer-events: none; transform-origin: 14% -6%;
+        background: radial-gradient(58% 34% at 26% 30%, light-dark(#fffffff2, #08070fe6), transparent), radial-gradient(46% 30% at 82% 66%, light-dark(#ffffffd9, #08070fd9), transparent), var(--rays);
+    }
+    /* One layer of foil under the glass. It shows clearly on the edge and shimmers through the rest. */
+    &:not([data-catalog-glass-flat-panels]) {
+        --glint: linear-gradient(118deg, #ff9de01f, #b49dff1f 30%, #7fd8ff1f 60%, #8ff5c81c);
+        --panel: linear-gradient(var(--pane) 0 0) padding-box,
+            linear-gradient(118deg, light-dark(#ff6cc873, #ff70d066), light-dark(#9d7dff73, #9a80ff66), light-dark(#4fbcff73, #48b4ff5c), light-dark(#4be8bb73, #3fe0b04d), light-dark(#ffe06a80, #ffd95a33), light-dark(#ff8f9d73, #ff80a04d), light-dark(#ff6cc873, #ff70d066)) 0 0 / 340% 100% border-box;
+        --outline: transparent;
+        /* Neighbours show another part of it. */
+        & :is(main .library-card, .catalog-totals a, main :is(.shelf-home__pill, .shelf-home__utility)):nth-child(3n+2) { background-position: 0 0, 34% 0; }
+        & :is(main .library-card, .catalog-totals a, main :is(.shelf-home__pill, .shelf-home__utility)):nth-child(3n) { background-position: 0 0, 68% 0; }
+        & :is(main .library-card, main .shelf-home__utility):nth-child(5n+4) { background-position: 0 0, 100% 0; }
+    }
+    & main .shelf-home__intro h1 span {
+        background: linear-gradient(100deg, light-dark(#8a2be2, #e2c2ff), light-dark(#3a55e8, #b3c6ff) 34%, light-dark(#0083b5, #a4ecff) 56%, light-dark(#6a3fe0, #c9bcff) 76%, light-dark(#cc2f93, #ffb8e6));
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    & main.catalog-home .catalog-controls__row > .glass--primary, & :is(main, dialog) :is(button.primary, .button.primary):not(:disabled), & .tip--nudge.tip--nudge button { background: var(--shine-on-foil), linear-gradient(105deg, var(--holo)); color: var(--holo-ink); }
+    & .catalog-totals a [data-icon] { background: var(--shine-on-foil), linear-gradient(135deg, var(--holo)) 0 0 / 240% 100%; color: var(--holo-ink); }
+    & .catalog-totals a:nth-child(2) [data-icon] { background-position: 0 0, 50% 0; }
+    & .catalog-totals a:nth-child(3) [data-icon] { background-position: 0 0, 100% 0; }
+    & .catalog-floating-navigation {
+        --lg-nav-icon-accent: light-dark(var(--c-glass-accent), #fff); --lg-nav-label-accent: light-dark(var(--c-glass-accent), #fff);
+        --lg-nav-lens-background: linear-gradient(105deg, light-dark(#ffa6de99, #ff8ad666), light-dark(#cfa9ff99, #a98aff66), light-dark(#a3b8ff99, #7f9bff66), light-dark(#94e2ff99, #4fc3ef57), light-dark(#a8f2d299, #56dcae47));
+    }
+    & main .switch:checked { background: linear-gradient(100deg, #8a2be2, #3a55e8 45%, #0083b5); }
+    & .style-preview[data-preview-style=glass] { background: var(--rays); }
+    & .book {
+        --dye: linear-gradient(var(--round, 90deg), #ffffffa6, #ffffff1f 34%, #fff0 62%, #ffffff73),
+            linear-gradient(170deg, oklch(from var(--tone, var(--c-accent)) .84 .12 calc(h - 50)), oklch(from var(--tone, var(--c-accent)) .9 .09 h) 45%, oklch(from var(--tone, var(--c-accent)) .82 .12 calc(h + 75)));
+        --title: oklch(from var(--tone, var(--c-accent)) .28 .09 h);
+    }
+    /* The card under the pointer (appearance/holographic.ts). */
+    & main [data-lit] {
+        position: relative; isolation: isolate; overflow: clip; will-change: transform;
+        & > .card-light {
+            position: absolute; z-index: -1; left: 0; top: 0; width: max(30rem, 70%); aspect-ratio: 1; pointer-events: none;
+            transition: opacity .3s;
+            background: radial-gradient(closest-side, light-dark(#ffffffe6, #ffffff2e), light-dark(#ffe9a8b3, #ffb3e647) 22%, light-dark(#ffb0e2a6, #ff70d040) 42%, light-dark(#b3b8ff80, #8f7dff42) 62%, light-dark(#9fe8ff59, #48c4ff30) 80%, #fff0);
+        }
+        &[data-lit=off] > .card-light { opacity: 0; }
+    }
+    @supports (animation-timeline: scroll()) {
+        &:not([data-motion=off], [data-motion-all=off]) body::before {
+            @media (prefers-reduced-motion: no-preference) { animation: foil-turns linear both; animation-timeline: scroll(root); }
+        }
+    }
+}
+@keyframes foil-turns { to { filter: hue-rotate(110deg); translate: 0 -10lvh; } }
+@media (prefers-reduced-transparency: reduce) {
+    :root:root[data-style=glass][data-catalog-glass-holographic] { --glass-density: 100%; }
+}

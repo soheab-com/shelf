@@ -28,10 +28,11 @@ function find(owner: Element, selectors: Record<Part, string>): Parts {
 function partsOf(path: string): Parts {
   const header = document.querySelector('main .library-page [data-library-header]');
   if (header) return find(header, { avatar: '.language-tile', name: '.cover-name h1', banner: '.cover-banner__art' });
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('main a[href]')) {
+  // A book from Home's shelf is out of the page by now: the others are about to fall.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('main a[href], .falling-books a[href]')) {
     if (link.pathname !== path) continue;
     const card = link.closest('.library-card') ?? link;
-    const parts = find(card, { avatar: '.language-tile', name: 'h3', banner: '.banner-frame' });
+    const parts = find(card, { avatar: '.language-tile, .book > img', name: 'h3', banner: '.banner-frame' });
     if (parts.avatar) return parts;
   }
   return {};

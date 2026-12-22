@@ -19,9 +19,8 @@ await build({
   outdir: 'static/js/inline',
 });
 
-// Tailwind builds ui.css.
 await build({
-  entryPoints: readdirSync('frontend/css').filter(name => name !== 'ui.css').map(name => `frontend/css/${name}`),
+  entryPoints: readdirSync('frontend/css').map(name => `frontend/css/${name}`),
   minify: true,
   outdir: 'static/css',
 });

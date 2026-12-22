@@ -6,7 +6,7 @@
 export interface Drawings {
   icons: Record<string, string>;
   logo?: string;
-  /** Material only: seed, petal and spark of each palette. */
+  /** The colours in the logo: Material's palettes, or clear and holographic Glass. */
   colors?: Record<string, string[]>;
 }
 
@@ -48,7 +48,8 @@ function redraw(within: Element): void {
 function logoOf({ logo: drawing, colors }: Drawings): string | undefined {
   if (!drawing) return defaultLogo;
   const names = ['seed', 'petal', 'spark'];
-  const palette = colors?.[root.dataset.material ?? ''] ?? names.map(name => root.style.getPropertyValue(`--${name}`));
+  const variant = shown === 'glass' ? root.dataset.catalogGlassHolographic ? 'holographic' : 'clear' : root.dataset.material ?? '';
+  const palette = colors?.[variant] ?? names.map(name => root.style.getPropertyValue(`--${name}`));
   return `data:image/svg+xml,${encodeURIComponent(drawing.replace(/\{(\w+)\}/g, (_, name: string) => palette[names.indexOf(name)]))}`;
 }
 

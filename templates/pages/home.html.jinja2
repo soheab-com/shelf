@@ -31,18 +31,17 @@
     {% set compare = route_url('catalog-compare') %}
     <section class="shelf-home__intro" aria-labelledby="shelf-home-title">
         <div class="shelf-home__hero">
-            {% include "components/books.html.jinja2" %}
             <h1 id="shelf-home-title">
                 <img data-logo class="shelf-home__logo" src="{{ static_url('/favicon.svg') }}" width="64" height="64" alt="">
                 <span>Shelf</span>
             </h1>
             <p class="shelf-home__tagline" data-home-tagline>Find a Discord library for your next bot.</p>
             {% if home_repositories %}
-            {# Active libraries, standing on the search box: other ones on every visit (home-suggestions.ts).
+            {# Active libraries, standing on the search box: other ones on every visit (home-shelf.ts).
                A longer name makes a taller book, more stars a thicker one. Browsing has the same libraries for keyboards and screen readers. #}
             <div class="book-row" aria-hidden="true">
                 {% for row in home_repositories[:14] %}
-                <a class="book" href="{{ row.href }}" tabindex="-1" data-language="{{ row.language | lower }}" data-tip="{{ row.name }}{% if row.language %}, {{ row.language }}{% endif %}" style="--letters:{{ row.name | length }};--digits:{{ row.stars | string | length }}"><span>{{ row.name }}</span></a>
+                <a class="book" href="{{ row.href }}" tabindex="-1" data-shade="{{ loop.index0 * 3 % 4 }}" data-language="{{ row.language | lower }}" data-tip="{{ row.name }}{% if row.language %}, {{ row.language }}{% endif %}" style="--letters:{{ row.name | length }};--digits:{{ row.stars | string | length }}"><span>{{ row.name }}</span></a>
                 {% endfor %}
             </div>
             {% endif %}
@@ -105,7 +104,7 @@
         <template data-home-topic="See what’s happening inside a Discord repository.">
             {{ pill(page ~ '/news?section=activity', 'activity', 'Recent repository activity') }}
         </template>
-        <template data-home-topic="Explore the add-ons and forks behind your favorite libraries.">
+        <template data-home-topic="Explore the add-&#8288;ons and forks behind your favorite libraries.">
             {{ pill(search ~ '?kind=addon', 'blocks', 'Explore add-ons') }}
             {{ pill(search ~ '?fork=fork', 'git-fork', 'Browse forks') }}
             {{ pill(search ~ '?q=voice', 'search', 'Search voice tools') }}

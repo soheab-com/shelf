@@ -52,12 +52,6 @@
 
 .listing-group + .listing-group { margin-top: 1.3rem; }
 
-.catalog-header {
-    margin: 0; border-radius: 1.35rem; padding: clamp(1rem, 3vw, 2.25rem);
-}
-
-.catalog-header p { margin-top: .5rem; }
-
 .catalog-search {
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
     gap: .55rem; position: relative; z-index: 3;
@@ -85,49 +79,19 @@
 .library-card .description { color: var(--muted); }
 
 @media (max-width: 720px) {
-    .catalog-header { gap: .65rem; border-radius: .95rem; }
-        .catalog-header p { display: none; }
-        .catalog-header button, .pagination .button { min-height: 2.4rem; }
-        .catalog-header .actions { gap: .35rem; }
+        .pagination .button { min-height: 2.4rem; }
         .catalog-search { margin: .6rem 0; gap: .4rem; padding-left: .55rem; }
         .results { margin: .65rem 0; font-size: var(--size-meta); }
         .card-grid { margin-top: .5rem; gap: .55rem; }
 }
 
-.catalog-header {
-    background: color-mix(in srgb, var(--surface) 93%, var(--accent));
-    color: var(--text);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow);
-    align-items: center;
-}
-
-.catalog-header::before {
-    background-image: radial-gradient(color-mix(in srgb, var(--accent) 35%, transparent) 1px, transparent 1px);
-    opacity: .52;
-    mask-image: linear-gradient(120deg, transparent 43%, #000);
-}
-
-.catalog-header p { color: var(--muted); }
-
-.catalog-header button { background: var(--surface); border-color: var(--border); color: var(--text); }
-
-.catalog-header button.primary { color: white; background: var(--accent); border-color: var(--accent); }
-
-.catalog-header button:focus-visible { outline-color: var(--link); }
-
 .library-card .button, .detail a.button {
     min-height: 2rem; padding: .22rem .55rem; text-decoration: none;
 }
 
-@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
-    .surface, .library-card, .catalog-header, .catalog-search {
-        background: color-mix(in srgb, var(--surface) 82%, transparent);
-        -webkit-backdrop-filter: blur(15px) saturate(1.2);
-        backdrop-filter: blur(15px) saturate(1.2);
-        box-shadow: var(--glass-inset), var(--shadow);
-    }
-    .catalog-header { background: linear-gradient(125deg, color-mix(in srgb, var(--surface) 90%, var(--violet)), color-mix(in srgb, var(--surface) 73%, transparent)); }
+.surface, .library-card, .catalog-search {
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    box-shadow: var(--glass-inset), var(--shadow);
 }
 
 :is(.library-card, .book)[data-language="python"] { --tone: #5889d5; }
@@ -148,30 +112,14 @@
 
 :is(.library-card, .book)[data-language="ruby"], :is(.library-card, .book)[data-language="swift"] { --tone: #be507b; }
 
-.catalog-utilities, .catalog-toolbar { display: flex; align-items: center; gap: .45rem; }
-
-.catalog-utilities { position: relative; z-index: 2; margin-bottom: .65rem; flex-wrap: wrap; }
-
-.catalog-utilities > .button {
-    min-height: 2.35rem; padding: .34rem .6rem; font-size: var(--size-meta);
-}
-
-.catalog-toolbar { justify-content: space-between; margin-bottom: .6rem; }
-
-.catalog-header p { display: block; font-size: var(--size-summary); }
+.catalog-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .45rem; margin-bottom: .6rem; }
 
 @media (max-width: 720px) {
-    .catalog-header { padding: .9rem; }
-        .catalog-header p { margin-top: .4rem; font-size: var(--size-meta); }
         .catalog-toolbar { gap: .35rem; }
         .results > .links > span { display: none; }
 }
 
 .library-card { position: relative; isolation: isolate; overflow: hidden; }
-
-:root[data-theme^="discord"] .catalog-header { color: #fff; border-color: #ffffff26; }
-
-:root[data-theme^="discord"] .catalog-header :is(p) { color: #e3e5ff; }
 
 :root, .surface, .library-card, button, .button, input, select, textarea {
     transition-property: background-color, border-color, color, box-shadow;
@@ -182,10 +130,6 @@
 @media (prefers-reduced-motion: reduce) {
     :root, .surface, .library-card, button, .button, input, select, textarea { transition: none; }
 }
-
-:root[data-palette] .catalog-header { color: #fff; border-color: #ffffff26; }
-
-:root[data-palette] .catalog-header :is(p) { color: color-mix(in srgb, #fff 88%, var(--accent)); }
 
 .library-card { --tone: var(--accent); }
 
@@ -224,7 +168,7 @@ main :is(.library-card, .accent-swatch, .fork-row, button, .button) {
 
 .listing-title { margin-top: 1.5rem; }
 
-.dl div, dl div, .status, .lg-popover { border-radius: var(--r-md); }
+.dl div, dl div, .status { border-radius: var(--r-md); }
 
 .surface, .library-card, .settings-card, .info-group, .catalog-search, .filter-panel { border-radius: var(--r-lg); }
 
@@ -254,7 +198,7 @@ main :is(.library-card, .accent-swatch, .fork-row, button, .button) {
 
 :root main .library-card .language-pill [data-language-icon] { color: var(--text); }
 
-:root main :is( .group-heading .button) {
+:root main :is(.group-heading .button) {
     background: transparent; border: 1px solid var(--border); color: var(--text); box-shadow: none;
 }
 
@@ -266,8 +210,6 @@ main :is(.library-card, .accent-swatch, .fork-row, button, .button) {
 
 :root main :is(.language-pill, .info-language)[style*="--language-color"] [data-language-icon],
 :root main .library-card .language-pill[style*="--language-color"] [data-language-icon] { color: var(--language-color); }
-
-:root:root .catalog-header { background: var(--surface); }
 
 :root:root main .library-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 
@@ -414,7 +356,7 @@ main :is(.library-card, .accent-swatch, .fork-row, button, .button) {
     display: grid; gap: var(--space-3); align-content: start;
     padding: var(--space-4); border-radius: var(--radius-card);
     background: var(--c-surface); border: 1px solid var(--c-separator); box-shadow: none;
-    -webkit-backdrop-filter: none; backdrop-filter: none; transform: none;
+    transform: none;
 }
 
 :root:root :is(main.catalog-home, .card-preview) .library-card:hover { border-color: color-mix(in srgb, var(--c-accent) 40%, var(--c-separator)); }
@@ -756,7 +698,7 @@ main :is(.library-card, .accent-swatch, .fork-row, button, .button) {
     padding: .26rem .65rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--c-accent) 10%, transparent);
-    color: var(--c-accent-text, var(--c-link));
+    color: var(--c-accent-text);
     font-size: var(--size-caption);
     font-weight: 620;
     line-height: 1.2;
@@ -788,17 +730,6 @@ main :is(.library-card, .accent-swatch, .fork-row, button, .button) {
     min-height: var(--control-height); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-capsule);
     background: var(--c-accent-fill); color: var(--c-on-accent); font: 600 var(--size-body)/1 var(--catalog-font, var(--font-system));
 }
-
-.catalog-font-preview {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-block-end: var(--space-3);
-    font-size: var(--size-meta);
-}
-.catalog-font-preview select { width: auto; }
 
 .catalog-suggest-link { margin: auto 0 0; padding: var(--space-6) var(--space-1) 0; font-size: var(--size-body); color: var(--c-secondary); }
 
@@ -1449,30 +1380,8 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
     text-wrap: balance;
 }
 .shelf-home__tagline:has(+ .book-row) { margin-block-end: 1rem; }
-.book-row {
-    display: flex; justify-content: center; align-items: end; gap: 2px;
-    height: 8rem; /* The tallest book, so the search box stays where it is. */
-    padding-inline: 1.75rem;
-    /* The books come up from behind the search box. */
-    clip-path: inset(-3rem -3rem 0);
-    @media (prefers-reduced-motion: no-preference) {
-        :root:not([data-motion=off], [data-motion-all=off]) & > .book { animation: book-up .55s var(--spring) backwards; animation-delay: calc(sibling-index() * 22ms); }
-    }
-    @media (max-width: 600px) { & > .book:nth-child(n + 9) { display: none; } }
-}
-.book-row > .book {
-    --tall: clamp(4.1rem, 2rem + .46rem * var(--letters), 8rem);
-    --thick: calc(1.35rem + .16rem * var(--digits));
-    flex: 0 1 var(--thick); min-width: 1.35rem; height: var(--tall);
-    transition: translate var(--spring-duration) var(--spring);
-    &:nth-child(7n + 5) { margin-inline: calc(var(--tall) * .14) .7rem; rotate: -8deg; transform-origin: 0 100%; }
-    & > span { writing-mode: vertical-rl; max-height: calc(100% - 1rem); line-height: 1.4; translate: .1em 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    @media (hover: hover) { &:hover { translate: 0 -.6rem; } }
-}
-/* Settings can leave the releases out of Home, or the colours that mean something. */
+/* Settings can leave the releases out of Home. */
 :root[data-news-teaser="off"] .shelf-home__releases { display: none; }
-:root[data-color-accents="off"] .book-row > .book { --tone: var(--c-secondary); }
-@keyframes book-up { from { translate: 0 110%; } }
 .shelf-home__search {
     position: relative;
     display: grid;
@@ -1938,9 +1847,6 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 
 .repository-compare__actions span { color: var(--c-secondary); font-size: var(--size-meta); }
 
-/* Keep artwork visible against a uniform overlay when decorative gradients are off. */
-:root:not([data-style-gradient]) .catalog-header { background: var(--c-surface); }
-:root:not([data-style-gradient]) .catalog-header::before { content: none; }
 :root:root[data-card-banner-placement="background"]:not([data-style-gradient])
     :is(main.catalog-home, .card-preview) .library-card > .banner-frame {
     opacity: .24;

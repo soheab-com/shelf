@@ -177,6 +177,7 @@ for (const [style, draw] of Object.entries(DESIGNS)) {
     set.logo = (await readFile(new URL(`logos/${style}.svg`, import.meta.url), 'utf8')).replace(/\n\s*/g, '');
   }
   if (style === 'material') set.colors = materialColors;
+  if (style === 'glass') set.colors = { clear: ['#7cc4ff', '#5a7df5', '#8d5be8'], holographic: ['#ff8ad6', '#8b8dff', '#35cfd8'] };
   await writeFile(new URL(`../static/js/icons-${style}.js`, import.meta.url),
     `(window.shelfDrawings=window.shelfDrawings||{}).${style}=${JSON.stringify(set)};\n`);
 }

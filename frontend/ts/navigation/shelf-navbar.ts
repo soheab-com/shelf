@@ -62,6 +62,7 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
   let items: Item[] = [];
   let spilled: Item[] = [];
   let measured: Measurements | undefined;
+  let space = 0;
   /** Widths of the items left in the bar, to notice when a font changes them. */
   let settled = new Map<Item, number>();
   let menuOpen = false;
@@ -150,15 +151,17 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
     return items.filter(item => !pinned(item)).reverse().sort((a, b) => a.rank - b.rank);
   }
 
-  /** The room the bar may take: its own maximum width, and what its wrapper leaves next to the brand. */
-  function available(): number {
+  /** What the wrapper leaves next to the brand, which Home doesn't show. */
+  function spaceInWrapper(): number {
     const wrapper = nav.parentElement!;
     const style = getComputedStyle(wrapper);
     const brand = wrapper.querySelector<HTMLElement>(':scope > .catalog-nav-brand')?.offsetWidth ?? 0;
     const brandSpace = brand && (brand + (parseFloat(style.columnGap) || 16)) * 2;
-    const room = wrapper.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - brandSpace;
-    return Math.min(Math.ceil(room), innerWidth, nav.clientWidth + 1);
+    return Math.ceil(wrapper.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - brandSpace);
   }
+
+  /** The room the bar may take: that, and its own maximum width. */
+  const available = (): number => Math.min(space, innerWidth, nav.clientWidth + 1);
 
   /** Reads all widths at once, with every item and More in the bar. */
   function measure(): Measurements {
@@ -198,6 +201,7 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
       moreWrap.hidden = false;
       // A pill in flight can reach past a narrower bar, which would count as overflow.
       indicator.style.display = 'none';
+      space = spaceInWrapper();
       measured = measure();
       let next = plan(measured);
       spill(next);
@@ -369,7 +373,8 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
       // and lay the bar out again only when that changes what fits.
       const resized = items.map((item, i) => patch(item.el, nextItems[i])).includes(true);
       const wanted = measured ? plan(measured) : [];
-      if (resized || wanted.length !== spilled.length || wanted.some(item => !spilled.includes(item))) layout();
+      const spaceChanged = !onSide() && spaceInWrapper() !== space;
+      if (resized || spaceChanged || wanted.length !== spilled.length || wanted.some(item => !spilled.includes(item))) layout();
       else {
         syncMore();
         placeIndicator(true);
