@@ -9,7 +9,7 @@ import { createSpring, reducedMotion } from '../core/motion.js';
 import type { Spring } from '../core/motion.js';
 import { onPage } from '../core/page.js';
 
-const CARDS = '.library-card, .library-hero, .news-card, .catalog-totals a';
+const CARDS = '.library-card, .library-hero, .catalog-totals a';
 /** Degrees at the edge of a card of 320 pixels. A wider card leans less, so its edge moves just as far. */
 const LEAN = 5;
 /** Degrees the rays turn to each side. */

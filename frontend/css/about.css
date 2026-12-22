@@ -130,6 +130,6 @@ main :is(.surface, .info-group, .settings-card, .activity-section) {
 }
 
 /* Crisper card elevation, hover borders, and active pill definition */
-:root:root :is(main.catalog-home, .card-preview) .library-card, :root:root main :is(.surface, .info-group, .settings-card, .news-teaser, .news-card) {
+:root:root :is(main.catalog-home, .card-preview) .library-card, :root:root main :is(.surface, .info-group, .settings-card, .news-teaser) {
     box-shadow: 0 1px 2px light-dark(rgb(15 17 23 / .08), rgb(0 0 0 / .45));
 }

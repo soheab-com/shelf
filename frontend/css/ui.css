@@ -1064,7 +1064,7 @@
 }
 
 :root:root[data-borders="off"] main :is(.surface, .info-group, .settings-card, .activity-section,
-  .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
+  .library-card, .library-hero, .news-teaser, .gf-card, .gf-toolbar,
   .site-review-panel, .feature-card, .feature-summary,
   .feature-source, .catalog-controls, .gf-tile
 ) {
@@ -1073,7 +1073,7 @@
 }
 
 :root:root[data-borders="subtle"] main :is(.surface, .info-group, .settings-card, .activity-section,
-  .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
+  .library-card, .library-hero, .news-teaser, .gf-card, .gf-toolbar,
   .site-review-panel, .feature-card, .feature-summary,
   .feature-source, .catalog-controls, .gf-tile
 ) {
@@ -1081,7 +1081,7 @@
 }
 
 :root:root[data-borders="crisp"] main :is(.surface, .info-group, .settings-card, .activity-section,
-  .library-card, .library-hero, .news-card, .news-teaser, .gf-card, .gf-toolbar,
+  .library-card, .library-hero, .news-teaser, .gf-card, .gf-toolbar,
   .site-review-panel, .feature-card, .feature-summary,
   .feature-source, .catalog-controls, .gf-tile
 ) {
@@ -1090,18 +1090,18 @@
 
 /* Appearance options and the live example share the same surface styling. */
 :root:root[data-corners="square"] { --radius-card: 0px; --radius-inner: 0px; --r-lg: 0px; --r-md: 0px; --r-sm: 0px; }
-:root:root:is([data-corners]) main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-card, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) {
+:root:root:is([data-corners]) main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) {
   border-radius: var(--radius-card);
 }
-:root:root:is([data-borders="bold"], [data-borders="accent"]) main :is(.surface, .info-group, .settings-card, .activity-section, .library-card, .library-hero, .news-card, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) {
+:root:root:is([data-borders="bold"], [data-borders="accent"]) main :is(.surface, .info-group, .settings-card, .activity-section, .library-card, .library-hero, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) {
   border: 2px solid var(--c-separator) !important;
 }
-:root:root[data-borders="accent"] main :is(.surface, .info-group, .settings-card, .activity-section, .library-card, .library-hero, .news-card, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) {
+:root:root[data-borders="accent"] main :is(.surface, .info-group, .settings-card, .activity-section, .library-card, .library-hero, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) {
   border-color: var(--c-accent) !important;
 }
-:root:root[data-shadow="off"] main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-card, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) { box-shadow: none !important; }
-:root:root[data-shadow="soft"] main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-card, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) { box-shadow: 0 3px 14px rgb(0 0 0 / .14) !important; }
-:root:root[data-shadow="strong"] main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-card, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) { box-shadow: 0 8px 24px rgb(0 0 0 / .3) !important; }
+:root:root[data-shadow="off"] main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) { box-shadow: none !important; }
+:root:root[data-shadow="soft"] main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) { box-shadow: 0 3px 14px rgb(0 0 0 / .14) !important; }
+:root:root[data-shadow="strong"] main :is(.surface, .settings-card, .info-group, .activity-section, .library-card, .library-hero, .news-teaser, .feature-card, .gf-tile, .appearance-preview__card) { box-shadow: 0 8px 24px rgb(0 0 0 / .3) !important; }
 [aria-label="Corner radius"] label, [aria-label="Card borders"] label { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
 [aria-label="Corner radius"] label::before, [aria-label="Card borders"] label::before {
   content: ""; display: block; width: 2rem; height: 1.25rem;

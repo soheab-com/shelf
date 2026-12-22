@@ -84,6 +84,8 @@ class Pulse(msgspec.Struct, omit_defaults=True):
     core_team: int | None = None
     # Where `releases` came from: "releases", "tags" or "changelog" (None when none had dates).
     release_dates_from: str | None = None
+    # The tag of each date in `releases`, when they came from GitHub releases.
+    release_tags: list[str] = msgspec.field(default_factory=list)
     # The most active committers among the past year's sampled commits: [login, name, commits], bots left out.
     top_committers: list[tuple[str, str, int]] = msgspec.field(default_factory=list)
     maintenance_commits: list[tuple[str, str]] | None = None
@@ -141,6 +143,9 @@ class Library(msgspec.Struct):
     topics: list[str] = msgspec.field(default_factory=list)
     packages: list[Package] = msgspec.field(default_factory=list)
     release_source: str | None = None
+    # One line from the release's notes, and whether they warn about breaking changes (see release_notes.py).
+    release_summary: str = ""
+    release_breaking: bool = False
     avatar: str | None = None
     banner: str | None = None
     recent_issues: list[ActivityItem] | None = None

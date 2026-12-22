@@ -1,109 +1,106 @@
-{% from "components/macros.html.jinja2" import release_text %}
-<h2 class="info-title"><span data-icon="calendar"></span>Activity calendar</h2>
+{% from "components/macros.html.jinja2" import release_text, swipe_sheet %}
 {% set calendar = activity_calendar %}
+{% macro month_url(day) %}{{ library_url(selected.id, 'stars', month=day[:7]) }}{% endmacro %}
+{% macro day_url(day) %}{% if day %}{{ month_url(day) }}#activity-{{ day }}{% endif %}{% endmacro %}
+{% macro step(address, label, icon, rel) %}
+{% if address %}<a class="button calendar-step" rel="{{ rel }}" href="{{ address }}" aria-label="{{ label }}"><span data-icon="{{ icon }}" aria-hidden="true"></span></a>
+{% else %}<button type="button" class="button calendar-step" disabled aria-label="{{ label }}"><span data-icon="{{ icon }}" aria-hidden="true"></span></button>{% endif %}
+{% endmacro %}
+{% macro group(icon, title, number) %}
+<section class="feature-panel day-group" aria-label="{{ title }}">
+    <header class="feature-panel__head"><h3><span data-icon="{{ icon }}" aria-hidden="true"></span>{{ title }}</h3><span class="day-group__count">{{ '{:,}'.format(number) }}</span></header>
+    <ul>{{ caller() }}</ul>
+</section>
+{% endmacro %}
+{% macro line(text, note='', href='') %}
+<li>{% if href %}<a href="{{ href }}"{% if href.startswith('https:') %} rel="noopener"{% endif %}>{% else %}<div>{% endif %}<span class="day-group__text">{{ text }}</span>{% if note %}<small>{{ note }}</small>{% endif %}{% if href %}</a>{% else %}</div>{% endif %}</li>
+{% endmacro %}
 {% if calendar %}
-<nav class="activity-calendar__navigation" aria-label="Calendar months">
-    {% if calendar.previous %}<a class="button" rel="prev" href="{{ library_url(selected.id, 'stars', month=calendar.previous) }}"><span data-icon="chevron-left"></span>Previous<span class="sr-only"> month</span></a>
-    {% else %}<button type="button" disabled><span data-icon="chevron-left"></span>Previous<span class="sr-only"> month</span></button>{% endif %}
-    <h3 id="activity-month">{{ calendar.month.strftime('%B %Y') }}</h3>
-    {% if calendar.next %}<a class="button" rel="next" href="{{ library_url(selected.id, 'stars', month=calendar.next) }}">Next<span class="sr-only"> month</span><span data-icon="chevron-right"></span></a>
-    {% else %}<button type="button" disabled>Next<span class="sr-only"> month</span><span data-icon="chevron-right"></span></button>{% endif %}
-</nav>
-<div class="activity-calendar__grid" role="group" aria-labelledby="activity-month">
-    {% for day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<span class="activity-calendar__weekday">{{ day }}</span>{% endfor %}
-    {% for day in calendar.dates %}
-    {% set key = day.isoformat() %}
-    {% set stars = calendar.stars.get(key) %}
-    {% set changes = calendar.changes.get(key, []) %}
-    {% set commits = calendar.commits.get(key, []) %}
-    {% set pulls = calendar.pulls.get(key, []) %}
-    {% set issues = calendar.issues.get(key, []) %}
-    {% set forks = calendar.forks.get(key, []) %}
-    {% if day.month != calendar.month.month %}
-    <span aria-hidden="true"></span>
-    {% elif stars or changes or commits or pulls or issues or forks %}
-    <button type="button" class="activity-calendar__day activity-calendar__day--active" data-dialog-open="activity-{{ key }}" aria-haspopup="dialog">
-        <time datetime="{{ key }}" aria-label="{{ day.strftime('%d %B %Y') }}">{{ day.day }}</time>
-        <span class="activity-calendar__events">
-            {% if stars %}<span title="Stars gained"><span data-icon="star"></span>+{{ "{:,}".format(stars) }}<span class="sr-only"> stars gained</span></span>{% endif %}
-            {% if commits %}<span title="Commits"><span data-icon="git-commit"></span>{{ commits | length }}<span class="sr-only"> commits</span></span>{% endif %}
-            {% if pulls %}<span title="Opened pull requests"><span data-icon="git-pull-request"></span>{{ pulls | length }}<span class="sr-only"> opened pull requests</span></span>{% endif %}
-            {% if issues %}<span title="Opened issues"><span data-icon="issue-open"></span>{{ issues | length }}<span class="sr-only"> opened issues</span></span>{% endif %}
-            {% if forks %}<span title="New forks"><span data-icon="git-fork"></span>{{ forks | length }}<span class="sr-only"> new forks</span></span>{% endif %}
-            {% if changes %}<span title="Shelf changes"><span data-icon="history"></span>{{ changes | map('first') | map('length') | sum }}<span class="sr-only"> Shelf changes</span></span>{% endif %}
-        </span>
-    </button>
-    {% else %}
-    <time datetime="{{ key }}" class="activity-calendar__day">{{ day.day }}</time>
-    {% endif %}
+{% set month = calendar.month.isoformat() %}
+<div class="calendar" data-calendar-month data-address="{{ month_url(month) }}" data-earlier="{{ day_url(calendar.earlier) }}" data-later="{{ day_url(calendar.later) }}">
+    <header class="calendar-head">
+        <h2 id="activity-month">{{ calendar.month.strftime('%B %Y') }}</h2>
+        <nav aria-label="Months">
+            {{ step(month_url(calendar.earlier) if calendar.earlier else '', 'Previous month', 'chevron-left', 'prev') }}
+            {{ step(month_url(calendar.later) if calendar.later else '', 'Next month', 'chevron-right', 'next') }}
+        </nav>
+    </header>
+    <ul class="calendar-totals" aria-label="In {{ calendar.month.strftime('%B') }}">
+        {% for icon, number, one, many in calendar.totals %}
+        <li><span data-icon="{{ icon }}" aria-hidden="true"></span><strong>{{ '{:,}'.format(number) }}</strong> {{ one if number == 1 else many }}</li>
+        {% endfor %}
+    </ul>
+    <div class="calendar-grid" role="group" aria-labelledby="activity-month">
+        {% for weekday in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<span class="calendar-weekday" aria-hidden="true">{{ weekday }}</span>{% endfor %}
+        {% for day in calendar.dates %}
+        {% set key = day.isoformat() %}
+        {% set item = calendar.days.get(key) %}
+        {% if day.month != calendar.month.month %}
+        <span aria-hidden="true"></span>
+        {% elif item %}
+        <button type="button" class="calendar-day" data-calendar-day="{{ key }}" data-level="{{ item.level }}"{% if day == calendar.today %} aria-current="date"{% endif %} aria-haspopup="dialog">
+            <time datetime="{{ key }}" aria-label="{{ day.day }} {{ day.strftime('%B %Y') }}">{{ day.day }}</time>
+            <span class="calendar-day__marks">
+                {% if item.releases %}{% set version = item.releases[0].version %}<span class="calendar-day__release"><span data-icon="tag" aria-hidden="true"></span><span class="calendar-day__detail">{{ release_text(version) if version else 'Release' }}</span></span>{% endif %}
+                {% for icon, number, one, many in item.marks %}<span class="calendar-day__mark"><span data-icon="{{ icon }}" aria-hidden="true"></span><span class="calendar-day__detail">{{ '{:,}'.format(number) }}<span class="sr-only"> {{ one if number == 1 else many }}</span></span></span>{% endfor %}
+            </span>
+        </button>
+        {% else %}
+        <time datetime="{{ key }}" class="calendar-day{% if day > calendar.today %} calendar-day--ahead{% endif %}"{% if day == calendar.today %} aria-current="date"{% endif %}>{{ day.day }}</time>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% for key, item in calendar.days.items() %}
+    <template data-day="{{ key }}" data-title="{{ item.date.strftime('%A') }} {{ item.date.day }} {{ item.date.strftime('%B %Y') }}">
+        <div class="day-detail">
+            {% for release in item.releases %}
+            <article class="day-release">
+                <header><span data-icon="tag" aria-hidden="true"></span><h3>{{ release_text(release.version) if release.version else 'A new version' }}</h3>{% if release.breaking %}<span class="status-badge status-badge--warning">Breaking changes</span>{% endif %}</header>
+                {% if release.summary %}<p>{{ release.summary }}</p>{% endif %}
+                <a class="button" href="{{ release.url }}" rel="noopener"><span data-icon="github" aria-hidden="true"></span>{{ 'Read the release notes' if release.version else 'See the versions on GitHub' }}</a>
+            </article>
+            {% endfor %}
+            {% if item.features %}
+            {% call group('sparkles', 'Discord features', item.features | length) %}
+            {% for change in item.features %}{% set feature = feature_keys.get(change.name) %}{{ line(change.name, change.status ~ (' in ' ~ change.version if change.version else ''), feature_url(selected.id, feature) if feature else '') }}{% endfor %}
+            {% endcall %}
+            {% endif %}
+            {% if item.commits %}
+            {% call group('git-commit', 'Commits', item.commits | length) %}
+            {% set told = item.commits | selectattr('message') | list %}
+            {% for commit in told %}{{ line(commit.message, commit.login or commit.author, commit.url or 'https://github.com/' ~ selected.repository ~ '/commit/' ~ commit.sha) }}{% endfor %}
+            {% set rest = item.commits | length - told | length %}
+            {% if rest %}<li><a class="day-group__more" href="https://github.com/{{ selected.repository }}/commits/{{ (selected.default_branch or 'HEAD') | urlencode | replace('/', '%2F') }}/?since={{ key }}T00:00:00Z&amp;until={{ key }}T23:59:59Z" rel="noopener">{{ ('See ' ~ rest ~ ' more on GitHub') if told else ('See ' ~ ('it' if rest == 1 else 'them') ~ ' on GitHub') }}</a></li>{% endif %}
+            {% endcall %}
+            {% endif %}
+            {% for events, title, path, icon in [(item.pulls, 'Pull requests opened', 'pull', 'git-pull-request'), (item.issues, 'Issues opened', 'issues', 'issue-open')] if events %}
+            {% call group(icon, title, events | length) %}
+            {% for event in events %}{{ line(event.title, '#' ~ event.number ~ (' by ' ~ event.author if event.author else ''), 'https://github.com/' ~ selected.repository ~ '/' ~ path ~ '/' ~ event.number) }}{% endfor %}
+            {% endcall %}
+            {% endfor %}
+            {% if item.changes %}
+            {% call group('history', 'Other changes', item.changes | length) %}
+            {% for text, release in item.changes %}{{ line(release_text(text) if release and release in text else text) }}{% endfor %}
+            {% endcall %}
+            {% endif %}
+            {% if item.forks %}
+            {% call group('git-fork', 'New forks', item.forks | length) %}
+            {% for fork in item.forks %}{{ line(fork.repository, '', 'https://github.com/' ~ fork.repository) }}{% endfor %}
+            {% endcall %}
+            {% endif %}
+            {% if item.stars %}
+            <section class="feature-panel day-group" aria-label="Stars">
+                <header class="feature-panel__head"><h3><span data-icon="star" aria-hidden="true"></span>{{ 'New star' if item.stars == 1 else 'New stars' }}</h3><span class="day-group__count">{{ '{:,}'.format(item.stars) }}</span></header>
+            </section>
+            {% endif %}
+        </div>
+    </template>
     {% endfor %}
 </div>
-{% for day in calendar.dates if day.month == calendar.month.month %}
-    {% set key = day.isoformat() %}
-    {% set stars = calendar.stars.get(key) %}
-    {% set changes = calendar.changes.get(key, []) %}
-    {% set commits = calendar.commits.get(key, []) %}
-    {% set pulls = calendar.pulls.get(key, []) %}
-    {% set issues = calendar.issues.get(key, []) %}
-    {% set forks = calendar.forks.get(key, []) %}
-    {% if stars or changes or commits or pulls or issues or forks %}
-    <dialog class="feature-dialog activity-day-sheet" id="activity-{{ key }}" aria-labelledby="activity-title-{{ key }}">
-        <div class="feature-dialog__inner">
-            <div class="feature-dialog__head">
-                <h3 id="activity-title-{{ key }}">{{ day.strftime('%d %B %Y').lstrip('0') }}</h3>
-                <button type="button" class="icon-button feature-dialog__close" data-dialog-close aria-label="Close"><span data-icon="x"></span></button>
-            </div>
-            <div class="feature-dialog__body" data-sheet-scroll>
-                {% if stars is not none %}
-                <p class="activity-day-sheet__stars"><span data-icon="star"></span><strong>{{ "{:+,}".format(stars) }}</strong> {{ 'star' if stars == 1 else 'stars' }} gained on GitHub</p>
-                {% endif %}
-                {% if commits %}
-                <section class="activity-day-sheet__changes">
-                    <h4><span data-icon="git-commit"></span>Commits <span class="activity-day-sheet__count">({{ commits | length }})</span></h4>
-                    <ul>
-                        {% for commit in commits %}
-                        <li><a href="{{ commit.url or ('https://github.com/' ~ selected.repository ~ '/commit/' ~ commit.sha) }}">{{ commit.message or commit.sha[:7] }}</a>{% if commit.login or commit.author %} <small>· {{ commit.login or commit.author }}</small>{% endif %}</li>
-                        {% endfor %}
-                    </ul>
-                </section>
-                {% endif %}
-                {% for events, heading, path, icon in [(pulls, 'Pull requests', 'pull', 'git-pull-request'), (issues, 'Issues', 'issues', 'issue-open')] if events %}
-                <section class="activity-day-sheet__changes">
-                    <h4><span data-icon="{{ icon }}"></span>{{ heading }} <span class="activity-day-sheet__count">({{ events | length }})</span></h4>
-                    <ul>
-                        {% for item in events %}
-                        <li><a href="https://github.com/{{ selected.repository }}/{{ path }}/{{ item.number }}">#{{ item.number }} {{ item.title }}</a>{% if item.author %} <small>· {{ item.author }}</small>{% endif %}</li>
-                        {% endfor %}
-                    </ul>
-                </section>
-                {% endfor %}
-                {% if forks %}
-                <section class="activity-day-sheet__changes">
-                    <h4><span data-icon="git-fork"></span>New forks <span class="activity-day-sheet__count">({{ forks | length }})</span></h4>
-                    <ul>{% for repository in forks %}<li><a href="https://github.com/{{ repository }}">{{ repository }}</a></li>{% endfor %}</ul>
-                </section>
-                {% endif %}
-                {% if changes %}
-                <section class="activity-day-sheet__changes">
-                    <h4><span data-icon="history"></span>Shelf changes <span class="activity-day-sheet__count">({{ changes | map('first') | map('length') | sum }})</span></h4>
-                    <ul>
-                        {% for items, release in changes %}
-                        {% for item in items %}
-                        <li>
-                            {% if release and release in item %}{{ release_text(item) }}
-                            {% else %}{{ item }}{% endif %}
-                        </li>
-                        {% endfor %}
-                        {% endfor %}
-                    </ul>
-                </section>
-                {% endif %}
-            </div>
-        </div>
-    </dialog>
-    {% endif %}
-{% endfor %}
+{{ swipe_sheet('day', 'calendar', 'day', 'days') }}
+<p class="activity-scope">Shelf knows up to 100 commits from the past year, and the issues and pull requests that were updated last.</p>
 {% else %}
+<h2 class="info-title"><span data-icon="calendar"></span>Activity calendar</h2>
 <p class="info-empty">No daily activity is available yet.</p>
 {% endif %}
 {% if star_weeks and star_weeks.weeks %}

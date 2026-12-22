@@ -82,6 +82,19 @@ LATEST_RELEASE: dict[str, object] = {
             "description": "Tap someone under People to see their latest commits without leaving the page. The library overview and its Discord page have a new layout too.",
         },
         {
+            "title": "See what each release changed",
+            "mockup": "release-notes",
+            "skin": "burgundy",
+            "description": "Releases sums up every new version in one line, warns about breaking changes and shows how many Discord features it added. Pick a language to narrow the list. Activity goes through the past week day by day, and New lists what was added to Shelf.",
+        },
+        {
+            "title": "Swipe through a library’s days",
+            "mockup": "calendar-days",
+            "skin": "default",
+            "more": True,
+            "description": "A library’s calendar colors its busy days and marks its releases. Open a day to see the release, commits, pull requests and issues, then swipe to the next one, also into another month.",
+        },
+        {
             "title": "Every row in Compare explains itself",
             "mockup": "compare-hints",
             "skin": "discord",

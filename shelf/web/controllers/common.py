@@ -65,9 +65,6 @@ from shelf.catalog.whats_new import feature_updates, weeks as feature_weeks
 
 PAGE_SIZES = (12, 24, 48)
 PREVIEW_SIZES = (10, 3, 5, 15, 20, 30)
-NEWS_LIMIT = 80
-CATALOG_DAYS = 30
-CATALOG_DAY_LIMIT = 12
 
 SORTS = {
     "recommended": "Recommended",
@@ -114,7 +111,7 @@ DETAIL_TABS = {
     "issues": ("Issues", "circle-dot"),
     "pulls": ("Pull requests", "git-pull-request"),
     "commits": ("Commits", "git-commit"),
-    "stars": ("Stars", "star"),
+    "stars": ("Activity calendar", "calendar"),
     "changes": ("Shelf changes", "history"),
     "edit": ("Suggest an edit", "message-square-plus"),
     "manage": ("Manage", "pencil"),
@@ -438,166 +435,6 @@ def recent_releases(rows: list[dict[str, Any]], limit: int = 8) -> dict[str, Any
     }
 
 
-def news_feed(
-    catalog: Any,
-    rows: list[dict[str, Any]],
-    excluded: set[int],
-    first_days: dict[int, str] | None = None,
-) -> dict[str, Any]:
-    """Public "What's new": each recent run in detail, then earlier releases grouped by day."""
-    by_repo = {row["repository"].casefold(): row for row in rows}
-    by_id = {row["id"]: row for row in rows}
-    excluded_repos = {
-        row["repository"].casefold() for row in rows if row["id"] in excluded
-    }
-    runs = []
-    for position, run in enumerate(catalog.history):
-        previous = next(
-            (
-                older.started
-                for older in catalog.history[position + 1 :]
-                if older.finished
-            ),
-            "",
-        )
-        if not run.finished or not (
-            run.action.startswith("refresh-due:")
-            or run.action
-            in ("refresh-all", "discover", "discover-popular", "stars", "refresh")
-        ):
-            continue
-        bulk = len(run.added) > max(20, len(rows) // 2)
-
-        def fresh(change: Any) -> tuple[list[str], str]:
-            row = by_id.get(change.id)
-            stale = bool(change.release) and not (
-                row and row["released"] and row["released"] > previous
-            )
-            if not stale:
-                return change.items, change.release
-            first, *rest = change.items or [""]
-            if first == f"First release {change.release}" or first.endswith(
-                f" → {change.release}"
-            ):
-                return rest, ""
-            return change.items, ""
-
-        changes = []
-        for change in run.changes:
-            if change.id in excluded:
-                continue
-            items, release = fresh(change)
-            if items:
-                changes.append(
-                    {
-                        "row": by_id.get(change.id),
-                        "name": change.name,
-                        "repository": change.repository,
-                        "items": items,
-                        "release": release,
-                    }
-                )
-        changes.sort(
-            key=lambda c: (
-                not c["release"],
-                all(i.endswith(("star", "stars")) for i in c["items"]),
-                c["name"].casefold(),
-            )
-        )
-        runs.append(
-            {
-                "when": run.finished,
-                "action": run.action,
-                "message": run.message,
-                "added": []
-                if bulk
-                else [
-                    {
-                        "row": by_repo.get(repository.casefold()),
-                        "repository": repository,
-                    }
-                    for repository in run.added
-                    if repository.casefold() not in excluded_repos
-                ],
-                "bulk_added": len(run.added) if bulk else 0,
-                "gone": run.gone,
-                "changes": changes,
-                "detailed": bool(run.changes),
-                "updated": run.updated,
-                "new_commits": run.new_commits,
-                "new_releases": run.new_releases,
-                "star_change": run.star_change,
-                "refreshed": run.refreshed,
-                "total": run.total,
-                "partial": run.action != "discover"
-                and run.total > 0
-                and run.refreshed + len(run.gone) + run.failed < run.total,
-                "failed": run.failed,
-            }
-        )
-    runs = [
-        run
-        for run in runs
-        if run["added"]
-        or run["bulk_added"]
-        or run["gone"]
-        or run["changes"]
-        or run["partial"]
-        or run["failed"]
-    ]
-    releases = sorted(
-        (
-            row
-            for row in rows
-            if row["released"] and row["release"] and row["id"] not in excluded
-        ),
-        key=lambda row: row["released"],
-        reverse=True,
-    )[:NEWS_LIMIT]
-    days: dict[str, list[dict[str, Any]]] = {}
-    for row in releases:
-        days.setdefault(row["released"][:10], []).append(row)
-    catalog_events = [
-        {"when": run["when"], "kind": "added", **item}
-        for run in runs
-        for item in run["added"]
-    ] + [
-        {"when": run["when"], "kind": "removed", "row": None, "repository": repository}
-        for run in runs
-        for repository in run["gone"]
-    ]
-    discovered = {
-        repository.casefold() for run in catalog.history for repository in run.added
-    }
-    first_days = first_days or {}
-    for row in rows:
-        if row["id"] in excluded or row["repository"].casefold() in discovered:
-            continue
-        first_day = first_days.get(row["id"], "")
-        when = row.get("manually_added") or first_day
-        if when:
-            catalog_events.append(
-                {
-                    "when": when,
-                    "kind": "added",
-                    "row": row,
-                    "repository": row["repository"],
-                }
-            )
-    catalog_events.sort(key=lambda event: event["when"], reverse=True)
-    catalog_days: dict[str, list[dict[str, Any]]] = {}
-    for event in catalog_events:
-        catalog_days.setdefault(event["when"][:10], []).append(event)
-    return {
-        "runs": runs[:10],
-        "release_days": list(days.items()),
-        "catalog_days": [
-            (day, events[:CATALOG_DAY_LIMIT], len(events) - CATALOG_DAY_LIMIT)
-            for day, events in list(catalog_days.items())[:CATALOG_DAYS]
-        ],
-    }
-
-
 def star_weeks_view(row: dict[str, Any]) -> dict[str, Any]:
     """GitHub's weekly star history, newest first, with each day's bar height (0..1) and date."""
     weeks = [
@@ -896,7 +733,6 @@ __all__ = [
     "fetch_library",
     "is_owner",
     "library_url",
-    "news_feed",
     "next_runs",
     "page_redirect",
     "card_avatar",

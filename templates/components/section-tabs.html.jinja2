@@ -41,7 +41,7 @@
         <div role="group" data-navbar-section data-navbar-pin-current="false" data-navbar-key="activity-tabs" aria-label="Activity tabs">
             {% for key, label in [('issues', 'Issues'), ('pulls', 'PRs'), ('commits', 'Commits'), ('stars', 'Calendar')] %}
             {% set total = {'issues': selected.open_issue_count, 'pulls': selected.open_pull_count}.get(key) %}
-            {% set title = 'Activity calendar' if key == 'stars' else detail_tabs[key][0] %}
+            {% set title = detail_tabs[key][0] %}
             {% set active = key == detail_tab or (key == 'stars' and detail_tab == 'changes') %}
             <a href="{{ library_url(selected.id, key) }}" aria-label="{{ label }}{% if title != label %}, {{ title }}{% endif %}{% if total is not none %}, {{ '{:,}'.format(total) }} open{% endif %}" data-catalog-destination="activity-{{ key }}" data-navbar-overflow="{{ 'never' if active else 'auto' }}" class="bar-tab"{% if active %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ detail_tabs[key][1] }}"></span><span data-navbar-label>{{ label }}{% if total is not none %} <span class="tab-count" aria-hidden="true">{{ '{:,}'.format(total) }}</span>{% endif %}</span></a>
             {% endfor %}

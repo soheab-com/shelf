@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import feature_progress_ring, hint, release_text, empty_shelf %}
+{% from "components/macros.html.jinja2" import feature_progress_ring, hint, release_text, empty_shelf, swipe_sheet %}
 {% if feature_tracking %}
 {% set total_feats = feature_tracking | length %}
 {% set released_count = feature_tracking | selectattr('status.value', 'equalto', 'Released') | list | length %}
@@ -87,32 +87,7 @@
     </template>
     {% endif %}
 
-    <dialog class="feature-dialog feature-sheet" data-feature-sheet data-feature-sheet-list-url="{{ library_url(selected.id, 'features') }}" aria-labelledby="feature-sheet-title">
-        <div class="feature-sheet__frame">
-            <div class="feature-sheet__grabber" role="slider" tabindex="0" aria-label="Feature sheet height" aria-orientation="vertical"></div>
-            <header class="feature-sheet__header">
-                <span class="feature-sheet__icon" aria-hidden="true"><span data-icon="sparkles"></span></span>
-                <h2 id="feature-sheet-title" aria-live="polite"></h2>
-                {% if total_feats > 1 %}
-                <div class="feature-sheet__steps" role="group" aria-label="Browse features">
-                    <button type="button" class="feature-dialog__step" data-feature-sheet-step="-1" aria-label="Previous feature" title="Previous feature (Left arrow)"><span data-icon="chevron-left" aria-hidden="true"></span></button>
-                    <button type="button" class="feature-dialog__step" data-feature-sheet-step="1" aria-label="Next feature" title="Next feature (Right arrow)"><span data-icon="chevron-right" aria-hidden="true"></span></button>
-                </div>
-                {% endif %}
-                <button type="button" class="feature-dialog__close" data-sheet-close aria-label="Close feature details" autofocus><span data-icon="x" aria-hidden="true"></span></button>
-            </header>
-            <div class="feature-sheet__stage">
-                <div class="feature-sheet__body"></div>
-            </div>
-            {% if total_feats > 1 %}
-            <footer class="feature-sheet__swipe-hint">
-                <span data-icon="chevron-left" aria-hidden="true"></span>
-                Swipe sideways to browse features
-                <span data-icon="chevron-right" aria-hidden="true"></span>
-            </footer>
-            {% endif %}
-        </div>
-    </dialog>
+    {{ swipe_sheet('feature', 'sparkles', 'feature', 'features', back=library_url(selected.id, 'features'), browse=total_feats > 1) }}
 
 </section>
 {% include "pages/features-source.html.jinja2" %}

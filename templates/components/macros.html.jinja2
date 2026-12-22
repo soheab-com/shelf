@@ -123,3 +123,33 @@
     <strong>{{ label }}%</strong>
 </span>
 {%- endmacro %}
+
+{# A sheet with pages to swipe through. `components/swipe-sheet.ts` fills it in. #}
+{% macro swipe_sheet(kind, icon, one, many, back='', browse=true) %}
+<dialog class="feature-dialog feature-sheet" data-{{ kind }}-sheet{% if back %} data-sheet-back="{{ back }}"{% endif %} aria-labelledby="{{ kind }}-sheet-title">
+    <div class="feature-sheet__frame">
+        <div class="feature-sheet__grabber" role="slider" tabindex="0" aria-label="Sheet height" aria-orientation="vertical"></div>
+        <header class="feature-sheet__header">
+            <span class="feature-sheet__icon" aria-hidden="true"><span data-icon="{{ icon }}"></span></span>
+            <h2 id="{{ kind }}-sheet-title" aria-live="polite"></h2>
+            {% if browse %}
+            <div class="feature-sheet__steps" role="group" aria-label="Browse {{ many }}">
+                <button type="button" class="feature-dialog__step" data-feature-sheet-step="-1" aria-label="Previous {{ one }}" title="Previous {{ one }} (Left arrow)"><span data-icon="chevron-left" aria-hidden="true"></span></button>
+                <button type="button" class="feature-dialog__step" data-feature-sheet-step="1" aria-label="Next {{ one }}" title="Next {{ one }} (Right arrow)"><span data-icon="chevron-right" aria-hidden="true"></span></button>
+            </div>
+            {% endif %}
+            <button type="button" class="feature-dialog__close" data-sheet-close aria-label="Close" autofocus><span data-icon="x" aria-hidden="true"></span></button>
+        </header>
+        <div class="feature-sheet__stage">
+            <div class="feature-sheet__body"></div>
+        </div>
+        {% if browse %}
+        <footer class="feature-sheet__swipe-hint">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+            Swipe sideways to browse {{ many }}
+            <span data-icon="chevron-right" aria-hidden="true"></span>
+        </footer>
+        {% endif %}
+    </div>
+</dialog>
+{% endmacro %}

@@ -121,6 +121,31 @@
         </div>{{ tap() }}
     </div>
 
+{% elif kind == 'release-notes' %}
+    <div class="wn-screen">
+        <h5>Releases</h5>
+        <div class="wn-choices wn-langs"><span class="is-on">All</span><span>Python</span><span>TypeScript</span></div>
+        <div class="wn-news">{% for name, version, icon, text, warning in [('Voice kit', 'v2.1.0', 'volume-2', 'Adds voice messages.', false), ('Slash helper', 'v5.0.0', 'blocks', 'Every command is typed.', true), ('Bot starter', 'v1.8.2', 'package', 'Polls stay open until they end.', false)] %}
+            <div class="wn-release"><span class="wn-art">{{ ic(icon) }}</span><span><b>{{ name }}<mark>{{ version }}</mark>{% if warning %}<em>Breaking</em>{% endif %}</b><i>{{ text }}</i></span></div>
+        {% endfor %}</div>{{ tap() }}
+    </div>
+
+{% elif kind == 'calendar-days' %}
+    <div class="wn-screen">
+        <h5>December</h5>
+        {# The 1st is a Tuesday. A number is how much of the accent the day has. #}
+        <div class="wn-month"><span></span>{% for busy in [19, 11, 0, 11, 27, 0, 11, 11, 36, 19, 0, 27, 11, 0, 19, 36, 0, 11, 27, 11, 0, 19] + [0] * 9 %}<span style="--busy:{{ busy }}%">{{ loop.index }}{% if loop.index in (9, 16) %}{{ ic('tag') }}{% endif %}</span>{% endfor %}<u></u></div>
+        <div class="wn-day"><em></em><div class="wn-day__pages">
+            <div><h5>Wednesday 9 December</h5>
+                <div class="wn-day__release"><b>{{ ic('tag') }}v2.1.0</b><span>Adds voice messages.</span></div>
+                {% for text in ('Add voice messages', 'Reconnect after a timeout') %}<div class="wn-commit">{{ ic('git-commit') }}<span>{{ text }}</span></div>{% endfor %}
+            </div>
+            <div><h5>Thursday 10 December</h5>
+                {% for icon, text in [('git-pull-request', 'Let bots react to polls'), ('git-pull-request', 'Describe the new events'), ('issue-open', 'Buttons stop working after an hour'), ('star', '12 new stars')] %}<div class="wn-commit">{{ ic(icon) }}<span>{{ text }}</span></div>{% endfor %}
+            </div>
+        </div></div>{{ tap() }}{{ tap() }}
+    </div>
+
 {% elif kind == 'compare-hints' %}
     {% set pair = libraries[:2] %}
     <div class="wn-screen">

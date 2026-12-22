@@ -11,8 +11,9 @@ repositories as you type.
 
 Each library page has an overview and a Health score, which weighs activity, releases,
 documentation and community signals and keeps a history of past scores. The page also covers
-Discord features, community and support server details, issues and pull requests, packages,
-add-ons and forks. Compare puts up to four repositories side by side.
+Discord features, community and support server details, issues and pull requests, a calendar of
+what happened each day, packages, add-ons and forks. Compare puts up to four repositories side by
+side.
 
 Visitors can sign in with GitHub or Discord to keep favorites, write reviews and send suggestions
 or refresh requests. Account settings can download all of that as JSON. Appearance settings stay in

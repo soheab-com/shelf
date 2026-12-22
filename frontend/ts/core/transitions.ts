@@ -6,6 +6,9 @@ export const viewTransitions = (): boolean => typeof document.startViewTransitio
 
 export function skipTransition(): void { active?.skipTransition(); }
 
+/** Resolves once no page is fading in any more. */
+export const settled = async (): Promise<void> => { await active?.finished.catch(() => {}); };
+
 /** Cross-fades whatever `update` changes. Resolves when the update is in the page, not when the fade ends. */
 export async function smoothly(update: () => void, finished?: () => void, ready?: () => void): Promise<void> {
   skipTransition();

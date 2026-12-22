@@ -229,9 +229,9 @@
             <h2>Stars and activity</h2>
             <ul>
                 <li><strong>Stars</strong>: GitHub's weekly star history covers about the last seven months. GitHub doesn't subtract unstars there, so the weekly numbers can add up to slightly more than today's total. Shelf also records each library's star count every day it refreshes, which fills in the trend where GitHub's history is missing.</li>
-                <li><strong>Commits</strong>: the 15 newest on the default branch, each with the full first line of its message (GitHub's own “headline” cuts long ones short).</li>
+                <li><strong>Commits</strong>: the 15 newest on the default branch, each with the full first line of its message (GitHub's own “headline” cuts long ones short). Of up to 100 commits from the past year, Shelf keeps the day.</li>
                 <li><strong>Issues and pull requests</strong>: the 15 most recently updated of each, any state.</li>
-                <li><strong>Changes</strong>: each library's Changes tab lists what every refresh noticed, such as a new release or commit, a changed description or licence, being archived, and changes in stars, forks and open issues.</li>
+                <li><strong>Calendar</strong>: each library's calendar puts its releases, commits, pull requests, issues, Discord features, new forks and stars on the day they happened, in UTC. It also has what a refresh noticed, such as a changed description or licence, or being archived.</li>
             </ul>
         </section>
         {% elif tab == 'updates' %}
@@ -265,9 +265,10 @@
             <h2>Releases and activity</h2>
             <ul>
                 <li><strong>On the home page</strong>, the release strip shows the 8 newest releases across Shelf, and counts how many came out in the last 7 days.</li>
-                <li><strong>Releases</strong> lists the newest version of each library by the day it was published.</li>
-                <li><strong>Activity</strong> shows what changed each time Shelf checked GitHub.</li>
-                <li><strong>New</strong> lists libraries Shelf found or removed.</li>
+                <li><strong>Releases</strong> lists the newest version of each library by the day it was published. The line under it is taken from the release's title and notes on GitHub, and “Breaking changes” appears when the notes warn about them.</li>
+                <li><strong>Activity</strong> goes through the past 7 days: releases, commits, new pull requests and Discord features. Commits and pull requests by bots don't count.</li>
+                <li><strong>New</strong> lists the libraries Shelf added, by day, and the repositories that are gone from GitHub.</li>
+                <li>Open a release or a day of activity and you're on the library's calendar, with everything else that happened that day.</li>
                 <li>Changes to Shelf are listed under More → What's new on the home page. The latest update opens once on the home page.</li>
             </ul>
         </section>

@@ -22,7 +22,7 @@
     <div class="settings-stack settings-page" data-detail-content="settings-features">
         {% include "components/tour-source.html.jinja2" %}
         <div class="settings-feed__toolbar">
-        <p class="feature-updates__intro">New in Shelf. For library releases, see <a href="{{ page }}/news">releases and changes</a>.</p>
+        <p class="feature-updates__intro">New in Shelf. For new versions of libraries, see <a href="{{ page }}/news">Releases</a>.</p>
         <button type="button" class="button feature-updates__tour" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>Show the latest update</button>
         </div>
         <style>{% for week in feature_weeks %}.feature-weeks:has([value="{{ week.key }}"]:checked) [data-week="{{ week.key }}"]{% if not loop.last %},{% endif %}{% endfor %} { display: grid; }</style>

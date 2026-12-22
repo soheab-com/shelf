@@ -380,6 +380,17 @@ class LibraryTrackingCache:
         features.sort(key=lambda item: item.discord_release_date or "", reverse=True)
         return features, initialized is not None
 
+    async def changes_since(self, day: str = "") -> list[tuple[str, str, str]]:
+        """(repository, when, what) for every library, newest first."""
+        async with database.catalog_connection() as conn:
+            return [tuple(row) for row in await conn.fetchall(
+                """
+                SELECT repository, detected_at, description FROM library_feature_changes
+                WHERE detected_at >= ? ORDER BY detected_at DESC, id
+                """,
+                (day,),
+            )]
+
     async def change_days_for(self, repository: str) -> dict[str, list[str]]:
         async with database.catalog_connection() as conn:
             rows = await conn.fetchall(

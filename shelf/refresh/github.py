@@ -38,6 +38,7 @@ from shelf.catalog.manifests import (
     solution_projects,
 )
 from shelf.catalog.people import collect as collect_people
+from shelf.catalog.release_notes import release_line
 from shelf.catalog.store import MANIFEST_VERSION, now
 from shelf.catalog.versions import (
     badge_sources,
@@ -93,7 +94,7 @@ GRAPHQL_DETAILS = (
     authorsMarkdown: object(expression: "HEAD:AUTHORS.md") { ... on Blob { text } }
     parent { nameWithOwner isFork }
     repositoryTopics(first: 20) { nodes { topic { name } } pageInfo { hasNextPage } }
-    latestRelease { isDraft isPrerelease tagName publishedAt url }
+    latestRelease { isDraft isPrerelease tagName publishedAt url name description }
     tags: refs(first: 50, refPrefix: "refs/tags/", orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) {
       nodes { name }
       pageInfo { hasNextPage }
@@ -209,7 +210,7 @@ GRAPHQL_PULSE = f"""
       }}
     }} }} }} }}
     releaseLog: releases(first: {RELEASE_SAMPLE}, orderBy: {{field: CREATED_AT, direction: DESC}}) {{
-      totalCount nodes {{ publishedAt isDraft isPrerelease }}
+      totalCount nodes {{ tagName publishedAt isDraft isPrerelease }}
     }}
     tagLog: refs(refPrefix: "refs/tags/", first: 40, orderBy: {{field: TAG_COMMIT_DATE, direction: DESC}}) {{
       totalCount nodes {{ name target {{
@@ -295,14 +296,15 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
             break
         core, covered = core + 1, covered + count
     closed_issues = repo.get("closedIssues")
-    release_dates = [
-        node["publishedAt"][:10]
+    published = [
+        (node["publishedAt"][:10], node.get("tagName") or "")
         for node in releases.get("nodes") or []
         if node
         and node.get("publishedAt")
         and not node["isDraft"]
         and not node["isPrerelease"]
     ]
+    release_dates = [day for day, _ in published]
     release_count, source = releases["totalCount"], "releases" if release_dates else ""
     if not release_dates and (tags := tag_dates(repo.get("tagLog"))):
         release_dates, release_count, source = tags[:RELEASE_SAMPLE], len(tags), "tags"
@@ -326,6 +328,7 @@ def graphql_pulse(repo: dict[str, Any]) -> Pulse | None:
         releases=release_dates,
         release_total=release_count,
         release_dates_from=source,
+        release_tags=[tag for _, tag in published],
         closed_issues=closed_issues["totalCount"] if closed_issues else None,
         merged_pulls=merged["totalCount"],
         closed_pulls=closed["totalCount"],
@@ -1013,6 +1016,8 @@ class GitHub:
                     "html_url": latest["url"],
                     "tag_name": latest["tagName"],
                     "published_at": latest["publishedAt"],
+                    "name": latest.get("name"),
+                    "body": latest.get("description"),
                 }
                 if latest
                 else {}
@@ -1172,6 +1177,9 @@ class GitHub:
         release_url = safe_url(release.get("html_url") or "")
         version = release.get("tag_name") or ""
         release_source = "Release" if version else ""
+        release_summary, release_breaking = release_line(
+            release.get("name") or "", release.get("body") or ""
+        )
         if not version:
             tag_page = graphql.get("tags") or {}
             tags = (
@@ -1335,6 +1343,8 @@ class GitHub:
             release=version,
             release_url=release_url,
             release_source=release_source,
+            release_summary=release_summary,
+            release_breaking=release_breaking,
             released=release.get("published_at") or "",
             maintainers=maintainers,
             features=[

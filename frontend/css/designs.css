@@ -254,7 +254,7 @@
     --section-size: var(--size-card);
     --title-tracking: -.04em;
 
-    & main :is(.settings-card, .info-group, .activity-section, .news-teaser, .news-card,
+    & main :is(.settings-card, .info-group, .activity-section, .news-teaser,
         .library-hero, .gf-card, .gf-toolbar, .gf-tile, .feature-source,
         .feature-summary, .site-review-panel, .repository-compare__form,
         .repository-compare__scroll, .repository-compare__options, .compare-ideas a, .appearance-preview),
@@ -264,7 +264,7 @@
         box-shadow: var(--depth);
     }
     &:not([data-catalog-result-view]) main :is(.catalog-listing,.card-preview) .library-card,
-    & main :is(.settings-card, .news-card, .library-hero, .info-group, .gf-card, .appearance-preview, .news-teaser, .activity-section) {
+    & main :is(.settings-card, .library-hero, .info-group, .gf-card, .appearance-preview, .news-teaser, .activity-section) {
         border-radius: var(--radius-card);
     }
     & main :is(.site-header__title,.card-title,.info-title,.settings-group__title,.group-heading h2,.gf-fcard__title) {
@@ -489,7 +489,7 @@
     & main .news-version { background: var(--wash); color: var(--strong); }
 
     /* A library is shown like a server in Discover: its banner, its icon over the edge, then name and numbers. */
-    & main :is(.news-card,.library-card) .language-tile { border-radius: 28%; }
+    & main :is(.news-row,.library-card) .language-tile { border-radius: 28%; }
     & main .card-meta { border-top-color: transparent; }
     &:not([data-card-banner-placement],[data-catalog-result-view]) :is(main.catalog-home,.card-preview) .library-card {
         display: flex; flex-direction: column; padding: 0 1rem .75rem; overflow: clip;
@@ -708,7 +708,7 @@
     & main #catalog-filters .filter-section { border-color: transparent; padding: .85rem; background: var(--surface); border-radius: 8px; }
     & main #catalog-filters .filter-section + .filter-section { margin-top: .25rem; }
     & main .filter-panel__body { background: var(--background); }
-    & main .library-card .language-tile, & main .news-card .language-tile { border-radius: 50%; background: var(--material-tone); }
+    & main .library-card .language-tile, & main .news-row .language-tile { border-radius: 50%; background: var(--material-tone); }
     & main .library-card:nth-child(3n+2) .language-tile { border-radius: 14px; background: var(--material-pop); }
     & main .library-card:nth-child(3n) .language-tile { border-radius: 50% 50% 8px 8px; }
     & main .library-card .card-meta { border-color: transparent; }
@@ -1727,8 +1727,6 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 }
 @media (max-width:640px) {
     .section-tabs [data-navbar-key=news-tabs] > a {flex:1;}
-    /* With the tabs at the bottom this line stands right under the centered title. */
-    :root[data-catalog-section-navbar-bottom]:not([data-style=material]) main .news-intro {text-align:center;text-wrap:balance;}
 }
 
 @media (pointer:coarse) {

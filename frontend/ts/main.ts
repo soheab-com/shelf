@@ -21,6 +21,7 @@ import './navigation/material-header.js';
 import './navigation/navbar.js';
 import './navigation/section-tabs.js';
 import './account/activity.js';
+import './pages/activity-calendar.js';
 import './pages/admin.js';
 import './pages/catalog.js';
 import './pages/catalog-search.js';

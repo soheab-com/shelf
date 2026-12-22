@@ -500,6 +500,10 @@
     {% elif kind == 'people-commits' %}
         {% set person = tour_people_library or repo %}
         {% set href, label = (library_url(person.id) ~ '#people', 'Meet the people of ' ~ person.name) if person else (route_url('catalog-home'), 'Browse libraries') %}
+    {% elif kind == 'release-notes' %}
+        {% set href, label = route_url('catalog-news'), 'Open Releases' %}
+    {% elif kind == 'calendar-days' %}
+        {% set href, label = (library_url(repo.id, 'stars'), 'Open the calendar of ' ~ repo.name) if repo else (route_url('catalog-news'), 'Pick a release') %}
     {% elif kind == 'compare-hints' %}
         {% set pair = (scene_libraries or [])[:2] %}
         {% set href, label = (comparison_url(pair[0].repository, pair[1].repository), 'Compare ' ~ pair[0].name ~ ' and ' ~ pair[1].name) if pair | length > 1 else (route_url('catalog-compare'), 'Open Compare') %}

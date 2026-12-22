@@ -211,6 +211,26 @@
 .wn-commit [data-icon] { color: var(--chosen); }
 .wn-commit span:not([data-icon]) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.wn-news { display: grid; gap: .9rem; margin-top: .2rem; }
+.wn-release { display: flex; align-items: center; gap: .65rem; height: 2.9rem; }
+.wn-release > span:last-child { display: grid; gap: .15rem; min-width: 0; }
+.wn-release b { display: flex; align-items: center; gap: .4rem; }
+.wn-release em { padding: .05rem .45rem; border-radius: 99px; background: color-mix(in srgb, var(--c-warning) 18%, transparent); color: var(--c-warning); font-size: .82em; }
+
+.wn-month { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
+.wn-month > span { display: flex; align-items: center; justify-content: center; gap: .15rem; height: 2.1rem; border-radius: .55rem; font-size: .78rem; font-weight: 650; }
+.wn-month > [style] { background: color-mix(in srgb, var(--accent) var(--busy), var(--card)); }
+.wn-month > [style="--busy:0%"] { color: var(--muted); font-weight: 500; }
+.wn-month [data-icon] { width: .85em; color: var(--chosen); }
+/* Around the day that is open. */
+.wn-month > u { position: absolute; grid-area: 2 / 3 / 3 / 4; inset: -2px; border: 2.5px solid var(--accent); border-radius: .7rem; }
+.wn-day { position: absolute; inset: auto 0 0; height: 9.6rem; box-sizing: border-box; padding: .6rem 1.1rem 0; overflow: hidden; background: var(--surface); border-top: 1px solid var(--border); border-radius: calc(var(--design-radius) + 2px) calc(var(--design-radius) + 2px) 0 0; box-shadow: var(--lift); }
+.wn-day > em { display: block; width: 2.4rem; height: .28rem; margin: 0 auto .5rem; border-radius: 9px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.wn-day__pages { display: grid; grid-template-columns: 100% 100%; gap: 2.2rem; }
+.wn-day__pages > div { display: grid; align-content: start; gap: .42rem; }
+.wn-day__release { display: grid; gap: .1rem; padding: .5rem .75rem; border-radius: var(--design-inner); background: var(--soft); }
+.wn-day__release b { display: flex; align-items: center; gap: .35rem; color: var(--chosen); }
+
 .wn-table { display: grid; grid-template-columns: 4.6rem repeat(2, minmax(0, 1fr)); align-items: center; }
 .wn-table > * { display: flex; align-items: center; min-height: 2.3rem; padding-inline: .4rem; border-bottom: 1px solid var(--border); }
 .wn-table > span:not(.wn-table__head) { color: var(--muted); }
@@ -335,6 +355,20 @@
     & .wn-scene--people-commits .wn-faces span { animation: wn-pop var(--loop) cubic-bezier(.3, 1.5, .5, 1) calc(var(--i) * .07s) infinite both; }
     & .wn-scene--people-commits .wn-tap { animation-name: wn-tap; left: 5.6rem; top: 4.9rem; }
 
+    & .wn-release { animation: wn-come var(--loop) var(--out) infinite; }
+    & .wn-release:nth-child(2) { animation-name: wn-filtered; }
+    & .wn-release:nth-child(3) { animation-name: wn-close-up; }
+    & .wn-langs > span:nth-child(1) { animation: wn-unpicked var(--loop) infinite; }
+    & .wn-langs > span:nth-child(2) { animation: wn-picked var(--loop) infinite; }
+    & .wn-scene--release-notes .wn-tap { animation-name: wn-tap-late; left: 5.2rem; top: 3.7rem; }
+
+    & .wn-scene--calendar-days { --loop: 10s; }
+    & .wn-day { animation: wn-sheet var(--loop) var(--out) infinite; }
+    & .wn-day__pages { animation: wn-next-day var(--loop) cubic-bezier(.35, 1.02, .4, 1) infinite; }
+    & .wn-month > u { animation: wn-next-date var(--loop) cubic-bezier(.35, 1.02, .4, 1) infinite; }
+    & .wn-scene--calendar-days .wn-tap { left: 34%; top: 5.9rem; }
+    & .wn-scene--calendar-days .wn-tap + .wn-tap { animation-name: wn-tap-swipe; left: 78%; top: 13.6rem; }
+
     & .wn-bubble { animation: wn-bubble var(--loop) cubic-bezier(.3, 1.35, .45, 1) infinite; }
     & .wn-asked { animation: wn-asked var(--loop) infinite; }
     & .wn-scene--compare-hints .wn-tap { animation-name: wn-tap; left: 4.6rem; top: 6.9rem; }
@@ -405,6 +439,14 @@
 @keyframes wn-branch { 0%, 4% { stroke-dashoffset: 100; } 20%, 100% { stroke-dashoffset: 0; } }
 @keyframes wn-pop { 0% { opacity: 0; transform: scale(0); } 6%, 74% { opacity: 1; transform: none; } 79%, 100% { opacity: 0; transform: scale(0); } }
 @keyframes wn-uncover { 0%, 3% { transform: none; } 24%, 100% { transform: translateX(101%); } }
+@keyframes wn-come { 0% { opacity: 0; transform: translateY(18px); } 8%, 91% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+@keyframes wn-filtered { 0%, 2% { opacity: 0; transform: translateY(18px); } 10%, 54% { opacity: 1; transform: none; } 59%, 100% { opacity: 0; transform: scale(.94); } }
+@keyframes wn-close-up { 0%, 4% { opacity: 0; transform: translateY(18px); } 12%, 55% { opacity: 1; transform: none; } 65%, 91% { opacity: 1; transform: translateY(calc(-100% - .9rem)); } 97%, 100% { opacity: 0; transform: translateY(calc(-100% - .9rem)); } }
+@keyframes wn-unpicked { 0%, 53% { background-color: var(--soft); color: var(--chosen); border-color: transparent; } 57%, 93% { background-color: #0000; color: var(--text); border-color: var(--border); } 98%, 100% { background-color: var(--soft); color: var(--chosen); border-color: transparent; } }
+@keyframes wn-picked { 0%, 53% { background-color: #0000; color: var(--text); border-color: var(--border); } 57%, 93% { background-color: var(--soft); color: var(--chosen); border-color: transparent; } 98%, 100% { background-color: #0000; color: var(--text); border-color: var(--border); } }
+@keyframes wn-next-day { 0%, 55% { transform: none; } 65%, 100% { transform: translateX(calc(-100% - 2.2rem)); } }
+@keyframes wn-next-date { 0%, 17% { opacity: 0; transform: scale(1.3); } 23%, 55% { opacity: 1; transform: none; } 65%, 88% { opacity: 1; transform: translateX(calc(100% + .25rem - 4px)); } 95%, 100% { opacity: 0; transform: translateX(calc(100% + .25rem - 4px)); } }
+@keyframes wn-tap-swipe { 0%, 48% { opacity: 0; transform: none; } 53%, 55% { opacity: 1; transform: none; } 65% { opacity: 1; transform: translateX(-9rem); } 70%, 100% { opacity: 0; transform: translateX(-9rem); } }
 @keyframes wn-bubble { 0%, 22% { opacity: 0; transform: scale(.7); } 30%, 88% { opacity: 1; transform: none; } 93%, 100% { opacity: 0; transform: scale(.9); } }
 @keyframes wn-asked { 0%, 20% { background-color: #0000; } 24%, 88% { background-color: var(--soft); } 94%, 100% { background-color: #0000; } }
 @keyframes wn-drag { 0%, 8% { transform: translateY(102%); } 18%, 42% { transform: none; } 52%, 68% { transform: translateY(52%); } 78%, 88% { transform: none; } 97%, 100% { transform: translateY(102%); } }

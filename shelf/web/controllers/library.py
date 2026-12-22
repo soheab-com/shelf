@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import time
-from calendar import Calendar
 from collections import Counter
 from collections.abc import Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -33,6 +31,7 @@ from pygments.util import ClassNotFound
 
 from shelf.catalog import health as health_checks
 from shelf.catalog import health_history as health_events
+from shelf.catalog.activity_calendar import happened, month_view
 from shelf.catalog.caution import caution
 from shelf.catalog.detection import REPOSITORY_NAME
 from shelf.refresh.github import GitHub
@@ -95,7 +94,6 @@ FEATURE_MARKDOWN = MarkdownIt(
 FEATURE_MARKDOWN.add_render_rule("fence", render_collapsed_feature_code)
 FEATURE_MARKDOWN.add_render_rule("code_block", render_collapsed_feature_code)
 
-FORK_COUNT_CHANGE = re.compile(r"([+-][0-9][0-9,]*) forks?")
 
 
 def _paginate(
@@ -508,6 +506,7 @@ class LibraryController(Controller):
 
         activity_calendar = None
         star_weeks = None
+        feature_keys: dict[str, str] = {}
         if tab in ("stars", "changes"):
             star_weeks = star_weeks_view(selected)
             star_days = {
@@ -516,80 +515,14 @@ class LibraryController(Controller):
                 for day in week["days"]
                 if not day["future"]
             }
-            change_days: dict[str, list[tuple[list[str], str | None]]] = {}
-            for run in sorted(catalog.history, key=lambda run: run.finished or "", reverse=True):
-                if not run.finished:
-                    continue
-                day = run.finished[:10]
-                for change in run.changes:
-                    if change.id != library_id:
-                        continue
-                    items = [
-                        item
-                        for item in change.items
-                        if not item.startswith("Open issues and PRs ")
-                        and not FORK_COUNT_CHANGE.fullmatch(item)
-                        and (day not in star_days or not item.endswith((" star", " stars")))
-                    ]
-                    if items or change.health:
-                        change_days.setdefault(day, []).append((items + change.health, change.release))
-
-            for day, items in (await tracking.change_days_for(repository)).items():
-                change_days.setdefault(day, []).append((items, None))
-
-            commit_days: dict[str, list[dict[str, Any]]] = {}
-            commits = selected.get("recent_commits")
-            if commits is None:
-                commits = [selected["latest_commit"]] if selected.get("latest_commit") else []
-            for commit in commits:
-                if commit["date"]:
-                    commit_days.setdefault(commit["date"][:10], []).append(commit)
-
-            def opening_days(field: str) -> dict[str, list[dict[str, Any]]]:
-                grouped: dict[str, list[dict[str, Any]]] = {}
-                for item in selected.get(field) or []:
-                    if created := item.get("created"):
-                        grouped.setdefault(created[:10], []).append(item)
-                return grouped
-
-            pull_days = opening_days("recent_pulls")
-            issue_days = opening_days("recent_issues")
-            forks_by_name = {
-                fork["repository"].casefold(): fork
-                for fork in related_forks
-                if (fork["fork_parent"] or "").casefold() == repository
-            }
-            forks_by_name.update({
-                fork["repository"].casefold(): fork
-                for fork in selected.get("recent_forks") or []
-                if fork.get("created")
-            })
-            fork_days: dict[str, list[str]] = {}
-            for fork in forks_by_name.values():
-                if created := fork.get("created"):
-                    fork_days.setdefault(created[:10], []).append(fork["repository"])
-
-            days = (
-                star_days.keys() | change_days.keys() | commit_days.keys()
-                | pull_days.keys() | issue_days.keys() | fork_days.keys()
+            forks = [fork for fork in related_forks if (fork["fork_parent"] or "").casefold() == repository]
+            activity_calendar = month_view(
+                happened(selected, catalog.history, star_days, await tracking.change_days_for(repository), forks),
+                request.query_params.get("month", ""),
+                datetime.now(UTC).date(),
             )
-            months = sorted({day[:7] for day in days})
-            if months:
-                month = request.query_params.get("month", "")
-                index = months.index(month) if month in months else len(months) - 1
-                stamp = date.fromisoformat(months[index] + "-01")
-                activity_calendar = {
-                    "month": stamp,
-                    "dates": list(Calendar().itermonthdates(stamp.year, stamp.month)),
-                    "previous": months[index - 1] if index else "",
-                    "next": months[index + 1] if index + 1 < len(months) else "",
-                    "stars": star_days,
-                    "changes": change_days,
-                    "commits": commit_days,
-                    "pulls": pull_days,
-                    "issues": issue_days,
-                    "forks": fork_days,
-                }
+            features, _ = await tracking.features_for(repository)
+            feature_keys = {feature.title: feature.key for feature in features}
 
         activity_states = {"open": "Open", "closed": "Closed"}
         if tab == "pulls":
@@ -705,6 +638,7 @@ class LibraryController(Controller):
                 or selected.get("default_branch"),
                 "activity_state": activity_state,
                 "activity_calendar": activity_calendar,
+                "feature_keys": feature_keys,
                 "star_weeks": star_weeks,
                 "health_history": (
                     history := await database.health_history(library_id) if tab == "health" else []

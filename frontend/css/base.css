@@ -826,14 +826,6 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 
 .status-badge--new { background: light-dark(rgb(52 199 89 / .16), rgb(48 209 88 / .2)); color: light-dark(#1d7a35, #63e68a); }
 
-.news-card__body { display: grid; gap: 2px; min-width: 0; }
-
-.news-card__name { font-size: var(--size-body); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.news-card__meta { font-size: var(--size-meta); color: var(--c-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.news-card__changes { display: grid; gap: 2px; margin-top: var(--space-1); font-size: var(--size-meta); color: var(--c-text); }
-
 :root:root main .news-teaser__item .news-avatar { grid-row: 1 / 3; width: 32px; height: 32px; }
 
 :root:root main #catalog-filter-title:focus { outline: none; }
@@ -1164,7 +1156,7 @@ html, body {
     max-width: none;
     margin-inline: 0;
 }
-:root:root main :is(.settings-group__title, .settings-footnote, .settings-owner, .news-intro, .news-note) {
+:root:root main :is(.settings-group__title, .settings-footnote, .settings-owner) {
     padding-inline: 0;
 }
 
@@ -1746,6 +1738,32 @@ html.page-return::view-transition-new(page-content) { animation: var(--page-arri
 ::view-transition-new(section-tabs) { height: auto; }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; translate: 0 10px; } }
+
+/* Sub-filters: inline, horizontally scrollable chips in the content */
+:root:root main .subfilters.subfilters {
+    display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none;
+    margin: 0 calc(-1 * var(--space-3)) var(--space-3); padding: var(--space-1) var(--space-3);
+}
+
+.subfilters::-webkit-scrollbar { display: none; }
+
+:root:root main .subfilter.subfilter {
+    flex: none; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--space-8); padding: 0 var(--space-3);
+    border-radius: var(--radius-capsule); border: 1px solid var(--c-separator); background: var(--c-surface);
+    color: var(--c-text); font: 500 var(--size-meta)/1 var(--catalog-font, var(--font-system)); text-decoration: none; white-space: nowrap;
+}
+
+:root:root main .subfilter.subfilter [data-language-icon] { display: inline-grid; width: var(--icon-sm); }
+
+:root:root main .subfilter.subfilter [data-language-icon] svg { fill: currentColor; }
+
+:root:root main .subfilter .subfilter__count { color: var(--c-secondary); font-variant-numeric: tabular-nums; }
+
+:root:root main .subfilter.subfilter[aria-current] { background: var(--c-accent-soft); color: var(--c-accent-text); }
+
+:root:root main .subfilter.subfilter[aria-current] .subfilter__count { color: inherit; }
+
+:root:root main .subfilter.subfilter:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
 /* Dialogs. On a small screen they open as a sheet, see designs.css and snap-sheet.ts. */
 html:has(.feature-dialog[open]),
