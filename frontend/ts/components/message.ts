@@ -2,7 +2,7 @@
 let timer = 0;
 
 export function notify(message: string, link?: { href: string; text: string }): void {
-  const notice = document.querySelector<HTMLElement>('[data-favorite-notice]');
+  const notice = document.querySelector<HTMLElement>('[data-page-notice]');
   if (!notice) return;
   clearTimeout(timer);
   notice.textContent = message;

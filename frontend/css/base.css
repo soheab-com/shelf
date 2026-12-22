@@ -1452,7 +1452,7 @@ body:has(.media-lightbox[open]) {
 .library-title .favorite-form { margin-inline-start: auto; align-self: center; flex: none; }
 .library-title .favorite-toggle { inline-size: 38px; block-size: 38px; min-block-size: 0; padding: 0; border-radius: 999px; justify-content: center; }
 .library-title .favorite-toggle [data-icon] { margin: 0; }
-.favorite-notice {
+.page-notice {
     position: fixed; z-index: 60; inset-inline-start: 50%; translate: -50% 0;
     bottom: calc(var(--catalog-navbar-bottom) + 1rem + env(safe-area-inset-bottom));
     max-width: calc(100vw - 2rem); width: max-content; padding: .55rem 1rem;
@@ -1460,15 +1460,15 @@ body:has(.media-lightbox[open]) {
     background: var(--c-surface); color: var(--c-text);
     box-shadow: 0 4px 18px var(--glass-shadow, #0003);
 }
-.favorite-notice:empty { display: none; }
-.favorite-notice a { margin-inline-start: .45rem; color: var(--link); font-weight: 650; white-space: nowrap; }
+.page-notice:empty { display: none; }
+.page-notice a { margin-inline-start: .45rem; color: var(--link); font-weight: 650; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
-    .favorite-notice:not(:empty) { animation: favorite-notice-in .18s ease-out; }
-    @keyframes favorite-notice-in { from { opacity: 0; transform: translateY(6px); } }
+    .page-notice:not(:empty) { animation: page-notice-in .18s ease-out; }
+    @keyframes page-notice-in { from { opacity: 0; transform: translateY(6px); } }
 }
 
 /* Settings → Discord → Show favorites off: no stars, pill or Favorites tab anywhere. */
-:root[data-card-favorites="off"] :is(.favorite-form, .favorite-notice, [data-navbar-key="favorites"], [data-catalog-destination="favorites"], [data-favorites-hide]) { display: none !important; }
+:root[data-card-favorites="off"] :is(.favorite-form, [data-navbar-key="favorites"], [data-catalog-destination="favorites"], [data-favorites-hide]) { display: none !important; }
 :root:not([data-card-favorites="off"]) [data-favorites-off-note] { display: none; }
 
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {

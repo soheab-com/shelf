@@ -9,7 +9,7 @@ const saving = new Set<string>();
 
 /** With the way to the Favorites page, when there is one. */
 const favoritesLink = (): { href: string; text: string } | undefined => {
-  const href = document.querySelector<HTMLElement>('[data-favorite-notice]')?.dataset.favoritesUrl;
+  const href = document.querySelector<HTMLElement>('[data-page-notice]')?.dataset.favoritesUrl;
   return href ? { href, text: 'See all Favorites' } : undefined;
 };
 
