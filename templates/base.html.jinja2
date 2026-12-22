@@ -83,7 +83,10 @@
     {% endblock %}
     {% block content %}{% endblock %}
     {% if site_reviews_enabled %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
-    {% if nav_section == 'settings' %}</div>{% endif %}
+    {% if nav_section == 'settings' %}
+    {% if settings != 'features' %}{% include "components/reset-settings.html.jinja2" %}{% endif %}
+    </div>
+    {% endif %}
 </main>
 <footer class="site-footer">
     <div class="site-footer__brand">

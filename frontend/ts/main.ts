@@ -31,6 +31,7 @@ import './pages/home.js';
 import './pages/library.js';
 import './pages/navbar-order.js';
 import './pages/presets.js';
+import './pages/reset-settings.js';
 import './pages/settings.js';
 import './pages/sharing.js';
 import './reviews/invitation.js';

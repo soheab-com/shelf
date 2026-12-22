@@ -109,7 +109,9 @@ addEventListener('pageshow', event => { if (event.persisted) syncControls(); });
 onPage(signal => {
   for (const toggle of document.querySelectorAll<HTMLInputElement>('[data-health-signal]')) {
     const name = toggle.dataset.healthSignal!;
-    toggle.checked = !signalOff(name);
+    const sync = (): void => { toggle.checked = !signalOff(name); };
+    sync();
+    onChoicesChanged(sync, signal);
     toggle.addEventListener('change', () => setSignal(name, toggle.checked), { signal });
   }
 });

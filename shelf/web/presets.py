@@ -23,7 +23,7 @@ class Preset(NamedTuple):
         return {change.key: change.value for change in self.changes}
 
 
-# Two switches may share a choice, but then they agree on its value.
+# Two switches may share a choice, but then they agree on its value. None of them hides a part of Health.
 MOTION = Change("catalog-motion", "off", "No animations")
 BOOKS = Change("catalog-home-books", "off", "No books on Home")
 GRADIENTS = Change("catalog-style-gradient", "off", "No decorative gradients")
@@ -55,10 +55,6 @@ GROUPS = (
             Change("catalog-news-teaser", "off", "No recent releases on Home"),
             Change("catalog-card-relationship", "off", "No fork and add-on labels on cards"),
             Change("catalog-card-forks", "off", "No fork count on cards"),
-            Change("catalog-health-stats", "off", "No repository stats under Health"),
-            Change("catalog-health-history", "off", "No Health history"),
-            Change("catalog-health-outlook", "off", "No guess at future updates"),
-            Change("catalog-health-breakdown", "off", "No Health score breakdown"),
         )),
         Preset("compact", "More on screen", "Smaller cards and headers, so you scroll less.", (
             BANNERS, BOOKS,

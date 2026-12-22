@@ -1143,3 +1143,12 @@ a.sign-in-provider:focus-visible { outline: 2px solid var(--c-accent); outline-o
 [data-presets-off] { justify-self: start; }
 .setting-row .motion-adapted { display: none; color: var(--c-accent-text); font-weight: 600; }
 :root[data-motion="off"] .setting-row .motion-adapted { display: revert; }
+
+/* The reset under every settings page. */
+:root:root main.settings-workspace .settings-reset { margin-block-start: 1.4rem; }
+.settings-reset .settings-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1rem; }
+.settings-reset .settings-card > div { flex: 1 1 16rem; }
+.settings-reset p { margin: .2rem 0 0; color: var(--c-secondary); font-size: var(--size-meta); }
+.settings-reset .button { min-height: 44px; }
+.settings-reset__status { flex-basis: 100%; }
+.settings-reset .settings-reset__status:empty { margin: 0; height: 0; margin-top: -.7rem; }

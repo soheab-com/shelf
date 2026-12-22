@@ -100,6 +100,8 @@ export function selectNavbarItem(link: HTMLElement): void { bar?.select(link); }
 
 onChoicesChanged(keys => {
   if (['catalog-style', 'catalog-font', 'catalog-font-size', 'catalog-navbar-position'].some(key => keys.has(key))) refresh();
+  // Only a reset changes these outside the page that edits them.
+  if (source && [...keys].some(key => /^catalog-navbar-(order|placement)-/.test(key))) setItems(source.cloneNode(true) as HTMLElement);
   if (keys.has('catalog-glass')) bar?.setTransparency?.(100 - tintOf(choiceValue));
 });
 // Without a choice, the design decides where the bar goes, depending on the width.

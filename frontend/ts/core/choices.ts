@@ -43,8 +43,11 @@ export function keepChoice(key: string, value: string): void {
 }
 
 const listeners: ((keys: ReadonlySet<string>) => void)[] = [];
-/** For features that have to redraw something themselves when settings change. */
-export function onChoicesChanged(listener: (keys: ReadonlySet<string>) => void): void { listeners.push(listener); }
+/** For features that have to redraw something themselves when settings change. Those of one page pass its signal. */
+export function onChoicesChanged(listener: (keys: ReadonlySet<string>) => void, signal?: AbortSignal): void {
+  listeners.push(listener);
+  signal?.addEventListener('abort', () => listeners.splice(listeners.indexOf(listener), 1), { once: true });
+}
 
 /** Shows changed settings on the page. */
 export function applyChoices(keys: Iterable<string>): void {

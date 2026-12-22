@@ -1,5 +1,5 @@
 /** Settings → Navigation → Order: which links the bars show, and in which order. Nothing changes until it is saved. */
-import { saveChoice } from '../core/choices.js';
+import { onChoicesChanged, saveChoice } from '../core/choices.js';
 import { createVelocityTracker, moveSmoothly, offsetOf, rubberBand } from '../core/motion.js';
 import { onPage } from '../core/page.js';
 import { navbarPlacement, orderedItems, rearrangeNavbar } from '../navigation/navbar.js';
@@ -186,4 +186,9 @@ onPage(signal => {
     for (const section of sections) section.restore();
     setEditing(false);
   }, { signal });
+  onChoicesChanged(keys => {
+    if (![...keys].some(key => key.startsWith('catalog-navbar-order-'))) return;
+    for (const section of sections) section.restore();
+    if (editing()) setEditing(false);
+  }, signal);
 });

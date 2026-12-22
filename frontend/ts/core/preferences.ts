@@ -48,6 +48,19 @@ export function savePreference(key: string, value: string | null): void {
   else localStorage.setItem(key, value);
 }
 
+export const syncsPreferences = (): boolean => Boolean(state?.values);
+
+/** Removes these settings and all whose name matches, from the browser and the account. Returns their names. */
+export function clearPreferences(names: string[], pattern: RegExp): string[] {
+  const keys = new Set([...names, ...state?.keys ?? [], ...Object.keys(localStorage).filter(key => pattern.test(key))]);
+  for (const key of keys) {
+    savePreference(key, null);
+    // What the browser had before sync was turned on would come back with it off.
+    localStorage.removeItem(key);
+  }
+  return [...keys];
+}
+
 export function configureSync(signal: AbortSignal): void {
   const button = document.querySelector<HTMLButtonElement>('[data-toggle-sync]');
   if (!button || !state) return;

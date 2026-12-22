@@ -32,7 +32,7 @@ export function mountGlassNavbar(element: HTMLElement): Navbar {
     colors: { selected: 'var(--accent)', unselected: 'var(--text)' },
     overflow: { maxVisible: width => {
       // A phone's labels are smaller, and "Languages" is in its More menu.
-      const slots = Math.floor((width - 20) / (width < 500 ? 60 : 72));
+      const slots = Math.floor((width - 20) / (width < 500 ? 64 : 72));
       return Math.max(1, slots - pinned - Number(total > slots));
     } },
   });
