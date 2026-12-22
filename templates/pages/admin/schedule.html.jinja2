@@ -1,0 +1,67 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Schedule · Admin · Shelf{% endblock %}
+{% macro choices(name, current, label, options) %}
+<div class="admin-choices" role="radiogroup" aria-label="{{ label }}">
+    {% for value, title, note in options %}<label><input type="radio" name="{{ name }}" value="{{ value }}"{% if current == value %} checked{% endif %} autocomplete="off"><span><strong>{{ title }}</strong><span>{{ note }}</span></span></label>{% endfor %}
+</div>
+{% endmacro %}
+{% macro slider(name, value, label, unit='%', top=100, note='') %}
+<label class="slider"><span><strong>{{ label }}</strong>{% if note %}<small>{{ note }}</small>{% endif %}</span><output>{{ value }}{{ unit }}</output>
+    <input type="range" name="{{ name }}" min="0" max="{{ top }}" step="1" value="{{ value }}" style="--v:{{ 100 * value / top }}%" data-unit="{{ unit }}" autocomplete="off"></label>
+{% endmacro %}
+{% block admin %}
+<form method="post" action="{{ page }}/manage/refresh-settings" class="admin" data-keep-changes>
+    <section class="settings-group">
+        <h2 class="settings-group__title">How Shelf decides what to refresh</h2>
+        <div class="settings-card">{{ choices('refresh_mode', catalog.refresh_mode, 'How Shelf decides', [
+            ('score', 'By priority', 'Every repository gets its own interval from its score.'),
+            ('groups', 'In three groups', 'Hot, normal and cold, each with a fixed interval.'),
+            ('on_demand', 'When someone looks', 'The longest interval, unless a visitor opens the page.')]) }}</div>
+    </section>
+    <div class="admin-columns">
+        <div class="admin">
+            <section class="settings-group">
+                <h2 class="settings-group__title">How often</h2>
+                <div class="settings-card">
+                    {% for kind, label in [('library', 'Libraries'), ('addon', 'Add-ons'), ('fork', 'Forks')] %}
+                    <div class="setting-row"><p><strong>{{ label }}</strong><span>{{ '{:,}'.format(kinds[kind]) }}, from most to least important</span></p>
+                        <span class="hours">{{ parts.hours_select(kind ~ '_min', catalog.intervals[kind][0], hours, hours_name, label ~ ' at most every') }} to {{ parts.hours_select(kind ~ '_max', catalog.intervals[kind][1], hours, hours_name, label ~ ' at least every') }}</span></div>
+                    {% endfor %}
+                    <div class="setting-row"><label for="archived"><strong>Archived repositories</strong></label><select id="archived" name="archived" autocomplete="off"><option value="manual"{% if catalog.archived_hours < 0 %} selected{% endif %}>Only by hand</option><option value="60d"{% if catalog.archived_hours >= 0 %} selected{% endif %}>Every 60 days</option></select></div>
+                    <div class="setting-row"><label for="feature_refresh_hours"><strong>Discord features</strong></label><select id="feature_refresh_hours" name="feature_refresh_hours" autocomplete="off">{% for value in refresh_intervals %}<option value="{{ value }}"{% if value == catalog.feature_refresh_hours %} selected{% endif %}>Every {{ hours_name(value) }}</option>{% endfor %}</select></div>
+                    <div class="setting-row"><label for="discover_days"><strong>Look for new libraries</strong></label><select id="discover_days" name="discover_days" autocomplete="off">{% for days in discover_intervals %}<option value="{{ days }}"{% if days == catalog.discover_days %} selected{% endif %}>{{ 'Every day' if days == 1 else 'Every ' ~ days ~ ' days' }}</option>{% endfor %}</select></div>
+                </div>
+            </section>
+            <section class="settings-group">
+                <h2 class="settings-group__title">Limits</h2>
+                <div class="settings-card">
+                    {{ slider('reserve', (catalog.reserve_share * 100) | round | int, 'Keep for yourself', top=50, note='The part of each GitHub limit that scheduled runs leave alone.') }}
+                    {{ slider('slim_below', catalog.slim_below | round | int, 'Store less about', note='The least important libraries. Add-ons and forks are always stored slim.') }}
+                </div>
+            </section>
+        </div>
+        <section class="settings-group">
+            <h2 class="settings-group__title">What makes a repository important</h2>
+            <div class="settings-card" data-weights>
+                {% set total = catalog.weights.values() | sum or 1 %}
+                {% for name, label in signal_labels.items() %}
+                {% set value = catalog.weights.get(name, 0) %}
+                {% set top = [50, value | round(0, 'ceil') | int] | max %}
+                <label class="slider"><strong>{{ label }}</strong><output>{{ (100 * value / total) | round | int }}%</output>
+                    <input type="range" name="weight_{{ name }}" min="0" max="{{ top }}" step="any" value="{{ value }}" style="--v:{{ 100 * value / top }}%" autocomplete="off"></label>
+                {% endfor %}
+                <p class="settings-note">Shares of the score. Something that waited longer than its longest interval always goes first.</p>
+            </div>
+        </section>
+    </div>
+    <section class="settings-group">
+        <h2 class="settings-group__title">What visitors see</h2>
+        <div class="settings-card">{{ choices('public_refresh', catalog.public_refresh, 'What visitors see', [
+            ('off', 'Nothing', 'Only when a repository was last updated.'),
+            ('basic', 'The schedule', 'Also how often, and when it’s next.'),
+            ('full', 'The score too', 'Also what the score is made of, with a section on About.')]) }}</div>
+    </section>
+    {{ parts.save_bar('Save schedule') }}
+</form>
+{% endblock %}

@@ -1,127 +1,58 @@
-{% extends "base.html.jinja2" %}
-
-{% block title %}Suggestions · Shelf{% endblock %}
-
-{% block styles %}
-    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
-{% endblock %}
-
-{% block header %}
-    <header class="site-header settings-header">
-        <div>
-            <h1 class="site-header__title">Admin</h1>
-            <p class="site-header__sub">{{ refresh_waiting | length }} refresh request{{ '' if refresh_waiting | length == 1 else 's' }} and {{ suggestions | length }} suggestion{{ '' if suggestions | length == 1 else 's' }} waiting{% if busy %} · approving suggestions is paused while GitHub is being scanned{% endif %}</p>
-        </div>
-    </header>
-{% endblock %}
-
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
 {% import "components/sender.html.jinja2" as sender %}
-{% block content %}
-    <div class="settings-stack" data-detail-content="settings-admin">
-        {% macro refresh_item(item, decided=false) %}
-        <div class="request">
-            {% if item.avatar %}<img class="avatar" src="{{ item.avatar }}" alt="" width="36" height="36" loading="lazy">{% else %}<span class="avatar">{{ (item.name or item.username or '?')[:2] | upper }}</span>{% endif %}
-            <div><p><a href="{{ library_url(item.library) }}"><b>{{ item.repository }}</b></a> · requested by {{ item.name or item.username }}</p>
-            <small><time datetime="{{ item.created }}" data-relative-time>{{ item.created[:16] | replace('T', ' ') }}</time> · <span class="why">{{ item.reason }}</span></small></div>
-            {% if decided %}<span class="badge {{ 'badge-warn' if item.status == 'denied' else 'badge-mint' }}">{{ {'auto': 'Approved automatically', 'approved': 'Approved', 'denied': 'Denied'}[item.status] }}</span>
-            {% else %}<span class="row-actions"><form method="post" action="{{ page }}/manage/requests/{{ item.id }}/approve"><button class="primary">Approve</button></form><form method="post" action="{{ page }}/manage/requests/{{ item.id }}/deny"><button>Deny</button></form></span>{% endif %}
+{% block title %}Inbox · Admin · Shelf{% endblock %}
+{% block admin %}
+{% if requests %}
+<section class="settings-group">
+    <h2 class="settings-group__title">Refresh requests <span class="tab-count">{{ requests | length }}</span></h2>
+    {% for item in requests %}
+    <article class="settings-card inbox-item" data-item="request-{{ item.id }}">
+        <header>
+            {% if item.avatar %}<img src="{{ item.avatar }}" alt="" width="36" height="36" loading="lazy">{% endif %}
+            <div><h3><a href="{{ library_url(item.library) }}">{{ item.repository }}</a></h3><p>{{ item.name or item.username }}, {{ parts.stamp(item.created) }}</p></div>
+        </header>
+        <p>{{ item.reason }}</p>
+        <div class="actions">
+            <form method="post" action="{{ page }}/manage/requests/{{ item.id }}/approve"><button class="primary">Approve</button></form>
+            <form method="post" action="{{ page }}/manage/requests/{{ item.id }}/deny"><button>Deny</button></form>
         </div>
-        {% endmacro %}
-        <section class="settings-group">
-            <h2 class="settings-group__title">Refresh requests waiting · {{ refresh_waiting | length }}</h2>
-            <div class="settings-card">{% for item in refresh_waiting %}{{ refresh_item(item) }}{% else %}<p class="settings-note">Nothing waiting.</p>{% endfor %}</div>
-        </section>
-        <section class="settings-group">
-            <h2 class="settings-group__title">Auto-approval</h2>
-            <form class="settings-card" method="post" action="{{ page }}/manage/request-rules">
-                <div class="setting-row"><label for="auto-approve"><strong>Approve automatically when every rule holds</strong><span>Otherwise requests wait here.</span></label><input type="checkbox" class="switch" id="auto-approve" name="auto_approve" role="switch"{% if catalog.auto_approve %} checked{% endif %}></div>
-                <dl class="info-list">
-                    <div class="info-row"><dt>Not archived</dt><dd>Always</dd></div>
-                    <div class="info-row"><dt>Last refresh older than</dt><dd><input name="request_floor_hours" value="{{ catalog.request_floor_hours | int }} h" size="6"></dd></div>
-                    <div class="info-row"><dt>Per person per day</dt><dd><input name="requests_per_person" value="{{ catalog.requests_per_person }}" size="4" inputmode="numeric"></dd></div>
-                    <div class="info-row"><dt>Site-wide per day</dt><dd><input name="requests_per_day" value="{{ catalog.requests_per_day }}" size="5" inputmode="numeric"> · {{ refresh_counts[1] }} used today</dd></div>
-                    <div class="info-row"><dt>GitHub limit above the reserve</dt><dd>Always</dd></div>
-                </dl>
-                <div class="schedule-controls"><button class="primary">Save rules</button></div>
-            </form>
-        </section>
-        {% if refresh_decided %}
-        <section class="settings-group">
-            <h2 class="settings-group__title">Earlier refresh requests</h2>
-            <div class="settings-card">{% for item in refresh_decided %}{{ refresh_item(item, true) }}{% endfor %}</div>
-        </section>
-        {% endif %}
-        {% if maintainer_actions %}
-        <section class="settings-group" id="maintainer-actions">
-            <h2 class="settings-group__title">Changes by maintainers</h2>
-            <div class="settings-card review-queue">
-                {% for item in maintainer_actions %}
-                <article class="review-item">
-                    <header class="review-item__head">
-                        <span class="review-item__kind">{{ {'edit': 'Edited', 'reset': 'Restored GitHub values', 'hide': 'Hid the listing', 'show': 'Showed the listing', 'hide-review': 'Hid a review', 'show-review': 'Showed a review'}[item.action] }}</span>
-                        <h2><a href="{{ library_url(item.library, 'manage') }}">{{ item.repository }}</a></h2>
-                        <time datetime="{{ item.at }}">{{ '@' ~ item.username if item.username else 'You' }} · {{ item.at[:10] }} · {{ item.at[11:16] }} UTC</time>
-                    </header>
-                    {% for label, value in item.detail.items() %}<p class="suggestion-value"><span>{{ label }}</span>{{ value }}</p>{% endfor %}
-                </article>
-                {% endfor %}
-            </div>
-        </section>
-        {% endif %}
-        <h2 class="settings-group__title">Suggestions · {{ suggestions | length }}</h2>
-        <section class="settings-card review-queue">
-            {% for item in suggestions %}
-            {% set who = senders.get(item.id) %}
-            <article class="review-item">
-                <header class="review-item__head">
-                    <span class="review-item__kind">{{ 'Health report' if item.field == 'health' else 'Site feedback' if item.field == 'feedback' else field_names.get(item.field, 'Add repository') }}</span>
-                    <h2>{% if item.field == 'feedback' %}{{ item.value or 'Site feedback' }}{% else %}<a href="https://github.com/{{ item.repository }}" rel="noopener">{{ item.repository }}</a>{% endif %}</h2>
-                    <time datetime="{{ item.created }}">{{ item.created[:10] }} · {{ item.created[11:16] }} UTC</time>
-                </header>
-                {{ sender.who(who) }}
-                {% if item.value and item.field != 'feedback' %}<p class="suggestion-value"><span>{{ 'Problem' if item.field == 'health' else 'Suggested value' }}</span>{{ item.value }}</p>{% endif %}
-                {% if item.note %}<p class="suggestion-value"><span>{{ 'Message' if item.field == 'feedback' else 'Note' }}</span>{{ item.note }}</p>{% endif %}
-                {% if who %}{{ sender.facts(who.context) }}{% endif %}
-                <div class="actions">
-                    {% if item.field == 'health' %}<a class="button" href="{{ library_url(item.library, 'health') }}">View its health</a>{% endif %}
-                    {% if item.library %}<a class="button" href="{{ library_url(item.library) }}">View current library</a>{% endif %}
-                </div>
-                <form method="post" action="{{ page }}/manage" class="actions">
-                    <input type="hidden" name="suggestion" value="{{ item.id }}">
-                    <button class="primary" name="action" value="approve"{% if busy %} disabled{% endif %}>{{ 'Mark as handled' if item.field in ('health', 'feedback') else 'Approve' }}</button>
-                    <button name="action" value="reject"{% if busy %} disabled{% endif %}>{{ 'Dismiss' if item.field in ('health', 'feedback') else 'Reject' }}</button>
-                </form>
-            </article>
-            {% else %}<p>No suggestions waiting for review.</p>{% endfor %}
-        </section>
-        {% if handled %}
-        <section class="settings-card review-queue review-history">
-            <h2>Earlier suggestions <span class="tab-count">{{ handled | length }}</span></h2>
-            {% for item in handled %}
-            {% set who = senders.get(item.id) %}
-            {% set report_like = item.field in ('health', 'feedback') %}
-            {% set label = ('Handled' if report_like else 'Approved') if item.status == 'approved' else ('Dismissed' if report_like else 'Rejected') %}
-            <details class="review-item">
-                <summary>
-                    <span class="review-status review-status--{{ item.status }}">{{ label }}</span>
-                    <span class="review-item__kind">{{ 'Health report' if item.field == 'health' else 'Site feedback' if item.field == 'feedback' else field_names.get(item.field, 'Add repository') }}</span>
-                    <strong>{{ item.value if item.field == 'feedback' else item.repository }}</strong>
-                </summary>
-                <p class="review-item__times">
-                    Sent <time datetime="{{ item.created }}">{{ item.created[:10] }} · {{ item.created[11:16] }} UTC</time>
-                    · {{ label }} {% if item.handled_at %}<time datetime="{{ item.handled_at }}">{{ item.handled_at[:10] }} · {{ item.handled_at[11:16] }} UTC</time>{% else %}(date not recorded){% endif %}
-                </p>
-                {{ sender.who(who) }}
-                {% if item.value and item.field != 'feedback' %}<p class="suggestion-value"><span>{{ 'Problem' if item.field == 'health' else 'Suggested value' }}</span>{{ item.value }}</p>{% endif %}
-                {% if item.note %}<p class="suggestion-value"><span>{{ 'Message' if item.field == 'feedback' else 'Note' }}</span>{{ item.note }}</p>{% endif %}
-                {% if who %}{{ sender.facts(who.context) }}{% endif %}
-                <div class="actions">
-                    {% if item.field != 'feedback' %}<a class="button" href="https://github.com/{{ item.repository }}" rel="noopener">GitHub</a>{% endif %}
-                    {% if item.library %}<a class="button" href="{{ library_url(item.library) }}">View library</a>{% endif %}
-                </div>
-            </details>
-            {% endfor %}
-        </section>
-        {% endif %}
-    </div>
+    </article>
+    {% endfor %}
+    <p class="settings-footnote">Shelf can approve these by itself. The rules are in <a href="{{ page }}/admin/tools#request-rules">Settings</a>.</p>
+</section>
+{% endif %}
+{% if suggestions %}
+<section class="settings-group">
+    <h2 class="settings-group__title">Suggestions <span class="tab-count">{{ suggestions | length }}</span></h2>
+    {% if busy %}<p class="admin-hint">Shelf is updating from GitHub. You can approve changes when it’s done.</p>{% endif %}
+    {% for item in suggestions %}
+    {% set who = senders.get(item.id) %}
+    {% set report = item.field in ('health', 'feedback') %}
+    <article class="settings-card inbox-item" id="suggestion-{{ item.id }}" data-item="suggestion-{{ item.id }}">
+        <header><div>
+            <h3>{% if item.field == 'feedback' %}{{ item.value or 'Site feedback' }}{% elif item.library %}<a href="{{ library_url(item.library, 'health' if item.field == 'health' else '') }}">{{ item.repository }}</a>{% else %}<a href="https://github.com/{{ item.repository }}" rel="noopener">{{ item.repository }}</a>{% endif %}</h3>
+            <p>{{ parts.kind_of(item, field_names) }}, {{ parts.stamp(item.created) }}</p>
+        </div></header>
+        {% if item.field in field_names and not report %}
+        <dl class="change">
+            <div><dt>Now</dt><dd>{{ current.get(item.id) or 'Empty' }}</dd></div>
+            <div><dt>Suggested</dt><dd>{{ item.value or 'Empty' }}</dd></div>
+        </dl>
+        {% elif item.value and item.field != 'feedback' %}<p class="inbox-item__quote">{{ item.value }}</p>{% endif %}
+        {% if item.note %}<p class="inbox-item__quote">{{ item.note }}</p>{% endif %}
+        {{ sender.who(who) }}
+        {% if who %}{{ sender.facts(who.context) }}{% endif %}
+        <form method="post" action="{{ page }}/manage" class="actions">
+            <input type="hidden" name="suggestion" value="{{ item.id }}">
+            <button class="primary" name="action" value="approve"{% if busy and not report %} disabled{% endif %}>{{ 'Mark as handled' if report else 'Approve' }}</button>
+            <button name="action" value="reject">{{ 'Dismiss' if report else 'Reject' }}</button>
+        </form>
+    </article>
+    {% endfor %}
+</section>
+{% endif %}
+{% if not requests and not suggestions %}
+<section class="settings-card admin-empty"><span data-icon="check" aria-hidden="true"></span><h2>Nothing is waiting</h2><p>Refresh requests, suggestions and health reports arrive here.</p></section>
+{% endif %}
 {% endblock %}

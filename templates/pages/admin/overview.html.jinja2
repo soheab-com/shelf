@@ -1,60 +1,67 @@
-{% extends "base.html.jinja2" %}
-{% from "components/admin-page.html.jinja2" import bars %}
-{% block title %}Admin · Shelf{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>{% endblock %}
-{% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
-{% block content %}
-<div class="settings-stack" data-detail-content="settings-admin">
-    {% for g in data.gauges if g.low %}<p class="notice">GitHub’s {{ g.label }} limit is below the reserve. Scheduled runs and automatic approval wait until it resets at {{ g.reset_clock }} UTC.</p>{% endfor %}
-    <div class="tiles">
-        <div class="tile"><span>Scheduler</span><b><span class="badge {{ 'badge-warn' if catalog.paused else 'badge-mint' }}">{{ 'Paused' if catalog.paused else ('Running' if busy else 'Active') }}</span></b><small>Mode: {{ {'score': 'priority score', 'groups': 'groups', 'on_demand': 'on demand'}[catalog.refresh_mode] }}</small></div>
-        <div class="tile"><span>Due now</span><b>{{ data.due_now }}</b><small>The library queue runs hourly</small></div>
-        <div class="tile"><span>Refreshed today</span><b>{{ data.refreshed_today }}</b><small>of {{ data.total }} repos</small></div>
-        <div class="tile"><span>Waiting for you</span><b>{{ admin_counts.requests }}</b><small><a href="{{ page }}/admin/requests">Requests and suggestions</a></small></div>
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block admin %}
+{{ parts.status_card(status, catalog, page, here) }}
+<form class="settings-card admin-find" role="search" method="get" action="{{ route_url('catalog-home') }}">
+    <label for="admin-find">Manage a library</label>
+    <div class="repository-picker__input">
+        <span data-icon="search" aria-hidden="true"></span>
+        <input id="admin-find" data-manage-repository name="q" type="search" placeholder="Name or owner/name" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="admin-find-suggestions">
     </div>
-    <section class="settings-group">
-        <h2 class="settings-group__title">GitHub API</h2>
-        <div class="settings-card">
-            {% for g in data.gauges %}
-            <div class="gauge{% if g.low %} gauge--low{% endif %}"><div class="gauge__head"><span>{{ g.label }}</span><span>{{ '{:,}'.format(g.remaining) }} of {{ '{:,}'.format(g.limit) }} left · resets in {{ g.reset }}</span></div><div class="gauge__track"><div class="gauge__fill" style="width:{{ g.share }}%"></div><div class="gauge__reserve" style="left:{{ g.reserve }}%" title="Reserve kept for manual refreshes"></div></div></div>
-            {% else %}<p class="settings-note">No limits recorded yet. They appear after the next run.</p>{% endfor %}
-        </div>
-        <p class="settings-footnote">The line marks the {{ (catalog.reserve_share * 100) | round | int }}% kept back for manual refreshes. Below it, scheduled runs and automatic approval wait for the reset.</p>
-    </section>
-    <div class="two-col">
+    <ul id="admin-find-suggestions" class="repository-suggestions" role="listbox" aria-label="Libraries" hidden></ul>
+</form>
+<div class="admin-columns">
+    <div class="admin">
         <section class="settings-group">
-            <h2 class="settings-group__title">Next runs</h2>
+            <h2 class="settings-group__title">Waiting for you</h2>
             <div class="settings-card">
-                {% macro when(value) %}{% if catalog.paused %}Paused{% elif value %}<time datetime="{{ value }}" data-relative-time>{{ value[:16] | replace('T', ' ') }}</time>{% else %}Within a minute{% endif %}{% endmacro %}
-                <dl class="info-list">
-                    <div class="info-row"><dt>Libraries</dt><dd>{{ when(next_runs['refresh-due:library']) }}</dd></div>
-                    <div class="info-row"><dt>Daily stars update</dt><dd>{{ when(next_runs['stars']) }}</dd></div>
-                    <div class="info-row"><dt>Add-ons</dt><dd>{{ when(next_runs['refresh-due:addon']) }}</dd></div>
-                    <div class="info-row"><dt>Forks</dt><dd>{{ when(next_runs['refresh-due:fork']) }}</dd></div>
-                    <div class="info-row"><dt>Discovery</dt><dd>{{ when(next_runs['discover']) }}</dd></div>
-                </dl>
-                <form method="post" action="{{ page }}/manage" class="schedule-controls">
-                    {% if catalog.paused %}<button class="primary" name="action" value="resume"><span data-icon="play"></span>Resume</button>
-                    {% else %}<button name="action" value="pause"><span data-icon="pause"></span>Pause</button>{% endif %}
-                    <input type="hidden" name="refresh_hours" value="12"><input type="hidden" name="discover_days" value="{{ catalog.discover_days }}"><input type="hidden" name="feature_refresh_hours" value="{{ catalog.feature_refresh_hours }}">
-                </form>
+                {% set waiting = (requests | length) + (suggestions | length) %}
+                {% if waiting %}
+                <ul class="admin-rows">
+                    {% for item in requests[:3] %}
+                    <li><a class="admin-row" href="{{ page }}/admin/requests"><span class="admin-row__text"><strong>{{ item.repository }}</strong><span>Refresh asked for by {{ item.name or item.username }}</span></span>{{ parts.stamp(item.created) }}<span data-icon="chevron-right" aria-hidden="true"></span></a></li>
+                    {% endfor %}
+                    {% for item in suggestions[:5 - (requests[:3] | length)] %}
+                    <li><a class="admin-row" href="{{ page }}/admin/requests#suggestion-{{ item.id }}"><span class="admin-row__text"><strong>{{ item.value or 'Site feedback' if item.field == 'feedback' else item.repository }}</strong><span>{{ parts.kind_of(item, field_names) }}</span></span>{{ parts.stamp(item.created) }}<span data-icon="chevron-right" aria-hidden="true"></span></a></li>
+                    {% endfor %}
+                </ul>
+                {% if waiting > 5 %}<a class="button admin-more" href="{{ page }}/admin/requests">All {{ waiting }} in the inbox</a>{% endif %}
+                {% else %}<p class="info-empty">Nothing. New requests and suggestions show up here.</p>{% endif %}
             </div>
         </section>
         <section class="settings-group">
-            <h2 class="settings-group__title">GitHub calls today</h2>
-            <div class="settings-card">{{ bars(data.calls_today, 'calls') }}</div>
-            <p class="settings-footnote">Per hour, UTC. Hover a bar for the count.</p>
+            <h2 class="settings-group__title">Today</h2>
+            <dl class="settings-card admin-stats">
+                {{ parts.stat('Refreshed', '{:,}'.format(data.refreshed_today), 'of ' ~ '{:,}'.format(data.total) ~ ' repositories') }}
+                {{ parts.stat('Due now', '{:,}'.format(data.due_now), 'refreshed bit by bit, every hour') }}
+                {{ parts.stat('GitHub calls', '{:,}'.format(data.calls_today | sum(attribute=1)), 'since midnight UTC') }}
+            </dl>
+        </section>
+        <section class="settings-group">
+            <h2 class="settings-group__title">GitHub limits</h2>
+            <div class="settings-card">
+                {% for g in data.gauges %}
+                <div class="limit{% if g.low %} limit--low{% endif %}">
+                    <p><strong>{{ g.label }}</strong><span>{{ '{:,}'.format(g.remaining) }} of {{ '{:,}'.format(g.limit) }} left{% if g.reset != 'now' %}, full again in {{ g.reset }}{% endif %}</span></p>
+                    <div class="limit__track"><i style="--v:{{ g.share }}%"></i><b style="--v:{{ g.reserve }}%"></b></div>
+                </div>
+                {% else %}<p class="info-empty">Known after the next run.</p>{% endfor %}
+                {% if data.gauges %}<p class="settings-note">Scheduled runs stop at the line and leave the last {{ (catalog.reserve_share * 100) | round | int }}% for what you start yourself.</p>{% endif %}
+            </div>
         </section>
     </div>
-    <section class="settings-group">
-        <h2 class="settings-group__title">Recent runs</h2>
-        <div class="settings-card">
-            <ul class="run-list">
-            {% for run in catalog.history[:6] %}
-                <li><a href="{{ page }}/admin/runs?log={{ run.started | urlencode }}"><b>{{ run_names.get(run.action, run.action) }}</b></a> · {{ run.message or '' }} <span class="why"><time datetime="{{ run.started }}" data-relative-time>{{ run.started[:16] | replace('T', ' ') }}</time></span></li>
-            {% else %}<li>No runs yet.</li>{% endfor %}
-            </ul>
-        </div>
-    </section>
+    <div class="admin">
+        <section class="settings-group">
+            <h2 class="settings-group__title">Latest updates</h2>
+            <div class="settings-card" id="latest-runs" data-live>
+                {% if catalog.history %}<ul class="admin-rows">{% for run in catalog.history[:5] %}{{ parts.run_row(run, run_names.get(run.action, run.action), page) }}{% endfor %}</ul>
+                {% else %}<p class="info-empty">Nothing has run yet.</p>{% endif %}
+            </div>
+        </section>
+        <section class="settings-group">
+            <h2 class="settings-group__title">GitHub calls per hour</h2>
+            <div class="settings-card">{{ parts.chart(data.calls_today, 'calls', 'GitHub calls per hour today, UTC') }}</div>
+        </section>
+    </div>
 </div>
 {% endblock %}

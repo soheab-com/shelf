@@ -54,16 +54,19 @@ def test_opening_tabs_match_catalog_links() -> None:
 def test_admin_tabs_keep_active_tab_and_request_count() -> None:
     templates = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
     tabs = templates.get_template("components/section-tabs.html.jinja2")
-    for key in ("overview", "refresh", "review", "site-reviews", "visitors", "updates", "stats", "tools"):
+    for key, tab in {
+        "overview": "overview", "review": "review", "handled": "review", "site-reviews": "review", "updates": "updates",
+        "refresh": "updates", "repositories": "updates", "visitors": "visitors", "stats": "visitors", "tools": "tools",
+    }.items():
         html = tabs.render(
             nav_section="admin", admin=key, owner=True, admin_counts={"requests": 3},
             page="/discord/libraries", route_url=lambda _: "/discord/libraries/",
         )
-        assert html.count('data-catalog-destination="admin-') == 8
+        assert html.count('data-catalog-destination="admin-') == 5
         assert html.count('aria-current="page"') == 1
-        active = html.split(f'data-catalog-destination="admin-{key}"')[1].split(">")[0]
+        active = html.split(f'data-catalog-destination="admin-{tab}"')[1].split(">")[0]
         assert 'aria-current="page"' in active and 'data-navbar-overflow="never"' in active
-        assert 'Requests <span class="tab-count">3</span>' in html
+        assert 'Inbox <span class="tab-count">3</span>' in html
 
 
 def test_contact_page_renders_and_accepts_feedback() -> None:

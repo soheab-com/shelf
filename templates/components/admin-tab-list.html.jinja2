@@ -1,11 +1,15 @@
-{# Tabs across the admin pages. `admin` is the current tab's key. #}
+{# The admin tabs, and the pages behind each: (key, label, path, icon, pages). `admin` is a page's key.
+   Keys are in visitors' saved tab orders, so they stay the same when a label changes. #}
 {% set tabs = [
-    ('overview', 'Overview', '/admin', 'gauge'),
-    ('refresh', 'Refresh', '/admin/refresh', 'refresh-cw'),
-    ('review', 'Requests', '/admin/requests', 'inbox'),
-    ('site-reviews', 'Reviews', '/admin/reviews', 'star'),
-    ('visitors', 'Visitors', '/admin/visitors', 'users'),
-    ('updates', 'Runs', '/admin/runs', 'history'),
-    ('stats', 'Stats', '/admin/stats', 'chart-bar'),
-    ('tools', 'Tools', '/admin/tools', 'wrench'),
+    ('overview', 'Overview', '/admin', 'gauge', [('overview', 'Overview', '/admin')]),
+    ('review', 'Inbox', '/admin/requests', 'inbox', [
+        ('review', 'Waiting', '/admin/requests'), ('handled', 'Handled', '/admin/requests/handled'), ('site-reviews', 'Site reviews', '/admin/reviews'),
+    ]),
+    ('updates', 'Updates', '/admin/runs', 'refresh-cw', [
+        ('updates', 'Activity', '/admin/runs'), ('refresh', 'Schedule', '/admin/refresh'), ('repositories', 'Repositories', '/admin/repositories'),
+    ]),
+    ('visitors', 'Insights', '/admin/visitors', 'chart-bar', [
+        ('visitors', 'Visitors', '/admin/visitors'), ('stats', 'GitHub and database', '/admin/stats'),
+    ]),
+    ('tools', 'Settings', '/admin/tools', 'sliders-horizontal', [('tools', 'Settings', '/admin/tools')]),
 ] %}

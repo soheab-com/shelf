@@ -29,12 +29,18 @@ const rows = new Map<Element, Row>();
 const px = (value: string): number => parseFloat(value) || 0;
 const destination = (link: HTMLElement): string => link.dataset.catalogDestination ?? '';
 
+/** A label without its number, which can change while the tab stays the same. */
+function nameOf(link: HTMLElement): string {
+  const counts = [...link.querySelectorAll('.tab-count')].map(count => count.textContent);
+  return counts.reduce<string>((name, count) => name.replace(count ?? '', ''), link.textContent ?? '').trim();
+}
+
 /** Call it before `mount` changes the markup. */
 function signatureOf(nav: Element): string {
   const key = nav.querySelector<HTMLElement>('[data-navbar-key]')?.dataset.navbarKey ?? '';
   const links = orderedItems([...nav.querySelectorAll<HTMLAnchorElement>('a[href]')], key, destination);
   return JSON.stringify([key, ...links.map(link =>
-    [link.getAttribute('href'), link.textContent?.trim(), navbarPlacement(key, destination(link))])]);
+    [link.getAttribute('href'), nameOf(link), navbarPlacement(key, destination(link))])]);
 }
 
 function mount(nav: HTMLElement): Row {
@@ -139,8 +145,10 @@ function showCurrent({ scroll, group }: Row): void {
   else if (current.right > view.right) scroll.scrollBy({ left: current.right - view.right + 4 });
 }
 
-function setCurrent({ nav, more }: Row, currentOf: (link: HTMLAnchorElement) => string | null | undefined): void {
-  for (const link of new Set([...nav.querySelectorAll('a'), ...more?.menu.querySelectorAll('a') ?? []])) {
+const linksOf = ({ nav, more }: Row): Set<HTMLAnchorElement> => new Set([...nav.querySelectorAll('a'), ...more?.menu.querySelectorAll('a') ?? []]);
+
+function setCurrent(row: Row, currentOf: (link: HTMLAnchorElement) => string | null | undefined): void {
+  for (const link of linksOf(row)) {
     const current = currentOf(link);
     if (current) link.setAttribute('aria-current', current);
     else link.removeAttribute('aria-current');
@@ -156,6 +164,11 @@ export function keepTabs(shown: Element, next: Element): boolean {
   if (!row || row.signature !== signatureOf(next)) return false;
   const current = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.getAttribute('aria-current')]));
   setCurrent(row, link => current.get(destination(link)));
+  const labels = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.querySelector('[data-navbar-label]')?.innerHTML]));
+  for (const link of linksOf(row)) {
+    const label = link.querySelector('[data-navbar-label]'), html = labels.get(destination(link));
+    if (label && html !== undefined && label.innerHTML !== html) label.innerHTML = html;
+  }
   if (row.more) row.more.details.open = false;
   row.settled = false;
   return true;

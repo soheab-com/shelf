@@ -1,0 +1,111 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Repositories · Admin · Shelf{% endblock %}
+{% macro address(changes) %}{% set f = dict(filters, **changes) %}?{% for key, value in f.items() if value not in ('', 0, none) and (key, value) != ('sort', 'score') %}{{ key }}={{ value | urlencode }}&amp;{% endfor %}{% endmacro %}
+{% macro back() %}<input type="hidden" name="back" value="{{ here }}">{% endmacro %}
+{% block admin %}
+<form class="settings-card admin-filters" role="search" method="get" action="{{ page }}/admin/repositories" data-catalog-quick-filter data-filter-on-change>
+    <div class="repository-picker__input"><span data-icon="search" aria-hidden="true"></span><input type="search" name="q" value="{{ filters.q }}" placeholder="Search repositories" aria-label="Search repositories" autocomplete="off"></div>
+    <select name="kind" aria-label="Kind" autocomplete="off"><option value="">All kinds</option>{% for key, label in [('library', 'Libraries'), ('addon', 'Add-ons'), ('fork', 'Forks')] %}<option value="{{ key }}"{% if filters.kind == key %} selected{% endif %}>{{ label }} ({{ '{:,}'.format(kinds[key]) }})</option>{% endfor %}</select>
+    <select name="state" aria-label="State" autocomplete="off"><option value="">Any state</option>{% for key, label in [('due', 'Due now'), ('overdue', 'Overdue'), ('pinned', 'Own interval'), ('slim', 'Stored slim'), ('archived', 'Archived')] %}<option value="{{ key }}"{% if filters.state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="sort" aria-label="Order" autocomplete="off">{% for key, label in [('score', 'Highest score'), ('next', 'Next refresh'), ('last', 'Longest ago'), ('name', 'Name')] %}<option value="{{ key }}"{% if filters.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button data-no-script>Show</button>
+</form>
+<section class="settings-group">
+    <h2 class="settings-group__title">{{ '{:,}'.format(total) }} {{ 'repository' if total == 1 else 'repositories' }}</h2>
+    <div class="settings-card">
+        {% if rows %}
+        <ul class="admin-rows">
+        {% for row in rows %}
+            <li><details class="admin-row-details" id="repository-{{ row.id }}"><summary class="admin-row">
+                <span class="score" title="Score {{ row.score | round | int }} of 100"><i style="--v:{{ row.score }}%"></i>{{ row.score | round | int }}</span>
+                <span class="admin-row__text"><strong>{{ row.repository }}</strong>
+                    <span>{% if row.interval == 'Manual' %}By hand only{% else %}Every {{ row.interval }}, {{ 'due now' if row.next == 'now' else 'next ' ~ row.next }}{% endif %}</span>
+                    {% if row.overdue or row.pin != 'score' or row.kind != 'Library' %}<span class="admin-row__badges">{% if row.kind != 'Library' %}<span class="badge">{{ row.kind }}</span>{% endif %}{% if row.overdue %}<span class="badge badge-warn">Overdue</span>{% endif %}{% if row.pin != 'score' %}<span class="badge">Own interval</span>{% endif %}</span>{% endif %}</span>
+                <span class="admin-row__when">{{ row.last }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
+                <div class="admin-row-details__body">
+                    <form method="post" action="{{ page }}/manage/pin" class="setting-row" data-save-on-change>
+                        {{ back() }}<input type="hidden" name="library" value="{{ row.id }}">
+                        <label for="pin-{{ row.id }}"><strong>Refresh</strong><span>Refreshed {{ row.last }}, stored {{ 'slim' if row.slim else 'in full' }}</span></label>
+                        <select name="pin" id="pin-{{ row.id }}" autocomplete="off">
+                            {% set pins = [('score', 'By its score'), ('6', 'Every 6 hours'), ('24', 'Every day'), ('168', 'Every week'), ('manual', 'Only by hand')] %}
+                            {% if row.pin not in pins | map(attribute=0) %}<option value="{{ row.pin }}" selected>Every {{ row.interval }}</option>{% endif %}
+                            {% for value, label in pins %}<option value="{{ value }}"{% if row.pin == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                        <button type="submit" data-no-script>Save</button>
+                    </form>
+                    <div class="actions">
+                        <form method="post" action="{{ page }}/manage">{{ back() }}<input type="hidden" name="library" value="{{ row.id }}"><button name="action" value="refresh"{% if busy %} disabled{% endif %}>Refresh now</button></form>
+                        <a class="button" href="{{ library_url(row.id, 'manage') }}">Manage</a>
+                        <a class="button" href="{{ library_url(row.id) }}">Open</a>
+                    </div>
+                </div>
+            </details></li>
+        {% endfor %}
+        </ul>
+        {% else %}<p class="info-empty">No repository matches. <a href="{{ page }}/admin/repositories">Show all</a></p>{% endif %}
+    </div>
+    {% if total > 50 %}
+    <nav class="pager" aria-label="Pages">
+        {% if filters.p > 0 %}<a class="button" href="{{ address({'p': filters.p - 1}) }}">Previous</a>{% endif %}
+        <span>{{ '{:,}'.format(filters.p * 50 + 1) }}–{{ '{:,}'.format([filters.p * 50 + 50, total] | min) }}</span>
+        {% if (filters.p + 1) * 50 < total %}<a class="button" href="{{ address({'p': filters.p + 1}) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+<section class="settings-group" id="check">
+    <h2 class="settings-group__title">Is something missing?</h2>
+    <div class="settings-card detection-check">
+        <p class="settings-note">Check a repository against the rules discovery uses, and add it if you like.</p>
+        <form method="get" action="{{ page }}/admin/repositories#check" class="detection-check__form" data-catalog-quick-filter>
+            <input type="text" name="check" value="{{ check_query }}" placeholder="owner/name or a GitHub link" aria-label="GitHub repository" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            <button class="primary" type="submit">Check</button>
+        </form>
+        {% if check and check.error %}<p class="admin-hint" role="alert">{{ check.error }}</p>
+        {% elif check %}
+        {% set d = check.detection %}
+        <div class="detection-check__result detection-check__result--{{ check.verdict }}" role="status">
+            <p class="detection-check__verdict"><span data-icon="{{ 'check' if check.verdict == 'detected' else 'alert-triangle' if check.verdict == 'accepted-unseen' else 'x' }}"></span>
+                {% if check.verdict == 'detected' %}Would be detected, as {{ 'an add-on' if d.parents else 'a library' }} ({{ d.evidence }}).
+                {% elif check.verdict == 'accepted-unseen' %}Passes the rules ({{ d.evidence }}), but no discovery search returns it, so it's only added if someone suggests it.
+                {% else %}Wouldn't be detected.{% endif %}</p>
+            <p class="detection-check__repo"><a href="{{ check.url }}">{{ check.repository }}</a>{% if check.language %} · {{ check.language }}{% endif %} · {{ '{:,}'.format(check.stars) }} stars{% if check.fork %} · fork{% endif %}</p>
+            {% if check.description %}<p class="detection-check__description">{{ check.description }}</p>{% endif %}
+            {% if check.library %}<p class="detection-check__note">Already on Shelf{% if check.excluded %}, but excluded{% endif %}, recorded as found via {{ check.library.evidence }}. <a href="{{ library_url(check.library.id) }}">Open it</a></p>
+            {% elif check.excluded %}<p class="detection-check__note">This repository is on the exclusion list.</p>{% endif %}
+            <form method="post" action="{{ page }}/manage" class="actions detection-check__actions">
+                {{ back() }}
+                {% if check.library %}
+                <input type="hidden" name="library" value="{{ check.library.id }}">
+                <a class="button" href="{{ library_url(check.library.id) }}">Open</a>
+                <button name="action" value="refresh"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw"></span>Refresh</button>
+                {% if check.excluded %}<button class="primary" name="action" value="restore"{% if busy %} disabled{% endif %}><span data-icon="rotate-ccw"></span>Restore</button>
+                {% else %}<button name="action" value="exclude"{% if busy %} disabled{% endif %}><span data-icon="x"></span>Exclude</button>{% endif %}
+                {% else %}
+                <input type="hidden" name="repository" value="{{ check.repository }}">
+                <button class="primary" name="action" value="add"{% if busy %} disabled{% endif %}><span data-icon="plus"></span>Add{{ ' as add-on' if d.parents }} to Shelf</button>
+                {% if check.verdict != 'rejected' %}<button name="action" value="keep-out"{% if busy %} disabled{% endif %} title="Adds it as excluded, so discovery never brings it in"><span data-icon="x"></span>Keep out</button>{% endif %}
+                {% endif %}
+            </form>
+            {% if busy %}<p class="detection-check__note">A GitHub scan is running; these come back when it's done.</p>{% endif %}
+        </div>
+        <h3 class="detection-check__heading">Rules</h3>
+        <ul class="detection-check__steps">
+            {% for label, outcome, detail in d.steps %}
+            <li class="detection-check__step detection-check__step--{{ 'pass' if outcome else 'skip' if outcome is none else 'fail' }}"><span data-icon="{{ 'check' if outcome else 'minus' if outcome is none else 'x' }}" aria-hidden="true"></span><span><strong>{{ label }}</strong><span class="sr-only">: {{ 'passed' if outcome else 'not needed' if outcome is none else 'failed' }}</span><span class="detection-check__detail">{{ detail }}</span></span></li>
+            {% endfor %}
+            <li class="detection-check__step detection-check__step--{{ 'pass' if check.queries or check.seeded else 'fail' }}"><span data-icon="{{ 'check' if check.queries or check.seeded else 'x' }}" aria-hidden="true"></span><span><strong>Reached by a discovery search</strong><span class="detection-check__detail">{% if check.queries %}{{ check.queries | join(' · ') }} (each search reads the 1,000 most-starred results){% elif check.seeded %}A seed repository, loaded without searching{% else %}None of the {{ discovery_query_count }} searches return it{% endif %}</span></span></li>
+        </ul>
+        {% if check.topics %}<p class="settings-note">Topics: {{ check.topics | join(', ') }}</p>{% endif %}
+        {% endif %}
+    </div>
+</section>
+{% if hidden %}
+<section class="settings-group">
+    <h2 class="settings-group__title">Hidden from Shelf <span class="tab-count">{{ hidden | length }}</span></h2>
+    <div class="settings-card"><ul class="admin-rows">
+        {% for row in hidden %}<li><a class="admin-row" href="{{ library_url(row.id, 'manage') }}"><span class="admin-row__text"><strong>{{ row.repository }}</strong>{% if row.description %}<span>{{ row.description }}</span>{% endif %}</span><span data-icon="chevron-right" aria-hidden="true"></span></a></li>{% endfor %}
+    </ul></div>
+</section>
+{% endif %}
+{% endblock %}

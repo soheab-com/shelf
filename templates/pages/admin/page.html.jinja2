@@ -1,0 +1,23 @@
+{# What every owner page has: the title, the pages behind the current tab, and what the last form did. #}
+{% extends "base.html.jinja2" %}
+{% from "components/admin-tab-list.html.jinja2" import tabs %}
+{% block title %}Admin · Shelf{% endblock %}
+{% block main_attrs %} class="admin-workspace"{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/admin.css') }}" data-page-style>
+{% endblock %}
+{% block header %}<header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>{% endblock %}
+{# The status on Overview and Updates says when a run is going. #}
+{% block notices %}{% endblock %}
+{% block content %}
+<div class="admin" data-detail-content="settings-admin-{{ admin }}">
+    {% for key, label, path, icon, pages in tabs if admin in pages | map(attribute=0) and pages | length > 1 %}
+    <nav class="preferences-tabs" aria-label="{{ label }}">
+        {% for key, title, address in pages %}<a href="{{ page }}{{ address }}"{% if key == admin %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}
+    </nav>
+    {% endfor %}
+    {% if done or failed %}<p class="admin-notice{% if failed %} admin-notice--failed{% endif %}" role="{{ 'alert' if failed else 'status' }}" data-admin-notice>{{ failed or done }}</p>{% endif %}
+    {% block admin %}{% endblock %}
+</div>
+{% endblock %}

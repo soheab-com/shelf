@@ -1,0 +1,29 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% from "components/macros.html.jinja2" import release_text %}
+{% block title %}Run · Admin · Shelf{% endblock %}
+{% block admin %}
+<a class="admin-back" href="{{ page }}/admin/runs"><span data-icon="chevron-left" aria-hidden="true"></span>All runs</a>
+{% if not run %}
+<section class="settings-card admin-empty"><h2>This run isn’t kept any more</h2><p>Shelf keeps the 30 most recent runs.</p></section>
+{% else %}
+<section class="settings-card" id="run" data-live>
+    <h2>{{ run_names.get(run.action, run.action) }}</h2>
+    <p class="settings-note">Started {{ parts.stamp(run.started) }}{% if run.finished %}, took {{ ((run.finished | as_datetime) - (run.started | as_datetime)).total_seconds() | round | int }} s{% else %}. Still running; this page follows along{% endif %}{% if run.trigger == 'auto' %}. Started by the schedule{% endif %}.</p>
+    {% if run.finished %}
+    <dl class="info-list">
+        {% if run.message %}<div class="info-row"><dt>Result</dt><dd>{{ run.message }}</dd></div>{% endif %}
+        {% if run.total %}
+        <div class="info-row"><dt>Refreshed</dt><dd>{{ '{:,}'.format(run.refreshed) }} of {{ '{:,}'.format(run.total) }}{% if run.failed %}, {{ run.failed }} failed{% endif %}</dd></div>
+        <div class="info-row"><dt>Changed</dt><dd>{{ run.updated }}</dd></div>
+        <div class="info-row"><dt>New commits</dt><dd>{{ '{:,}'.format(run.new_commits) }}</dd></div>
+        <div class="info-row"><dt>Stars</dt><dd>{{ '{:+,}'.format(run.star_change) }}</dd></div>{% endif %}
+        {% if run.new_releases %}<div class="info-row"><dt>New releases</dt><dd>{{ release_text(run.new_releases | join(', ')) }}</dd></div>{% endif %}
+        {% if run.added %}<div class="info-row"><dt>New on Shelf</dt><dd>{{ run.added[:20] | join(', ') }}{% if run.added | length > 20 %} and {{ run.added | length - 20 }} more, all in the log{% endif %}</dd></div>{% endif %}
+        {% if run.gone %}<div class="info-row"><dt>Gone from GitHub</dt><dd>{{ run.gone | join(', ') }}</dd></div>{% endif %}
+    </dl>
+    {% endif %}
+    {% if lines %}{{ parts.log_lines(lines) }}{% else %}<p class="info-empty">{{ 'There is no log for this run.' if run.finished else 'The first lines are on their way.' }}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

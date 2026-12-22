@@ -1,0 +1,58 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% import "components/sender.html.jinja2" as sender %}
+{% block title %}Handled · Admin · Shelf{% endblock %}
+{% block admin %}
+<section class="settings-group" id="maintainer-actions">
+    <h2 class="settings-group__title">Changes by maintainers</h2>
+    <div class="settings-card">
+        {% if maintainer_actions %}
+        <ul class="admin-rows">
+            {% for item in maintainer_actions %}
+            <li><details class="admin-row-details"><summary class="admin-row">
+                <span class="admin-row__text"><strong>{{ item.repository }}</strong><span>{{ {'edit': 'Edited', 'reset': 'Back to GitHub’s values', 'hide': 'Listing hidden', 'show': 'Listing shown', 'hide-review': 'Review hidden', 'show-review': 'Review shown'}[item.action] }} by {{ '@' ~ item.username if item.username else 'you' }}</span></span>
+                {{ parts.stamp(item.at) }}<span data-icon="chevron-down" aria-hidden="true"></span></summary>
+                {% if item.detail %}<dl class="change">{% for label, value in item.detail.items() %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+                <p class="actions"><a class="button" href="{{ library_url(item.library, 'manage') }}">Manage this library</a></p>
+            </details></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="info-empty">Maintainers haven’t changed anything yet.</p>{% endif %}
+    </div>
+</section>
+<section class="settings-group">
+    <h2 class="settings-group__title">Suggestions</h2>
+    <div class="settings-card">
+        {% if suggestions %}
+        <ul class="admin-rows">
+            {% for item in suggestions %}
+            {% set who = senders.get(item.id) %}
+            {% set report = item.field in ('health', 'feedback') %}
+            <li><details class="admin-row-details"><summary class="admin-row">
+                <span class="admin-row__text"><strong>{{ item.value or 'Site feedback' if item.field == 'feedback' else item.repository }}</strong><span>{{ parts.kind_of(item, field_names) }}, {{ ('handled' if report else 'approved') if item.status == 'approved' else ('dismissed' if report else 'rejected') }}</span></span>
+                {{ parts.stamp(item.handled_at or item.created) }}<span data-icon="chevron-down" aria-hidden="true"></span></summary>
+                {% if item.value and item.field != 'feedback' %}<p class="inbox-item__quote">{{ item.value }}</p>{% endif %}
+                {% if item.note %}<p class="inbox-item__quote">{{ item.note }}</p>{% endif %}
+                {{ sender.who(who) }}
+                {% if who %}{{ sender.facts(who.context) }}{% endif %}
+                <p class="settings-note">Sent {{ parts.stamp(item.created) }}</p>
+                {% if item.field != 'feedback' %}<p class="actions">{% if item.library %}<a class="button" href="{{ library_url(item.library) }}">Open on Shelf</a>{% endif %}<a class="button" href="https://github.com/{{ item.repository }}" rel="noopener">GitHub</a></p>{% endif %}
+            </details></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="info-empty">No suggestions have been handled yet.</p>{% endif %}
+    </div>
+</section>
+<section class="settings-group">
+    <h2 class="settings-group__title">Refresh requests</h2>
+    <div class="settings-card">
+        {% if requests %}
+        <ul class="admin-rows">
+            {% for item in requests %}
+            <li><a class="admin-row" href="{{ library_url(item.library) }}"><span class="admin-row__text"><strong>{{ item.repository }}</strong><span>{{ {'auto': 'Approved by the rules', 'approved': 'Approved', 'denied': 'Denied'}[item.status] }}, asked by {{ item.name or item.username }}</span></span>{{ parts.stamp(item.decided or item.created) }}<span data-icon="chevron-right" aria-hidden="true"></span></a></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="info-empty">Nobody has asked for a refresh yet.</p>{% endif %}
+    </div>
+</section>
+{% endblock %}

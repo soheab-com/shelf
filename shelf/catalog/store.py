@@ -92,6 +92,11 @@ async def save(catalog: Catalog) -> None:
     await database.save_catalog(catalog)
 
 
+async def save_settings(catalog: Catalog) -> None:
+    """Store a change to the settings alone, leaving the libraries as they are."""
+    await database.save_settings(catalog)
+
+
 def acquire() -> TextIO | None:
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     handle = LOCK.open("a+")

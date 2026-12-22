@@ -160,8 +160,6 @@ a.commit-card:active { transform: scale(.99); }
 :root[data-palette][data-theme$="-dark"] .activity-row [data-state="merged"] { color: var(--violet); }
 
 /* Owner data updates in Settings. */
-.data-updates .info-list { margin-top: .75rem; }
-
 .activity-filters .button[aria-current] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
 
 .info-title [data-icon] { color: var(--accent-ink); background: var(--accent-soft); }
@@ -172,7 +170,7 @@ main :is(button, .button, .commit-card, .fork-row):active:not(:disabled) {
     transform: scale(.97); transition-duration: .12s, .18s, .18s, .18s, .12s;
 }
 
-.commit-card, .run-details, .segmented, .segmented__thumb { border-radius: var(--r-md); }
+.commit-card, .segmented, .segmented__thumb { border-radius: var(--r-md); }
 
 /* Library pages */
 

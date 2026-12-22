@@ -83,6 +83,45 @@ def _init_connection(connection: sqlite3.Connection) -> None:
     connection.execute("PRAGMA cache_size = -8000")
 
 
+SAVE_STATE = """
+    INSERT INTO scan_state VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+    WHERE scan_state.value IS NOT excluded.value
+"""
+
+
+def state_rows(catalog: Catalog) -> list[tuple[str, str]]:
+    """The settings and progress kept beside the libraries."""
+    from shelf.catalog.store import HISTORY_LIMIT
+
+    return [
+        ("discovery_page", str(catalog.discovery_page)),
+        ("message", catalog.message or ""),
+        ("updated", catalog.updated or ""),
+        ("refresh_hours", str(catalog.refresh_hours)),
+        ("discover_days", str(catalog.discover_days)),
+        ("feature_refresh_hours", str(catalog.feature_refresh_hours)),
+        ("last_feature_refresh", catalog.last_feature_refresh or ""),
+        ("popular_min_stars", str(catalog.popular_min_stars)),
+        ("paused", "1" if catalog.paused else "0"),
+        ("schedule_anchor", catalog.schedule_anchor or ""),
+        ("history", msgspec.json.encode(catalog.history[:HISTORY_LIMIT]).decode()),
+        ("refresh_mode", catalog.refresh_mode),
+        ("intervals", msgspec.json.encode(catalog.intervals).decode()),
+        ("archived_hours", str(catalog.archived_hours)),
+        ("slim_below", str(catalog.slim_below)),
+        ("reserve_share", str(catalog.reserve_share)),
+        ("weights", msgspec.json.encode(catalog.weights).decode()),
+        ("last_stars_pass", catalog.last_stars_pass or ""),
+        ("last_runs", msgspec.json.encode(catalog.last_runs).decode()),
+        ("public_refresh", catalog.public_refresh),
+        ("auto_approve", "1" if catalog.auto_approve else "0"),
+        ("request_floor_hours", str(catalog.request_floor_hours)),
+        ("requests_per_person", str(catalog.requests_per_person)),
+        ("requests_per_day", str(catalog.requests_per_day)),
+    ]
+
+
 class Database:
     """Manages asqlite connection pools and all SQLite queries for the catalog and suggestions databases."""
 
@@ -395,8 +434,6 @@ class Database:
             self.forget_revision()
 
     async def save_catalog(self, catalog: Catalog) -> None:
-        from shelf.catalog.store import HISTORY_LIMIT
-
         day = datetime.now(UTC).date().isoformat()
         library_ids = set(catalog.libraries)
         repo_rows = [
@@ -428,32 +465,6 @@ class Database:
             if key in library_ids
         ]
         exclusion_rows = [(key,) for key in catalog.excluded if key in library_ids]
-        state_rows = [
-            ("discovery_page", str(catalog.discovery_page)),
-            ("message", catalog.message or ""),
-            ("updated", catalog.updated or ""),
-            ("refresh_hours", str(catalog.refresh_hours)),
-            ("discover_days", str(catalog.discover_days)),
-            ("feature_refresh_hours", str(catalog.feature_refresh_hours)),
-            ("last_feature_refresh", catalog.last_feature_refresh or ""),
-            ("popular_min_stars", str(catalog.popular_min_stars)),
-            ("paused", "1" if catalog.paused else "0"),
-            ("schedule_anchor", catalog.schedule_anchor or ""),
-            ("history", msgspec.json.encode(catalog.history[:HISTORY_LIMIT]).decode()),
-            ("refresh_mode", catalog.refresh_mode),
-            ("intervals", msgspec.json.encode(catalog.intervals).decode()),
-            ("archived_hours", str(catalog.archived_hours)),
-            ("slim_below", str(catalog.slim_below)),
-            ("reserve_share", str(catalog.reserve_share)),
-            ("weights", msgspec.json.encode(catalog.weights).decode()),
-            ("last_stars_pass", catalog.last_stars_pass or ""),
-            ("last_runs", msgspec.json.encode(catalog.last_runs).decode()),
-            ("public_refresh", catalog.public_refresh),
-            ("auto_approve", "1" if catalog.auto_approve else "0"),
-            ("request_floor_hours", str(catalog.request_floor_hours)),
-            ("requests_per_person", str(catalog.requests_per_person)),
-            ("requests_per_day", str(catalog.requests_per_day)),
-        ]
         async with self.catalog_transaction(immediate=True) as conn:
             before_row = await conn.fetchone("SELECT total_changes()")
             before_changes = before_row[0] if before_row else 0
@@ -493,17 +504,20 @@ class Database:
                 "INSERT INTO exclusions VALUES (?) ON CONFLICT(repository_id) DO NOTHING",
                 exclusion_rows,
             )
-            await conn.executemany("""
-                INSERT INTO scan_state VALUES (?, ?)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value
-                WHERE scan_state.value IS NOT excluded.value
-            """, state_rows)
+            await conn.executemany(SAVE_STATE, state_rows(catalog))
             after_row = await conn.fetchone("SELECT total_changes()")
             after_changes = after_row[0] if after_row else 0
             if after_changes > before_changes:
                 await self.mark_catalog_changed(conn)
         if after_changes > before_changes:
             self.forget_revision()
+
+    async def save_settings(self, catalog: Catalog) -> None:
+        """Store only the settings and progress: far quicker than save_catalog when no library changed."""
+        async with self.catalog_transaction(immediate=True) as conn:
+            await conn.executemany(SAVE_STATE, state_rows(catalog))
+            await self.mark_catalog_changed(conn)
+        self.forget_revision()
 
     async def health_history(self, repository_id: int) -> list[dict[str, Any]]:
         """Keep the first reading and each change, including returns to an earlier score."""

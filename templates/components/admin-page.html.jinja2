@@ -1,11 +1,115 @@
-{# Shared frame for the admin tabs that are new pages. #}
-{% macro bars(values, unit) -%}
-{% set top = (values | map(attribute=1) | max) or 1 %}
-<div class="bars" role="img" aria-label="{{ unit }} per period">{% for label, value in values %}<span style="height:{{ (100 * value / top) | round(1) }}%" data-tip="{{ label }}: {{ '{:,}'.format(value) }} {{ unit }}"></span>{% endfor %}</div>
-<div class="bars-axis"><span>{{ values[0][0] }}</span><span>{{ values[(values | length) // 2][0] }}</span><span>{{ values[-1][0] }}</span></div>
+{# Parts of the owner's pages. #}
+
+{# One bar per period. A finger, the mouse or the arrow keys read a bar; the table has them all. #}
+{% macro chart(values, unit, label, size=false) -%}
+{%- macro shown(value) %}{% if size %}{{ mb(value) }}{% else %}{{ '{:,}'.format(value) }}{% endif %}{% endmacro %}
+{%- set top = values | map(attribute=1) | max -%}
+{% if not top %}<p class="info-empty">Nothing recorded in this period yet.</p>
+{% else %}
+{%- set peak = values | selectattr(1, 'equalto', top) | first -%}
+<figure class="chart" data-chart>
+    <figcaption class="chart__reading" data-chart-reading><strong>{{ shown(top) }}</strong> <span>{{ unit }} at most, {{ peak[0] }}</span></figcaption>
+    <div class="chart__bars" data-chart-bars tabindex="0" role="img" aria-label="{{ label }}. At most {{ shown(top) }} {{ unit }}, {{ peak[0] }}.">
+        {% for when, value in values %}<span{% if value %} style="--v:{{ (100 * value / top) | round(1) }}%"{% endif %} data-when="{{ when }}" data-value="{{ shown(value) }} {{ unit }}"></span>{% endfor %}
+    </div>
+    <div class="chart__axis" aria-hidden="true"><span>{{ values[0][0] }}</span><span>{{ values[-1][0] }}</span></div>
+    <details class="chart__table"><summary>Show as a table</summary>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}"><table class="admin-table">
+            <thead><tr><th scope="col">Period</th><th scope="col" class="num">{{ unit | capitalize }}</th></tr></thead>
+            <tbody>{% for when, value in values | reverse if value %}<tr><td>{{ when }}</td><td class="num">{{ shown(value) }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </details>
+</figure>
+{% endif %}
 {%- endmacro %}
-{% macro top_list(items) -%}
-{% set top = (items | map(attribute=1) | max) if items else 1 %}
-<div class="breakdown">{% for name, value in items %}<div><span>{{ name }}</span><i style="--v:{{ (100 * value / (top or 1)) | round }}%"></i><span>{{ '{:,}'.format(value) }}</span></div>{% else %}<p class="settings-note">Nothing yet.</p>{% endfor %}</div>
+
+{% macro top_list(title, items) -%}
+<section class="settings-group">
+    <h2 class="settings-group__title">{{ title }}</h2>
+    <div class="settings-card">
+        {% if items %}
+        {% set top = items | map(attribute=1) | max or 1 %}
+        <ol class="top-list">{% for name, value in items %}<li style="--v:{{ (100 * value / top) | round }}%"><span>{{ name }}</span><span>{{ '{:,}'.format(value) }}</span></li>{% endfor %}</ol>
+        {% else %}<p class="info-empty">Nothing yet.</p>{% endif %}
+    </div>
+</section>
 {%- endmacro %}
+
 {% macro mb(bytes) %}{{ '%.1f' | format(bytes / 1000000) }} MB{% endmacro %}
+
+{% macro stat(label, value, note='') -%}
+<div class="admin-stat"><dt>{{ label }}</dt><dd><b>{{ value }}</b>{% if note %}<small>{{ note }}</small>{% endif %}</dd></div>
+{%- endmacro %}
+
+{# A switch that saves when it is flipped. Without scripts it has a button. #}
+{% macro toggle(action, key, on, label, note='') -%}
+<form method="post" action="{{ action }}" class="setting-row" data-save-on-change>
+    <input type="hidden" name="key" value="{{ key }}">
+    <label for="admin-{{ key }}"><strong>{{ label }}</strong>{% if note %}<span>{{ note }}</span>{% endif %}</label>
+    <button type="submit" data-no-script>Save</button>
+    <input type="checkbox" class="switch" id="admin-{{ key }}" name="on" value="on" role="switch"{% if on %} checked{% endif %} autocomplete="off">
+</form>
+{%- endmacro %}
+
+{# Comes up once something in the form has changed. Without scripts it is always there. #}
+{% macro save_bar(label='Save changes') -%}
+<div class="admin-save" data-save-bar data-no-script>
+    <p>Unsaved changes</p>
+    <button type="reset">Discard</button>
+    <button type="submit" class="primary">{{ label }}</button>
+</div>
+{%- endmacro %}
+
+{# "every 6 hours", with the current value even when it isn't one of the choices. #}
+{% macro hours_select(name, value, choices, hours_name, label, disabled=false) -%}
+<select name="{{ name }}" aria-label="{{ label }}" autocomplete="off">
+    {% for hours in (choices | list + ([] if value in choices else [value])) | sort %}<option value="{{ hours }}"{% if hours == value %} selected{% endif %}>{{ hours_name(hours) }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro status_card(status, catalog, page, here) -%}
+{% set icons = {'running': 'refresh-cw', 'paused': 'pause', 'off': 'moon', 'waiting': 'clock', 'active': 'check'} %}
+<section class="settings-card admin-status admin-status--{{ status.state }}" id="admin-status" data-live aria-labelledby="admin-status-title">
+    <span class="admin-status__icon" data-icon="{{ icons[status.state] }}" aria-hidden="true"></span>
+    <div class="admin-status__text">
+        <h2 id="admin-status-title">{{ status.title }}</h2>
+        {% if status.started %}<p>Started <time datetime="{{ status.started }}" data-relative-time>{{ status.started[11:16] }} UTC</time>. {{ status.note }}</p>
+        {% elif status.note %}<p>{{ status.note }}</p>
+        {% elif status.next %}<p>Next: {{ status.next[0].label }}, {{ next_time(status.next[0]) }}.</p>{% endif %}
+    </div>
+    {% if status.state == 'running' %}{% if status.started %}<a class="button" href="{{ page }}/admin/runs?log={{ status.started | urlencode }}">Full log</a>{% endif %}
+    {% elif status.state != 'off' %}
+    <form method="post" action="{{ page }}/manage"><input type="hidden" name="back" value="{{ here }}">
+        {% if catalog.paused %}<button class="primary" name="action" value="resume"><span data-icon="play" aria-hidden="true"></span>Resume</button>
+        {% else %}<button name="action" value="pause"><span data-icon="pause" aria-hidden="true"></span>Pause</button>{% endif %}
+    </form>
+    {% endif %}
+    {% if status.lines %}{{ log_lines(status.lines) }}{% endif %}
+</section>
+{%- endmacro %}
+
+{% macro next_time(run) %}{% if run.at %}<time datetime="{{ run.at }}" data-relative-time>{{ run.at[:16] | replace('T', ' ') }}</time>{% else %}due now{% endif %}{% endmacro %}
+
+{% macro log_lines(lines) -%}
+<ol class="run-log">{% for line in lines %}<li class="run-log__line run-log__line--{{ line.level }}"><time datetime="{{ line.at }}">{{ line.at[11:19] }}</time><span>{{ line.text }}</span></li>{% endfor %}</ol>
+{%- endmacro %}
+
+{% macro run_row(run, name, page, details=false) -%}
+<li><a class="admin-row" href="{{ page }}/admin/runs?log={{ run.started | urlencode }}">
+    <span class="admin-row__text">
+        <strong>{{ name }}</strong>
+        <span>{% if run.total %}{{ '{:,}'.format(run.refreshed) }} of {{ '{:,}'.format(run.total) }} refreshed{% if run.updated %}, {{ run.updated }} changed{% endif %}{% else %}{{ (run.message or 'Nothing to report') | truncate(110) }}{% endif %}</span>
+        {% if run.added or run.gone or run.failed %}<span class="admin-row__badges">
+            {% if run.added %}<span class="badge badge-mint">{{ run.added | length }} new</span>{% endif %}
+            {% if run.gone %}<span class="badge badge-warn">{{ run.gone | length }} gone</span>{% endif %}
+            {% if run.failed %}<span class="badge badge-warn">{{ run.failed }} failed</span>{% endif %}
+        </span>{% endif %}
+    </span>
+    <time datetime="{{ run.started }}" data-relative-time>{{ run.started[:16] | replace('T', ' ') }}</time>
+    <span data-icon="chevron-right" aria-hidden="true"></span>
+</a></li>
+{%- endmacro %}
+
+{% macro kind_of(item, field_names) %}{{ 'Health report' if item.field == 'health' else 'Site feedback' if item.field == 'feedback' else field_names.get(item.field, 'New repository') }}{% endmacro %}
+
+{% macro stamp(at) %}<time datetime="{{ at }}" data-relative-time>{{ at[:10] }} {{ at[11:16] }} UTC</time>{% endmacro %}

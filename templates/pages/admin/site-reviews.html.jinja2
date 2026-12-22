@@ -1,59 +1,46 @@
-{% extends "base.html.jinja2" %}
-{% block title %}Site reviews · Shelf{% endblock %}
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
 {% import "components/sender.html.jinja2" as sender %}
-{% block styles %}
-    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
-{% endblock %}
-{% block header %}
-    <header class="site-header settings-header"><div><h1 class="site-header__title">Admin</h1></div></header>
-{% endblock %}
-{% block content %}
-<div class="settings-stack" data-detail-content="settings-admin">
-<div class="site-review-inbox">
-    <h2>Site reviews</h2>
-    <p>{{ review_count }} review{{ "" if review_count == 1 else "s" }} sent.</p>
-    {% for kind, items in stats.items() %}
-    <section class="surface detail">
-        <h2>{{ "Site review popup" if kind == "site" else "Repository review popup" }}</h2>
-        <table class="site-review-stats">
-            <thead><tr><th scope="col">What happened</th><th scope="col">Last 7 days</th><th scope="col">All time</th></tr></thead>
-            <tbody>
-            {% for item in items %}<tr><th scope="row">{{ item.label }}</th><td>{{ item.week }}</td><td>{{ item.total }}</td></tr>{% endfor %}
-            </tbody>
-        </table>
-    </section>
-    {% endfor %}
-    <details class="surface detail">
-        <summary>Latest popup activity</summary>
-        <ol class="site-review-activity">
-        {% for item in recent %}
-            <li><time datetime="{{ item.created_at }}">{{ item.created_at[:10] }} · {{ item.created_at[11:16] }} UTC</time> {{ event_labels.get(item.event, item.event) }}{% if item.kind == "repository" %} (repository{% if item.library %} {{ item.library }}{% endif %}){% elif item.event == "submitted" and item.library %} (from the {{ item.library }}){% endif %}</li>
-        {% else %}
-            <li>Nothing yet.</li>
-        {% endfor %}
-        </ol>
-    </details>
-    <h2>Reviews</h2>
+{% block title %}Site reviews · Admin · Shelf{% endblock %}
+{% block admin %}
+<section class="settings-group">
+    <h2 class="settings-group__title">Reviews of Shelf <span class="tab-count">{{ review_count }}</span></h2>
     {% for review in reviews %}
-    <article class="surface detail site-review-entry">
-        <header class="site-review-entry-head">
-            <h2>{{ "★" * review.rating }}{{ "☆" * (5 - review.rating) }} <span class="site-review-sr">{{ review.rating }} out of 5 stars</span></h2>
-            <time datetime="{{ review.created_at }}">{{ review.created_at[:10] }} · {{ review.created_at[11:16] }} UTC</time>{% if review.source %} · from the {{ review.source }}{% endif %}
-        </header>
+    <article class="settings-card inbox-item">
+        <header><div>
+            <h3><span class="stars" role="img" aria-label="{{ review.rating }} out of 5 stars">{{ "★" * review.rating }}<span>{{ "★" * (5 - review.rating) }}</span></span></h3>
+            <p>{{ parts.stamp(review.created_at) }}{% if review.source %}, from the {{ review.source }}{% endif %}{% if review.recommendation is not none %}. Would recommend: {{ review.recommendation }} out of 10{% endif %}</p>
+        </div></header>
+        {% if review.message %}<p class="inbox-item__quote">{{ review.message | e }}</p>{% endif %}
         {{ sender.who(review if review.source else none) }}
-        {% if review.recommendation is not none %}<p>Likelihood to recommend: {{ review.recommendation }} out of 10</p>{% endif %}
-        {% if review.message %}<p class="site-review-message">{{ review.message | e }}</p>{% endif %}
         {{ sender.facts(review.context, review.visitor) }}
     </article>
-    {% else %}
-    <p>No reviews on this page.</p>
-    {% endfor %}
+    {% else %}<div class="settings-card"><p class="info-empty">{{ 'No older reviews.' if offset else 'Nobody has reviewed Shelf yet.' }}</p></div>{% endfor %}
     {% if offset or more %}
-    <nav class="actions" aria-label="Site review pages">
-        {% if offset %}<a href="?offset={{ [0, offset - 25] | max }}">Newer reviews</a>{% endif %}
-        {% if more %}<a href="?offset={{ offset + 25 }}">Older reviews</a>{% endif %}
+    <nav class="pager" aria-label="Site review pages">
+        {% if offset %}<a class="button" href="?offset={{ [0, offset - 25] | max }}">Newer</a>{% endif %}
+        {% if more %}<a class="button" href="?offset={{ offset + 25 }}">Older</a>{% endif %}
     </nav>
     {% endif %}
-</div>
-</div>
+</section>
+<section class="settings-group">
+    <h2 class="settings-group__title">The popups that ask for one</h2>
+    <div class="admin-columns">
+        {% for kind, items in stats.items() %}
+        <div class="settings-card">
+            <table class="admin-table admin-table--fit">
+                <thead><tr><th scope="col">{{ "About Shelf" if kind == "site" else "About a repository" }}</th><th scope="col" class="num">7 days</th><th scope="col" class="num">All time</th></tr></thead>
+                <tbody>{% for item in items %}<tr><th scope="row">{{ item.label }}</th><td class="num">{{ item.week }}</td><td class="num">{{ item.total }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        {% endfor %}
+    </div>
+    <details class="settings-card admin-fold">
+        <summary>Latest popup activity</summary>
+        <ol class="admin-events">
+        {% for item in recent %}<li><span>{{ event_labels.get(item.event, item.event) }}{% if item.kind == "repository" %} (repository{% if item.library %} {{ item.library }}{% endif %}){% elif item.event == "submitted" and item.library %} (from the {{ item.library }}){% endif %}</span>{{ parts.stamp(item.created_at) }}</li>
+        {% else %}<li>Nothing yet.</li>{% endfor %}
+        </ol>
+    </details>
+</section>
 {% endblock %}

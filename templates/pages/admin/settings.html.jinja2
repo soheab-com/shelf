@@ -1,0 +1,59 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Settings · Admin · Shelf{% endblock %}
+{% block admin %}
+{% set flip = page ~ '/manage/switch' %}
+<div class="admin-columns">
+    <section class="settings-group" id="site-switches">
+        <h2 class="settings-group__title">For everyone</h2>
+        <div class="settings-card">
+            {{ parts.toggle(flip, 'favorites_enabled', favorites_enabled, 'Favorites', 'Stars on cards and the Favorites page. Saved favorites stay stored when this is off.') }}
+            {% if catalog_views_enabled %}{{ parts.toggle(flip, 'reviews_enabled', feedback_preview, 'Library reviews', 'Let people rate libraries, post and vote.') }}{% endif %}
+            {{ parts.toggle(flip, 'site_reviews_enabled', site_reviews_enabled, 'Reviews of Shelf', 'The popup and page that ask how the site works. Earlier ones stay in the Inbox.') }}
+        </div>
+    </section>
+    <section class="settings-group" id="maintainer-switches">
+        <h2 class="settings-group__title">Repository maintainers</h2>
+        <div class="settings-card">
+            {{ parts.toggle(flip, 'maintainer_edits', switches.maintainer_edits, 'Edit their listing', 'Name, description, links, maintainers and features. Parent libraries stay with you.') }}
+            {{ parts.toggle(flip, 'maintainer_reviews', switches.maintainer_reviews, 'Hide reviews', 'The Reviews page still says how many are hidden.') }}
+            {{ parts.toggle(flip, 'maintainer_hiding', switches.maintainer_hiding, 'Hide their listing', 'Nothing is deleted. What you hide yourself they can’t show again.') }}
+        </div>
+        <p class="settings-footnote">For people GitHub confirms as Maintain or Admin.{% if not github_sign_in %} This needs GitHub sign-in, below.{% endif %} Their changes are under <a href="{{ page }}/admin/requests/handled#maintainer-actions">Handled</a>.</p>
+    </section>
+</div>
+<section class="settings-group" id="request-rules">
+    <h2 class="settings-group__title">Refresh requests</h2>
+    <form class="settings-card" method="post" action="{{ page }}/manage/request-rules" data-keep-changes>
+        <div class="setting-row"><label for="auto-approve"><strong>Approve by itself</strong><span>When every rule below holds, the repository isn’t archived and GitHub’s limits have room. Anything else waits in the Inbox.</span></label><input type="checkbox" class="switch" id="auto-approve" name="auto_approve" value="on" role="switch"{% if catalog.auto_approve %} checked{% endif %} autocomplete="off"></div>
+        <div class="setting-row"><p><strong>Last refresh was longer ago than</strong></p>{{ parts.hours_select('request_floor_hours', catalog.request_floor_hours, hours, hours_name, 'Last refresh was longer ago than') }}</div>
+        <div class="setting-row"><label for="requests-per-person"><strong>For one person, per day</strong></label><input type="number" id="requests-per-person" name="requests_per_person" min="1" max="100" required inputmode="numeric" value="{{ catalog.requests_per_person }}" autocomplete="off"></div>
+        <div class="setting-row"><label for="requests-per-day"><strong>For everyone, per day</strong><span>{{ requests_today }} so far today</span></label><input type="number" id="requests-per-day" name="requests_per_day" min="1" max="10000" required inputmode="numeric" value="{{ catalog.requests_per_day }}" autocomplete="off"></div>
+        {{ parts.save_bar('Save rules') }}
+    </form>
+</section>
+{% if providers %}
+<section class="settings-group" id="oauth-settings">
+    <h2 class="settings-group__title">Sign-in</h2>
+    <div class="settings-card"><ul class="admin-rows">
+        {% for provider in providers %}
+        <li><details class="admin-row-details" id="provider-{{ provider.name }}"><summary class="admin-row">
+            <span class="admin-row__text"><strong>{{ provider.label }}</strong></span><span class="badge {{ 'badge-mint' if provider.configured else 'badge-warn' }}">{{ 'Configured' if provider.configured else 'Setup needed' }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
+            <div class="admin-row-details__body">
+                <p>Register an OAuth app with {{ provider.label }} and give it this callback address:</p>
+                <p><code>{{ provider.callback }}</code></p>
+                {% if provider.environment_managed %}<p class="settings-note">The details come from the server’s environment, so they can’t be changed here.</p>
+                {% else %}
+                <form method="post" action="{{ route_url('admin-oauth-save', provider=provider.name) }}" class="credentials" autocomplete="off">
+                    <label>Client ID<input name="client_id" required maxlength="128" autocapitalize="off" spellcheck="false" autocomplete="off"></label>
+                    <label>Client secret<input name="client_secret" type="password" required maxlength="512" autocomplete="new-password"></label>
+                    <button class="primary" type="submit">Save {{ provider.label }} details</button>
+                </form>
+                {% endif %}
+            </div>
+        </details></li>
+        {% endfor %}
+    </ul></div>
+</section>
+{% endif %}
+{% endblock %}

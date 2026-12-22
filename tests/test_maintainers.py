@@ -132,12 +132,13 @@ async def test_hidden_review_leaves_the_rating_but_is_counted(client, monkeypatc
 
 async def test_owner_decides_what_maintainers_may_do(client, monkeypatch):
     await sign_in(client, monkeypatch, role("admin"))
-    await client.post("/manage", data={"action": "set-switches", "group": "maintainers", "maintainer_edits": "on"}, **OWNER)
+    for key in ("maintainer_reviews", "maintainer_hiding"):
+        await client.post("/manage/switch", data={"key": key}, **OWNER)
     switches = await database.site_switches()
     assert switches["maintainer_edits"] and not switches["maintainer_hiding"] and switches["favorites_enabled"]
     assert (await client.post("/maintain/1", data={"action": "hide"}, **POST)).status_code == 403
     assert (await client.post("/maintain/1", data={"action": "edit", **FIELDS}, **POST)).status_code == 303
-    await client.post("/manage", data={"action": "set-switches", "group": "maintainers"}, **OWNER)
+    await client.post("/manage/switch", data={"key": "maintainer_edits"}, **OWNER)
     assert "Manage this listing" not in (await client.get("/library/owner1/repo1")).text
     assert (await client.get("/auth/github/start", params={"maintains": "1"}, follow_redirects=False)).status_code == 404
 
@@ -155,5 +156,5 @@ async def test_owner_page_and_logs_still_render(client, monkeypatch):
     assert "Listings you maintain" in (await client.get("/settings/account")).text
     owner = {"X-Shelf-Owner": "1"}
     assert "Parent libraries" in (await client.get("/library/owner1/repo1/manage", headers=owner)).text
-    assert "Changes by maintainers" in (await client.get("/admin/requests", headers=owner)).text
+    assert "Changes by maintainers" in (await client.get("/admin/requests/handled", headers=owner)).text
     assert "Repository maintainers" in (await client.get("/admin/tools", headers=owner)).text

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from shelf.web.controllers.about import AboutController
 from shelf.web.controllers.account import AccountController
-from shelf.web.controllers.admin import AdminController, ManageController, RefreshManageController
+from shelf.web.controllers.admin import AdminController
 from shelf.web.controllers.catalog import CatalogController
 from shelf.web.controllers.common import library_url, route_url
 from shelf.web.controllers.contact import ContactController
@@ -13,6 +13,7 @@ from shelf.web.controllers.features import FeaturesController
 from shelf.web.controllers.library import LibraryController
 from shelf.web.controllers.github_webhook import github_webhook
 from shelf.web.controllers.maintain import MaintainController
+from shelf.web.controllers.manage import ManageController
 from shelf.web.controllers.news import NewsController
 from shelf.web.controllers.oauth import OAuthController
 from shelf.web.controllers.reviews import ReviewsController
@@ -39,7 +40,6 @@ CONTROLLERS = [
     AdminController,
     ManageController,
     RefreshRequestController,
-    RefreshManageController,
     ShareController,
     github_webhook,
 ]

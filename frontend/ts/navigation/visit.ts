@@ -1,5 +1,5 @@
 /** Opens Shelf's pages in place: fetches the next one and swaps the part that differs. */
-import { leavePage, showPage } from '../core/page.js';
+import { leavePage, prepareContent, showPage } from '../core/page.js';
 import { focusedByPointer } from '../core/pointer-focus.js';
 import { moveSmoothly, revealContent } from '../core/motion.js';
 import { startProgress } from '../core/progress.js';
@@ -107,8 +107,12 @@ export function replacePage(next: Document): boolean {
   if (sameDetail) {
     const status = nextMain.querySelector('[data-scan-status]');
     main.querySelector('[data-scan-status]')?.remove();
+    const open = [...detail!.querySelectorAll('details[id][open]')].map(details => details.id);
     detail!.replaceWith(nextDetail!);
     if (status) nextDetail!.before(status);
+    for (const id of open) nextDetail!.querySelector<HTMLDetailsElement>(`details[id="${CSS.escape(id)}"]`)?.setAttribute('open', '');
+    const bars = main.querySelectorAll(TABS), nextBars = nextMain.querySelectorAll(TABS);
+    if (bars.length === 1 && nextBars.length === 1) keepTabs(bars[0], nextBars[0]);
   } else if (sameLibrary) {
     const header = nextLibrary!.querySelector('[data-library-header]');
     if (header) library!.querySelector('[data-library-header]')?.replaceWith(header);
@@ -317,22 +321,49 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
   }
 }
 
-// While the server scans GitHub, look now and then whether it has finished.
+// While the server scans GitHub, look now and then whether it has finished. A page with parts that
+// follow along (`data-live`, with an id) also notices when a scan starts.
+const LIVE = '[data-live][id]';
 let scanTimer: number | undefined;
 
 export function watchScan(): void {
   clearTimeout(scanTimer);
-  if (document.body.hasAttribute('data-catalog-busy')) scanTimer = window.setTimeout(checkScan, 2500);
+  const wait = document.body.hasAttribute('data-catalog-busy') ? 2500 : document.querySelector(LIVE) ? 30_000 : 0;
+  if (wait) scanTimer = window.setTimeout(checkScan, wait);
+}
+
+/** What the server sent for each live part, because scripts change it afterwards. */
+const sent = new WeakMap<Element, string>();
+
+function updateLive(next: Document): void {
+  for (const part of document.querySelectorAll<HTMLElement>(LIVE)) {
+    const nextPart = next.getElementById(part.id);
+    const html = nextPart?.outerHTML;
+    if (!nextPart || !html || sent.get(part) === html) continue;
+    const log = part.querySelector('.run-log');
+    const top = log && log.scrollTop + log.clientHeight < log.scrollHeight - 8 ? log.scrollTop : undefined;
+    sent.set(nextPart, html);
+    part.replaceWith(nextPart);
+    prepareContent(nextPart);
+    const nextLog = nextPart.querySelector('.run-log');
+    // A log keeps showing its last lines, unless you scrolled up to read.
+    if (nextLog) nextLog.scrollTop = top ?? nextLog.scrollHeight;
+  }
 }
 
 async function checkScan(): Promise<void> {
   const { href } = location;
   const current = (): boolean => location.href === href && !pending;
   try {
+    if (document.hidden) return;
     const response = await fetch(href, { cache: 'no-store', headers: { 'X-Catalog-Background': 'scan-poll' } });
     if (response.ok && current()) {
       const next = readPage(await response.text());
-      if (!next.body.hasAttribute('data-catalog-busy') && current()) replacePage(next);
+      if (!current()) return;
+      const busy = next.body.hasAttribute('data-catalog-busy');
+      const changed = busy !== document.body.hasAttribute('data-catalog-busy');
+      if (changed && !document.querySelector('form:is([data-unsaved], [aria-busy])')) replacePage(next);
+      else updateLive(next);
     }
   } catch {
     // Keep the current page during a temporary network failure.

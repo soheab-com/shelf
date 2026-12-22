@@ -70,7 +70,7 @@ Settings come from environment variables:
 | `SHELF_DISCORD_ERROR_MENTION_ID` | Optional. Discord user to mention in error alerts. Requires the webhook URL. |
 | `SHELF_SITE_DIR` | Where page files and hashed assets are written for Caddy (default `~/.local/share/shelf/site`). |
 | `SHELF_ACCESS_LOG` | Caddy's JSON access log, read for visitor stats (default `~/.local/state/caddy/access.log`). |
-| `SHELF_OAUTH_CONFIG_DIR` | Optional. A private directory where Admin → Tools saves sign-in credentials. |
+| `SHELF_OAUTH_CONFIG_DIR` | Optional. A private directory where Admin → Settings saves sign-in credentials. |
 | `SHELF_FEEDBACK_PREVIEW=1`, `SHELF_FEEDBACK_ORIGIN` | Turn on reviews on a preview instance, using a separate sign-in origin. |
 | `SHELF_PREVIEW_TOOLS=1` | Shows design preview switches for reviews. |
 | `SHELF_TAILSCALE_OWNER_LOGIN` | For a preview behind Tailscale Serve only. The Tailscale login that counts as the owner. |
@@ -91,7 +91,7 @@ URLs.
 
 A provider's button shows up once both of its variables are set. Keep the secrets in a runtime
 environment file only the service can read, or set `SHELF_OAUTH_CONFIG_DIR` and enter them under
-Admin → Tools instead. If both exist, the environment wins, and the admin form never shows a saved
+Admin → Settings instead. If both exist, the environment wins, and the admin form never shows a saved
 secret back.
 
 Discord sign-in only asks for the `identify` scope. Shelf uses the provider's access token once to
@@ -101,7 +101,7 @@ are still there when you sign in with the same Discord account.
 
 With GitHub sign-in set up, people with the Maintain or Admin role on a repository can manage its
 listing from the library page. Shelf asks GitHub for the role once, remembers it for a week and needs
-no extra scope. Admin → Tools decides what they may do; Admin → Requests lists what they did.
+no extra scope. Admin → Settings decides what they may do; Admin → Inbox → Handled lists what they did.
 
 This GitHub sign-in app has nothing to do with the optional GitHub App that sends refresh webhooks.
 

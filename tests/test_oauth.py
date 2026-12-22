@@ -83,7 +83,8 @@ async def test_admin_can_save_provider_credentials_without_rendering_them(monkey
         assert oauth.credentials("github") is None
         assert (tmp_path / "oauth" / "discord.json").stat().st_mode & 0o777 == 0o600
         admin = await client.get("/admin/tools", headers={"X-Shelf-Owner": "1"})
-        assert "Discord · Configured" in admin.text
+        provider = admin.text.split('id="provider-discord"', 1)[1].split("</summary>", 1)[0]
+        assert "Configured" in provider and "Setup needed" not in provider
         assert "fixture-secret" not in admin.text and "discord-test-id" not in admin.text
         sign_in = await client.get("/auth")
         assert "Continue with Discord" in sign_in.text

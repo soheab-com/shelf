@@ -18,6 +18,7 @@ from litestar.response import Redirect, Response, Template
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
 from shelf.web.visitors import review_context, signed_in
+from shelf.web.controllers.admin import admin_page
 from shelf.web.controllers.common import HEADERS, base_context, is_owner, require_owner
 from shelf.web import events
 from shelf.web.feedback import require_site_reviews
@@ -263,26 +264,17 @@ class ReviewsController(Controller):
             for item in stats.get(row["kind"], []):
                 if item["event"] == row["event"]:
                     item.update(total=row["total"], week=row["week"] or 0)
-        return Template(
-            "pages/admin/site-reviews.html.jinja2",
-            headers=NO_STORE,
-            context={
-                **await base_context(
-                    request,
-                    nav_section="admin",
-                    catalog=await snapshot(),
-                    owner=True,
-                    busy=False,
-                    admin="site-reviews",
-                ),
-                "reviews": [
-                    {**dict(row), "context": msgspec.json.decode(row["context"] or "{}")} for row in rows[:25]
-                ],
-                "stats": stats,
-                "recent": recent,
-                "review_count": review_count,
-                "event_labels": EVENT_LABELS,
-                "offset": offset,
-                "more": len(rows) > 25,
-            },
+        return await admin_page(
+            request,
+            "site-reviews",
+            catalog=await snapshot(),
+            reviews=[
+                {**dict(row), "context": msgspec.json.decode(row["context"] or "{}")} for row in rows[:25]
+            ],
+            stats=stats,
+            recent=recent,
+            review_count=review_count,
+            event_labels=EVENT_LABELS,
+            offset=offset,
+            more=len(rows) > 25,
         )

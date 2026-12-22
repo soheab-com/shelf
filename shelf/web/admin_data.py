@@ -10,7 +10,11 @@ from typing import Literal
 
 import msgspec
 
+from shelf.catalog.priority import KINDS, kind_of
+from shelf.catalog.store import run_log, running_scan
 from shelf.refresh import ratelimits, refresher
+from shelf.refresh.scan import is_dev_mode
+from shelf.refresh.scheduler import next_runs
 from shelf.db.database import database
 from shelf.models import Catalog
 
@@ -28,7 +32,16 @@ SIGNAL_LABELS = {
 }
 State = Literal["", "due", "overdue", "slim", "archived", "pinned"]
 Sort = Literal["score", "next", "last", "name"]
-STATES = ("due", "overdue", "slim", "archived", "pinned")
+# What the schedule can be set to, in hours.
+HOUR_CHOICES = (1, 3, 6, 12, 24, 36, 48, 72, 120, 168, 240, 336, 504, 720, 1080, 1440, 2160)
+NEXT_LABELS = {
+    "refresh-due:library": "Libraries",
+    "refresh-due:addon": "Add-ons",
+    "refresh-due:fork": "Forks",
+    "stars": "Daily stars update",
+    "refresh-features": "Discord features",
+    "discover": "Discovery of new libraries",
+}
 
 
 class Gauge(msgspec.Struct):
@@ -50,6 +63,23 @@ class Overview(msgspec.Struct):
     calls_today: list[tuple[str, int]]
 
 
+class NextRun(msgspec.Struct):
+    label: str
+    at: str
+    """Empty when its time has come and it waits for the scheduler."""
+
+
+class Status(msgspec.Struct):
+    """How the scheduler is doing, in the words the owner reads."""
+
+    state: Literal["running", "paused", "off", "waiting", "active"]
+    title: str
+    note: str = ""
+    started: str = ""
+    lines: list[dict[str, str]] = []
+    next: list[NextRun] = []
+
+
 class RefreshRow(msgspec.Struct):
     id: int
     repository: str
@@ -57,7 +87,8 @@ class RefreshRow(msgspec.Struct):
     score: float
     standing: float
     interval: str
-    pinned: bool
+    pin: str
+    """The value of its choice in the list: "score", "manual" or a number of hours."""
     last: str
     last_raw: str
     next: str
@@ -119,6 +150,21 @@ class Stats(msgspec.Struct):
     tables: list[TableRow]
     views_total: int
     top_views: list[tuple[str, int]]
+
+
+RUN_NAMES = {
+    "health": "Health assessment",
+    "auto": "Automatic update",
+    "refresh-all": "Refresh all",
+    "refresh-features": "Discord feature refresh",
+    "refresh": "Refresh",
+    "discover": "Discovery",
+    "discover-popular": "Popular discovery",
+    "refresh-due:library": "Library refresh",
+    "refresh-due:addon": "Add-on refresh",
+    "refresh-due:fork": "Fork refresh",
+    "stars": "Daily stars update",
+}
 CALLERS = {
     "libraries": "Libraries runner",
     "stars": "Daily stars pass",
@@ -136,6 +182,63 @@ def hours_text(hours: float | None) -> str:
     if hours < 48:
         return f"{hours:.0f} h"
     return f"{hours / 24:.0f} days"
+
+
+def hours_name(hours: float) -> str:
+    """The same for a choice in a list: "6 hours", "1 day" or "3 weeks"."""
+    for unit, size in (("week", 168), ("day", 24)):
+        if hours >= size and not hours % size:
+            count = round(hours / size)
+            return f"{count} {unit}{'' if count == 1 else 's'}"
+    return f"{hours:g} hour{'' if hours == 1 else 's'}"
+
+
+def kind_counts(catalog: Catalog) -> dict[str, int]:
+    kinds = [kind_of(lib) for lib in catalog.libraries.values()]
+    return {kind: kinds.count(kind) for kind in KINDS}
+
+
+def by_week(days: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """A year of days is too many bars to tell apart. The newest week is always whole."""
+    skipped = len(days) % 7
+    return [
+        (days[i][0], sum(count for _, count in days[i : i + 7]))
+        for i in range(skipped, len(days), 7)
+    ]
+
+
+async def status(catalog: Catalog, busy: bool) -> Status:
+    if busy:
+        run = await running_scan()
+        name = RUN_NAMES.get(run["action"], run["action"]) if run else "An update"
+        started = run["started"] if run else ""
+        waiting = (catalog.message or "").startswith("GitHub rate limit paused")
+        return Status(
+            state="running",
+            title=f"{name} is running",
+            note=catalog.message or "" if waiting else "",
+            started=started,
+            lines=(await run_log(started))[-5:] if started else [],
+        )
+    if is_dev_mode():
+        return Status(
+            state="off", title="Scheduled runs are off here",
+            note="This copy of Shelf runs in dev mode. It never refreshes from GitHub by itself.",
+        )
+    if catalog.paused:
+        return Status(state="paused", title="Scheduled runs are paused", note="Nothing is refreshed until you resume.")
+    current = datetime.now(UTC).isoformat()
+    upcoming = sorted(
+        (NextRun(label=NEXT_LABELS[key], at=at if at > current else "") for key, at in next_runs(catalog).items()),
+        key=lambda run: run.at,
+    )
+    if any(gauge.low for gauge in gauges(await ratelimits.snapshot(database), catalog.reserve_share)):
+        return Status(
+            state="waiting", title="Waiting for GitHub",
+            note="Scheduled runs and automatic approval wait until a GitHub limit is above the reserve again.",
+            next=upcoming,
+        )
+    return Status(state="active", title="Everything runs on schedule", next=upcoming)
 
 
 def ago_text(stamp: str | None, now: datetime) -> str:
@@ -306,7 +409,11 @@ async def refresh_rows(
                 score=item.score,
                 standing=item.standing,
                 interval=hours_text(item.interval_hours),
-                pinned=item.pinned_hours is not None,
+                pin=(
+                    "score" if item.pinned_hours is None
+                    else "manual" if item.pinned_hours < 0
+                    else str(round(item.pinned_hours))
+                ),
                 last=ago_text(item.last_refreshed, now),
                 last_raw=item.last_refreshed or "",
                 next="—" if item.interval_hours is None else until_text(item.next_due, now),
