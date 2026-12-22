@@ -1,6 +1,7 @@
 /** Opens Shelf's pages in place: fetches the next one and swaps the part that differs. */
 import { beforeLeaving, leavePage, prepareContent, showPage } from '../core/page.js';
 import { focusedByPointer } from '../core/pointer-focus.js';
+import { watchFrames } from '../core/frame-rate.js';
 import { moveSmoothly, revealContent } from '../core/motion.js';
 import { startProgress } from '../core/progress.js';
 import { skipTransition, smoothly, viewTransitions } from '../core/transitions.js';
@@ -233,6 +234,7 @@ async function swapWithTransition(swap: () => void, part: string, returning: boo
     classList.remove('page-swap', 'page-return');
     nameForTransition(null);
   }, () => {
+    watchFrames();
     // Both pictures hang from the new page's top. The old one leaves from where it was scrolled to.
     if (moved) document.documentElement.animate({ transform: [`translateY(${moved}px)`, `translateY(${moved}px)`] },
       { duration: 1, fill: 'both', pseudoElement: '::view-transition-old(page-content)' });

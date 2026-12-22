@@ -18,9 +18,22 @@ const TINT = 45;
 export const FALLBACKS: Record<string, string> = {
   'discord-libraries-accent': '', 'catalog-material': PALETTES[0], 'catalog-custom': CUSTOM, 'catalog-glass': String(TINT),
   'catalog-navbar-position': '', 'catalog-start-tab': 'home', 'catalog-remember-scroll': 'on',
+  // Stays in the browser: another device can be faster.
+  'catalog-motion-auto': 'on',
 };
 
 const root = document.documentElement;
+
+/** When `core/frame-rate.ts` last found this device too slow. After a month it gets another chance. */
+export const SLOW_KEY = 'shelf-slow-device';
+const MONTH = 30 * 24 * 60 * 60 * 1000;
+
+function slowDevice(): boolean {
+  if ((navigator.deviceMemory ?? 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 2) return true;
+  try { return Date.now() - Number(localStorage.getItem(SLOW_KEY)) < MONTH; } catch { return false; }
+}
+
+export const wantsMotionToAdapt = (read: ReadChoice): boolean => read('catalog-motion-auto') !== 'off';
 
 function setAttribute(name: string, value: string | undefined): void {
   if (value === undefined) root.removeAttribute(`data-${name}`);
@@ -74,6 +87,7 @@ export function applyAppearance(read: ReadChoice): void {
     setAttribute(attribute, others.find(value => value === read(key)));
   }
   applyNavbarPosition(read);
+  setAttribute('motion', wantsMotionToAdapt(read) && slowDevice() ? 'off' : undefined);
 
   // Material takes its accent from its palette.
   const accent = root.dataset.style === 'material' ? '' : accentOf(read);

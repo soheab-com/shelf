@@ -1,4 +1,5 @@
 /** Settings → Presets: a switch for many settings (shelf/web/presets.py), which remembers what they were before. */
+import { moveThumbs } from '../components/controls.js';
 import { applyChoices, choiceValue, fallbackOf, saveChoice } from '../core/choices.js';
 import { onPage } from '../core/page.js';
 
@@ -51,6 +52,7 @@ onPage(signal => {
       part.textContent = holder ? `Included in ${holder.input.dataset.title}` : '';
     }
     off.hidden = !on.length;
+    moveThumbs();
   };
 
   const turn = (preset: Preset, wanted: boolean): void => {

@@ -268,6 +268,10 @@
                         <label for="catalog-motion"><strong>All animations</strong><span>Turn everything that moves or fades off at once. If your device asks for less motion, Shelf always follows it.</span></label>
                         <input id="catalog-motion" name="catalog-motion" type="checkbox" class="switch" role="switch" checked>
                     </div>
+                    <div class="setting-row">
+                        <label for="catalog-motion-auto"><strong>Adjust to this device</strong><span>Shelf stops animating when pages move slowly here.</span><span class="motion-adapted">Animations are off now, because this device is slow.</span></label>
+                        <input id="catalog-motion-auto" name="catalog-motion-auto" type="checkbox" class="switch" role="switch" checked>
+                    </div>
                     {% for key, label, hint in [
                         ('pages', 'Page changes', 'New pages and tabs fade in.'),
                         ('shared', 'Moving icons and banners', 'A library’s icon, name and banner travel from its card into its page. Needs page changes to be on.'),

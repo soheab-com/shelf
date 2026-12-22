@@ -3,27 +3,15 @@ import { fieldsOf } from '../core/forms.js';
 import { setIcon } from '../core/icons.js';
 import { moveSmoothly, reducedMotion } from '../core/motion.js';
 import { forgetPages } from '../navigation/pages.js';
+import { notify } from './message.js';
 
 const saving = new Set<string>();
-let timer = 0;
 
-function notify(message: string, link = false): void {
-  const notice = document.querySelector<HTMLElement>('[data-favorite-notice]');
-  if (!notice) return;
-  clearTimeout(timer);
-  notice.textContent = message;
-  if (link && notice.dataset.favoritesUrl) {
-    const all = document.createElement('a');
-    all.href = notice.dataset.favoritesUrl;
-    all.textContent = 'See all Favorites';
-    notice.append(' ', all);
-  }
-  const dismiss = (): void => {
-    if (notice.matches(':focus-within, :hover')) timer = window.setTimeout(dismiss, 1000);
-    else notice.textContent = '';
-  };
-  timer = window.setTimeout(dismiss, link ? 5500 : 3200);
-}
+/** With the way to the Favorites page, when there is one. */
+const favoritesLink = (): { href: string; text: string } | undefined => {
+  const href = document.querySelector<HTMLElement>('[data-favorite-notice]')?.dataset.favoritesUrl;
+  return href ? { href, text: 'See all Favorites' } : undefined;
+};
 
 /** Every star for this library: a card and its page's header can both have one. */
 function show(action: string, saved: boolean): void {
@@ -83,7 +71,7 @@ document.addEventListener('submit', async event => {
     forgetPages();
     show(action, result.saved);
     if (!result.saved && body.get('return_to') === 'favorites') removeCard(form, action);
-    notify(result.saved ? 'Added to favorites' : 'Removed from favorites', true);
+    notify(result.saved ? 'Added to favorites' : 'Removed from favorites', favoritesLink());
   } catch {
     show(action, before);
     notify('Could not update favorites. Try again.');

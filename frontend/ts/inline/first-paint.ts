@@ -12,7 +12,6 @@ window.shelfChoice = key => {
 };
 
 const { dataset } = document.documentElement;
-if ((navigator.deviceMemory ?? 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 2) dataset.motion = 'off';
 if (navigator.connection?.saveData) dataset.saveData = '';
 applyAppearance(window.shelfChoice);
 window.shelfDraw = drawDesign;

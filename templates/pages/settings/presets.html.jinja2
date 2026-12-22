@@ -34,6 +34,14 @@
                 {% endif %}
             </div>
             {% endfor %}
+            {% if loop.first %}
+            <div class="settings-card preset-card" data-needs-script>
+                <div class="setting-row">
+                    <label for="catalog-motion-auto"><strong>Adjust to this device</strong><span>Shelf stops animating when pages move slowly here.</span><span class="motion-adapted">Animations are off now, because this device is slow.</span></label>
+                    <input id="catalog-motion-auto" name="catalog-motion-auto" type="checkbox" class="switch" role="switch" checked>
+                </div>
+            </div>
+            {% endif %}
         </section>
         {% endfor %}
         <button type="button" class="button" data-presets-off hidden>Turn all presets off</button>
