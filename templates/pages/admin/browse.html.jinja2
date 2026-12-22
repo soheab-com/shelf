@@ -1,7 +1,7 @@
 {% extends "pages/admin/page.html.jinja2" %}
 {% block title %}{{ name }} · Admin · Shelf{% endblock %}
 {% block admin %}
-<a class="admin-back" href="{{ page }}/admin/stats#tables"><span data-icon="chevron-left" aria-hidden="true"></span>All tables</a>
+<a class="admin-back" href="{{ page }}/admin/database#tables"><span data-icon="chevron-left" aria-hidden="true"></span>All tables</a>
 <section class="settings-group">
     <h2 class="settings-group__title"><code>{{ name }}</code> <span class="tab-count">{{ '{:,}'.format(data.total) }}</span></h2>
     <div class="settings-card">

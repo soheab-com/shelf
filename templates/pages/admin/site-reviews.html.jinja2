@@ -5,6 +5,12 @@
 {% block admin %}
 <section class="settings-group">
     <h2 class="settings-group__title">Reviews of Shelf <span class="tab-count">{{ review_count }}</span></h2>
+    {% if ratings %}<form class="settings-card admin-filters" method="get" action="{{ page }}/admin/reviews" data-catalog-quick-filter data-filter-on-change>
+        <select name="rating" aria-label="Rating" autocomplete="off"><option value="">All ratings</option>{% for stars in range(5, 0, -1) %}<option value="{{ stars }}"{% if filters['rating'] == stars | string %} selected{% endif %}>{{ stars }} star{{ 's' if stars > 1 }} ({{ ratings.get(stars, 0) }})</option>{% endfor %}</select>
+        <select name="message" aria-label="Message" autocomplete="off"><option value="">With or without words</option><option value="yes"{% if filters['message'] %} selected{% endif %}>Only with words</option></select>
+        <button data-no-script>Show</button>
+        {% if average %}<p class="settings-note">{{ '%.1f' | format(average) }} out of 5 on average</p>{% endif %}
+    </form>{% endif %}
     {% for review in reviews %}
     <article class="settings-card inbox-item">
         <header><div>
@@ -15,11 +21,11 @@
         {{ sender.who(review if review.source else none) }}
         {{ sender.facts(review.context, review.visitor) }}
     </article>
-    {% else %}<div class="settings-card"><p class="info-empty">{{ 'No older reviews.' if offset else 'Nobody has reviewed Shelf yet.' }}</p></div>{% endfor %}
+    {% else %}<div class="settings-card"><p class="info-empty">{{ 'No reviews like that.' if filters['rating'] or filters['message'] else 'No older reviews.' if offset else 'Nobody has reviewed Shelf yet.' }}</p></div>{% endfor %}
     {% if offset or more %}
     <nav class="pager" aria-label="Site review pages">
-        {% if offset %}<a class="button" href="?offset={{ [0, offset - 25] | max }}">Newer</a>{% endif %}
-        {% if more %}<a class="button" href="?offset={{ offset + 25 }}">Older</a>{% endif %}
+        {% if offset %}<a class="button" href="{{ filters.address(offset=offset - 25 if offset > 25 else '') }}">Newer</a>{% endif %}
+        {% if more %}<a class="button" href="{{ filters.address(offset=offset + 25) }}">Older</a>{% endif %}
     </nav>
     {% endif %}
 </section>

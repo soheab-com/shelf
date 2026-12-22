@@ -4,6 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from shelf.web import browse, feedback, visits
+from shelf.web.insights import community, visitors
+from shelf.web.insights.base import Filters
 from shelf.refresh import user_requests as refresh_requests, refresher
 from conftest import make_catalog, make_library
 from test_refresher import NOW, signals
@@ -140,7 +142,7 @@ async def test_search_click_counted(monkeypatch):
     visits.record(visit(line("/?q=Python")))
     visits.record(visit(line("/library/a/b", referer="https://shelf.soheab.com/?q=python")))
     await visits.flush()
-    report = await visits.report(1)
+    report = await visitors.report(Filters({"range": "custom", "from": NOW.date().isoformat(), "to": NOW.date().isoformat()}, visitors.FIELDS))
     assert report.views == 2 and report.visitors == 1
 
 
@@ -213,4 +215,5 @@ async def test_theme_applications_are_aggregated_and_respect_opt_out():
         assert (await client.post("/settings/look/applied", json={"theme": "classic"})).status_code == 400
         client.cookies.set("catalog-health-views", "off")
         assert (await client.post("/settings/look/applied", json={"theme": "discord"})).status_code == 204
-    assert (await visits.report(1)).themes == [("Liquid Glass", 2), ("Default", 1), ("Material 3", 1)]
+    report = await community.report(Filters({"range": "today"}, community.FIELDS, {"show": "saved"}), {})
+    assert [(item.name, item.count) for item in report.lists["designs"]] == [("Liquid Glass", 2), ("Default", 1), ("Material 3", 1)]

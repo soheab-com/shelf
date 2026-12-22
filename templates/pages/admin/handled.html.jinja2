@@ -3,6 +3,16 @@
 {% import "components/sender.html.jinja2" as sender %}
 {% block title %}Handled · Admin · Shelf{% endblock %}
 {% block admin %}
+{% set wanted = filters['type'] %}
+<form class="settings-card admin-filters" role="search" method="get" action="{{ page }}/admin/requests/handled" data-catalog-quick-filter data-filter-on-change>
+    <div class="repository-picker__input"><span data-icon="search" aria-hidden="true"></span><input type="search" name="q" value="{{ filters['q'] }}" placeholder="Repository, person or words" aria-label="Search what was handled" autocomplete="off"></div>
+    <select name="type" aria-label="Kind" autocomplete="off"><option value="">Everything</option>{% for key, label in [('maintainers', 'Changes by maintainers'), ('suggestions', 'Suggestions'), ('requests', 'Refresh requests')] %}<option value="{{ key }}"{% if wanted == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="outcome" aria-label="Outcome" autocomplete="off"><option value="">Any outcome</option><option value="yes"{% if filters['outcome'] == 'yes' %} selected{% endif %}>Approved or handled</option><option value="no"{% if filters['outcome'] == 'no' %} selected{% endif %}>Denied or dismissed</option></select>
+    <button data-no-script>Show</button>
+</form>
+{% set narrowed = filters['q'] or filters['outcome'] %}
+{% if narrowed and not (maintainer_actions or suggestions or requests) %}<div class="settings-card"><p class="info-empty">Nothing matches. <a href="{{ page }}/admin/requests/handled">Show everything</a></p></div>{% endif %}
+{% if maintainer_actions or not narrowed and wanted in ('', 'maintainers') %}
 <section class="settings-group" id="maintainer-actions">
     <h2 class="settings-group__title">Changes by maintainers</h2>
     <div class="settings-card">
@@ -20,6 +30,8 @@
         {% else %}<p class="info-empty">Maintainers haven’t changed anything yet.</p>{% endif %}
     </div>
 </section>
+{% endif %}
+{% if suggestions or not narrowed and wanted in ('', 'suggestions') %}
 <section class="settings-group">
     <h2 class="settings-group__title">Suggestions</h2>
     <div class="settings-card">
@@ -43,6 +55,8 @@
         {% else %}<p class="info-empty">No suggestions have been handled yet.</p>{% endif %}
     </div>
 </section>
+{% endif %}
+{% if requests or not narrowed and wanted in ('', 'requests') %}
 <section class="settings-group">
     <h2 class="settings-group__title">Refresh requests</h2>
     <div class="settings-card">
@@ -55,4 +69,5 @@
         {% else %}<p class="info-empty">Nobody has asked for a refresh yet.</p>{% endif %}
     </div>
 </section>
+{% endif %}
 {% endblock %}

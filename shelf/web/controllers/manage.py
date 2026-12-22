@@ -238,13 +238,13 @@ class ManageController(Controller):
     async def shrink(self, request: Request) -> Redirect:
         handle = acquire()
         if handle is None:
-            return answer(request.app, "", "admin-stats", failed="busy")
+            return answer(request.app, "", "admin-database", failed="busy")
 
         async def run() -> None:
             with handle:
                 await shrink_database()
 
-        return answer(request.app, "", "admin-stats", done="compacting", background=BackgroundTask(run))
+        return answer(request.app, "", "admin-database", done="compacting", background=BackgroundTask(run))
 
     @post("/", name="admin-manage", status_code=303)
     async def manage(self, request: Request) -> Redirect:

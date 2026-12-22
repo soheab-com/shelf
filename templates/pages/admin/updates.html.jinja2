@@ -14,8 +14,14 @@
 <div class="admin-columns">
     <section class="settings-group">
         <h2 class="settings-group__title">Recent runs</h2>
+        {% if catalog.history %}<form class="admin-filters" method="get" action="{{ page }}/admin/runs" data-catalog-quick-filter data-filter-on-change>
+            <select name="kind" aria-label="Kind of run" autocomplete="off"><option value="">All runs</option>{% for key in run_kinds %}<option value="{{ key }}"{% if filters['kind'] == key %} selected{% endif %}>{{ run_names.get(key, key) }}</option>{% endfor %}</select>
+            <select name="result" aria-label="What it did" autocomplete="off"><option value="">Any result</option>{% for key, (label, _) in results.items() %}<option value="{{ key }}"{% if filters['result'] == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            <button data-no-script>Show</button>
+        </form>{% endif %}
         <div class="settings-card" id="recent-runs" data-live>
-            {% if catalog.history %}<ul class="admin-rows">{% for run in catalog.history[:12] %}{{ parts.run_row(run, run_names.get(run.action, run.action), page) }}{% endfor %}</ul>
+            {% if runs %}<ul class="admin-rows">{% for run in (runs if filters['kind'] or filters['result'] else runs[:12]) %}{{ parts.run_row(run, run_names.get(run.action, run.action), page) }}{% endfor %}</ul>
+            {% elif catalog.history %}<p class="info-empty">None of the last {{ catalog.history | length }} runs did that. <a href="{{ page }}/admin/runs">Show all</a></p>
             {% else %}<p class="info-empty">Nothing has run yet.</p>{% endif %}
         </div>
     </section>

@@ -216,8 +216,19 @@ function readChart(chart: HTMLElement, signal: AbortSignal): void {
   }, { signal });
 }
 
+/** Writes countries out, in the reader's own language. The server only knows their codes. */
+function nameCountries(): void {
+  const names = new Intl.DisplayNames(undefined, { type: 'region' });
+  for (const element of document.querySelectorAll<HTMLElement>('[data-country]')) {
+    const code = element.dataset.country!;
+    // Cloudflare has codes of its own, like T1 for Tor.
+    if (/^[A-Z]{2}$/.test(code)) element.textContent = element.textContent!.replace(code, names.of(code) ?? code);
+  }
+}
+
 onPage(signal => {
   if (!document.querySelector(PAGE)) return;
+  nameCountries();
   const outcome = outcomeOf(document);
   if (outcome) {
     replaceAddress(withoutOutcome(location.href));

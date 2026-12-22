@@ -1,0 +1,30 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Database · Admin · Shelf{% endblock %}
+{% block admin %}
+{{ parts.period_nav(filters, ranges) }}
+<section class="settings-group">
+    <h2 class="settings-group__title">Database</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Size', parts.mb(data.size), ('was ' ~ parts.mb(data.before) ~ ' on ' ~ data.before_day) if data.before else '') }}
+        {{ parts.stat('Stored slim', '{:,}'.format(data.slim), 'of ' ~ '{:,}'.format(data.total) ~ ' repositories') }}
+        {{ parts.stat('Tables', data.tables | length, '{:,}'.format(data.tables | sum(attribute='rows')) ~ ' rows') }}
+    </dl>
+    <div class="settings-card">{{ parts.chart(data.chart, 'on disk', 'Database size per day', size=true) }}</div>
+    <div class="settings-card">
+        <div class="setting-row"><p><strong>Download</strong><span>Shelf’s repository data as SQLite. Reviews, suggestions, favorites and sign-ins are stored separately.</span></p><a class="button" href="{{ page }}/admin/stats/download" download>Download</a></div>
+        <form method="post" action="{{ page }}/manage/shrink" class="setting-row"><p><strong>Compact</strong><span>Drops what slim repositories don’t need and gives the space back.</span></p><button{% if busy %} disabled{% endif %}>Compact</button></form>
+    </div>
+</section>
+<section class="settings-group" id="tables">
+    <h2 class="settings-group__title">Tables</h2>
+    <form class="admin-filters" method="get" action="{{ page }}/admin/database" data-catalog-quick-filter data-filter-on-change>
+        <input type="hidden" name="range" value="{{ period.key if period.key != 'custom' else '30' }}">
+        <select name="sort" aria-label="Order" autocomplete="off">{% for key, label in sorts.items() %}<option value="{{ key }}"{% if filters['sort'] == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button data-no-script>Show</button>
+    </form>
+    <div class="settings-card">
+        <ul class="admin-rows">{% for t in data.tables %}<li><a class="admin-row" href="{{ page }}/admin/stats/table/{{ t.name }}"><span class="admin-row__text"><strong><code>{{ t.name }}</code></strong><span>{{ '{:,}'.format(t.rows) }} row{{ 's' if t.rows != 1 }}</span></span><span class="admin-row__when">{{ parts.mb(t.size) }}{% if t.growth %}<br>{{ '%+.2f' | format(t.growth / 1000000) | replace('-', '−') }} in this period{% endif %}</span><span data-icon="chevron-right" aria-hidden="true"></span></a></li>{% endfor %}</ul>
+    </div>
+</section>
+{% endblock %}

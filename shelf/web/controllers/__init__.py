@@ -16,6 +16,7 @@ from shelf.web.controllers.maintain import MaintainController
 from shelf.web.controllers.manage import ManageController
 from shelf.web.controllers.news import NewsController
 from shelf.web.controllers.oauth import OAuthController
+from shelf.web.controllers.insights import InsightsController
 from shelf.web.controllers.reviews import ReviewsController
 from shelf.web.controllers.settings import SettingsController
 from shelf.web.controllers.suggest import SuggestController
@@ -38,6 +39,7 @@ CONTROLLERS = [
     OAuthController,
     SettingsController,
     AdminController,
+    InsightsController,
     ManageController,
     RefreshRequestController,
     ShareController,

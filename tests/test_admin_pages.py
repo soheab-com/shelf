@@ -17,7 +17,13 @@ HEADERS = {"Origin": ORIGIN, "X-Shelf-Owner": "1"}
 PAGES = (
     "/admin", "/admin/requests", "/admin/requests/handled", "/admin/reviews", "/admin/runs", "/admin/refresh",
     "/admin/repositories", "/admin/visitors", "/admin/visitors?range=today", "/admin/visitors?range=365",
-    "/admin/stats", "/admin/stats/table/repositories", "/admin/tools", "/admin/runs?log=2020-01-01",
+    "/admin/visitors?who=new&country=NL&page=Catalog&library=1", "/admin/visitors?who=junk&range=junk&from=junk&library=junk&by=junk",
+    "/admin/community", "/admin/community?show=reviews&range=yesterday", "/admin/community?show=junk",
+    "/admin/libraries", "/admin/libraries?show=health&language=Python&range=365", "/admin/libraries?kind=junk&show=junk&range=today",
+    "/admin/stats", "/admin/stats?range=today&caller=stars&bucket=core", "/admin/database", "/admin/database?sort=growth",
+    "/admin/requests/handled?type=suggestions&outcome=no&q=repo", "/admin/reviews?rating=5&message=yes",
+    "/admin/runs?kind=stars&result=failed", "/admin/repositories?language=Python&stars=100&sort=calls&state=hidden&p=0",
+    "/admin/stats/table/repositories", "/admin/tools", "/admin/runs?log=2020-01-01",
 )
 
 

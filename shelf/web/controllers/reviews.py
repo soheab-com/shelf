@@ -22,6 +22,7 @@ from shelf.web.controllers.admin import admin_page
 from shelf.web.controllers.common import HEADERS, base_context, is_owner, require_owner
 from shelf.web import events
 from shelf.web.feedback import require_site_reviews
+from shelf.web.insights.base import Filters
 
 NO_STORE = HEADERS
 log = logging.getLogger("uvicorn.error").getChild("site_reviews")
@@ -239,13 +240,17 @@ class ReviewsController(Controller):
     async def inbox(self, request: Request, offset: int = 0) -> Template:
         if not 0 <= offset <= 1_000_000:
             raise ValidationException("Invalid offset.")
+        filters = Filters(
+            request.query_params, {"rating": "", "message": ""}, choices={"rating": "12345", "message": ("yes",)})
+        chosen = "WHERE (? = '' OR r.rating = ?) AND (? = '' OR r.message != '')"
+        values = (filters["rating"], filters["rating"], filters["message"])
         async with database.suggestions_connection() as conn:
             rows = await conn.fetchall(
                 "SELECT r.id, r.rating, r.recommendation, r.message, r.created_at, d.source, d.visitor, "
                 "d.discord_id, d.discord_username, d.discord_name, d.discord_avatar, d.context "
                 "FROM site_reviews r LEFT JOIN site_review_details d ON d.review_id = r.id "
-                "ORDER BY r.id DESC LIMIT 26 OFFSET ?",
-                (offset,),
+                f"{chosen} ORDER BY r.id DESC LIMIT 26 OFFSET ?",
+                (*values, offset),
             )
             totals = await conn.fetchall(
                 "SELECT event, kind, count(*) AS total, "
@@ -255,7 +260,8 @@ class ReviewsController(Controller):
             recent = await conn.fetchall(
                 "SELECT event, kind, library, created_at FROM site_review_events ORDER BY id DESC LIMIT 50"
             )
-            review_count = (await conn.fetchone("SELECT count(*) FROM site_reviews"))[0]
+            review_count, average = await conn.fetchone(f"SELECT count(*), avg(rating) FROM site_reviews r {chosen}", values)
+            ratings = dict(await conn.fetchall("SELECT rating, count(*) FROM site_reviews GROUP BY rating"))
         stats = {kind: [
             {"event": event, "label": label, "total": 0, "week": 0} for event, label in EVENT_LABELS.items()
             if (kind == "site" and event != "repository_clicked") or event in {"shown", "dismissed", "opted_out", "repository_clicked"}
@@ -274,6 +280,9 @@ class ReviewsController(Controller):
             stats=stats,
             recent=recent,
             review_count=review_count,
+            average=average,
+            ratings=ratings,
+            filters=filters,
             event_labels=EVENT_LABELS,
             offset=offset,
             more=len(rows) > 25,

@@ -2,52 +2,61 @@
 {% import "components/admin-page.html.jinja2" as parts %}
 {% block title %}Visitors · Admin · Shelf{% endblock %}
 {% block admin %}
-<nav class="admin-period" aria-label="Period">
-    {% for value, label in [('today', 'Today'), ('30', '30 days'), ('90', '90 days'), ('365', '12 months')] %}<a class="button" href="?range={{ value }}"{% if range == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
-</nav>
+{{ parts.period_nav(filters, ranges) }}
+{% call parts.filter_fold(page ~ '/admin/visitors', active) %}
+    {{ parts.dates(filters, oldest) }}
+    {{ parts.choice('who', 'Visitors', 'Everyone', who.items() | list, filters['who']) }}
+    {% for key, label, all in [('country', 'Country', 'All countries'), ('device', 'Device', 'All devices'), ('browser', 'Browser', 'All browsers'), ('referrer', 'Came from', 'Anywhere'), ('page', 'Page', 'All pages'), ('library', 'Library', 'All libraries')] %}
+    <label class="admin-field"><span>{{ label }}</span><select name="{{ key }}" autocomplete="off">
+        <option value="">{{ all }}</option>
+        {% if filters[key] and filters[key] not in data.lists[key] | map(attribute='key') %}<option value="{{ filters[key] }}" selected>{{ names[key](filters[key]) if key in names else filters[key] }}</option>{% endif %}
+        {% for item in data.lists[key] %}<option value="{{ item.key }}"{% if item.key == filters[key] %} selected{% endif %}{% if key == 'country' and item.key != '??' %} data-country="{{ item.key }}"{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select></label>
+    {% endfor %}
+    {{ parts.choice('by', 'Count', '', [('visitors', 'Visitors'), ('views', 'Page views')], filters['by']) }}
+{% endcall %}
 <section class="settings-group">
-    <h2 class="settings-group__title">Visitors</h2>
+    <h2 class="settings-group__title">{{ 'Bots' if filters['who'] == 'bots' else 'Visitors' }}</h2>
     <dl class="settings-card admin-stats">
-        {{ parts.stat('Visitors', '{:,}'.format(data.visitors), ('%+d' | format(data.change) ~ '% on the period before') if data.change is not none else '') }}
-        {{ parts.stat('Page views', '{:,}'.format(data.views), ('%.1f' | format(data.views / data.visitors) ~ ' per visitor') if data.visitors else '') }}
-        {{ parts.stat('Returning', data.returning ~ '%', 'had been here on an earlier day') }}
-        {{ parts.stat('Bots', '{:,}'.format(data.bots), 'views, not counted anywhere else') }}
+        {{ parts.stat('Started here' if filters['page'] or filters['library'] else 'Visitors', '{:,}'.format(data.visitors), parts.versus(data.visitors_change, period)) }}
+        {{ parts.stat('Page views', '{:,}'.format(data.views), parts.versus(data.views_change, period)) }}
+        {% if data.visitors and not (filters['page'] or filters['library']) %}{{ parts.stat('Views per visitor', '%.1f' | format(data.views / data.visitors)) }}{% endif %}
+        {% if filters['who'] == '' %}{{ parts.stat('Returning', data.returning ~ '%', 'had been here on an earlier day') }}{% endif %}
+        {% if data.busiest %}{{ parts.stat('Busiest ' ~ period.unit, data.busiest[0], '{:,}'.format(data.busiest[1]) ~ ' ' ~ data.counting) }}{% endif %}
+        {% if not active %}{{ parts.stat_link('Bots', data.bot_share ~ '%', '{:,}'.format(data.bots) ~ ' views, left out of the rest', filters.address(who='bots'), false) }}{% endif %}
     </dl>
-    <div class="settings-card">{{ parts.chart(visitors_chart, 'visitors', 'Visitors per ' ~ period ~ (', UTC, by first visit' if period == 'hour' else '')) }}</div>
+    <div class="settings-card">
+        {% if data.chart is none %}<p class="info-empty">Hours are only kept for all visitors together. Choose a longer period to see days{% if not active %}, or count visitors{% endif %}.</p>
+        {% else %}{{ parts.chart(data.chart, data.counting, data.counting | capitalize ~ ' per ' ~ period.unit, before=data.before) }}{% endif %}
+    </div>
 </section>
-<div class="admin-columns admin-columns--three">
-    {{ parts.top_list('Pages', data.pages) }}
-    {{ parts.top_list('Libraries', data.libraries) }}
-    {{ parts.top_list('Came from', data.referrers) }}
-    {{ parts.top_list('Countries', data.countries) }}
-    {{ parts.top_list('Browsers', data.browsers) }}
-    {{ parts.top_list('Devices', data.devices) }}
+{% if data.weekdays or data.hours %}
+<div class="admin-columns">
+    {% if data.weekdays %}<section class="settings-group"><h2 class="settings-group__title">Average by weekday</h2><div class="settings-card">{{ parts.chart(data.weekdays, data.counting, 'Average ' ~ data.counting ~ ' by weekday', short=true) }}</div></section>{% endif %}
+    {% if data.hours %}<section class="settings-group"><h2 class="settings-group__title">Time of day they arrive, UTC</h2><div class="settings-card">{{ parts.chart(data.hours, 'visitors', 'Visitors by hour of the day', short=true) }}</div></section>{% endif %}
 </div>
+{% endif %}
+<div class="admin-columns admin-columns--three">
+    {{ parts.top_list('Libraries', data.lists.library, filters, 'library') }}
+    {{ parts.top_list('Pages', data.lists.page, filters, 'page') }}
+    {% if data.landing %}{{ parts.top_list('First page of a visit', data.landing) }}{% endif %}
+    {{ parts.top_list('Came from', data.lists.referrer, filters, 'referrer') }}
+    {{ parts.top_list('Countries', data.lists.country, filters, 'country') }}
+    {{ parts.top_list('Browsers', data.lists.browser, filters, 'browser') }}
+    {{ parts.top_list('Devices', data.lists.device, filters, 'device') }}
+    {% if data.rising %}{{ parts.top_list('Viewed more than before', data.rising, filters, 'library') }}{% endif %}
+</div>
+{% if not active %}
 <section class="settings-group">
     <h2 class="settings-group__title">What people search for</h2>
     <div class="settings-card">
         {% if data.terms %}<div class="table-wrap" role="region" aria-label="Search terms" tabindex="0"><table class="admin-table">
             <thead><tr><th scope="col">Term</th><th scope="col" class="num">Searches</th><th scope="col" class="num">Visitors</th><th scope="col" class="num">Opened a result</th></tr></thead>
-            <tbody>{% for t in data.terms %}<tr><th scope="row">{{ t.term }}</th><td class="num">{{ t.searches }}</td><td class="num">{{ t.visitors }}</td><td class="num">{{ t.clicked }}%</td></tr>{% endfor %}</tbody>
+            <tbody>{% for t in data.terms %}<tr><th scope="row"><a href="{{ route_url('catalog-home', query={'q': t.term}) }}">{{ t.term }}</a></th><td class="num">{{ t.searches }}</td><td class="num">{{ t.visitors }}</td><td class="num">{{ t.clicked }}%</td></tr>{% endfor %}</tbody>
         </table></div>{% else %}<p class="info-empty">A term shows up once two visitors have searched for it.</p>{% endif %}
     </div>
 </section>
-<section class="settings-group">
-    <h2 class="settings-group__title">Favorites</h2>
-    <dl class="settings-card admin-stats">
-        {{ parts.stat('People with favorites', '{:,}'.format(favorites.people), ('%.1f' | format(favorites.total / favorites.people) ~ ' each on average') if favorites.people else '') }}
-        {{ parts.stat('Favorites', '{:,}'.format(favorites.total), 'across ' ~ '{:,}'.format(favorites.repositories) ~ ' libraries') }}
-        {{ parts.stat('Saved', '{:,}'.format(favorites.saved), 'by ' ~ favorites.savers ~ (' person' if favorites.savers == 1 else ' people') ~ ' in this period') }}
-        {{ parts.stat('Removed', '{:,}'.format(favorites.removed), 'in this period') }}
-    </dl>
-    <div class="settings-card">{{ parts.chart(favorites_chart, 'saved', 'Favorites saved per ' ~ period) }}</div>
-</section>
-<div class="admin-columns admin-columns--three">
-    {{ parts.top_list('Most favorited', favorites.most_saved) }}
-    {{ parts.top_list('Saved in this period', favorites.trending) }}
-    {{ parts.top_list('Removed in this period', favorites.most_removed) }}
-    {{ parts.top_list('Favorites per person', favorites.sizes) }}
-    {{ parts.top_list('Designs people switched to', data.themes) }}
-</div>
-<p class="settings-footnote">Only counts are kept. Shelf stores no IP addresses and counts visitors with a code that changes every day, so nobody can be followed from one day to the next. People who turned off view counting aren’t in here. Saved and removed favorites are counted since 17 December 2026.</p>
+{% endif %}
+<div class="settings-card"><div class="setting-row"><p><strong>Download</strong><span>The counts behind this page, with the same filters, as CSV.</span></p><a class="button" href="{{ page }}/admin/visitors/export{{ filters.address() }}" download>Download</a></div></div>
+<p class="settings-footnote">Only counts are kept. Shelf stores no IP addresses and counts visitors with a code that changes every day, so nobody can be followed from one day to the next. People who turned off view counting aren’t in here. A visitor counts once a day, on the page they came in on.</p>
 {% endblock %}

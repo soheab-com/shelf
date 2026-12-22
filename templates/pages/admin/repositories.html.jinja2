@@ -1,14 +1,15 @@
 {% extends "pages/admin/page.html.jinja2" %}
 {% import "components/admin-page.html.jinja2" as parts %}
 {% block title %}Repositories · Admin · Shelf{% endblock %}
-{% macro address(changes) %}{% set f = dict(filters, **changes) %}?{% for key, value in f.items() if value not in ('', 0, none) and (key, value) != ('sort', 'score') %}{{ key }}={{ value | urlencode }}&amp;{% endfor %}{% endmacro %}
 {% macro back() %}<input type="hidden" name="back" value="{{ here }}">{% endmacro %}
 {% block admin %}
 <form class="settings-card admin-filters" role="search" method="get" action="{{ page }}/admin/repositories" data-catalog-quick-filter data-filter-on-change>
-    <div class="repository-picker__input"><span data-icon="search" aria-hidden="true"></span><input type="search" name="q" value="{{ filters.q }}" placeholder="Search repositories" aria-label="Search repositories" autocomplete="off"></div>
-    <select name="kind" aria-label="Kind" autocomplete="off"><option value="">All kinds</option>{% for key, label in [('library', 'Libraries'), ('addon', 'Add-ons'), ('fork', 'Forks')] %}<option value="{{ key }}"{% if filters.kind == key %} selected{% endif %}>{{ label }} ({{ '{:,}'.format(kinds[key]) }})</option>{% endfor %}</select>
-    <select name="state" aria-label="State" autocomplete="off"><option value="">Any state</option>{% for key, label in [('due', 'Due now'), ('overdue', 'Overdue'), ('pinned', 'Own interval'), ('slim', 'Stored slim'), ('archived', 'Archived')] %}<option value="{{ key }}"{% if filters.state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    <select name="sort" aria-label="Order" autocomplete="off">{% for key, label in [('score', 'Highest score'), ('next', 'Next refresh'), ('last', 'Longest ago'), ('name', 'Name')] %}<option value="{{ key }}"{% if filters.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <div class="repository-picker__input"><span data-icon="search" aria-hidden="true"></span><input type="search" name="q" value="{{ filters['q'] }}" placeholder="Search repositories" aria-label="Search repositories" autocomplete="off"></div>
+    <select name="kind" aria-label="Kind" autocomplete="off"><option value="">All kinds</option>{% for key, label in [('library', 'Libraries'), ('addon', 'Add-ons'), ('fork', 'Forks')] %}<option value="{{ key }}"{% if filters['kind'] == key %} selected{% endif %}>{{ label }} ({{ '{:,}'.format(kinds[key]) }})</option>{% endfor %}</select>
+    <select name="language" aria-label="Language" autocomplete="off"><option value="">All languages</option>{% for name, count in languages %}<option value="{{ name }}"{% if filters['language'] == name %} selected{% endif %}>{{ name }} ({{ count }})</option>{% endfor %}</select>
+    {% for name, label, all, options in [('stars', 'Stars', 'Any stars', stars), ('state', 'State', 'Any state', states), ('sort', 'Order', '', sorts)] %}
+    <select name="{{ name }}" aria-label="{{ label }}" autocomplete="off">{% if all %}<option value="">{{ all }}</option>{% endif %}{% for key, label in options.items() %}<option value="{{ key }}"{% if filters[name] == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% endfor %}
     <button data-no-script>Show</button>
 </form>
 <section class="settings-group">
@@ -26,7 +27,7 @@
                 <div class="admin-row-details__body">
                     <form method="post" action="{{ page }}/manage/pin" class="setting-row" data-save-on-change>
                         {{ back() }}<input type="hidden" name="library" value="{{ row.id }}">
-                        <label for="pin-{{ row.id }}"><strong>Refresh</strong><span>Refreshed {{ row.last }}, stored {{ 'slim' if row.slim else 'in full' }}</span></label>
+                        <label for="pin-{{ row.id }}"><strong>Refresh</strong><span>{{ '{:,}'.format(row.stars) }} stars{% if row.language %}, {{ row.language }}{% endif %}. Refreshed {{ row.last }} with {{ row.calls }} GitHub call{{ 's' if row.calls != 1 }}, stored {{ 'slim' if row.slim else 'in full' }}</span></label>
                         <select name="pin" id="pin-{{ row.id }}" autocomplete="off">
                             {% set pins = [('score', 'By its score'), ('6', 'Every 6 hours'), ('24', 'Every day'), ('168', 'Every week'), ('manual', 'Only by hand')] %}
                             {% if row.pin not in pins | map(attribute=0) %}<option value="{{ row.pin }}" selected>Every {{ row.interval }}</option>{% endif %}
@@ -47,9 +48,9 @@
     </div>
     {% if total > 50 %}
     <nav class="pager" aria-label="Pages">
-        {% if filters.p > 0 %}<a class="button" href="{{ address({'p': filters.p - 1}) }}">Previous</a>{% endif %}
-        <span>{{ '{:,}'.format(filters.p * 50 + 1) }}–{{ '{:,}'.format([filters.p * 50 + 50, total] | min) }}</span>
-        {% if (filters.p + 1) * 50 < total %}<a class="button" href="{{ address({'p': filters.p + 1}) }}">Next</a>{% endif %}
+        {% if at %}<a class="button" href="{{ filters.address(p=at - 1 if at > 1 else '') }}">Previous</a>{% endif %}
+        <span>{{ '{:,}'.format(at * 50 + 1) }}–{{ '{:,}'.format([at * 50 + 50, total] | min) }}</span>
+        {% if (at + 1) * 50 < total %}<a class="button" href="{{ filters.address(p=at + 1) }}">Next</a>{% endif %}
     </nav>
     {% endif %}
 </section>

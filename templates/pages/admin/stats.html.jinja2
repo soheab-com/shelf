@@ -1,37 +1,36 @@
 {% extends "pages/admin/page.html.jinja2" %}
 {% import "components/admin-page.html.jinja2" as parts %}
-{% block title %}GitHub and database · Admin · Shelf{% endblock %}
+{% block title %}GitHub · Admin · Shelf{% endblock %}
 {% block admin %}
+{{ parts.period_nav(filters, ranges) }}
+{% call parts.filter_fold(page ~ '/admin/stats', active) %}
+    {{ parts.dates(filters, oldest) }}
+    {% for key, label, all, rows in [('caller', 'Used for', 'Everything', data.callers), ('bucket', 'API', 'All APIs', data.buckets)] %}
+    {% set options = namespace(rows=[]) %}{% for item in rows %}{% set options.rows = options.rows + [(item.key, item.name)] %}{% endfor %}
+    {{ parts.choice(key, label, all, options.rows, filters[key]) }}
+    {% endfor %}
+{% endcall %}
 <section class="settings-group">
-    <h2 class="settings-group__title">GitHub</h2>
+    <h2 class="settings-group__title">GitHub calls</h2>
     <dl class="settings-card admin-stats">
-        {{ parts.stat('Calls today', '{:,}'.format(data.calls_today), '{:,}'.format(data.calls_week_avg) ~ ' a day last week') }}
+        {{ parts.stat('Calls', '{:,}'.format(data.calls), parts.versus(data.calls_change, period)) }}
+        {% if period.days > 1 %}{{ parts.stat('A day', '{:,}'.format(data.per_day), 'on days with calls') }}{% endif %}
+        {% if data.busiest %}{{ parts.stat('Busiest ' ~ period.unit, data.busiest[0], '{:,}'.format(data.busiest[1]) ~ ' calls') }}{% endif %}
+    </dl>
+    <div class="settings-card">{{ parts.chart(data.chart, 'calls', 'GitHub calls per ' ~ period.unit, before=data.before) }}</div>
+</section>
+<div class="admin-columns admin-columns--three">
+    {{ parts.top_list('Used for', data.callers, filters, 'caller') }}
+    {{ parts.top_list('APIs', data.buckets, filters, 'bucket') }}
+    {% if data.hours %}<section class="settings-group"><h2 class="settings-group__title">Average by hour, UTC</h2><div class="settings-card">{{ parts.chart(data.hours, 'calls', 'Average GitHub calls by hour of the day', short=true) }}</div></section>{% endif %}
+</div>
+<section class="settings-group">
+    <h2 class="settings-group__title">Right now</h2>
+    <dl class="settings-card admin-stats">
         {{ parts.stat('Typical age', data.median_age ~ ' h' if data.median_age is not none else '—', 'since the last refresh') }}
         {{ parts.stat('Top 50', data.median_top_age ~ ' h' if data.median_top_age is not none else '—', 'since their last refresh') }}
+        {{ parts.stat_link('Due', '{:,}'.format(data.waiting), 'repositories', page ~ '/admin/repositories?state=due', false) }}
     </dl>
-    <div class="settings-card">{{ parts.chart(data.daily_calls, 'calls', 'GitHub calls per day') }}</div>
-    <div class="settings-card">
-        {% if data.callers %}<div class="table-wrap" role="region" aria-label="GitHub calls by caller" tabindex="0"><table class="admin-table admin-table--fit">
-            <thead><tr><th scope="col">Last 7 days</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Share</th><th scope="col" class="num">Per repository</th></tr></thead>
-            <tbody>{% for row in data.callers %}<tr><th scope="row">{{ row.caller }}</th><td class="num">{{ '{:,}'.format(row.calls) }}</td><td class="num">{{ row.share }}%</td><td class="num">{{ row.per_repo }}</td></tr>{% endfor %}</tbody>
-        </table></div>{% else %}<p class="info-empty">No calls recorded yet.</p>{% endif %}
-    </div>
+    {% if data.gauges %}<div class="settings-card">{{ parts.limits(data.gauges, catalog) }}</div>{% endif %}
 </section>
-<section class="settings-group">
-    <h2 class="settings-group__title">Database</h2>
-    <dl class="settings-card admin-stats">
-        {{ parts.stat('Size', parts.mb(data.size), ('was ' ~ parts.mb(data.size_week_ago) ~ ' a week ago') if data.size_week_ago else '') }}
-        {{ parts.stat('Stored slim', '{:,}'.format(data.slim), 'of ' ~ '{:,}'.format(data.total) ~ ' repositories') }}
-    </dl>
-    <div class="settings-card">{{ parts.chart(data.sizes, 'on disk', 'Database size per day', size=true) }}</div>
-    <div class="settings-card">
-        <div class="setting-row"><p><strong>Download</strong><span>Shelf’s repository data as SQLite. Reviews, suggestions, favorites and sign-ins are stored separately.</span></p><a class="button" href="{{ page }}/admin/stats/download" download>Download</a></div>
-        <form method="post" action="{{ page }}/manage/shrink" class="setting-row"><p><strong>Compact</strong><span>Drops what slim repositories don’t need and gives the space back.</span></p><button{% if busy %} disabled{% endif %}>Compact</button></form>
-    </div>
-    <details class="settings-card admin-fold" id="tables">
-        <summary>{{ data.tables | length }} tables</summary>
-        <ul class="admin-rows">{% for t in data.tables %}<li><a class="admin-row" href="{{ page }}/admin/stats/table/{{ t.name }}"><span class="admin-row__text"><strong><code>{{ t.name }}</code></strong><span>{{ '{:,}'.format(t.rows) }} rows</span></span><span class="admin-row__when">{{ parts.mb(t.size) }}{% if t.growth %}<br>{{ '%+.2f' | format(t.growth / 1000000) }} this week{% endif %}</span><span data-icon="chevron-right" aria-hidden="true"></span></a></li>{% endfor %}</ul>
-    </details>
-</section>
-{{ parts.top_list('Most viewed libraries, last 30 days', data.top_views) }}
 {% endblock %}

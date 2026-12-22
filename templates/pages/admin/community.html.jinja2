@@ -1,0 +1,40 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Community · Admin · Shelf{% endblock %}
+{% block admin %}
+{{ parts.period_nav(filters, ranges) }}
+{% call parts.filter_fold(page ~ '/admin/community') %}
+    {{ parts.dates(filters, oldest) }}
+    <label class="admin-field"><span>Show in the chart</span><select name="show" autocomplete="off">{% for key, (label, _) in shown.items() %}<option value="{{ key }}"{% if filters['show'] == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% endcall %}
+<section class="settings-group">
+    <h2 class="settings-group__title">{{ shown[filters['show']][0] }}</h2>
+    <dl class="settings-card admin-stats">
+        {% for key, (label, _) in shown.items() %}{{ parts.stat_link(label, '{:,}'.format(data.counts[key]), parts.versus(data.changes[key], period), filters.address(show=key), filters['show'] == key) }}{% endfor %}
+    </dl>
+    <div class="settings-card">{{ parts.chart(data.chart, shown[filters['show']][1], shown[filters['show']][0] ~ ' per ' ~ period.unit, before=data.before) }}</div>
+</section>
+<section class="settings-group">
+    <h2 class="settings-group__title">Favorites</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Saved right now', '{:,}'.format(data.favorites), 'across ' ~ '{:,}'.format(data.favorite_libraries) ~ ' libraries') }}
+        {{ parts.stat('People with favorites', '{:,}'.format(data.people), ('%.1f' | format(data.favorites / data.people) ~ ' each on average') if data.people else '') }}
+        {{ parts.stat('Saved something', '{:,}'.format(data.savers), 'people, in this period') }}
+    </dl>
+</section>
+{% set library = library_url %}
+<div class="admin-columns admin-columns--three">
+    {{ parts.top_list('Most favorited', data.lists.favorites, link=library) }}
+    {{ parts.top_list('Saved in this period', data.lists.saved, link=library) }}
+    {{ parts.top_list('Removed in this period', data.lists.removed, link=library) }}
+    {{ parts.top_list('Favorites per person', data.lists.sizes) }}
+    {{ parts.top_list('Reviewed libraries', data.lists.reviewed, link=library) }}
+    {{ parts.top_list('Ratings', data.lists.ratings, note=(data.rating ~ ' on average') if data.rating else '') }}
+    {{ parts.top_list('What suggestions are about', data.lists.fields) }}
+    {{ parts.top_list('How suggestions ended', data.lists.decisions) }}
+    {{ parts.top_list('Refresh asked for', data.lists.requested) }}
+    {{ parts.top_list('How refresh requests ended', data.lists.answers) }}
+    {{ parts.top_list('Designs people switched to', data.lists.designs) }}
+</div>
+<p class="settings-footnote">Favorites have a date since 17 December 2026.{% if data.site_rating %} Reviews of Shelf average {{ data.site_rating }} out of 5 in this period.{% endif %} Suggestions and requests are read in the <a href="{{ page }}/admin/requests">Inbox</a>.</p>
+{% endblock %}

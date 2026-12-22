@@ -130,7 +130,7 @@
 :root:root main .admin .admin-stat { display: block; padding: 0; border: 0; background: none; box-shadow: none; }
 .admin-stat dt { color: var(--muted); font-size: var(--size-meta); }
 .admin-stat dd { display: grid; margin: 0; }
-.admin-stat b { font-size: 1.6rem; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; }
+.admin-stat b { overflow-wrap: anywhere; font-size: 1.6rem; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; }
 .admin-stat small { color: var(--muted); font-size: var(--size-caption); }
 
 .limit { display: grid; gap: .4rem; }
@@ -144,17 +144,38 @@
 .limit ~ .settings-note { margin-top: .9rem; }
 
 .chart { margin: 0; }
-.chart__reading { color: var(--muted); font-size: var(--size-meta); min-height: 1.6em; }
+.chart__reading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--muted); font-size: var(--size-meta); min-height: 1.6em; }
 .chart__reading strong { color: var(--text); font-size: var(--size-card); font-variant-numeric: tabular-nums; }
-.chart__bars { display: flex; align-items: end; gap: clamp(1px, .3%, 3px); height: 8rem; margin-top: .4rem; border-bottom: 1px solid var(--c-separator); touch-action: pan-y; cursor: crosshair; border-radius: 2px; }
+.chart__legend { display: inline-flex; align-items: center; gap: .4rem; }
+.chart__legend::before { content: ""; width: .9rem; height: 2px; background: var(--muted); }
+.chart__bars { display: flex; height: 8rem; margin-top: .4rem; border-bottom: 1px solid var(--c-separator); touch-action: pan-y; cursor: crosshair; border-radius: 2px; }
+.chart--short .chart__bars { height: 5.5rem; }
 .chart__bars:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 4px; }
-.chart__bars span { flex: 1; min-width: 0; height: var(--v, 0); min-height: 0; max-width: 2.5rem; border-radius: 3px 3px 0 0; background: var(--accent); }
-.chart__bars span[style] { min-height: 2px; }
-.chart__bars:has([data-active]) span:not([data-active]) { opacity: .4; }
+/* Each bar takes the whole height, so the one before it can stand taller. */
+.chart__bars > span { position: relative; flex: 1; min-width: 0; }
+.chart__bars i { position: absolute; inset: auto clamp(0px, 8%, 3px) 0; height: var(--v); min-height: 2px; max-width: 3rem; margin-inline: auto; border-radius: 3px 3px 0 0; background: var(--accent); }
+.chart__bars [data-none] i { display: none; }
+.chart__bars [style*="--b"]::after { content: ""; position: absolute; inset: auto 0 var(--b); height: 2px; background: var(--muted); box-shadow: 0 0 0 1px var(--surface); }
+.chart__bars:has([data-active]) > span:not([data-active]) { opacity: .4; }
 .chart__axis { display: flex; justify-content: space-between; margin-top: .3rem; color: var(--muted); font-size: var(--size-caption); font-variant-numeric: tabular-nums; }
 .chart__table { margin-top: .5rem; }
 .chart__table summary { width: max-content; padding: .3rem 0; color: var(--c-accent-text); font-size: var(--size-meta); font-weight: 600; cursor: pointer; }
 .chart__table .table-wrap { max-height: 16rem; }
+
+.top-list { display: grid; gap: .3rem; list-style: none; margin: 0; padding: 0; }
+.top-list li { position: relative; isolation: isolate; font-size: var(--size-summary); }
+.top-list li:not(:has(> a)), .top-list a { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem .55rem; }
+:root:root main .admin .top-list a { width: 100%; min-height: 0; color: inherit; text-decoration: none; border-radius: .45rem; }
+.top-list li::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--v); border-radius: .45rem; background: var(--c-accent-soft); }
+.top-list [data-chosen] { font-weight: 700; }
+.top-list [data-chosen] a { box-shadow: inset 0 0 0 1.5px var(--c-accent); }
+.top-list li span { min-width: 0; overflow-wrap: anywhere; }
+.top-list li span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .top-list a:hover { background: var(--c-muted-tint); } }
+.top-list-more > summary { width: max-content; margin-top: .3rem; padding: .4rem .55rem; color: var(--c-accent-text); font-size: var(--size-meta); font-weight: 600; cursor: pointer; }
+.top-list-more[open] > summary { margin-bottom: .3rem; }
+
+.table-wrap { max-height: 16rem; }
 
 .top-list { display: grid; gap: .3rem; list-style: none; margin: 0; padding: 0; }
 .top-list li { position: relative; isolation: isolate; display: flex; justify-content: space-between; gap: 1rem; padding: .3rem .55rem; font-size: var(--size-summary); }
@@ -195,6 +216,18 @@
 .admin-filters .repository-picker__input { flex: 1 1 100%; }
 .admin-filters select { flex: 1 1 8rem; width: auto; min-width: 0; }
 .admin-period { display: flex; flex-wrap: wrap; gap: .4rem; }
+.admin-narrow { display: grid; gap: .6rem; }
+.admin-fold > summary > [data-icon] { vertical-align: -.15em; margin-inline-end: .5rem; }
+.admin-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .7rem; }
+.admin-field { display: grid; gap: .25rem; min-width: 0; }
+.admin-field > span { color: var(--muted); font-size: var(--size-meta); }
+.admin .admin-field > :is(select, input) { width: 100%; min-width: 0; }
+.admin-chips { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+:root:root main .admin .admin-chips a.button { gap: .4rem; font-weight: 400; font-size: var(--size-meta); }
+.admin-chips [data-icon] { width: .8rem; }
+.admin-glance { display: grid; gap: 1rem; }
+.admin-stat a { color: inherit; text-decoration: underline; text-decoration-color: var(--c-separator); text-underline-offset: .2em; text-decoration-thickness: 2px; }
+.admin-stat a[aria-current] { color: var(--c-accent-text); text-decoration-color: currentColor; }
 :root:root main .admin .admin-period a.button[aria-current] { background: var(--c-accent-soft); color: var(--c-accent-text); border-color: transparent; }
 .pager { display: flex; align-items: center; justify-content: center; gap: .8rem; color: var(--muted); font-size: var(--size-meta); }
 .credentials { display: grid; gap: .7rem; max-width: 26rem; }
@@ -207,7 +240,10 @@
     :root:root main.admin-workspace .section-tabs [data-navbar-key="admin-tabs"] > a { flex-direction: column; justify-content: center; gap: .2rem; min-width: 0; padding: .35rem .3rem; font-size: var(--size-compact); }
     .admin, .admin-columns { gap: .95rem; }
     :root:root main .admin .settings-card { padding: .9rem; }
-    :root:root main .admin .admin-period a.button { flex: 1; padding-inline: .3rem; font-size: var(--size-meta); }
+    /* Names of different lengths share the row by their length, so five of them fit. */
+    :root:root main.admin-workspace .admin > .preferences-tabs > a { flex: 1 1 auto; padding-inline: .3rem; }
+    :root:root main .admin .admin-period a.button { flex: 1 0 30%; padding-inline: .3rem; font-size: var(--size-meta); }
+    .admin-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-stat b { font-size: 1.35rem; }
     .admin .setting-row:has(> .hours) { display: grid; gap: .5rem; }

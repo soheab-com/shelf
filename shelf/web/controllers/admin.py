@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import re
-import shutil
-import sqlite3
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
 from litestar import Controller, Request, get, post
-from litestar.background_tasks import BackgroundTask
-from litestar.exceptions import ClientException, NotFoundException, ValidationException
+from litestar.exceptions import NotFoundException, ValidationException
 from litestar.params import FromPath, Parameter
 from litestar.response import Redirect, Template
 
@@ -24,7 +20,7 @@ from shelf.db.database import database
 from shelf.models import Catalog
 from shelf.refresh import user_requests
 from shelf.refresh.discovery import describe_state
-from shelf.web import admin_data, browse, favorite_stats, feedback, maintainers, oauth, visits
+from shelf.web import admin_data, feedback, maintainers, oauth
 from shelf.web.controllers.common import (
     DISCOVER_INTERVALS,
     FIELD_NAMES,
@@ -38,19 +34,8 @@ from shelf.web.controllers.common import (
     scan_busy,
 )
 from shelf.web.controllers.manage import DONE, FAILED
-
-DOWNLOAD_LOCK = asyncio.Lock()
-# Today's salted visitor hashes only exist to count unique visitors; they don't leave the server.
-PRIVATE_TABLES = ("visitor_days", "visit_term_hashes")
-
-
-def strip_private(path: str) -> None:
-    with sqlite3.connect(path) as conn:
-        for table in PRIVATE_TABLES:
-            conn.execute(f"DELETE FROM {table}")
-    with sqlite3.connect(path) as conn:
-        conn.execute("VACUUM")
-
+from shelf.web.insights import visitors
+from shelf.web.insights.base import Filters
 
 async def admin_page(request: Request, page: str, template: str = "", *, catalog: Catalog, **context: Any) -> Template:
     """One of the owner's pages, with the outcome of the form that led to it."""
@@ -95,6 +80,7 @@ class AdminController(Controller):
             suggestions=await suggestions.pending(),
             field_names=FIELD_NAMES,
             run_names=admin_data.RUN_NAMES,
+            week=await visitors.report(Filters({"range": "7"}, visitors.FIELDS)),
         )
 
     @get("/requests", name="admin-review")
@@ -120,17 +106,44 @@ class AdminController(Controller):
 
     @get("/requests/handled", name="admin-handled")
     async def handled(self, request: Request) -> Template:
-        handled = await database.handled_suggestions()
-        _, decided = await user_requests.listing()
+        filters = Filters(
+            request.query_params, {"type": "", "outcome": "", "q": ""},
+            choices={"type": ("maintainers", "suggestions", "requests"), "outcome": ("yes", "no")},
+        )
+        wanted, outcome, words = filters["type"], filters["outcome"], filters["q"].casefold()
+        # A search looks further back than the page shows by itself.
+        limit = 500 if words or outcome else 100 if wanted else 25
+
+        def shown(kind: str, said_yes: bool | None, *texts: object) -> bool:
+            return (
+                wanted in ("", kind)
+                and (not outcome or said_yes is (outcome == "yes"))
+                and any(words in str(text or "").casefold() for text in texts)
+            )
+
+        handled = await database.handled_suggestions(limit)
+        senders = await database.suggestion_senders([int(row["id"]) for row in handled])
+        _, decided = await user_requests.listing(limit)
         return await admin_page(
             request,
             "handled",
             catalog=await snapshot(),
-            requests=decided,
-            suggestions=handled,
-            senders=await database.suggestion_senders([int(row["id"]) for row in handled]),
+            requests=[
+                item for item in decided
+                if shown("requests", item.status != "denied", item.repository, item.name, item.username)
+            ],
+            suggestions=[
+                row for row in handled
+                if shown("suggestions", row["status"] == "approved", row["repository"], row["value"], row["note"],
+                         (senders.get(row["id"]) or {}).get("discord_username"))
+            ],
+            senders=senders,
             field_names=FIELD_NAMES,
-            maintainer_actions=await maintainers.recent_actions(),
+            maintainer_actions=[
+                item for item in await maintainers.recent_actions(limit)
+                if shown("maintainers", None, item["repository"], item["username"])
+            ],
+            filters=filters,
         )
 
     @get("/updates")
@@ -149,6 +162,7 @@ class AdminController(Controller):
                 request, "updates", "run", catalog=catalog, busy=busy, run=run,
                 lines=await run_log(log), run_names=admin_data.RUN_NAMES,
             )
+        filters = Filters(request.query_params, {"kind": "", "result": ""}, choices={"result": admin_data.RESULTS})
         return await admin_page(
             request,
             "updates",
@@ -156,6 +170,14 @@ class AdminController(Controller):
             busy=busy,
             status=await admin_data.status(catalog, busy),
             run_names=admin_data.RUN_NAMES,
+            runs=[
+                run for run in catalog.history
+                if filters["kind"] in ("", run.action)
+                and (not filters["result"] or admin_data.RESULTS[filters["result"]][1](run))
+            ],
+            run_kinds=sorted({run.action for run in catalog.history}),
+            results=admin_data.RESULTS,
+            filters=filters,
             discovery_cursors=await describe_state(),
         )
 
@@ -183,26 +205,29 @@ class AdminController(Controller):
     async def repositories(
         self,
         request: Request,
-        kind: Literal["", "library", "addon", "fork"] = "",
-        state_filter: Annotated[
-            Literal["", "due", "overdue", "slim", "archived", "pinned"], Parameter(query="state")
-        ] = "",
-        q: Annotated[str, Parameter(max_length=100)] = "",
-        sort: Literal["score", "next", "last", "name"] = "score",
         p: Annotated[int, Parameter(ge=0, le=1000)] = 0,
         check: Annotated[str, Parameter(max_length=200)] = "",
     ) -> Template:
         catalog = await snapshot()
-        rows, total = await admin_data.refresh_rows(
-            catalog, kind=kind, state=state_filter, q=q, sort=sort, offset=p * 50
+        filters = Filters(
+            request.query_params,
+            {"q": "", "kind": "", "language": "", "stars": "", "state": "", "sort": ""},
+            {"sort": "score"},
+            {"kind": admin_data.KIND_LABELS, "stars": admin_data.STARS, "state": admin_data.STATES, "sort": admin_data.SORTS},
         )
+        rows, total = await admin_data.refresh_rows(catalog, filters.values, offset=p * 50)
         return await admin_page(
             request,
             "repositories",
             catalog=catalog,
             rows=rows,
             total=total,
-            filters={"q": q, "kind": kind, "state": state_filter, "sort": sort, "p": p},
+            filters=filters,
+            at=p,
+            languages=admin_data.languages(catalog),
+            stars=admin_data.STARS,
+            states=admin_data.STATES,
+            sorts=admin_data.SORTS,
             kinds=admin_data.kind_counts(catalog),
             hidden=[
                 display(catalog.libraries[key], catalog.edits.get(key, {}))
@@ -212,76 +237,6 @@ class AdminController(Controller):
             check_query=check,
             check=await detection_check(check, catalog) if check.strip() else None,
             discovery_query_count=len(QUERIES),
-        )
-
-    @get("/visitors", name="admin-visitors")
-    async def visitors(
-        self,
-        request: Request,
-        window: Annotated[Literal["today", "30", "90", "365"], Parameter(query="range")] = "30",
-    ) -> Template:
-        days = {"today": 1, "30": 30, "90": 90, "365": 365}[window]
-        data = await visits.report(days)
-        favorites = await favorite_stats.report(days)
-        return await admin_page(
-            request, "visitors", catalog=await snapshot(), data=data, favorites=favorites, range=window,
-            period="hour" if days == 1 else "week" if days > 90 else "day",
-            visitors_chart=admin_data.by_week(data.per_day) if days > 90 else data.per_day,
-            favorites_chart=admin_data.by_week(favorites.per_day) if days > 90 else favorites.per_day,
-        )
-
-    @get("/stats", name="admin-stats")
-    async def stats(self, request: Request) -> Template:
-        catalog = await snapshot()
-        return await admin_page(request, "stats", catalog=catalog, data=await admin_data.stats(catalog))
-
-    @get("/stats/download", name="admin-stats-download")
-    async def download(self, request: Request) -> Any:
-        import tempfile
-
-        from litestar.response import File
-
-        folder = tempfile.mkdtemp(prefix="catalog-download-")
-        path = os.path.join(folder, "catalog.sqlite3")
-
-        def cleanup() -> None:
-            shutil.rmtree(folder, ignore_errors=True)
-
-        if DOWNLOAD_LOCK.locked():
-            cleanup()
-            raise ClientException("A download is already being prepared.", status_code=429)
-        try:
-            async with DOWNLOAD_LOCK:
-                async with database.catalog_connection() as conn:
-                    await conn.execute("VACUUM INTO ?", (path,))
-                await asyncio.to_thread(strip_private, path)
-        except Exception:
-            cleanup()
-            raise
-
-        return File(
-            path,
-            filename=f"catalog-{datetime.now(UTC).date().isoformat()}.sqlite3",
-            media_type="application/vnd.sqlite3",
-            headers=HEADERS,
-            background=BackgroundTask(cleanup),
-        )
-
-    @get("/stats/table/{name:str}", name="admin-stats-table")
-    async def table(
-        self,
-        request: Request,
-        name: str,
-        offset: Annotated[int, Parameter(ge=0, le=10_000_000)] = 0,
-        q: Annotated[str, Parameter(max_length=100)] = "",
-    ) -> Template:
-        names = await browse.tables()
-        if name not in names:
-            raise NotFoundException("No such table.")
-        data = await browse.rows(name, offset=offset, q=q, known=names)
-        return await admin_page(
-            request, "stats", "browse", catalog=await snapshot(), name=name, data=data, offset=offset, q=q,
-            table_names=names,
         )
 
     @get("/tools", name="admin-tools")

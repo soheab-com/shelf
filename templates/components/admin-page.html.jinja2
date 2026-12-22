@@ -1,44 +1,111 @@
 {# Parts of the owner's pages. #}
 
-{# One bar per period. A finger, the mouse or the arrow keys read a bar; the table has them all. #}
-{% macro chart(values, unit, label, size=false) -%}
+{# One bar per period. A finger, the mouse or the arrow keys read a bar; the table has them all.
+   `before` has the same bars one period earlier, drawn as a line across each. #}
+{% macro chart(values, unit, label, size=false, before=[], short=false) -%}
 {%- macro shown(value) %}{% if size %}{{ mb(value) }}{% else %}{{ '{:,}'.format(value) }}{% endif %}{% endmacro %}
-{%- set top = values | map(attribute=1) | max -%}
-{% if not top %}<p class="info-empty">Nothing recorded in this period yet.</p>
+{%- set top = ((values | map(attribute=1) | list) + [0]) | max -%}
+{% if not top %}<p class="info-empty">Nothing recorded in this period.</p>
 {% else %}
+{%- set full = (before + [top]) | max -%}
 {%- set peak = values | selectattr(1, 'equalto', top) | first -%}
-<figure class="chart" data-chart>
-    <figcaption class="chart__reading" data-chart-reading><strong>{{ shown(top) }}</strong> <span>{{ unit }} at most, {{ peak[0] }}</span></figcaption>
+<figure class="chart{% if short %} chart--short{% endif %}" data-chart>
+    <figcaption class="chart__reading"><span data-chart-reading><strong>{{ shown(top) }}</strong> <span>{{ unit }} at most, {{ peak[0] }}</span></span>{% if before %}<span class="chart__legend">The period before</span>{% endif %}</figcaption>
     <div class="chart__bars" data-chart-bars tabindex="0" role="img" aria-label="{{ label }}. At most {{ shown(top) }} {{ unit }}, {{ peak[0] }}.">
-        {% for when, value in values %}<span{% if value %} style="--v:{{ (100 * value / top) | round(1) }}%"{% endif %} data-when="{{ when }}" data-value="{{ shown(value) }} {{ unit }}"></span>{% endfor %}
+        {% for when, value in values %}<span style="--v:{{ (100 * value / full) | round(1) }}%{% if before[loop.index0] %};--b:{{ (100 * before[loop.index0] / full) | round(1) }}%{% endif %}" data-when="{{ when }}{% if before %}, {{ shown(before[loop.index0] or 0) }} the period before{% endif %}" data-value="{{ shown(value) }} {{ unit }}"{% if not value %} data-none{% endif %}><i></i></span>{% endfor %}
     </div>
-    <div class="chart__axis" aria-hidden="true"><span>{{ values[0][0] }}</span><span>{{ values[-1][0] }}</span></div>
+    <div class="chart__axis" aria-hidden="true"><span>{{ values[0][0] }}</span>{% if values | length > 1 %}<span>{{ values[-1][0] }}</span>{% endif %}</div>
+    {% if not short %}
     <details class="chart__table"><summary>Show as a table</summary>
         <div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}"><table class="admin-table">
-            <thead><tr><th scope="col">Period</th><th scope="col" class="num">{{ unit | capitalize }}</th></tr></thead>
-            <tbody>{% for when, value in values | reverse if value %}<tr><td>{{ when }}</td><td class="num">{{ shown(value) }}</td></tr>{% endfor %}</tbody>
+            <thead><tr><th scope="col">Period</th><th scope="col" class="num">{{ unit | capitalize }}</th>{% if before %}<th scope="col" class="num">Before</th>{% endif %}</tr></thead>
+            <tbody>{% for when, value in values | reverse if value %}<tr><td>{{ when }}</td><td class="num">{{ shown(value) }}</td>{% if before %}<td class="num">{{ shown(before[values | length - 1 - loop.index0] or 0) }}</td>{% endif %}</tr>{% endfor %}</tbody>
         </table></div>
     </details>
+    {% endif %}
 </figure>
 {% endif %}
 {%- endmacro %}
 
-{% macro top_list(title, items) -%}
+{# The most of something, or nothing at all when there is none. With `filter` a tap on a row narrows the page to it, and another tap undoes that.
+   `link` makes the address of a row's library instead. #}
+{% macro top_list(title, items, filters=none, filter='', link=none, note='', open=8) -%}
+{%- macro row(item, top) -%}
+{%- set chosen = filter and item.key == filters[filter] -%}
+{%- set href = filters.address(**{filter: '' if chosen else item.key}) if filter and item.key else link(item.key) if link and item.key else '' -%}
+<li style="--v:{{ (100 * item.count / top) | round }}%"{% if chosen %} data-chosen{% endif %}>{% if href %}<a href="{{ href }}"{% if chosen %} aria-current="true"{% endif %}>{% endif %}<span{% if filter == 'country' and item.key != '??' %} data-country="{{ item.key }}"{% endif %}>{{ item.name }}</span><span>{{ item.shown or '{:,}'.format(item.count) }}</span>{% if href %}</a>{% endif %}</li>
+{%- endmacro -%}
+{% if items %}
 <section class="settings-group">
     <h2 class="settings-group__title">{{ title }}</h2>
     <div class="settings-card">
-        {% if items %}
-        {% set top = items | map(attribute=1) | max or 1 %}
-        <ol class="top-list">{% for name, value in items %}<li style="--v:{{ (100 * value / top) | round }}%"><span>{{ name }}</span><span>{{ '{:,}'.format(value) }}</span></li>{% endfor %}</ol>
-        {% else %}<p class="info-empty">Nothing yet.</p>{% endif %}
+        {% if note %}<p class="settings-note">{{ note }}</p>{% endif %}
+        {% set top = items | map(attribute='count') | max or 1 %}
+        <ol class="top-list">{% for item in items[:open] %}{{ row(item, top) }}{% endfor %}</ol>
+        {% if items | length > open %}<details class="top-list-more" id="more-{{ title | lower | replace(' ', '-') }}"><summary>{{ items | length - open }} more</summary><ol class="top-list">{% for item in items[open:] %}{{ row(item, top) }}{% endfor %}</ol></details>{% endif %}
     </div>
 </section>
+{% endif %}
 {%- endmacro %}
+
+{# The period, shared by every page with numbers. #}
+{% macro period_nav(filters, ranges) -%}
+<nav class="admin-period" aria-label="Period">
+    {% for value, label in ranges.items() %}<a class="button" href="{{ filters.address(range=value) }}"{% if filters.period.key == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro dates(filters, oldest) -%}
+{% set period = filters.period %}
+{% if period.key != 'custom' %}<input type="hidden" name="range" value="{{ period.key }}">{% endif %}
+<label class="admin-field"><span>From</span><input type="date" name="from" value="{{ period.start if period.key == 'custom' }}" autocomplete="off"></label>
+<label class="admin-field"><span>To</span><input type="date" name="to" value="{{ period.end if period.key == 'custom' }}" autocomplete="off"></label>
+{%- endmacro %}
+
+{# One filter as a list. `options` has (value, label) pairs, or (value, label, count). #}
+{% macro choice(name, label, all, options, value='') -%}
+<label class="admin-field"><span>{{ label }}</span><select name="{{ name }}" autocomplete="off">
+    {% if all %}<option value="">{{ all }}</option>{% endif %}
+    {% if value and value not in options | map(attribute=0) %}<option value="{{ value }}" selected>{{ value }}</option>{% endif %}
+    {% for option in options %}<option value="{{ option[0] }}"{% if option[0] == value %} selected{% endif %}>{{ option[1] }}{% if option[2] is defined %} ({{ '{:,}'.format(option[2]) }}){% endif %}</option>{% endfor %}
+</select></label>
+{%- endmacro %}
+
+{# The filters, folded until they are wanted, and the ones in use right under them. #}
+{% macro filter_fold(address, active=[]) -%}
+<div class="admin-narrow">
+    <details class="settings-card admin-fold" id="admin-filters">
+        <summary><span data-icon="list-filter" aria-hidden="true"></span>Filters and dates{% if active %} <span class="tab-count">{{ active | length }}</span>{% endif %}</summary>
+        <form class="admin-fields" method="get" action="{{ address }}" data-catalog-quick-filter data-filter-on-change>{{ caller() }}<button data-no-script>Show</button></form>
+    </details>
+    {% if active %}<ul class="admin-chips" aria-label="Filters in use">
+        {% for label, value, without in active %}<li><a class="button" href="{{ without }}" aria-label="Remove filter {{ label }}: {{ value }}"><span>{{ label }}: <strong{% if label == 'Country' %} data-country="{{ value[-2:] }}"{% endif %}>{{ value }}</strong></span><span data-icon="x" aria-hidden="true"></span></a></li>{% endfor %}
+        {% if active | length > 1 %}<li><a class="button" href="{{ address }}">Clear all</a></li>{% endif %}
+    </ul>{% endif %}
+</div>
+{%- endmacro %}
+
+{# A number that also chooses what the chart shows. #}
+{% macro stat_link(label, value, note, href, chosen) -%}
+<div class="admin-stat"><dt>{{ label }}</dt><dd><a href="{{ href }}"{% if chosen %} aria-current="true"{% endif %}><b>{{ value }}</b></a>{% if note %}<small>{{ note }}</small>{% endif %}</dd></div>
+{%- endmacro %}
+
+{% macro versus(change, period) %}{% if change is not none and not (period.ongoing and period.days == 1) %}{{ '%+d' | format(change) | replace('-', '−') }}% on the period before{% endif %}{% endmacro %}
 
 {% macro mb(bytes) %}{{ '%.1f' | format(bytes / 1000000) }} MB{% endmacro %}
 
 {% macro stat(label, value, note='') -%}
 <div class="admin-stat"><dt>{{ label }}</dt><dd><b>{{ value }}</b>{% if note %}<small>{{ note }}</small>{% endif %}</dd></div>
+{%- endmacro %}
+
+{% macro limits(gauges, catalog) -%}
+{% for g in gauges %}
+<div class="limit{% if g.low %} limit--low{% endif %}">
+    <p><strong>{{ g.label }}</strong><span>{{ '{:,}'.format(g.remaining) }} of {{ '{:,}'.format(g.limit) }} left{% if g.reset != 'now' %}, full again in {{ g.reset }}{% endif %}</span></p>
+    <div class="limit__track"><i style="--v:{{ g.share }}%"></i><b style="--v:{{ g.reserve }}%"></b></div>
+</div>
+{% endfor %}
+<p class="settings-note">Scheduled runs stop at the line and leave the last {{ (catalog.reserve_share * 100) | round | int }}% for what you start yourself.</p>
 {%- endmacro %}
 
 {# A switch that saves when it is flipped. Without scripts it has a button. #}

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
-import statistics
 import time
+from collections import Counter
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -16,7 +16,7 @@ from shelf.refresh import ratelimits, refresher
 from shelf.refresh.scan import is_dev_mode
 from shelf.refresh.scheduler import next_runs
 from shelf.db.database import database
-from shelf.models import Catalog
+from shelf.models import Catalog, ScanRun
 
 KIND_LABELS = {"library": "Library", "addon": "Add-on", "fork": "Fork"}
 SIGNAL_LABELS = {
@@ -30,8 +30,17 @@ SIGNAL_LABELS = {
     "changes": "Changed lately",
     "open_items": "Open suggestions",
 }
-State = Literal["", "due", "overdue", "slim", "archived", "pinned"]
-Sort = Literal["score", "next", "last", "name"]
+STATES = {"due": "Due now", "overdue": "Overdue", "pinned": "Own interval", "slim": "Stored slim", "archived": "Archived", "hidden": "Hidden from Shelf"}
+STARS = {"10": "10 stars or more", "100": "100 or more", "1000": "1,000 or more", "10000": "10,000 or more"}
+SORTS = {"score": "Highest score", "stars": "Most stars", "next": "Next refresh", "last": "Longest ago", "calls": "Most GitHub calls", "name": "Name"}
+# What a run did: how it is called, and whether it did.
+RESULTS: dict[str, tuple[str, Callable[[ScanRun], object]]] = {
+    "updated": ("Changed something", lambda run: run.updated or run.added or run.gone),
+    "added": ("Found new repositories", lambda run: run.added),
+    "released": ("Saw a release", lambda run: run.new_releases),
+    "failed": ("Had failures", lambda run: run.failed),
+    "gone": ("Lost repositories", lambda run: run.gone),
+}
 # What the schedule can be set to, in hours.
 HOUR_CHOICES = (1, 3, 6, 12, 24, 36, 48, 72, 120, 168, 240, 336, 504, 720, 1080, 1440, 2160)
 NEXT_LABELS = {
@@ -84,6 +93,9 @@ class RefreshRow(msgspec.Struct):
     id: int
     repository: str
     kind: str
+    language: str
+    stars: int
+    calls: int
     score: float
     standing: float
     interval: str
@@ -121,37 +133,6 @@ class RepoBox(msgspec.Struct):
     pin_label: str | None = None
 
 
-class CallerRow(msgspec.Struct):
-    caller: str
-    calls: int
-    share: float
-    per_repo: str
-
-
-class TableRow(msgspec.Struct):
-    name: str
-    rows: int
-    size: int
-    growth: int | None
-
-
-class Stats(msgspec.Struct):
-    size: int
-    size_week_ago: int
-    slim: int
-    total: int
-    calls_today: int
-    calls_week_avg: int
-    median_age: int | None
-    median_top_age: int | None
-    sizes: list[tuple[str, int]]
-    daily_calls: list[tuple[str, int]]
-    callers: list[CallerRow]
-    tables: list[TableRow]
-    views_total: int
-    top_views: list[tuple[str, int]]
-
-
 RUN_NAMES = {
     "health": "Health assessment",
     "auto": "Automatic update",
@@ -165,17 +146,6 @@ RUN_NAMES = {
     "refresh-due:fork": "Fork refresh",
     "stars": "Daily stars update",
 }
-CALLERS = {
-    "libraries": "Libraries runner",
-    "stars": "Daily stars pass",
-    "addons": "Add-ons runner",
-    "forks": "Forks runner",
-    "discovery": "Discovery",
-    "requests": "Requests",
-    "manual": "Manual",
-}
-
-
 def hours_text(hours: float | None) -> str:
     if hours is None:
         return "Manual"
@@ -196,15 +166,6 @@ def hours_name(hours: float) -> str:
 def kind_counts(catalog: Catalog) -> dict[str, int]:
     kinds = [kind_of(lib) for lib in catalog.libraries.values()]
     return {kind: kinds.count(kind) for kind in KINDS}
-
-
-def by_week(days: list[tuple[str, int]]) -> list[tuple[str, int]]:
-    """A year of days is too many bars to tell apart. The newest week is always whole."""
-    skipped = len(days) % 7
-    return [
-        (days[i][0], sum(count for _, count in days[i : i + 7]))
-        for i in range(skipped, len(days), 7)
-    ]
 
 
 async def status(catalog: Catalog, busy: bool) -> Status:
@@ -300,51 +261,6 @@ async def calls_by_hour(day: str) -> list[tuple[str, int]]:
     return [(f"{h:02d}:00", rows.get(f"{h:02d}", 0)) for h in range(24)]
 
 
-async def calls_by_day(days: int, now: datetime) -> list[tuple[str, int]]:
-    start = (now - timedelta(days=days - 1)).date()
-    async with database.catalog_transaction() as conn:
-        rows = dict(
-            await conn.fetchall(
-                "SELECT substr(hour, 1, 10), sum(calls) FROM api_calls WHERE hour >= ? GROUP BY 1",
-                (start.isoformat(),),
-            )
-        )
-    return [
-        ((start + timedelta(days=i)).isoformat(), rows.get((start + timedelta(days=i)).isoformat(), 0))
-        for i in range(days)
-    ]
-
-
-async def calls_by_caller(days: int, now: datetime) -> list[CallerRow]:
-    since = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H")
-    async with database.catalog_transaction() as conn:
-        rows = await conn.fetchall(
-            "SELECT caller, sum(calls) FROM api_calls WHERE hour >= ? GROUP BY caller ORDER BY 2 DESC",
-            (since,),
-        )
-        refreshed = dict(
-            await conn.fetchall(
-                "SELECT kind, count(*) FROM refresh_state WHERE last_refreshed >= ? GROUP BY kind",
-                ((now - timedelta(days=days)).isoformat(),),
-            )
-        )
-    total = sum(row[1] for row in rows) or 1
-    per_kind = {"libraries": "library", "addons": "addon", "forks": "fork"}
-    return [
-        CallerRow(
-            caller=CALLERS.get(caller, caller),
-            calls=calls,
-            share=round(100 * calls / total, 1),
-            per_repo=(
-                f"{calls / refreshed[per_kind[caller]]:.1f}"
-                if caller in per_kind and refreshed.get(per_kind[caller])
-                else "—"
-            ),
-        )
-        for caller, calls in rows
-    ]
-
-
 async def overview(catalog: Catalog) -> Overview:
     now = datetime.now(UTC)
     states = await refresher.load_states()
@@ -365,16 +281,16 @@ async def overview(catalog: Catalog) -> Overview:
     )
 
 
+def languages(catalog: Catalog) -> list[tuple[str, int]]:
+    """Every language with how many repositories use it, the most used first."""
+    return Counter(library.language for library in catalog.libraries.values() if library.language).most_common()
+
+
 async def refresh_rows(
-    catalog: Catalog,
-    *,
-    kind: str = "",
-    state: State = "",
-    q: str = "",
-    sort: Sort = "score",
-    offset: int = 0,
-    size: int = 50,
+    catalog: Catalog, filters: Mapping[str, str], *, offset: int = 0, size: int = 50
 ) -> tuple[list[RefreshRow], int]:
+    q, kind, language, state = (filters[key] for key in ("q", "kind", "language", "state"))
+    stars, hidden = int(filters["stars"] or 0), set(catalog.excluded)
     now = datetime.now(UTC)
     rows = []
     for item in (await refresher.load_states()).values():
@@ -384,6 +300,10 @@ async def refresh_rows(
         if kind and item.kind != kind:
             continue
         if q and q.casefold() not in lib.repository.casefold():
+            continue
+        if lib.stars < stars or language and lib.language != language:
+            continue
+        if state == "hidden" and item.repository_id not in hidden:
             continue
         due = bool(item.next_due and item.interval_hours is not None and item.next_due <= now.isoformat())
         longest = catalog.intervals[item.kind][1]
@@ -406,6 +326,9 @@ async def refresh_rows(
                 id=item.repository_id,
                 repository=lib.repository,
                 kind=KIND_LABELS.get(item.kind, item.kind),
+                language=lib.language or "",
+                stars=lib.stars,
+                calls=item.last_calls,
                 score=item.score,
                 standing=item.standing,
                 interval=hours_text(item.interval_hours),
@@ -424,11 +347,13 @@ async def refresh_rows(
         )
     keys = {
         "score": lambda row: -row.score,
+        "stars": lambda row: -row.stars,
+        "calls": lambda row: -row.calls,
         "next": lambda row: row.next_raw,
         "last": lambda row: row.last_raw,
         "name": lambda row: row.repository.casefold(),
     }
-    rows.sort(key=keys.get(sort, keys["score"]))
+    rows.sort(key=keys[filters["sort"]])
     return rows[offset : offset + size], len(rows)
 
 
@@ -476,111 +401,4 @@ async def repo_box(catalog: Catalog, library: int) -> RepoBox | None:
             else "only by hand" if item.pinned_hours < 0
             else hours_text(item.pinned_hours)
         ),
-    )
-
-
-async def table_stats() -> list[TableRow]:
-    async with database.catalog_transaction() as conn:
-        sizes = await conn.fetchall(
-            "SELECT name, sum(pgsize) FROM dbstat WHERE name NOT LIKE 'sqlite_%' GROUP BY name"
-        )
-        names = {
-            row[0]
-            for row in await conn.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
-        }
-        rows = []
-        week = await conn.fetchone(
-            "SELECT tables FROM db_sizes WHERE day <= ? ORDER BY day DESC LIMIT 1",
-            ((datetime.now(UTC) - timedelta(days=7)).date().isoformat(),),
-        )
-        before = msgspec.json.decode(week[0], type=dict[str, int]) if week else {}
-        for name, size in sorted(sizes, key=lambda row: -row[1]):
-            if name not in names:
-                continue
-            count = (await conn.fetchone(f'SELECT count(*) FROM "{name}"'))[0]
-            rows.append(
-                TableRow(
-                    name=name,
-                    rows=count,
-                    size=size,
-                    growth=size - before[name] if name in before else None,
-                )
-            )
-    return rows
-
-
-async def record_size(now: datetime | None = None) -> None:
-    """Store today's database size once a day."""
-    now = now or datetime.now(UTC)
-    day = now.date().isoformat()
-    async with database.catalog_transaction() as conn:
-        if await conn.fetchone("SELECT 1 FROM db_sizes WHERE day = ?", (day,)):
-            return
-        sizes = dict(
-            await conn.fetchall(
-                "SELECT name, sum(pgsize) FROM dbstat WHERE name NOT LIKE 'sqlite_%' GROUP BY name"
-            )
-        )
-    size = os.path.getsize(database.catalog_path)
-    async with database.catalog_transaction(immediate=True) as conn:
-        await conn.execute(
-            "INSERT OR IGNORE INTO db_sizes VALUES (?, ?, ?)",
-            (day, size, msgspec.json.encode(sizes).decode()),
-        )
-
-
-async def sizes_by_day(days: int, now: datetime) -> list[tuple[str, int]]:
-    start = (now - timedelta(days=days - 1)).date()
-    async with database.catalog_transaction() as conn:
-        rows = dict(
-            await conn.fetchall("SELECT day, bytes FROM db_sizes WHERE day >= ?", (start.isoformat(),))
-        )
-    return [((start + timedelta(days=i)).isoformat(), rows.get((start + timedelta(days=i)).isoformat(), 0)) for i in range(days)]
-
-
-async def stats(catalog: Catalog) -> Stats:
-    from shelf.web import feedback
-
-    now = datetime.now(UTC)
-    await record_size(now)
-    states = await refresher.load_states()
-    ages = [
-        (now - datetime.fromisoformat(s.last_refreshed)).total_seconds() / 3600
-        for s in states.values()
-        if s.last_refreshed
-    ]
-    top = sorted(states.values(), key=lambda s: -s.score)[:50]
-    top_ages = [
-        (now - datetime.fromisoformat(s.last_refreshed)).total_seconds() / 3600
-        for s in top
-        if s.last_refreshed
-    ]
-    daily = await calls_by_day(30, now)
-    today_calls = daily[-1][1]
-    week = [count for _, count in daily[-8:-1]]
-    sizes = await sizes_by_day(30, now)
-    week_ago = next((size for day, size in sizes[:-6] if size), 0)
-    try:
-        views, _ = await feedback.health_inputs(True, False)
-    except Exception:
-        views = {}
-    top_views = sorted(views.items(), key=lambda item: -item[1])[:5]
-    return Stats(
-        size=os.path.getsize(database.catalog_path),
-        size_week_ago=week_ago,
-        slim=sum(1 for s in states.values() if s.slim),
-        total=len(states),
-        calls_today=today_calls,
-        calls_week_avg=round(sum(week) / len(week)) if week else 0,
-        median_age=round(statistics.median(ages)) if ages else None,
-        median_top_age=round(statistics.median(top_ages)) if top_ages else None,
-        sizes=sizes,
-        daily_calls=daily,
-        callers=await calls_by_caller(7, now),
-        tables=await table_stats(),
-        views_total=sum(views.values()),
-        top_views=[
-            (catalog.libraries[key].name if key in catalog.libraries else str(key), count)
-            for key, count in top_views
-        ],
     )

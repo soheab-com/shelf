@@ -1,0 +1,45 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Libraries · Admin · Shelf{% endblock %}
+{% block admin %}
+{{ parts.period_nav(filters, ranges) }}
+{% call parts.filter_fold(page ~ '/admin/libraries', active) %}
+    {{ parts.dates(filters, oldest) }}
+    {% for key, label, all in [('kind', 'Kind', 'All kinds'), ('language', 'Language', 'All languages'), ('health', 'Health', 'Any'), ('state', 'State', 'On Shelf'), ('size', 'Stars', 'Any number'), ('license', 'License', 'Any')] %}
+    {% set options = namespace(rows=[]) %}{% for item in data.lists[key] %}{% set options.rows = options.rows + [(item.key, item.name, item.count)] %}{% endfor %}
+    {{ parts.choice(key, label, all, options.rows, filters[key]) }}
+    {% endfor %}
+    <label class="admin-field"><span>Show in the chart</span><select name="show" autocomplete="off">{% for key, (label, _) in shown.items() %}<option value="{{ key }}"{% if filters['show'] == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% endcall %}
+<section class="settings-group">
+    <h2 class="settings-group__title">The collection</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Repositories', '{:,}'.format(data.total), ('of ' ~ '{:,}'.format(data.everything)) if active else '') }}
+        {{ parts.stat('Stars together', '{:,}'.format(data.stars)) }}
+        {{ parts.stat('Typical health', data.median_health if data.median_health is not none else '—', 'half score higher') }}
+        {{ parts.stat('Active', (100 * data.active / data.total) | round | int ~ '%' if data.total else '—', 'pushed to in 90 days') }}
+        {{ parts.stat('Archived', '{:,}'.format(data.archived), (100 * data.archived / data.total) | round | int ~ '%' if data.total else '') }}
+        {{ parts.stat_link('Stars gained', '{:+,}'.format(data.gained) | replace('-', '−'), 'in this period', filters.address(show='stars'), filters['show'] == 'stars') }}
+        {{ parts.stat_link('New on Shelf', '{:,}'.format(data.added), 'in this period', filters.address(show='added'), filters['show'] == 'added') }}
+    </dl>
+</section>
+<section class="settings-group">
+    <h2 class="settings-group__title">{{ shown[filters['show']][0] }}</h2>
+    <div class="settings-card">{{ parts.chart(data.chart, shown[filters['show']][1], shown[filters['show']][0] ~ ' per ' ~ ('week' if period.unit == 'week' else 'day')) }}</div>
+</section>
+{% set library = library_url %}
+<div class="admin-columns admin-columns--three">
+    {{ parts.top_list('Gained the most stars', data.lists.gained, link=library) }}
+    {{ parts.top_list('Lost stars', data.lists.lost, link=library) }}
+    {{ parts.top_list('New on Shelf', data.lists.added, link=library) }}
+    {{ parts.top_list('Health went up', data.lists.healthier, link=library) }}
+    {{ parts.top_list('Health went down', data.lists.weaker, link=library) }}
+    {{ parts.top_list('Languages', data.lists.language, filters, 'language') }}
+    {{ parts.top_list('Health', data.lists.health, filters, 'health') }}
+    {{ parts.top_list('Kinds', data.lists.kind, filters, 'kind') }}
+    {{ parts.top_list('Stars', data.lists.size, filters, 'size') }}
+    {{ parts.top_list('Last push', data.lists.pushed) }}
+    {{ parts.top_list('Licenses', data.lists.license, filters, 'license') }}
+    {{ parts.top_list('State', data.lists.state, filters, 'state') }}
+</div>
+{% endblock %}

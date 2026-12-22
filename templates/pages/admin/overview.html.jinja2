@@ -10,6 +10,18 @@
     </div>
     <ul id="admin-find-suggestions" class="repository-suggestions" role="listbox" aria-label="Libraries" hidden></ul>
 </form>
+<section class="settings-group">
+    <h2 class="settings-group__title">Last 7 days</h2>
+    <div class="settings-card admin-glance">
+        <dl class="admin-stats">
+            {{ parts.stat('Visitors', '{:,}'.format(week.visitors), ('%+d' | format(week.visitors_change) | replace('-', '−') ~ '% on the week before') if week.visitors_change is not none else '') }}
+            {{ parts.stat('Page views', '{:,}'.format(week.views), ('%+d' | format(week.views_change) | replace('-', '−') ~ '% on the week before') if week.views_change is not none else '') }}
+            {{ parts.stat('Most viewed', week.lists.library[0].name.split('/')[-1] if week.lists.library else '—', '{:,}'.format(week.lists.library[0].count) ~ ' views' if week.lists.library else '') }}
+        </dl>
+        {{ parts.chart(week.chart, 'visitors', 'Visitors per day', before=week.before, short=true) }}
+        <p class="actions"><a class="button" href="{{ page }}/admin/visitors?range=7">All numbers</a></p>
+    </div>
+</section>
 <div class="admin-columns">
     <div class="admin">
         <section class="settings-group">
@@ -40,13 +52,7 @@
         <section class="settings-group">
             <h2 class="settings-group__title">GitHub limits</h2>
             <div class="settings-card">
-                {% for g in data.gauges %}
-                <div class="limit{% if g.low %} limit--low{% endif %}">
-                    <p><strong>{{ g.label }}</strong><span>{{ '{:,}'.format(g.remaining) }} of {{ '{:,}'.format(g.limit) }} left{% if g.reset != 'now' %}, full again in {{ g.reset }}{% endif %}</span></p>
-                    <div class="limit__track"><i style="--v:{{ g.share }}%"></i><b style="--v:{{ g.reserve }}%"></b></div>
-                </div>
-                {% else %}<p class="info-empty">Known after the next run.</p>{% endfor %}
-                {% if data.gauges %}<p class="settings-note">Scheduled runs stop at the line and leave the last {{ (catalog.reserve_share * 100) | round | int }}% for what you start yourself.</p>{% endif %}
+                {% if data.gauges %}{{ parts.limits(data.gauges, catalog) }}{% else %}<p class="info-empty">Known after the next run.</p>{% endif %}
             </div>
         </section>
     </div>
