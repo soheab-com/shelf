@@ -1025,6 +1025,62 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 :root[data-style=material] dialog:is(.snap-sheet, .side-panel)[open] { --sheet-radius: 32px; }
 :root[data-style=classic] dialog:is(.snap-sheet, .side-panel)[open] { --sheet-radius: 14px; }
 
+/* How each design moves. Springs have theirs in core/motion.ts. The default design uses the values in base.css. */
+@media (prefers-reduced-motion: no-preference) {
+    /* A new page grows into its place. */
+    :root[data-style=material]:not([data-motion-design=off]) {
+        --page-arrive: page-grow .34s cubic-bezier(.05,.7,.1,1) .06s both;
+        --travel: .46s;
+        --press: .95;
+    }
+    /* The old page sinks away and the new one settles from just in front of the glass. */
+    :root[data-style=glass]:not([data-motion-design=off]) {
+        --page-leave: page-sink .16s ease-in both;
+        --page-arrive: page-settle .42s cubic-bezier(.2,.85,.25,1) .04s both;
+        --page-leave-back: page-out .12s ease-in both;
+        --page-arrive-back: page-grow .4s cubic-bezier(.2,.85,.25,1) .04s both;
+        --travel: .5s;
+    }
+    /* Pages are pushed in from the side, and back again. */
+    :root[data-style=discord]:not([data-motion-design=off]) {
+        --page-leave: page-push-out .12s ease-in both;
+        --page-arrive: page-push-in .2s cubic-bezier(.1,.8,.2,1) .03s both;
+        --page-leave-back: page-pull-out .12s ease-in both;
+        --page-arrive-back: page-push-back .2s cubic-bezier(.1,.8,.2,1) .03s both;
+        --travel: .26s;
+        --press: 1;
+    }
+    /* Pages turn like those of a book. */
+    :root[data-style=burgundy]:not([data-motion-design=off]) {
+        --page-leave: page-turn .46s cubic-bezier(.4,.1,.6,.95) both;
+        --page-arrive: none;
+        --page-leave-back: page-out .01s .44s both;
+        --page-arrive-back: page-turn-back .46s cubic-bezier(.2,.5,.2,1) both;
+        --travel: .52s;
+        --press: .985;
+        /* Paper is not see-through, and a wide page is looked at from further away. */
+        &::view-transition { perspective: max(1400px, 260vw); }
+        &:not(.page-return)::view-transition-old(page-content), &.page-return::view-transition-new(page-content) { background: var(--background); }
+    }
+}
+::view-transition-old(page-content), ::view-transition-new(page-content) { transform-origin: 0 0; }
+@keyframes page-grow { from { opacity: 0; translate: 0 0 -110px; } }
+@keyframes page-settle { from { opacity: 0; translate: 0 0 70px; } }
+@keyframes page-sink { to { opacity: 0; translate: 0 0 -70px; } }
+@keyframes page-push-in { from { opacity: 0; translate: 36px 0; } }
+@keyframes page-push-back { from { opacity: 0; translate: -36px 0; } }
+@keyframes page-push-out { to { opacity: 0; translate: -18px 0; } }
+@keyframes page-pull-out { to { opacity: 0; translate: 18px 0; } }
+@keyframes page-turn { from { translate: 0 0 1px; } 75% { opacity: 1; } to { opacity: 0; translate: 0 0 1px; rotate: y -88deg; } }
+@keyframes page-turn-back { from { opacity: 0; rotate: y -88deg; } 15% { opacity: 1; } }
+/* A book is drawn a little way out of the shelf. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :root:root[data-style=burgundy]:not([data-catalog-result-view], [data-motion=off], [data-motion-all=off], [data-motion-press=off], [data-motion-design=off]) main.catalog-home .library-card {
+        transition: translate .32s cubic-bezier(.2,.7,.2,1), box-shadow .32s, border-color .2s;
+        &:hover { translate: 0 -4px; box-shadow: 0 10px 18px -8px light-dark(#2d0d1859, #000000b3); }
+    }
+}
+
 @keyframes rise-in { from { opacity: 0; translate: 0 10px; } }
 @keyframes grow-in { from { opacity: 0; scale: .975; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -1034,7 +1090,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
             transition: scale .22s cubic-bezier(.2,0,0,1), background-color .18s, color .16s, border-color .16s;
         }
         & main :is(.button,button,.shelf-home__utility,.shelf-home__pill,.catalog-totals a,.style-option,.glass--button,.subfilter):active,
-        & :is(.site-navbar,.section-tabs,.preferences-tabs) :is(a,button,summary):active, & .shelf-nav__menu-item:active { scale: .965; transition-duration: 70ms; }
+        & :is(.site-navbar,.section-tabs,.preferences-tabs) :is(a,button,summary):active, & .shelf-nav__menu-item:active { scale: var(--press, .965); transition-duration: 70ms; }
         & .appearance-save-bar:not([hidden]), & .order-group[open] > .settings-card,
         & .shelf-home__releases[open] .news-teaser__list { animation: rise-in .27s cubic-bezier(.18,.84,.3,1); }
         & :is(.catalog-sort[open] > form,.repository-suggestions:not([hidden])) { animation: grow-in .19s ease-out; transform-origin: top; }

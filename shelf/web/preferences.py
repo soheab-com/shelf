@@ -43,7 +43,7 @@ CHOICES = {
         "catalog-glass-soft-blur", "catalog-glass-flat-panels", "catalog-material-neutral-surfaces",
         "catalog-material-compact-header", "catalog-section-navbar-bottom", "catalog-touch-zoom",
         "catalog-hints", "catalog-motion", "catalog-motion-pages", "catalog-motion-shared", "catalog-motion-sheets",
-        "catalog-motion-highlights", "catalog-motion-press",
+        "catalog-motion-highlights", "catalog-motion-press", "catalog-motion-design",
     )},
     "catalog-health-score-style": "round minimal",
     "catalog-card-preview": "collapsed open",

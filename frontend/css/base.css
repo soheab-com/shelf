@@ -1775,15 +1775,19 @@ a.language-pill:hover, a.info-language:hover { filter: brightness(.95) saturate(
    page swaps underneath in one frame, which is invisible because it looks the same. */
 html.page-swap::view-transition-old(root) { display: none; }
 html.page-swap::view-transition-new(root) { animation: none; }
-::view-transition-group(page-content) { animation: none; }
-::view-transition-image-pair(page-content) { isolation: auto; }
-::view-transition-old(page-content) { animation: page-out .09s ease-in both; mix-blend-mode: normal; }
-::view-transition-new(page-content) { animation: page-in .26s cubic-bezier(.2, 0, 0, 1) .05s both; mix-blend-mode: normal; }
+::view-transition-group(page-content) { animation: none; transform-style: preserve-3d; }
+::view-transition-image-pair(page-content) { isolation: auto; transform-style: preserve-3d; }
+/* How a page leaves and arrives is up to the design (see "How each design moves" in designs.css). */
+::view-transition-old(page-content) { animation: var(--page-leave, page-out .09s ease-in both); mix-blend-mode: normal; }
+::view-transition-new(page-content) { animation: var(--page-arrive, page-in .26s cubic-bezier(.2, 0, 0, 1) .05s both); mix-blend-mode: normal; }
+html.page-return::view-transition-old(page-content) { animation: var(--page-leave-back, var(--page-leave, page-out .09s ease-in both)); }
+html.page-return::view-transition-new(page-content) { animation: var(--page-arrive-back, var(--page-arrive, page-in .26s cubic-bezier(.2, 0, 0, 1) .05s both)); }
 /* A library's avatar, name and banner travel between its card and its page, and tabs stay (see shared-parts.ts). */
-::view-transition { pointer-events: none; }
+/* Depth is seen from the middle of the screen, however long the page is. */
+::view-transition { pointer-events: none; perspective: 1400px; }
 ::view-transition-group(library-avatar), ::view-transition-group(library-name),
 ::view-transition-group(library-banner), ::view-transition-group(section-tabs) {
-    animation-duration: .4s;
+    animation-duration: var(--travel, .4s);
     animation-timing-function: var(--spring);
 }
 /* Both ends show the same thing, so only the new one is needed. Without a new one, the old one leaves with its page. */

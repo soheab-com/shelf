@@ -7,7 +7,7 @@ export const viewTransitions = (): boolean => typeof document.startViewTransitio
 export function skipTransition(): void { active?.skipTransition(); }
 
 /** Cross-fades whatever `update` changes. Resolves when the update is in the page, not when the fade ends. */
-export async function smoothly(update: () => void, finished?: () => void): Promise<void> {
+export async function smoothly(update: () => void, finished?: () => void, ready?: () => void): Promise<void> {
   skipTransition();
   if (!viewTransitions()) {
     update();
@@ -21,7 +21,7 @@ export async function smoothly(update: () => void, finished?: () => void): Promi
     finished?.();
   };
   // Skipping one rejects this. The page changes all the same.
-  transition.ready.catch(() => {});
+  transition.ready.then(ready).catch(() => {});
   void transition.finished.then(done, done);
   await transition.updateCallbackDone;
 }

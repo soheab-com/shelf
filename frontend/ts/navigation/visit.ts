@@ -212,21 +212,30 @@ function nameForTransition(element: HTMLElement | null): void {
 }
 
 /** Cross-fades only the part that changes; the bars, header and search stay as they are. */
-async function swapWithTransition(swap: () => void, part: string, shared?: ReturnType<typeof sharedParts>): Promise<void> {
+async function swapWithTransition(swap: () => void, part: string, returning: boolean, shared?: ReturnType<typeof sharedParts>): Promise<void> {
   const { classList } = document.documentElement;
   const id = ++swaps;
+  const topOf = (): number => document.querySelector(part)?.getBoundingClientRect().top ?? 0;
   nameForTransition(document.querySelector<HTMLElement>(part));
   shared?.before();
   classList.add('page-swap');
+  classList.toggle('page-return', returning);
+  const oldTop = topOf();
+  let moved = 0;
   await smoothly(() => {
     swap();
     nameForTransition(document.querySelector<HTMLElement>(part));
     shared?.after();
+    moved = oldTop - topOf();
   }, () => {
     shared?.clear();
     if (id !== swaps) return;
-    classList.remove('page-swap');
+    classList.remove('page-swap', 'page-return');
     nameForTransition(null);
+  }, () => {
+    // Both pictures hang from the new page's top. The old one leaves from where it was scrolled to.
+    if (moved) document.documentElement.animate({ transform: [`translateY(${moved}px)`, `translateY(${moved}px)`] },
+      { duration: 1, fill: 'both', pseudoElement: '::view-transition-old(page-content)' });
   });
 }
 
@@ -293,7 +302,7 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       fadeIn(bar);
     } else if (viewTransitions()) {
       const part = changingPart(next);
-      await swapWithTransition(swap, part, part === 'main' ? sharedParts(shown, target) : undefined);
+      await swapWithTransition(swap, part, back && target.href !== shown.href, part === 'main' ? sharedParts(shown, target) : undefined);
     }
     else {
       swap();

@@ -40,6 +40,21 @@ export function reducedMotion(kind?: MotionKind): boolean {
     || root.dataset.motionAll === "off" || (kind !== undefined && root.getAttribute(`data-motion-${kind}`) === "off");
 }
 
+/**
+ * Each design moves in its own way: `pace` stretches every spring, and `damping` is how lively the highlights are.
+ * Only highlights may swing past their place. A sheet that did would show what is under it.
+ */
+const FEELS: Record<string, { pace: number; damping: number }> = {
+  material: { pace: 1.05, damping: .74 },
+  glass: { pace: 1.2, damping: .84 },
+  discord: { pace: .7, damping: 1 },
+  burgundy: { pace: 1.25, damping: 1 },
+};
+function feel(): { pace: number; damping?: number } {
+  const { style, motionDesign } = document.documentElement.dataset;
+  return motionDesign !== 'off' && FEELS[style ?? ''] || { pace: 1 };
+}
+
 export interface SpringOptions {
   /** Roughly how long the spring takes to settle, in seconds. */
   response?: number;
@@ -67,8 +82,7 @@ export interface Spring {
 /** A value that springs towards its target and can be retargeted mid-flight, keeping its speed. */
 export function createSpring(initial: number, onUpdate: (value: number) => void,
   { response = 0.35, dampingRatio = 1, precision = 0.1, kind, onRest }: SpringOptions = {}): Spring {
-  const stiffness = ((2 * Math.PI) / response) ** 2;
-  const damping = (4 * Math.PI * dampingRatio) / response;
+  let stiffness = 0, damping = 0;
   let value = initial, velocity = 0, target = initial, frame = 0, last = 0;
 
   const rest = (): void => {
@@ -96,6 +110,9 @@ export function createSpring(initial: number, onUpdate: (value: number) => void,
       target = next;
       if (reducedMotion(kind)) { cancelAnimationFrame(frame); rest(); return; }
       if (releaseVelocity !== undefined) velocity = releaseVelocity;
+      const { pace, damping: ratio } = feel(), settles = response * pace;
+      stiffness = ((2 * Math.PI) / settles) ** 2;
+      damping = (4 * Math.PI * (kind === 'highlights' && ratio || dampingRatio)) / settles;
       if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); }
     },
     set(next) {
