@@ -34,26 +34,27 @@
     --glass-highlight: transparent;
 }
 
+/* The colours, corners and shadows of Discord's own design system, Mana. The names in brackets are Mana's. */
 :root:root[data-style="discord"]:where(:not([data-palette])),
 .style-preview[data-preview-style="discord"] {
-    --background: light-dark(#e8eafb, #1e1f29);
-    --surface: light-dark(#ffffff, #2c2e3b);
-    --text: light-dark(#202346, #f0f1ff);
-    --muted: light-dark(#50577b, #c2c6e0);
-    --border: light-dark(#d0d6f1, #45495c);
-    --link: light-dark(#3645b3, #acb5ff);
-    --accent: light-dark(#4552d3, #9ba6ff);
-    --mint: light-dark(#248046, #23a55a);
-    --amber: light-dark(#a35f00, #f0b232);
-    --rose: light-dark(#c22e7f, #eb459e);
-    --violet: light-dark(#5865f2, #5865f2);
-    --ocean: light-dark(#006ce7, #00a8fc);
-    --design-radius: 12px;
+    --background: light-dark(#fbfbfb, #1a1a1e);     /* background-base-lower */
+    --surface: light-dark(#ffffff, #242429);        /* card-background-default */
+    --text: light-dark(#2e2e34, #efeff1);           /* text-default */
+    --muted: light-dark(#595a63, #abacb2);          /* text-subtle */
+    --border: light-dark(#97979f47, #97979f1f);     /* border-subtle */
+    --link: light-dark(#006dd4, #4d96ee);           /* text-link */
+    --accent: #5865f2;                              /* control-primary-background */
+    --mint: light-dark(#01713a, #5eb479);
+    --amber: light-dark(#945300, #ea9800);
+    --rose: light-dark(#b92733, #f87e7a);
+    --violet: light-dark(#525fe0, #798df9);
+    --ocean: light-dark(#0361bc, #66a5f3);
+    --design-radius: 16px;
     --design-inner: 8px;
     --style-control-radius: 8px;
-    --style-backdrop: linear-gradient(180deg, color-mix(in srgb, var(--link) 15%, transparent), transparent 28rem);
+    --style-backdrop: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent 28rem);
     --style-card-shadow: none;
-    --glass-blur: 14px;
+    --glass-blur: 0px;
 }
 
 :root:root[data-style="nord"]:where(:not([data-palette])),
@@ -398,29 +399,115 @@
     & main :is(.card-meta, .repo, .news-version) { font-family: ui-monospace, monospace; }
 }
 :root:root[data-style=discord] {
-    --design-font: "Plus Jakarta Sans", var(--font-system);
-    --field: color-mix(in srgb, var(--text) 6%, var(--surface));
-    --secondary: var(--field);
-    --outline: transparent;
-    --nav-radius: 17px;
-    --nav-chip: 11px;
-    --title-tracking: -.035em;
-    & .shelf-nav__indicator { background: var(--active); box-shadow: inset 0 -3px var(--accent); }
-    & main .shelf-home__hero { background: light-dark(#515dde,#394293); color: white; text-align: left; border: 0; }
-    & main .shelf-home__intro h1, & main .shelf-home__pills { justify-content: start; }
-    & main .shelf-home__intro h1 { font-weight: 820; }
-    & main .shelf-home__tagline, & main .shelf-home__recommendations h2 { color: #f5f5ff; }
-    & main .shelf-home__recommendations { border-color: #ffffff3d; }
-    & main .shelf-home__search button.primary { background: #17192e; color: white; }
-    & main .shelf-home__pills .shelf-home__pill { background: #17173a52; color: white; }
-    & main .shelf-home__pill [data-icon] { color: inherit; }
-    & main .catalog-totals [data-icon], & main :is(.news-card,.library-card) .language-tile {
-        border-radius: 50%; transition: border-radius .22s ease;
+    --design-font: "gg sans", "DM Sans", var(--font-system);
+    --default-ink: #fff;
+    /* Mana lays one see-through grey over any surface: 12% for a button, 16% under the pointer, more when selected. */
+    --wash: #97979f1f;
+    --wash-hover: #97979f29;
+    --chosen: light-dark(#97979f3d, #97979f33);
+    --edge: light-dark(#97979f33, #97979f0a);
+    --input-edge: light-dark(#97979f66, #97979f33);
+    --lowest: light-dark(#f3f3f4, #121214);
+    --strong: light-dark(#28282d, #fbfbfb);
+    --field: light-dark(#00000005, #0000001f);
+    --secondary: var(--wash);
+    --active: var(--chosen);
+    --popup: light-dark(#ffffff, #28282d);
+    --c-accent-text: light-dark(#525fe0, #798df9);
+    --c-good: light-dark(#01713a, #5eb479);
+    --c-good-tint: #23a55a14;
+    --c-warning: light-dark(#945300, #ea9800);
+    --c-warning-tint: #f0b23214;
+    --c-bad: light-dark(#b92733, #f87e7a);
+    --c-bad-tint: #f23f4214;
+    --c-accent-soft: light-dark(#5865f214, #5865f21f);
+    --c-muted-tint: var(--wash);
+    --glass-bg: var(--surface);
+    --raised: 0 12px 24px light-dark(#0000001f, #0000003d);
+    --nav-radius: 22px;
+    --nav-chip: 12px;
+    --nav-depth: var(--raised);
+    --title-tracking: -.015em;
+
+    /* Buttons */
+    & main :is(button.primary, .button.primary), & main.catalog-home .catalog-controls__row > .glass--primary, & dialog button.primary {
+        box-shadow: inset 0 0 0 1px #ffffff14;
+        font-weight: 600;
+        &:hover { background: color-mix(in srgb, var(--accent) 78%, #000); }
     }
-    & main .catalog-totals [data-icon] { color: var(--primary-ink); background: var(--accent); }
-    & main .catalog-totals a:hover [data-icon], & main .library-card:hover .language-tile { border-radius: 28%; }
+    & main :is(.button:not(.primary,.danger),.shelf-home__utility:not([hidden]),.shelf-home__pill),
+    & main.catalog-home .catalog-controls__actions .glass--button {
+        background: var(--wash);
+        border-color: var(--edge);
+        font-weight: 600;
+        &:hover { background: var(--wash-hover); }
+    }
+    & main.catalog-home .catalog-controls__actions .catalog-filter-btn[data-has-filters] { background: var(--chosen); color: var(--text); }
+
+    /* The tab bar has no chip on a phone: the current tab is only brighter. A side rail marks it like a channel. */
+    & .catalog-floating-navigation :is(.shelf-nav a, .shelf-nav summary, .shelf-nav button) { color: var(--muted); }
+    & .catalog-floating-navigation :is(.shelf-nav a, .shelf-nav summary, .shelf-nav button):is([aria-current], [data-current], :hover) { color: var(--text); }
+    & .shelf-nav__indicator { background: transparent; box-shadow: none; }
+    &:is([data-navbar-position=left],[data-navbar-position=right],[data-navbar-position=top]) .shelf-nav__indicator { background: var(--chosen); border-radius: 8px; }
+
+    /* Tabs: a line under the current one, no filled chip. */
+    & .section-tabs :is(a, summary) { color: var(--muted); background: transparent; border-radius: 4px; }
+    & .section-tabs :is(a, summary):hover { color: var(--text); background: transparent; }
+    & .section-tabs :is(a[aria-current], summary[data-current]) {
+        color: var(--text); background: transparent; text-decoration: none; box-shadow: inset 0 -2px var(--c-accent-text);
+    }
+    & main :is(.preferences-tabs, .segmented) { background: var(--wash); border-color: transparent; border-radius: 12px; }
+    & .preferences-tabs > :is(a, button) { color: var(--muted); }
+    & main .segmented__thumb { background: var(--chosen); border-radius: 8px; box-shadow: none; }
+    & main .segmented label:has(input:checked) { color: var(--text); }
+    &:root main .preferences-tabs > :is([aria-current], [aria-selected=true]) { background: var(--chosen); color: var(--text); border-radius: 8px; box-shadow: none; }
+
+    /* Home */
+    & main .shelf-home__hero { background: none; border: 0; box-shadow: none; }
+    & main .shelf-home__intro h1 { font-weight: 800; letter-spacing: -.035em; }
+    & main .shelf-home__search { background: var(--field); border: 1px solid var(--input-edge); border-radius: 12px; box-shadow: none; }
+    & main .shelf-home__search:has(input:focus) { border-color: var(--accent); }
+    & main .shelf-home__pill [data-icon], & main .shelf-home__utility [data-icon] { color: var(--muted); }
+    & main .catalog-totals [data-icon] { background: var(--wash); color: var(--text); border-radius: 12px; }
+    & main .catalog-totals a { border: 1px solid var(--border); }
+
+    & main :is(h1, h2, h3, strong, .card-title) { color: var(--strong); }
+    & main :is(.catalog-search.glass--field, .repository-picker__input, .filter-section select, .catalog-view-controls select, .setting-row select) { border: 1px solid var(--input-edge); }
+    &:root main :is(.language-pill, .language-badge, .info-language) {
+        background: var(--wash); border-color: transparent; color: var(--text); border-radius: 999px;
+        & .language-badge__name { color: inherit; }
+    }
+    &:root main .info-language :is(.language-pill, .language-badge) { background: none; }
+    &:root main .commit-sha { color: var(--text); background: var(--wash); }
+    &:root main .health-hero__badges :is(.health-status--good, .health-verdict--good) { background: #008545; color: #fff; }
+    &:root main .health-change { color: var(--strong); }
+    & main .news-version { background: var(--wash); color: var(--strong); }
+
+    /* A library is shown like a server in Discover: its banner, its icon over the edge, then name and numbers. */
+    & main :is(.news-card,.library-card) .language-tile { border-radius: 28%; }
     & main .card-meta { border-top-color: transparent; }
-    & main .switch:checked { background: #248046; }
+    &:not([data-card-banner-placement],[data-catalog-result-view]) :is(main.catalog-home,.card-preview) .library-card {
+        display: flex; flex-direction: column; padding: 0 1rem .75rem; overflow: clip;
+        & > .banner-frame {
+            order: -1; align-self: stretch; width: auto; max-width: none; height: 7.5rem; margin: 0 -1rem; padding: 0; border: 0; border-radius: 0; background: var(--art-plate, var(--lowest));
+            & > img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; border-radius: 0; }
+            &[data-art] { padding: .9rem 1.5rem; }
+            & > [src^="https://repository-images."] { object-fit: cover; }
+        }
+        & > .card-head { padding-top: 1rem; }
+        & > .banner-frame ~ .card-head {
+            padding-top: .5rem;
+            & .language-tile { margin-top: -2.1rem; width: 3.25rem; height: 3.25rem; box-shadow: 0 0 0 4px var(--surface); background: var(--surface); position: relative; }
+        }
+        & > .card-meta { margin-top: auto; align-self: stretch; justify-content: start; border: 0; }
+        & > .card-meta > :is(form, .favorite-form, .favorite-toggle):last-child { margin-inline-start: auto; }
+    }
+    & main .switch:checked { background: var(--accent); }
+    & main .switch:not(:checked) { background: light-dark(#97979f8c, #97979f59); }
+    & dialog:is(.snap-sheet, .side-panel)[open] { --sheet-radius: 24px; }
+}
+:root:root[data-style=discord][style*="--on-accent"] {
+    --c-accent-text: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .74) min(c, .15) h));
 }
 :root:root[data-style=nord] {
     --design-font: "Manrope", var(--font-system);
@@ -967,21 +1054,21 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 :root:root main.settings-workspace .glass-density input[type=range] { width:min(100%,20rem); height:44px; margin:0; padding:0; accent-color:var(--accent); cursor:pointer; }
 #glass-percent { font-variant-numeric:tabular-nums; }
 @media (min-width:900px) {
+    :root:root[data-style=discord] { --design-radius:12px; }
     :root:root[data-style=discord][data-navbar-position=left] {
         --catalog-navbar-rail:clamp(10rem,16vw,14rem);
-        & .catalog-floating-navigation { padding: .5rem; justify-content:start; }
+        & .catalog-floating-navigation { padding: .5rem; justify-content:start; inset-block:0; inset-inline-start:0; background:var(--lowest); border-inline-end:1px solid var(--border); }
         & .catalog-nav-brand { display:flex; align-items:center; gap:.7rem; font-weight:800; font-size:1.55rem; color:var(--text); padding:.6rem; pointer-events:auto; text-decoration:none; align-self:start; }
-        & .catalog-floating-navigation > nav.shelf-nav { padding:.45rem; flex:0 1 auto; min-height:0; }
+        & .catalog-floating-navigation > nav.shelf-nav { padding:0; flex:0 1 auto; min-height:0; background:none; border:0; box-shadow:none; }
         & .catalog-floating-navigation nav.shelf-nav > [data-navbar-section] > a { flex-direction:row; justify-content:start; gap:.65rem; font-size:var(--size-meta); padding:.55rem .8rem; }
     }
-    :root:root:is([data-style=classic],[data-style=matte],[data-style=solarized],[data-style=discord]):not([data-catalog-grid-columns],[data-catalog-result-view]) main.catalog-home .catalog-listing {
+    :root:root:is([data-style=classic],[data-style=matte],[data-style=solarized]):not([data-catalog-grid-columns],[data-catalog-result-view]) main.catalog-home .catalog-listing {
         & .card-grid { grid-template-columns:minmax(0,1fr); gap:1px; border-radius:var(--radius-card); background:var(--border); }
         & .card-grid .library-card { border-radius:0; border:0; box-shadow:none; padding:.9rem 1rem; gap:.38rem; }
         & .library-card:first-child { border-start-start-radius:var(--radius-card); border-start-end-radius:var(--radius-card); }
         & .library-card:last-child { border-end-start-radius:var(--radius-card); border-end-end-radius:var(--radius-card); }
         & .library-card .card-meta { border:0; padding:0; }
     }
-    :root:root[data-style=discord] main.catalog-home .catalog-listing .library-card { padding-left:1.25rem; }
 }
 @media (min-width:1100px) {
     :root:root:is([data-style=nord],[data-style=midnight],[data-style=burgundy]) main.catalog-home .catalog-workspace {
@@ -989,7 +1076,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     }
 }
 @container (min-width: 46rem) {
-    :root:root:is([data-style=classic],[data-style=matte],[data-style=solarized],[data-style=discord]):not([data-catalog-grid-columns],[data-catalog-result-view]) main.catalog-home .catalog-listing .card-grid .library-card {
+    :root:root:is([data-style=classic],[data-style=matte],[data-style=solarized]):not([data-catalog-grid-columns],[data-catalog-result-view]) main.catalog-home .catalog-listing .card-grid .library-card {
         display:grid; grid-template:auto 1fr / minmax(0,1fr) auto auto; align-items:center;
         & > .card-head { grid-column:1; }
         & > .description { grid-column:1/3; }
