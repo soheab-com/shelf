@@ -1,9 +1,11 @@
 /** The links under a page's title. What doesn't fit goes to More. */
 import { presentSheet, sheets } from '../components/snap-sheet.js';
-import { onChoicesChanged } from '../core/choices.js';
+import { choiceValue, onChoicesChanged } from '../core/choices.js';
 import { revealContent } from '../core/motion.js';
 import { onPageLayout, pageSignal } from '../core/page.js';
-import { navbarPlacement, orderedItems } from './navbar.js';
+import { tintOf } from '../appearance/apply.js';
+import type { GlassTabs } from '../glass-navbar.js';
+import { glass, loadGlass, navbarPlacement, orderedItems } from './navbar.js';
 
 interface Tab {
   link: HTMLAnchorElement;
@@ -19,6 +21,10 @@ interface Row {
   group: HTMLElement;
   tabs: Tab[];
   more?: { details: HTMLDetailsElement; summary: HTMLElement; menu: HTMLElement; own: HTMLAnchorElement[] };
+  /** The Glass design draws these links with its own bar. */
+  glass?: { bar: GlassTabs; links: HTMLAnchorElement[] };
+  /** The server's markup, to draw the bar again for another design. */
+  source: HTMLElement;
   settled: boolean;
   /** What the server sent and how the visitor arranged it. Two pages with the same one can share the bar. */
   signature: string;
@@ -43,8 +49,50 @@ function signatureOf(nav: Element): string {
     [link.getAttribute('href'), nameOf(link), navbarPlacement(key, destination(link))])]);
 }
 
-function mount(nav: HTMLElement): Row {
+/** Repository activity is a row of buttons in every design. */
+const wantsGlass = (nav: Element): boolean =>
+  document.documentElement.dataset.style === 'glass' && !nav.matches('.section-tabs--activity');
+
+/** Which links stay in the Glass bar: the visitor's own picks first, then the most important ones. */
+function pin(ranked: { link: HTMLAnchorElement; rank: number }[], slots: number): void {
+  const inMore = ranked.some(({ rank }) => rank === Infinity) || ranked.length > slots;
+  const kept = [...ranked].filter(({ rank }) => rank !== Infinity).sort((a, b) => a.rank - b.rank)
+    .slice(0, inMore ? Math.max(1, slots - 1) : undefined);
+  for (const tab of ranked) tab.link.dataset.navbarOverflow = kept.includes(tab) ? 'never' : 'auto';
+}
+
+function mountGlass(nav: HTMLElement, { mountGlassTabs }: NonNullable<typeof glass>): Row {
   const signature = signatureOf(nav);
+  const source = nav.cloneNode(true) as HTMLElement;
+  const scroll = nav.querySelector<HTMLElement>('.section-tabs__scroll')!;
+  const group = scroll.querySelector<HTMLElement>('[data-navbar-key]')!;
+  const key = group.dataset.navbarKey!;
+  const ranked = orderedItems([...group.querySelectorAll<HTMLAnchorElement>(':scope > a')], key, destination).map(link => {
+    const placement = navbarPlacement(key, destination(link));
+    return { link, placement, rank: placement === 'more' ? Infinity : placement === 'bar' ? -1 : RANKS[link.dataset.navbarPriority ?? ''] ?? 0 };
+  }).filter(({ placement }) => placement !== 'hidden');
+  const links = ranked.map(({ link }) => link);
+  const bar = document.createElement('div');
+  bar.className = 'section-tabs__glass';
+  bar.append(...links);
+  nav.replaceChildren(bar);
+  nav.dataset.glass = '';
+  nav.hidden = !links.length;
+  const row: Row = { nav, scroll: bar, group: bar, tabs: [], signature, source, settled: true };
+  // The glass only recognizes aria-current="page".
+  setCurrentOf(links, link => link.hasAttribute('aria-current') ? 'page' : null);
+  if (links.length) row.glass = { links, bar: mountGlassTabs(bar, slots => pin(ranked, slots)) };
+  return row;
+}
+
+function mount(nav: HTMLElement): Row {
+  if (wantsGlass(nav)) {
+    if (glass) return mountGlass(nav, glass);
+    // Until the renderer is there these are ordinary tabs.
+    void loadGlass().then(redraw, () => {});
+  }
+  const signature = signatureOf(nav);
+  const source = nav.cloneNode(true) as HTMLElement;
   const scroll = nav.querySelector<HTMLElement>('.section-tabs__scroll')!;
   const group = scroll.querySelector<HTMLElement>('[data-navbar-key]')!;
   const key = group.dataset.navbarKey!;
@@ -77,7 +125,7 @@ function mount(nav: HTMLElement): Row {
   const more = details && menu ? { details, menu, own, summary: details.querySelector('summary')! } : undefined;
   // It counts as visible until it is measured, so everything is known after one layout.
   if (more) details!.hidden = false;
-  return { nav, scroll, group, tabs, more, signature, settled: false };
+  return { nav, scroll, group, tabs, more, signature, source, settled: false };
 }
 
 /** The tabs that fit in `room`, most important first. */
@@ -93,6 +141,10 @@ function choose(tabs: Tab[], widths: Map<Tab, number>, room: number): Set<Tab> {
 
 function fit(row: Row): void {
   const { nav, scroll, group, tabs, more } = row;
+  if (row.glass) {
+    row.glass.bar.sync();
+    return;
+  }
   const { settled } = row;
   row.settled = true;
   if (!more) {
@@ -145,15 +197,22 @@ function showCurrent({ scroll, group }: Row): void {
   else if (current.right > view.right) scroll.scrollBy({ left: current.right - view.right + 4 });
 }
 
-const linksOf = ({ nav, more }: Row): Set<HTMLAnchorElement> => new Set([...nav.querySelectorAll('a'), ...more?.menu.querySelectorAll('a') ?? []]);
+const linksOf = ({ nav, more, glass: own }: Row): Set<HTMLAnchorElement> => new Set(own?.links ?? [...nav.querySelectorAll('a'), ...more?.menu.querySelectorAll('a') ?? []]);
 
-function setCurrent(row: Row, currentOf: (link: HTMLAnchorElement) => string | null | undefined): void {
-  for (const link of linksOf(row)) {
-    const current = currentOf(link);
+/** Returns whether another link is the current one now. */
+function setCurrentOf(links: Iterable<HTMLAnchorElement>, currentOf: (link: HTMLAnchorElement) => string | null | undefined): boolean {
+  let changed = false;
+  for (const link of links) {
+    const current = currentOf(link) ?? null;
+    if (link.getAttribute('aria-current') === current) continue;
+    changed = true;
     if (current) link.setAttribute('aria-current', current);
     else link.removeAttribute('aria-current');
   }
+  return changed;
 }
+const setCurrent = (row: Row, currentOf: (link: HTMLAnchorElement) => string | null | undefined): boolean =>
+  setCurrentOf(linksOf(row), row.glass ? link => currentOf(link) ? 'page' : null : currentOf);
 
 /**
  * Between two pages with the same tabs the bar stays: only the current tab changes. Building it again
@@ -163,11 +222,17 @@ export function keepTabs(shown: Element, next: Element): boolean {
   const row = rows.get(shown);
   if (!row || row.signature !== signatureOf(next)) return false;
   const current = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.getAttribute('aria-current')]));
-  setCurrent(row, link => current.get(destination(link)));
+  const moved = setCurrent(row, link => current.get(destination(link)));
   const labels = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.querySelector('[data-navbar-label]')?.innerHTML]));
   for (const link of linksOf(row)) {
     const label = link.querySelector('[data-navbar-label]'), html = labels.get(destination(link));
     if (label && html !== undefined && label.innerHTML !== html) label.innerHTML = html;
+  }
+  row.source = next.cloneNode(true) as HTMLElement;
+  if (row.glass) {
+    // After a tap the glass has moved its lens already.
+    if (moved) row.glass.bar.sync();
+    return true;
   }
   if (row.more) row.more.details.open = false;
   row.settled = false;
@@ -178,7 +243,8 @@ export function keepTabs(shown: Element, next: Element): boolean {
 export function selectTab(link: HTMLAnchorElement): void {
   // The links in More can be in a sheet, outside their bar.
   const row = [...rows.values()].find(each => each.nav.contains(link) || each.more?.menu.contains(link));
-  if (row) setCurrent(row, each => destination(each) === destination(link) ? 'page' : null);
+  // The glass bar moves its own selection on tap.
+  if (row && !row.glass) setCurrent(row, each => destination(each) === destination(link) ? 'page' : null);
 }
 
 // Reports once for a new row, before it is painted, and again when its width changes.
@@ -189,11 +255,30 @@ const observer = new ResizeObserver(entries => {
   }
 });
 
+function forget(nav: Element): void {
+  observer.unobserve(nav);
+  rows.get(nav)?.glass?.bar.destroy();
+  rows.delete(nav);
+}
+
+/** Draws the bars again whose design has another one. */
+function redraw(): void {
+  for (const [nav, row] of [...rows]) {
+    if (!nav.isConnected || wantsGlass(nav) === Boolean(row.glass)) continue;
+    const fresh = row.source.cloneNode(true) as HTMLElement;
+    const focused = nav.contains(document.activeElement) ? destination(document.activeElement as HTMLElement) : '';
+    forget(nav);
+    nav.replaceWith(fresh);
+    rows.set(fresh, mount(fresh));
+    observer.observe(fresh);
+    if (focused) fresh.querySelector<HTMLElement>(`[data-catalog-destination="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+}
+
 onPageLayout(() => {
   for (const nav of rows.keys()) {
     if (nav.isConnected) continue;
-    observer.unobserve(nav);
-    rows.delete(nav);
+    forget(nav);
   }
   for (const nav of document.querySelectorAll<HTMLElement>('.section-tabs')) {
     const kept = rows.get(nav);
@@ -209,5 +294,7 @@ onPageLayout(() => {
 const refit = (): void => rows.forEach(fit);
 document.fonts.addEventListener('loadingdone', refit);
 onChoicesChanged(keys => {
+  if (keys.has('catalog-style')) redraw();
+  if (keys.has('catalog-glass')) for (const row of rows.values()) row.glass?.bar.setTransparency(100 - tintOf(choiceValue));
   if (['catalog-style', 'catalog-font', 'catalog-font-size'].some(key => keys.has(key))) refit();
 });

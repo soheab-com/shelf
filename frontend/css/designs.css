@@ -1283,7 +1283,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 }
 
 /* The bar library draws this bar and its More menu, with the colors it finds here. */
-:root:root[data-style=glass] .catalog-floating-navigation {
+:root:root[data-style=glass] :is(.catalog-floating-navigation, .section-tabs[data-glass]) {
     --lg-nav-surface:var(--surface); --lg-nav-tint-surface:var(--surface); --lg-nav-opaque:var(--surface); --lg-nav-background:var(--glass-bg);
     --lg-nav-rim:var(--glass-rim); --lg-nav-highlight:var(--glass-highlight); --lg-nav-shadow:var(--glass-shadow); --lg-nav-halo:transparent;
     --lg-nav-on-dark-rim:var(--glass-rim); --lg-nav-on-dark-highlight:var(--glass-highlight); --lg-nav-on-dark-halo:transparent;
@@ -1295,7 +1295,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 @media (prefers-reduced-transparency:reduce) {
     :root:root[data-style=glass] .catalog-floating-navigation {
         --lg-nav-background:var(--surface);
-        & > nav.lg-navbar--enabled::before { backdrop-filter:none; }
+        & > .lg-navbar--enabled::before { backdrop-filter:none; }
     }
 }
 :root[data-style=glass] { --lg-popover-background:var(--surface); --lg-popover-color:var(--text); }
@@ -1311,11 +1311,33 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     & [data-navbar-icon] svg { width:22px; height:22px; }
     & [data-navbar-label] { font-size:clamp(10px,2.8vw,12px); }
 }
+/* The section tabs are the same bar. Their glass blurs without bending: two bending bars cost too much while scrolling. */
+:root:root[data-style=glass] main .section-tabs[data-glass] {
+    display:block; padding:0; border:0; border-radius:0; background:none; box-shadow:none; backdrop-filter:none;
+    & > .section-tabs__glass { width:100%; max-width:none; }
+    & > .section-tabs__glass > :is(a, button) {
+        display:flex; flex-direction:column; gap:3px; min-width:0; min-height:0; padding:5px 2px; border:0; background:none; box-shadow:none;
+        font-weight:650; text-decoration:none;
+    }
+    & [data-navbar-label] { font-size:clamp(10px,2.8vw,12px); }
+    & .lg-navbar__overflow--menu > a {
+        justify-content:flex-start; gap:.75rem; width:100%; min-height:46px; padding:.5rem .8rem; font-weight:650; text-decoration:none;
+        &:not([aria-current]) { color:var(--text); }
+        & [data-navbar-label] { font-size:var(--size-meta); }
+    }
+    & [data-navbar-icon], & [data-navbar-icon] svg { width:22px; height:22px; }
+    & .tab-count { display:none; }
+}
 /* Soften scrolling text before the rim bends the backdrop. */
 @media (prefers-reduced-transparency: no-preference) {
     :root[data-style=glass] .catalog-floating-navigation > nav.lg-navbar--enabled::before {
         backdrop-filter:blur(calc(14px * var(--lg-nav-tint, .45) * var(--glass-backdrop-scale,1))) var(--lg-nav-refraction-filter, blur(0px)) saturate(135%);
     }
+    :root[data-style=glass] .section-tabs[data-glass] > .lg-navbar--enabled::before {
+        backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
+    }
+    /* In the picture of a changing page, a blur would leave the bar out. */
+    :root[data-style=glass].page-swap .section-tabs[data-glass] > .lg-navbar--enabled::before { backdrop-filter:none; background:var(--chrome); }
     :root[data-style=glass]::view-transition-group(catalog-navigation) { backdrop-filter:blur(calc(6.3px * var(--glass-backdrop-scale,1))) saturate(135%); border-radius:32px; }
 }
 
@@ -1695,7 +1717,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 }
 /* What scrolls under the tabs would show through their labels. In the picture of a changing page, a blur would leave the bar out. */
 @media (prefers-reduced-transparency: no-preference) {
-    :root[data-style=glass]:not(.page-swap) .section-tabs:not(.section-tabs--activity) {
+    :root[data-style=glass]:not(.page-swap) .section-tabs:not(.section-tabs--activity, [data-glass]) {
         backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
     }
 }

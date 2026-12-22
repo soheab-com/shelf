@@ -17,7 +17,11 @@ const wantedLook = (): 'shelf' | 'glass' =>
   document.documentElement.dataset.style === 'glass' && !onSide() ? 'glass' : 'shelf';
 
 /** Glass brings its own renderer, so it is only downloaded for the design that uses it. */
-const loadGlass = (): Promise<typeof import('../glass-navbar.js')> => import(document.documentElement.dataset.glassNavbar!);
+export type Glass = typeof import('../glass-navbar.js');
+/** The renderer, once it is there. */
+export let glass: Glass | undefined;
+export const loadGlass = async (): Promise<Glass> =>
+  glass = await (import(document.documentElement.dataset.glassNavbar!) as Promise<Glass>);
 
 export function orderedItems<T extends HTMLElement>(items: T[], key: string, identify: (item: T) => string): T[] {
   let order: unknown;
