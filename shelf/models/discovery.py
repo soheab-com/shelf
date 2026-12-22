@@ -17,7 +17,7 @@ class Cursor(msgspec.Struct, omit_defaults=True):
 
     slice: int = 0
     page: int = 1
-    # Date ranges ("2019-01-01..2020-06-30") that each hold at most 1,000 results; empty when one page set does.
+    # Ranges of last push ("2025-06-01..2026-06-01"), newest first; empty before a pass starts.
     slices: list[str] = msgspec.field(default_factory=list)
     passes: int = 0
     # When the last full pass ended.
@@ -30,7 +30,8 @@ class Cursor(msgspec.Struct, omit_defaults=True):
 
 
 class State(msgspec.Struct, omit_defaults=True):
-    cursors: dict[str, Cursor] = msgspec.field(default_factory=dict)
+    # Each search's place. Its ranges were once by creation date, stored as "cursors"; those are dropped.
+    places: dict[str, Cursor] = msgspec.field(default_factory=dict)
     # When the last recent sweep ran, so the next one reads back to there.
     swept: str | None = None
     # Which search the deep crawl starts with next, so the page budget rotates fairly.

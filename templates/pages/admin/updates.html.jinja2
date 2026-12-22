@@ -47,7 +47,7 @@
         {% if discovery_cursors %}
         <details class="settings-card admin-fold">
             <summary>How far discovery is</summary>
-            <p class="settings-note">Each discovery reads the most recently updated results of every search, then continues here.</p>
+            <p class="settings-note">Each discovery reads the most recently updated results of every search, then continues here, with the newest pushes first.</p>
             <ul class="admin-events">{% for row in discovery_cursors %}<li><code>{{ row.query }}</code><span>{{ row.where }}{% if row.passes %}, {{ row.passes }} full pass{{ 'es' if row.passes != 1 }}{% endif %}</span></li>{% endfor %}</ul>
         </details>
         {% endif %}

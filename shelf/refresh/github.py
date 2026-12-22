@@ -689,7 +689,8 @@ class GitHub:
             return_exceptions=True,
         )
         for name, text in zip(missing, texts):
-            if not isinstance(text, RateLimitBudgetExceeded):
+            # Without an answer it's left out here, so discovery tries it again instead of calling it empty.
+            if not isinstance(text, BaseException):
                 found[name] = text if isinstance(text, str) else ""
         return found
 

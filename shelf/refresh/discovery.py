@@ -6,8 +6,9 @@ Each run does two things with the discovery searches:
   created, pushed to or edited (a new topic, a new description) since then is seen, however few stars it has.
 * A **deep crawl**: a fixed number of result pages, shared out across the searches, continuing where the last
   run stopped. Each search keeps its own place, so short searches start over often and long ones keep going.
-  GitHub search stops at 1,000 results, so searches with more are split into date ranges by creation date
-  that each stay under it, and every repository is reachable.
+  It reads by last push, newest first across all searches: a repository nobody pushed to for years only
+  comes up once everything newer has been read. GitHub search stops at 1,000 results, so a date range with
+  more is split in two, and every repository is reachable.
 
 Repositories that were judged and left out are remembered with the time GitHub last updated them, and only
 judged again once that changes. A README is fetched only when the decision depends on it, and the full
@@ -22,10 +23,9 @@ from typing import TYPE_CHECKING, Any
 
 import msgspec
 
-from shelf.catalog.detection import PROJECT, QUERIES, detect
+from shelf.catalog.detection import PROJECT, QUERIES, QUIET, detect
 from shelf.catalog.store import now
 from shelf.db.database import database
-from shelf.refresh.http import RateLimitBudgetExceeded
 from shelf.models import REST, Catalog, Cursor, Library, Outcome, State
 
 if TYPE_CHECKING:
@@ -94,6 +94,9 @@ def short_reason(steps: list[tuple[str, bool | None, str]]) -> str:
     for label in (
         "Public with a detected language",
         "A fork with its own changes",
+        "Active or well known",
+        "Not named like a bot",
+        "Has a README",
         "Description",
         "Add-on for a known library",
         "Library topic",
@@ -101,6 +104,23 @@ def short_reason(steps: list[tuple[str, bool | None, str]]) -> str:
         if label in failed:
             return f"{label}: {failed[label]}"
     return "No rule matched"
+
+
+def push_ranges() -> list[str]:
+    """The deep crawl's ranges of last push, newest first: the past year, up to 5 years ago, and before that."""
+    today = datetime.now(UTC).date()
+    year, quiet = today - timedelta(days=365), today - QUIET
+    day = timedelta(days=1)
+    return [f"{year}..{today}", f"{quiet}..{year - day}", f"{FIRST_REPOSITORY}..{quiet - day}"]
+
+
+def split_range(span: str) -> list[str]:
+    """Both halves of a date range, newest first; empty when it's a single day."""
+    first, last = map(date.fromisoformat, span.split(".."))
+    if first >= last:
+        return []
+    middle = first + (last - first) / 2
+    return [f"{middle + timedelta(days=1)}..{last}", f"{first}..{middle}"]
 
 
 class Discovery:
@@ -129,40 +149,19 @@ class Discovery:
             return None
         return result if isinstance(result, dict) else None
 
-    async def count(self, query: str) -> int:
-        self.outcome.searches += 1
-        result = await self.github.get(
-            "/search/repositories", q=f"{query} {self.scope}", per_page="1"
-        )
-        return int((result or {}).get("total_count") or 0)
-
-    async def slices(self, query: str) -> list[str]:
-        """Creation-date ranges that each hold at most 1,000 of the search's results."""
-
-        async def split(first: date, last: date) -> list[str]:
-            span = f"{first.isoformat()}..{last.isoformat()}"
-            total = await self.count(f"{query} created:{span}")
-            if total <= SEARCH_LIMIT or first >= last:
-                return [span] if total else []
-            middle = first + (last - first) / 2
-            return [
-                *await split(first, middle),
-                *await split(middle + timedelta(days=1), last),
-            ]
-
-        return await split(FIRST_REPOSITORY, datetime.now(UTC).date())
-
     async def sweep(self) -> list[dict[str, Any]]:
         """Every search's most recently updated results, back to the previous sweep."""
         since = self.state.swept or (datetime.now(UTC) - timedelta(days=30)).isoformat()
         # A day's overlap: GitHub's search index lags a little behind repository updates.
         since = (datetime.fromisoformat(since) - timedelta(days=1)).isoformat()
+        # A new star also counts as an update, so without this old, quiet repositories would jump the queue.
+        pushed = f"pushed:>={(datetime.now(UTC) - QUIET).date().isoformat()}"
         found: list[dict[str, Any]] = []
 
         async def one(query: str) -> None:
             for page in range(1, SWEEP_PAGES + 1):
                 result = await self.search(
-                    query, sort="updated", order="desc", page=str(page)
+                    f"{query} {pushed}", sort="updated", order="desc", page=str(page)
                 )
                 items = (result or {}).get("items") or []
                 found.extend(items)
@@ -180,7 +179,7 @@ class Discovery:
         return recent
 
     async def crawl(self) -> list[dict[str, Any]]:
-        """The next pages of the deep crawl, shared out across the searches."""
+        """The next pages of the deep crawl, always from the search whose next range was pushed to last."""
         found: list[dict[str, Any]] = []
         budget = DEEP_PAGES
         order = (
@@ -188,55 +187,41 @@ class Discovery:
             + QUERIES[: self.state.turn % len(QUERIES)]
         )
         self.state.turn = (self.state.turn + 1) % len(QUERIES)
-        # Round robin: one page per search per round, until the budget is spent.
-        active = [
-            query
-            for query in order
-            if not self.state.cursors.setdefault(query, Cursor()).resting()
-        ]
+        active = {}
+        for query in order:
+            cursor = self.state.places.setdefault(query, Cursor())
+            if not cursor.resting():
+                cursor.slices = cursor.slices or push_ranges()
+                active[query] = cursor
         while budget > 0 and active:
-            for query in list(active):
-                if budget <= 0:
-                    break
-                cursor = self.state.cursors.setdefault(query, Cursor())
-                scoped = query
-                if cursor.slices:
-                    scoped = f"{query} created:{cursor.slices[cursor.slice]}"
-                result = await self.search(
-                    scoped, sort="stars", order="desc", page=str(cursor.page)
-                )
-                budget -= 1
-                if result is None:
-                    active.remove(query)  # Try the same page again next run.
-                    continue
-                items = result.get("items") or []
-                total = int(result.get("total_count") or 0)
-                found.extend(items)
-                if total > SEARCH_LIMIT and not cursor.slices:
-                    # Too many to page through: split by creation date and start over inside the first range.
-                    try:
-                        cursor.slices = await self.slices(query)
-                    except RateLimitBudgetExceeded:
-                        break
-                    cursor.slice, cursor.page = 0, 1
-                    await self.log.add(
-                        f"Split “{query}” ({total:,} results) into {len(cursor.slices)} date ranges."
-                    )
-                    continue
-                last_page = max(1, -(-min(total, SEARCH_LIMIT) // PAGE_SIZE))
-                if cursor.page < last_page:
-                    cursor.page += 1
-                elif cursor.slices and cursor.slice + 1 < len(cursor.slices):
-                    cursor.slice, cursor.page = cursor.slice + 1, 1
-                else:
-                    # Every result read: the next pass starts again from the top, with fresh date ranges.
-                    cursor.passes += 1
-                    cursor.slice, cursor.page, cursor.slices = 0, 1, []
-                    cursor.finished = now()
-                    active.remove(query)
-                    await self.log.add(
-                        f"Finished a full pass of “{query}” (pass {cursor.passes})."
-                    )
+            # Between equals, the first in this run's order.
+            query = max(active, key=lambda query: active[query].slices[active[query].slice].split("..")[1])
+            cursor = active[query]
+            span = cursor.slices[cursor.slice]
+            result = await self.search(
+                f"{query} pushed:{span}", sort="stars", order="desc", page=str(cursor.page)
+            )
+            budget -= 1
+            if result is None:
+                del active[query]  # Try the same page again next run.
+                continue
+            found.extend(result.get("items") or [])
+            total = int(result.get("total_count") or 0)
+            halves = split_range(span) if total > SEARCH_LIMIT and cursor.page == 1 else []
+            if halves:
+                cursor.slices[cursor.slice : cursor.slice + 1] = halves
+                await self.log.add(f"Split “{query}”, pushed {span} ({total:,} results), in two.")
+            elif cursor.page < -(-min(total, SEARCH_LIMIT) // PAGE_SIZE):
+                cursor.page += 1
+            elif cursor.slice + 1 < len(cursor.slices):
+                cursor.slice, cursor.page = cursor.slice + 1, 1
+            else:
+                # Every result read: the next pass starts again from the top, with fresh date ranges.
+                cursor.passes += 1
+                cursor.slice, cursor.page, cursor.slices = 0, 1, []
+                cursor.finished = now()
+                del active[query]
+                await self.log.add(f"Finished a full pass of “{query}” (pass {cursor.passes}).")
         await self.log.add(
             f"Deep crawl: {len(found)} results from {DEEP_PAGES - budget} pages."
         )
@@ -249,13 +234,13 @@ class Discovery:
         most, and the rest get their README, fetched in batches."""
         passed, unsure = [], []
         for repo in candidates:
-            quick = detect(repo, "")
+            quick = detect(repo, None)
             if quick.accepted:
                 passed.append(repo)
                 continue
             decided = any(
                 label
-                in ("Public with a detected language", "A fork with its own changes")
+                in ("Public with a detected language", "A fork with its own changes", "Active or well known", "Not named like a bot")
                 and outcome is False
                 for label, outcome, _ in quick.steps
             )
@@ -310,11 +295,14 @@ class Discovery:
             else:
                 candidates[repo["id"]] = repo
         self.outcome.candidates = len(candidates)
+        # Newest push first, so when GitHub's allowance runs out it's the quiet ones that wait.
+        ordered = sorted(candidates.values(), key=lambda repo: repo.get("pushed_at") or "", reverse=True)
         await self.log.add(
             f"{len(candidates)} to judge; skipped {known} already on Shelf and "
             f"{unchanged} left out before and unchanged since."
         )
-        passed = await self.judge(list(candidates.values()))
+        passed = await self.judge(ordered)
+        passed.sort(key=lambda repo: repo.get("pushed_at") or "", reverse=True)
         # Only repositories that pass are read in full.
         results = await asyncio.gather(
             *(self.github.inspect(repo) for repo in passed), return_exceptions=True
@@ -344,6 +332,9 @@ class Discovery:
             plain = {
                 "Public with a detected language": "private or with no detected language",
                 "A fork with its own changes": "forks nobody changed or starred",
+                "Active or well known": "quiet for over 5 years with few stars",
+                "Not named like a bot": "named like a bot",
+                "Has a README": "without a README",
                 "Description": "not a library by their description",
                 "No rule matched": "matched no rule",
                 "Left out on full inspection": "left out after a full read",
@@ -363,7 +354,7 @@ class Discovery:
             if not popular:
                 # The regular deep crawl's position, for the About page.
                 self.catalog.discovery_page = max(
-                    (cursor.page for cursor in self.state.cursors.values()), default=1
+                    (cursor.page for cursor in self.state.places.values()), default=1
                 )
         return self.outcome
 
@@ -373,11 +364,11 @@ async def describe_state() -> list[dict[str, Any]]:
     state = await load_state()
     rows = []
     for query in QUERIES:
-        cursor = state.cursors.get(query, Cursor())
+        cursor = state.places.get(query, Cursor())
         where = f"page {cursor.page}"
         if cursor.slices:
             where = (
-                f"date range {cursor.slice + 1} of {len(cursor.slices)} ({cursor.slices[cursor.slice]}), "
+                f"range {cursor.slice + 1} of {len(cursor.slices)}, last pushed {cursor.slices[cursor.slice].replace('..', ' to ')}, "
                 + where
             )
         if cursor.resting():
