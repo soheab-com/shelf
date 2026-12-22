@@ -27,6 +27,7 @@ FILES = (
 )
 FONTS = (
     "/fonts/roboto-flex.woff2",
+    "/fonts/young-serif-latin.woff2", "/fonts/young-serif-latin-ext.woff2",
     "/fonts/dm-sans-latin.woff2", "/fonts/dm-sans-latin-ext.woff2",
     "/fonts/inter-latin.woff2", "/fonts/inter-latin-ext.woff2",
     "/fonts/manrope-latin.woff2", "/fonts/manrope-latin-ext.woff2",

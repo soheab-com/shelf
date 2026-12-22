@@ -1587,7 +1587,7 @@ body:has(.media-lightbox[open]) {
 /* Language pills in their brand colour. Lightness is clamped per theme so pale (JavaScript, Nim) and
    black (Crystal) brands stay readable; the hue and chroma stay the brand's own. */
 :root main :is(.language-pill, .info-language, .subfilter, .compare-ideas a)[style*="--language-color"] {
-    --lang-ink: light-dark(oklch(from var(--language-color) clamp(.42, l, .56) c h), oklch(from var(--language-color) clamp(.74, l, .88) c h));
+    --lang-ink: light-dark(oklch(from var(--language-color) clamp(.4, l, .485) c h), oklch(from var(--language-color) clamp(.79, l, .9) c h));
     --lang-mark: light-dark(oklch(from var(--language-color) clamp(.38, l, .72) c h), oklch(from var(--language-color) clamp(.62, l, .92) c h));
 }
 :root main :is(.language-pill, .info-language)[style*="--language-color"],

@@ -149,24 +149,25 @@
 
 :root:root[data-style="burgundy"]:where(:not([data-palette])),
 .style-preview[data-preview-style="burgundy"] {
-    --background: light-dark(#f6e8e7, #211015);
-    --surface: light-dark(#fff9f6, #341b24);
-    --text: light-dark(#371320, #f8e9ee);
-    --muted: light-dark(#6f4053, #d2adbb);
-    --border: light-dark(#dfc4c6, #67404c);
-    --link: light-dark(#75243f, #f2a4bd);
-    --accent: light-dark(#872d4b, #f5a1b5);
+    --background: light-dark(#efe3e6, #180910);
+    --surface: light-dark(#fffbfb, #29111c);
+    --text: light-dark(#2d0d18, #f7eaec);
+    --muted: light-dark(#694451, #cfacb6);
+    --border: light-dark(#d9c0c5, #54293a);
+    --link: light-dark(#761c40, #e9c581);
+    --accent: light-dark(#6a1839, #dfb96f);
     --mint: light-dark(#276548, #8bd1a9);
-    --amber: light-dark(#825017, #eac080);
+    --amber: light-dark(#7d4f12, #eac080);
     --rose: light-dark(#9e2949, #f69bb1);
     --violet: light-dark(#704288, #d6ace9);
     --ocean: light-dark(#265b7f, #9ecbe9);
-    --design-radius: 20px;
-    --design-inner: 14px;
-    --style-control-radius: 999px;
-    --style-backdrop: linear-gradient(125deg, color-mix(in srgb, var(--link) 22%, transparent), transparent 72%);
-    --style-card-shadow: inset 0 1px 0 var(--style-highlight), 0 6px 16px var(--style-shadow);
-    --glass-blur: 20px;
+    --design-radius: 12px;
+    --design-inner: 8px;
+    --style-control-radius: 8px;
+    --style-backdrop: linear-gradient(180deg, light-dark(#6d20411f, #6d204166), transparent 24rem);
+    --style-card-shadow: 0 1px 2px light-dark(#2d0d1814, #0000004d);
+    --glass-bg: var(--surface);
+    --glass-blur: 0px;
 }
 
 :root:root[data-style="material"]:where(:not([data-palette])),
@@ -592,24 +593,75 @@
     & main .catalog-totals strong { font-variant-numeric: tabular-nums; color: var(--link); }
     & main .library-card:hover { border-color: var(--accent); }
 }
+/* The light crosses the title once. */
+@keyframes foil-glint { from { background-position: 110% 0, 0 0; } }
+/* Fine bindings: satin burgundy cloth. The cloth and its gold stamping are the same in light and dark. */
 :root:root[data-style=burgundy] {
     --design-font: "DM Sans", var(--font-system);
-    --nav-radius: 18px;
-    --nav-chip: 12px;
-    --control-radius: 12px;
+    --stamped: "Young Serif", Georgia, serif;
+    --cloth: #54132f;
+    --cloth-edge: #7c2c4b;
+    --satin: linear-gradient(165deg, #6d2041, var(--cloth) 38%, #430d25);
+    --gilt: #e2bd74;
+    --foil: linear-gradient(100deg, #d9ae5f, #f3dba4 28%, #dcb368 46%, #c99a49 72%, #ecd093);
+    --on-cloth: #f8e8e4;
+    --default-ink: light-dark(#fdeccb, #2b0c16);
     --secondary: var(--surface);
-    --style-card-shadow: 0 4px 12px light-dark(#5811260d,#11000833);
-    &:not([data-catalog-font]) main :is(.site-header__title,.cover-name h1,.shelf-home__intro h1,.catalog-totals strong,.group-heading h2,.settings-group__title) {
-        font-family: Georgia, Cambria, serif; font-weight: 600; letter-spacing: -.025em;
+    --nav-radius: 12px;
+    --nav-chip: 8px;
+    --nav-depth: 0 8px 22px -6px light-dark(#2d0d1866, #000000a6);
+    --title-tracking: -.012em;
+
+    /* Titles are stamped. The face has one weight, so nothing may fake a bolder one. */
+    &:not([data-catalog-font]) main :is(.site-header__title, .cover-name h1, .shelf-home__intro h1,
+        .group-heading h2, .settings-group__title, .card-title, .info-title, .gf-fcard__title) {
+        font-family: var(--stamped); font-weight: 400; font-synthesis: none;
+        & :is(small, .preview-count) { font-family: var(--catalog-font); }
     }
-    & main .shelf-home__hero { border: 1px solid var(--border); outline: 1px solid var(--border); outline-offset: -7px; }
-    & main .shelf-home__intro h1 { color: var(--link); }
-    & main .catalog-totals a { border-top: 3px solid var(--style-trim); }
-    & main .catalog-totals [data-icon] { border-radius: 50%; }
-    & main .library-card .card-title { color: var(--link); }
-    & .shelf-nav__indicator { background: var(--accent); }
-    & .shelf-nav :is([aria-current=page],[data-navbar-active=true]) { color: var(--primary-ink); }
+    & main .shelf-home__intro h1 { letter-spacing: -.02em; }
+
+    /* Home is the front cover. */
+    & main .shelf-home__hero {
+        padding: clamp(1.75rem, 5vw, 3rem) clamp(1.25rem, 5vw, 3rem);
+        color: var(--on-cloth); background: var(--satin);
+        border: 1px solid var(--cloth-edge); border-radius: 4px var(--radius-card) var(--radius-card) 4px;
+        outline: 3px double var(--gilt); outline-offset: -12px;
+    }
+    & main .shelf-home__intro h1 {
+        padding-inline: .1em; /* the f leans out of its box, and foil stops at the box */
+        color: transparent; background: linear-gradient(100deg, transparent 42%, #fffbe9 50%, transparent 58%) 0 0 / 300% 100% no-repeat, var(--foil);
+        -webkit-background-clip: text; background-clip: text;
+        @media (prefers-reduced-motion: no-preference) { animation: foil-glint 1.4s .25s ease-in-out backwards; }
+    }
+    & main :is(.shelf-home__tagline, .shelf-home__intent:not([open]) summary) { color: var(--on-cloth); }
+    & main .shelf-home__intent:not([open]) summary [data-icon] { color: var(--gilt); }
+    & main .shelf-home__hero .shelf-home__pill {
+        color: var(--on-cloth); background: #ffffff12; border-color: #e2bd7459;
+        & [data-icon] { color: var(--gilt); }
+    }
+    & main .catalog-totals [data-icon] { color: var(--gilt); background: var(--satin); }
+
+    /* The bar is cloth too, with the current page on a gold label. */
+    & .catalog-floating-navigation > .shelf-nav { background: var(--satin); border-color: var(--cloth-edge); }
+    & .catalog-floating-navigation > .shelf-nav :is([data-navbar-section] > a, summary, button) { color: var(--on-cloth); }
+    & .shelf-nav__indicator { background: var(--foil); }
+    & .catalog-floating-navigation .tab-count { background: transparent; color: #f8e8e4b8; }
+    & .catalog-floating-navigation > .shelf-nav > [data-navbar-section] > :is([aria-current], [data-navbar-active=true]) { color: #2b0c16; }
     & .shelf-nav [aria-current] .tab-count { background: transparent; color: inherit; }
+
+    /* A card is a book from the front: its spine is dyed in the colour of its language, with two gold bands at each end. */
+    &:not([data-catalog-result-view]) :is(main.catalog-home, .card-preview) .library-card {
+        --dye: oklch(from var(--tone) .4 min(c, .11) h);
+        padding-inline-start: calc(10px + 1rem);
+        border-start-start-radius: min(3px, var(--radius-card)); border-end-start-radius: min(3px, var(--radius-card));
+        background:
+            linear-gradient(var(--gilt) 0 0) 0 14px / 10px 1px no-repeat,
+            linear-gradient(var(--gilt) 0 0) 0 18px / 10px 1px no-repeat,
+            linear-gradient(var(--gilt) 0 0) 0 calc(100% - 14px) / 10px 1px no-repeat,
+            linear-gradient(var(--gilt) 0 0) 0 calc(100% - 18px) / 10px 1px no-repeat,
+            linear-gradient(90deg, var(--dye) 9px, #0000003d 9px) 0 / 10px 100% no-repeat,
+            var(--panel);
+    }
 }
 
 /* Material 3: grouped tiles, connected controls and large areas of tonal color. */
@@ -1009,7 +1061,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     :root:root main.settings-workspace .appearance-header .appearance-reset-btn [data-icon] { font-size: 1rem; }
 }
 
-:root:root:is([data-style=burgundy],[data-style=matte]) .shelf-nav > [data-navbar-section] > :is([aria-current],[data-navbar-active=true]) {
+:root:root[data-style=matte] .shelf-nav > [data-navbar-section] > :is([aria-current],[data-navbar-active=true]) {
     color: var(--primary-ink);
 }
 :root:root main .catalog-totals a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
