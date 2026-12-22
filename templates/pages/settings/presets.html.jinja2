@@ -17,21 +17,26 @@
 
 {% block content %}
     <div class="settings-stack settings-page" data-detail-content="settings-presets">
-        <section class="settings-group" aria-labelledby="settings-presets">
-            <h2 class="settings-group__title" id="settings-presets">Change many settings at once</h2>
+        {% for title, presets in groups %}
+        <section class="settings-group" aria-labelledby="presets-{{ loop.index }}">
+            <h2 class="settings-group__title" id="presets-{{ loop.index }}">{{ title }}</h2>
             {% for preset in presets %}
             <div class="settings-card preset-card" data-needs-script>
                 <div class="setting-row">
-                    <label for="preset-{{ preset.key }}"><strong>{{ preset.title }}</strong><span>{{ preset.description }}</span></label>
-                    <input type="checkbox" class="switch" role="switch" id="preset-{{ preset.key }}" data-preset="{{ preset.key }}" data-values="{{ preset.values | tojson | forceescape }}" autocomplete="off">
+                    <label for="preset-{{ preset.key }}"><strong>{{ preset.title }}</strong><span>{{ preset.description }}</span><span class="preset-card__part" data-preset-part hidden></span></label>
+                    <input type="checkbox" class="switch" role="switch" id="preset-{{ preset.key }}" data-preset="{{ preset.key }}" data-title="{{ preset.title }}" data-values="{{ preset.values | tojson | forceescape }}" autocomplete="off">
                 </div>
+                {% if preset.changes | length > 1 %}
                 <details class="card-fold">
                     <summary><span>What changes</span><span class="count">{{ preset.changes | length }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
                     <ul class="card-fold__body">{% for change in preset.changes %}<li>{{ change.label }}</li>{% endfor %}</ul>
                 </details>
+                {% endif %}
             </div>
             {% endfor %}
         </section>
-        <p class="settings-footnote">You can combine them. Turning one off brings your earlier choices back, and you can still change each setting under Design and Catalog.</p>
+        {% endfor %}
+        <button type="button" class="button" data-presets-off hidden>Turn all presets off</button>
+        <p class="settings-footnote">You can combine presets. Turning one off brings your earlier choices back, and you can still change every setting under Design and Catalog.</p>
     </div>
 {% endblock %}

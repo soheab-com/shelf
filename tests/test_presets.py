@@ -2,7 +2,6 @@
 
 import json
 from html.parser import HTMLParser
-from itertools import permutations
 
 from litestar.testing import TestClient
 
@@ -18,9 +17,6 @@ def test_switches_hold_valid_choices_and_agree():
         for key, value in preset.values.items():
             assert preferences.valid(key, value), (key, value)
             assert chosen.setdefault(key, value) == value, key
-    # Otherwise turning one on would show the other as on too.
-    for one, other in permutations(PRESETS, 2):
-        assert not one.values.items() <= other.values.items()
 
 
 def test_page_carries_every_switch():

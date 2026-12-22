@@ -22,38 +22,69 @@ function store(setup: Setup): void {
 
 const valueOf = (key: string): string => choiceValue(key) ?? fallbackOf(key);
 
+interface Preset { input: HTMLInputElement; name: string; values: [string, string][] }
+
 onPage(signal => {
-  const switches = [...document.querySelectorAll<HTMLInputElement>('[data-preset]')];
-  if (!switches.length) return;
-  const nameOf = (input: HTMLInputElement): string => input.dataset.preset!;
-  const valuesOf = (input: HTMLInputElement): [string, string][] => Object.entries(JSON.parse(input.dataset.values!) as Record<string, string>);
-  const sync = (): void => {
+  const presets = [...document.querySelectorAll<HTMLInputElement>('[data-preset]')].map((input): Preset =>
+    ({ input, name: input.dataset.preset!, values: Object.entries(JSON.parse(input.dataset.values!) as Record<string, string>) }));
+  if (!presets.length) return;
+  const off = document.querySelector<HTMLButtonElement>('[data-presets-off]')!;
+
+  /** The larger preset that is on and holds everything this one does. */
+  const holderOf = ({ name, values }: Preset, on: Preset[]): Preset | undefined => on.find(other =>
+    other.name !== name && other.values.length > values.length && values.every(([key]) => other.values.some(([held]) => held === key)));
+  /** All settings of a preset can also be right without it: chosen one by one, or synced from another browser. */
+  const active = (): Preset[] => {
     const { on } = load();
-    // All its settings can also be right without it: chosen one by one, or synced from another browser.
-    for (const input of switches) input.checked = on.includes(nameOf(input)) || valuesOf(input).every(([key, value]) => valueOf(key) === value);
+    const right = presets.filter(({ name, values }) => on.includes(name) || values.every(([key, value]) => valueOf(key) === value));
+    return right.filter(preset => on.includes(preset.name) || !holderOf(preset, right));
   };
-  sync();
-  for (const input of switches) {
-    input.addEventListener('change', () => {
-      const setup = load();
-      const held = new Set(switches.filter(other => other !== input && other.checked).flatMap(valuesOf).map(([key]) => key));
-      const values = valuesOf(input);
-      for (const [key, value] of values) {
-        const current = valueOf(key);
-        if (input.checked) {
-          if (!held.has(key) || current !== value) setup.before[key] = current;
-          saveChoice(key, value);
-        } else if (!held.has(key)) {
-          // What was changed by hand in the meantime stays.
-          if (current === value) saveChoice(key, setup.before[key] ?? fallbackOf(key));
-          delete setup.before[key];
-        }
+  const sync = (): void => {
+    const on = active();
+    for (const preset of presets) {
+      const { input } = preset;
+      const holder = holderOf(preset, on);
+      input.checked = Boolean(holder) || on.includes(preset);
+      input.disabled = Boolean(holder);
+      const part = input.closest('.setting-row')!.querySelector<HTMLElement>('[data-preset-part]')!;
+      part.hidden = !holder;
+      part.textContent = holder ? `Included in ${holder.input.dataset.title}` : '';
+    }
+    off.hidden = !on.length;
+  };
+
+  const turn = (preset: Preset, wanted: boolean): void => {
+    const { name, values } = preset;
+    const others = active().filter(other => other !== preset);
+    const held = new Set(others.flatMap(other => other.values.map(([key]) => key)));
+    const setup = load();
+    for (const [key, value] of values) {
+      const current = valueOf(key);
+      if (wanted) {
+        if (!held.has(key) || current !== value) setup.before[key] = current;
+        saveChoice(key, value);
+      } else if (!held.has(key)) {
+        // What was changed by hand in the meantime stays.
+        if (current === value) saveChoice(key, setup.before[key] ?? fallbackOf(key));
+        delete setup.before[key];
       }
-      setup.on = setup.on.filter(name => name !== nameOf(input));
-      if (input.checked) setup.on.push(nameOf(input));
-      store(setup);
-      applyChoices(values.map(([key]) => key));
+    }
+    // Those that were only recognized by their settings are on from here, or the next change could lose them.
+    setup.on = [...others.map(other => other.name), ...wanted ? [name] : []];
+    store(setup);
+    applyChoices(values.map(([key]) => key));
+  };
+
+  sync();
+  for (const preset of presets) {
+    preset.input.addEventListener('change', () => {
+      turn(preset, preset.input.checked);
       sync();
     }, { signal });
   }
+  off.addEventListener('click', () => {
+    for (const preset of active()) turn(preset, false);
+    sync();
+    presets[0].input.focus({ preventScroll: true });
+  }, { signal });
 });

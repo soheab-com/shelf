@@ -9,7 +9,7 @@ from litestar.response import Redirect, Template
 
 from shelf.web import visits
 from shelf.web.controllers import share
-from shelf.web.presets import PRESETS
+from shelf.web.presets import GROUPS
 from shelf.web.controllers.common import (
     HEADERS,
     assessed_catalog,
@@ -65,7 +65,7 @@ class SettingsController(Controller):
             headers=HEADERS,
             context={
                 **await base_context(request, nav_section="settings", owner=owner, busy=busy, settings="presets"),
-                "presets": PRESETS,
+                "groups": GROUPS,
             },
         )
 

@@ -1138,3 +1138,6 @@ a.sign-in-provider:focus-visible { outline: 2px solid var(--c-accent); outline-o
 .preset-card + .preset-card { margin-block-start: .75rem; }
 .preset-card .card-fold { margin-top: .2rem; }
 .preset-card .card-fold ul { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: .3rem; color: var(--c-secondary); font-size: var(--size-meta); }
+.setting-row .preset-card__part { color: var(--c-accent-text); font-weight: 600; }
+.setting-row .preset-card__part[hidden] { display: none; }
+[data-presets-off] { justify-self: start; }
