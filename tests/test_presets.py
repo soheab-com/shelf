@@ -1,4 +1,4 @@
-"""Settings → Quick setup: what its switches may hold, and the page."""
+"""Settings → Presets: what its switches may hold, and the page."""
 
 import json
 from html.parser import HTMLParser
@@ -8,7 +8,7 @@ from litestar.testing import TestClient
 
 from shelf.web import preferences
 from shelf.web.app import application
-from shelf.web.quick_setup import PRESETS
+from shelf.web.presets import PRESETS
 
 
 def test_switches_hold_valid_choices_and_agree():
@@ -29,11 +29,11 @@ def test_page_carries_every_switch():
 
         def handle_starttag(self, tag, attrs):
             values = dict(attrs)
-            if "data-quick-setup" in values:
-                self.found[values["data-quick-setup"]] = json.loads(values["data-values"])
+            if "data-preset" in values:
+                self.found[values["data-preset"]] = json.loads(values["data-values"])
 
     with TestClient(application) as client:
-        page = client.get("/settings/quick")
+        page = client.get("/settings/presets")
     assert page.status_code == 200
     parser = Switches()
     parser.feed(page.text)

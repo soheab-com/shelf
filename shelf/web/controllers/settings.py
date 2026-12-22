@@ -9,7 +9,7 @@ from litestar.response import Redirect, Template
 
 from shelf.web import visits
 from shelf.web.controllers import share
-from shelf.web.quick_setup import PRESETS
+from shelf.web.presets import PRESETS
 from shelf.web.controllers.common import (
     HEADERS,
     assessed_catalog,
@@ -56,15 +56,15 @@ class SettingsController(Controller):
         if request.cookies.get("catalog-health-views") != "off":
             await visits.record_theme(data.theme)
 
-    @get("/quick", name="settings-quick")
-    async def quick(self, request: Request) -> Template:
+    @get("/presets", name="settings-presets")
+    async def presets(self, request: Request) -> Template:
         owner = is_owner(request)
         busy = scan_busy(owner)
         return Template(
-            template_name="pages/settings/quick.html.jinja2",
+            template_name="pages/settings/presets.html.jinja2",
             headers=HEADERS,
             context={
-                **await base_context(request, nav_section="settings", owner=owner, busy=busy, settings="quick"),
+                **await base_context(request, nav_section="settings", owner=owner, busy=busy, settings="presets"),
                 "presets": PRESETS,
             },
         )

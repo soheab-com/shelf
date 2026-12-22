@@ -30,7 +30,7 @@ import './pages/health.js';
 import './pages/home.js';
 import './pages/library.js';
 import './pages/navbar-order.js';
-import './pages/quick-setup.js';
+import './pages/presets.js';
 import './pages/settings.js';
 import './pages/sharing.js';
 import './reviews/invitation.js';

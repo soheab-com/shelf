@@ -27,7 +27,7 @@
         </div>
         {% endif %}
     </div>
-    {% if selected or nav_section == 'admin' or (nav_section == 'about' and about_tabs | length > 4) %}
+    {% if selected or nav_section in ('admin', 'settings') or (nav_section == 'about' and about_tabs | length > 4) %}
     <details class="section-tabs__more" hidden>
         <summary>More</summary>
         <div class="section-tabs__menu"></div>

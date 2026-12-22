@@ -813,7 +813,9 @@
     &:is([data-navbar-position=bottom],:not([data-navbar-position])) .catalog-floating-navigation { bottom: 0; padding-bottom: max(.25rem,env(safe-area-inset-bottom)); }
     & main .shelf-home__intro { width: min(100%, 62rem); display: grid; grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); gap: 1rem; text-align: left; }
     & main .shelf-home__hero { border-top: 4px solid var(--accent); padding: clamp(1.2rem,3vw,2rem); box-shadow: var(--depth); }
-    & main .shelf-home__intro h1 { font-size: clamp(2.2rem,4vw,3rem); justify-content: start; }
+    & main .shelf-home__intro h1 { width: auto; font-size: clamp(2.2rem,4vw,3rem); justify-content: start; }
+    & main .shelf-home__intent:not([open]) { margin-inline: 0; }
+    & main .shelf-home__intent:not([open]) summary { padding-inline: 0; }
     & main .shelf-home__tagline { font-size: var(--size-summary); }
     & main .shelf-home__recommendations h2 { font-size: var(--size-body); }
     & main .shelf-home__pills { display: grid; justify-content: stretch; gap: 0; }

@@ -1,6 +1,6 @@
 {% extends "base.html.jinja2" %}
 
-{% block title %}Quick setup · Shelf{% endblock %}
+{% block title %}Presets · Shelf{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/library-cards.css') }}" data-page-style>
@@ -10,20 +10,20 @@
 {% block header %}
     <header class="site-header settings-header">
         <div>
-            <h1 class="site-header__title">Quick setup</h1>
+            <h1 class="site-header__title">Presets</h1>
         </div>
     </header>
 {% endblock %}
 
 {% block content %}
-    <div class="settings-stack settings-page" data-detail-content="settings-quick">
-        <section class="settings-group" aria-labelledby="settings-quick">
-            <h2 class="settings-group__title" id="settings-quick">Change many settings at once</h2>
+    <div class="settings-stack settings-page" data-detail-content="settings-presets">
+        <section class="settings-group" aria-labelledby="settings-presets">
+            <h2 class="settings-group__title" id="settings-presets">Change many settings at once</h2>
             {% for preset in presets %}
-            <div class="settings-card quick-setup" data-needs-script>
+            <div class="settings-card preset-card" data-needs-script>
                 <div class="setting-row">
-                    <label for="quick-{{ preset.key }}"><strong>{{ preset.title }}</strong><span>{{ preset.description }}</span></label>
-                    <input type="checkbox" class="switch" role="switch" id="quick-{{ preset.key }}" data-quick-setup="{{ preset.key }}" data-values="{{ preset.values | tojson | forceescape }}" autocomplete="off">
+                    <label for="preset-{{ preset.key }}"><strong>{{ preset.title }}</strong><span>{{ preset.description }}</span></label>
+                    <input type="checkbox" class="switch" role="switch" id="preset-{{ preset.key }}" data-preset="{{ preset.key }}" data-values="{{ preset.values | tojson | forceescape }}" autocomplete="off">
                 </div>
                 <details class="card-fold">
                     <summary><span>What changes</span><span class="count">{{ preset.changes | length }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
