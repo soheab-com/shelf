@@ -3,6 +3,7 @@
  * The build inlines it into the base template; keep it small.
  */
 import { applyAppearance } from '../appearance/apply.js';
+import { drawDesign } from '../appearance/drawings.js';
 
 window.shelfChoice = key => {
   const account = window.shelfPreferences;
@@ -14,6 +15,8 @@ const { dataset } = document.documentElement;
 if ((navigator.deviceMemory ?? 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 2) dataset.motion = 'off';
 if (navigator.connection?.saveData) dataset.saveData = '';
 applyAppearance(window.shelfChoice);
+window.shelfDraw = drawDesign;
+drawDesign();
 
 // Without this the font is only fetched once every stylesheet is in, and the text is drawn twice.
 // A name that isn't one of Shelf's own fonts, like "system", loads nothing.

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="22" fill="{petal}"/>
+  <rect x="13" y="16" width="10" height="29" rx="5" fill="{seed}"/>
+  <rect x="25" y="23" width="10" height="22" rx="5" fill="{seed}" opacity=".45"/>
+  <rect x="38" y="14" width="10" height="31" rx="5" fill="{spark}" stroke="{seed}" stroke-width="2.5" transform="rotate(14 46 45)"/>
+  <rect x="11" y="47" width="42" height="5" rx="2.5" fill="{seed}"/>
+</svg>

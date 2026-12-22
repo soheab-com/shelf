@@ -41,7 +41,8 @@ in `data/catalog.sqlite3`. `SHELF_DEV_MODE=1` stops GitHub refreshes and discove
 with `--reload`.
 
 `npm run build` type-checks `frontend/`, bundles its TypeScript into `static/js/` and its stylesheets
-into `static/css/`, and writes the icons the templates use to `shelf/web/icons.json`. Rerun it
+into `static/css/`, and writes the icons the templates use to `shelf/web/icons.json`
+(and each design's own versions to `static/js/icons-*.js`). Rerun it
 whenever you change something in `frontend/`, and commit what it writes: the server has no build
 step.
 

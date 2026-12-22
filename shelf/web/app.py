@@ -59,6 +59,7 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
     engine.engine.globals["static_url"] = assets.url
     engine.engine.globals["inline_script"] = assets.inline_script
     engine.engine.globals["build_id"] = assets.build_id
+    engine.engine.globals["icon_sets"] = assets.icon_sets
     engine.engine.globals["catalog_styles"] = visits.THEMES
     engine.engine.filters["card_avatar"] = card_avatar
     engine.engine.filters["license_meaning"] = licenses.meaning

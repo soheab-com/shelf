@@ -26,6 +26,12 @@ interface Window {
   shelfPreferences?: ShelfPreferences | null;
   /** Reads a saved setting, from the account or this browser. Set by `first-paint.ts`. */
   shelfChoice: (key: string) => string | null;
+  /** Where each design's icons are. Set by the base template. */
+  shelfIconSets?: Record<string, string>;
+  /** The sets that are loaded. */
+  shelfDrawings?: Record<string, import('./appearance/drawings.js').Drawings | undefined>;
+  /** Draws the icons and the logo as the chosen design does. Set by `first-paint.ts`. */
+  shelfDraw: () => void;
 }
 
 interface Navigator {

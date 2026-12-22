@@ -1025,6 +1025,15 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 :root[data-style=material] dialog:is(.snap-sheet, .side-panel)[open] { --sheet-radius: 32px; }
 :root[data-style=classic] dialog:is(.snap-sheet, .side-panel)[open] { --sheet-radius: 14px; }
 
+/* Icons that have a second layer in some designs (see icons.mjs). */
+.when-current { display: none; }
+.shelf-nav :is([aria-current=page], [data-navbar-active=true]) .when-current, .section-tabs [aria-current] .when-current { display: inline; }
+[data-icon] .soft { opacity: .22; }
+/* Thin lines fade at the size of the small figures. */
+:root[data-style=glass] main :is(.card-meta, .cover-stats) [data-icon] > svg { stroke: currentColor; stroke-width: 7; }
+:root[data-style=burgundy] main [data-icon] .soft { fill: light-dark(#e2bd74c0, #e2bd7466); opacity: 1; }
+:root[data-style=burgundy] main :is(button.primary, .button.primary, .glass--primary) .soft { fill: currentColor; opacity: .3; }
+
 /* How each design moves. Springs have theirs in core/motion.ts. The default design uses the values in base.css. */
 @media (prefers-reduced-motion: no-preference) {
     /* A new page grows into its place. */

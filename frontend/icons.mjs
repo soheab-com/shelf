@@ -1,4 +1,8 @@
-/** Collects the icons the templates use into `shelf/web/icons.json`, which `shelf/web/icons.py` draws them from. */
+/**
+ * Collects the icons the templates use into `shelf/web/icons.json`, which `shelf/web/icons.py` draws them from.
+ * Also makes `static/js/icons-<style>.js`: the same icons as another design draws them, and its logo.
+ * `frontend/ts/appearance/drawings.ts` puts those in the page.
+ */
 import { readFile, writeFile } from 'node:fs/promises';
 import {
   siC, siCplusplus, siCrystal, siDart, siDiscord, siDotnet, siElixir, siFsharp, siGnubash, siGo, siHaxe, siJavascript, siJulia,
@@ -125,3 +129,54 @@ const lines = entries => Object.entries(entries).sort(([a], [b]) => (a < b ? -1 
   .map(([name, value]) => `    ${JSON.stringify(name)}: ${JSON.stringify(value)}`).join(',\n');
 await writeFile(new URL('../shelf/web/icons.json', import.meta.url),
   `{\n  "icons": {\n${lines(icons)}\n  },\n  "languages": {\n${lines(languages)}\n  }\n}\n`);
+
+// ---- Each design's own drawings. Brands keep their logo: GitHub's isn't in any set, Discord's never was. ----
+const inWeight = (file, weight) => {
+  const name = file.split('/')[1].replace(/-fill$/, '');
+  return phosphor(weight === 'regular' ? `regular/${name}` : `${weight}/${name}-${weight}`);
+};
+const paths = svg => svg.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+
+// Phosphor puts these in a filled square, or hardly changes them. As a solid icon they are bold lines.
+const LINES = new Set(['activity', 'arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'arrow-up-right', 'check', 'chevron-down',
+  'chevron-left', 'chevron-right', 'circle-dot', 'code', 'ellipsis', 'external-link', 'git-branch', 'git-commit', 'git-fork', 'git-pull-request',
+  'grip', 'history', 'issue-open', 'list-filter', 'minus', 'plus', 'pull-draft', 'pull-merged', 'pull-open', 'refresh-cw', 'rotate-ccw',
+  'search', 'share', 'sliders-horizontal', 'trending-up', 'x']);
+// Behind these a second tone is only a block.
+const MARKS = new Set(['arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'arrow-up-right', 'check', 'chevron-down', 'chevron-left',
+  'chevron-right', 'code', 'ellipsis', 'external-link', 'grip', 'history', 'minus', 'plus', 'refresh-cw', 'rotate-ccw', 'sliders-horizontal', 'x']);
+// Material fills the icon of the page you're on.
+const PAGES = new Set(['home', 'house', 'layout-grid', 'library', 'blocks', 'git-fork', 'code', 'newspaper', 'layers', 'star', 'settings', 'shield', 'tag',
+  'heart-pulse', 'book-open', 'package', 'palette', 'users', 'sparkles']);
+
+const DESIGNS = {
+  default: (name, file) => phosphor(file),
+  material: async (name, file) => {
+    const line = await inWeight(file, 'bold');
+    if (file.startsWith('fill/')) return phosphor(file);
+    return PAGES.has(name) ? line.replace('</svg>', `${paths(await inWeight(file, 'fill')).replaceAll('<path', '<path class="when-current"')}</svg>`) : line;
+  },
+  glass: (name, file) => file.startsWith('fill/') ? phosphor(file) : inWeight(file, 'light'),
+  discord: (name, file) => inWeight(file, LINES.has(name) ? 'bold' : name === 'star' ? 'regular' : 'fill'),
+  burgundy: async (name, file) => file.startsWith('fill/') || MARKS.has(name) ? phosphor(file)
+    : (await inWeight(file, 'duotone')).replace(/ opacity="0?\.2"/g, ' class="soft"'),
+};
+
+const css = await readFile(new URL('css/designs.css', import.meta.url), 'utf8');
+// Material's logo takes the colours of its palette.
+const materialColors = Object.fromEntries([...css.matchAll(/\[data-material=(\w+)\] \{ --seed: (#\w+); --petal: (#\w+); --spark: (#\w+)/g)]
+  .map(([, name, ...colors]) => [name, colors]));
+
+for (const [style, draw] of Object.entries(DESIGNS)) {
+  const drawings = {};
+  for (const [name, file] of Object.entries({ ...ICONS, ellipsis: 'regular/dots-three' })) {
+    if (name !== 'github') drawings[name] = await draw(name, file);
+  }
+  const set = { icons: drawings };
+  if (style !== 'default') {
+    set.logo = (await readFile(new URL(`logos/${style}.svg`, import.meta.url), 'utf8')).replace(/\n\s*/g, '');
+  }
+  if (style === 'material') set.colors = materialColors;
+  await writeFile(new URL(`../static/js/icons-${style}.js`, import.meta.url),
+    `(window.shelfDrawings=window.shelfDrawings||{}).${style}=${JSON.stringify(set)};\n`);
+}

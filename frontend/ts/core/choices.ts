@@ -49,6 +49,7 @@ export function onChoicesChanged(listener: (keys: ReadonlySet<string>) => void):
 /** Shows changed settings on the page. */
 export function applyChoices(keys: Iterable<string>): void {
   applyAppearance(choiceValue);
+  window.shelfDraw();
   const changed = new Set(keys);
   for (const listener of listeners) listener(changed);
 }

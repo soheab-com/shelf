@@ -1,9 +1,11 @@
 """Icons are drawn while a template is compiled, so a wrong name in one is found here and not on the page."""
 
+import json
+
 from jinja2 import Environment, FileSystemLoader
 
-from shelf.paths import TEMPLATES
-from shelf.web import icons
+from shelf.paths import STATIC, TEMPLATES
+from shelf.web import assets, icons
 
 
 def test_every_template_compiles_with_its_icons() -> None:
@@ -29,3 +31,14 @@ def test_state_icons_exist() -> None:
     for name in ("pull-open", "pull-closed", "pull-merged", "pull-draft", "issue-open", "issue-closed", "github", "discord"):
         assert icons.icon(name)
     assert icons.language_icon("Something new") == icons.ICONS["code"]
+
+
+def test_every_design_draws_the_same_icons() -> None:
+    names = {}
+    for style, path in assets.ICON_SETS.items():
+        text = (STATIC / path.lstrip("/")).read_text(encoding="utf-8")
+        drawings = json.loads(text[text.index("={") + 1 : text.rindex(";")])
+        names[style] = set(drawings["icons"])
+        assert ("logo" in drawings) == (style != "default")
+    # Brands keep their own logo in every design.
+    assert all(each == set(icons.ICONS) - {"github", "discord"} | {"ellipsis"} for each in names.values())
