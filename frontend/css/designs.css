@@ -264,7 +264,7 @@
     --title-tracking: -.04em;
 
     & main :is(.settings-card, .info-group, .activity-section, .news-teaser, .news-card,
-        .library-hero, .gf-card, .gf-toolbar, .gf-tile, .feature-source, .commit-card,
+        .library-hero, .gf-card, .gf-toolbar, .gf-tile, .feature-source,
         .feature-summary, .feature-adoption-chart, .site-review-panel, .repository-compare__form,
         .repository-compare__scroll, .repository-compare__options, .compare-ideas a, .appearance-preview),
     & main .catalog-listing .library-card, & main .card-preview .library-card {
@@ -481,7 +481,6 @@
         & .language-badge__name { color: inherit; }
     }
     &:root main .info-language :is(.language-pill, .language-badge) { background: none; }
-    &:root main .commit-sha { color: var(--text); background: var(--wash); }
     &:root main .health-hero__badges {
         display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
         & .health-status-sep { display: none; }

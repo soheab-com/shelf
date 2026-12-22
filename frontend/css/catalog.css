@@ -197,7 +197,7 @@
 
 /* Active filters as pills under the search bar. */
 
-main :is(.library-card, .commit-card, .accent-swatch, .fork-row, button, .button) {
+main :is(.library-card, .accent-swatch, .fork-row, button, .button) {
     transition:
         transform var(--spring-duration) var(--spring),
         background-color var(--fade), border-color var(--fade), color var(--fade), box-shadow var(--spring-duration) var(--spring);
@@ -224,7 +224,7 @@ main :is(.library-card, .commit-card, .accent-swatch, .fork-row, button, .button
 
 .listing-title { margin-top: 1.5rem; }
 
-.commit-card, .dl div, dl div, .status, .lg-popover { border-radius: var(--r-md); }
+.dl div, dl div, .status, .lg-popover { border-radius: var(--r-md); }
 
 .surface, .library-card, .settings-card, .info-group, .catalog-search, .filter-panel { border-radius: var(--r-lg); }
 
@@ -271,7 +271,7 @@ main :is(.library-card, .commit-card, .accent-swatch, .fork-row, button, .button
 
 :root:root main .library-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 
-:root:root main :is(a, button, label, article, .button, .library-card, .fork-row, .commit-card, .accent-swatch):is(:hover, :active) {
+:root:root main :is(a, button, label, article, .button, .library-card, .fork-row, .accent-swatch):is(:hover, :active) {
     transform: none;
 }
 

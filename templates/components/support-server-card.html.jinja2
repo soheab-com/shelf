@@ -1,27 +1,9 @@
-    {% if support_server %}
-    {% set s = support_server %}
-    <section class="info-group discord-invite-card" aria-labelledby="support-card-title">
-        <div class="discord-invite-card__head">
-            <span class="support-server__icon support-server__icon--sm{% if s.icon_url %} has-avatar{% endif %}">
-                {% if s.icon_url %}<img src="{{ s.icon_url }}" alt="{{ s.name }} icon" referrerpolicy="no-referrer" loading="lazy" role="button" tabindex="0" data-media-view data-media-group="overview-support-icon" data-media-src="{{ s.icon_url }}" data-media-alt="{{ s.name }} icon" data-media-caption="{{ s.name }} · Server icon">{% else %}<span data-icon="discord"></span>{% endif %}
-            </span>
-            <div class="discord-invite-card__info">
-                <div class="discord-invite-card__title-row">
-                    <h2 class="discord-invite-card__name" id="support-card-title">{{ s.name }}</h2>
-                    {% if s.verified %}<span class="badge badge-mint"><span data-icon="badge-check"></span>Verified</span>{% endif %}
-                    {% if s.partnered %}<span class="badge support-badge--partner"><span data-icon="sparkles"></span>Partnered</span>{% endif %}
-                </div>
-                <div class="support-presence">
-                    {% if s.online_count is not none %}<span class="support-presence__item"><span class="support-dot support-dot--online"></span><strong>{{ "{:,}".format(s.online_count) }}</strong> online</span>{% endif %}
-                    {% if s.member_count is not none %}<span class="support-presence__item"><span class="support-dot"></span><strong>{{ "{:,}".format(s.member_count) }}</strong> members</span>{% endif %}
-                    {% if s.boost_count %}<span class="support-presence__item"><span data-icon="zap"></span>{{ s.boost_count }} boosts</span>{% endif %}
-                </div>
-            </div>
-            <div class="discord-invite-card__actions">
-                {% if s.invite_url %}<a class="button support-join-btn" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord"></span>Join</a>{% endif %}
-                <a class="button" href="{{ community_url }}">Server details</a>
-            </div>
-        </div>
-        {% if s.description %}<p class="discord-invite-card__desc">{{ s.description }}</p>{% endif %}
-    </section>
-    {% endif %}
+{% from "components/library-cards.html.jinja2" import card_head, server_identity %}
+{% if support_server %}
+<section class="info-group" aria-labelledby="support-card-title">
+    {{ card_head('support-card-title', 'discord', 'Discord server', community_url, label='Discord server details') }}
+    {{ server_identity(support_server, 'support-card-name', 3, 'overview-support-icon') }}
+    {% if support_server.description %}<p class="card-text">{{ support_server.description }}</p>{% endif %}
+    {% if support_server.invite_url %}<a class="button primary card-action" href="{{ support_server.invite_url }}" rel="noopener"><span data-icon="discord" aria-hidden="true"></span>Join server</a>{% endif %}
+</section>
+{% endif %}

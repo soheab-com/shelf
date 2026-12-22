@@ -11,6 +11,7 @@ import './components/media.js';
 import './components/banner-art.js';
 import './components/menus.js';
 import './components/notice.js';
+import './components/person-sheet.js';
 import './components/share.js';
 import './components/tour.js';
 import './navigation/material-header.js';

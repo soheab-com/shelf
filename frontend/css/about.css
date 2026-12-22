@@ -106,7 +106,7 @@ main :is(.about-toc a, a.version-button, .group-heading .button):focus-visible {
     outline-offset: 2px;
 }
 
-main :is(.surface, .info-group, .settings-card, .about-toc, .activity-section), main .overview-commit .commit-card, :root main .overview-commit .commit-card {
+main :is(.surface, .info-group, .settings-card, .about-toc, .activity-section) {
     padding: var(--card-pad);
 }
 
@@ -117,7 +117,7 @@ main :is(.surface, .info-group, .settings-card, .about-toc, .activity-section), 
 :root main :is(.surface, .info-group, .settings-card, .about-toc) > :last-child { margin-bottom: 0; }
 
 /* Cards: solid surface, 1px border, no floating shadow or frosted blur */
-:root:root main :is(.surface, .library-card, .catalog-search, .info-group, .settings-card, .about-toc), :root:root main .overview-commit .commit-card {
+:root:root main :is(.surface, .library-card, .catalog-search, .info-group, .settings-card, .about-toc) {
     background: var(--surface);
     border: 1px solid var(--border);
     box-shadow: none;
@@ -131,12 +131,12 @@ main :is(.surface, .info-group, .settings-card, .about-toc, .activity-section), 
    Settings, Suggest, shared surfaces and motion
    ====================================================================================================== */
 /* Every page: the same card surface, radius and type as the catalog */
-:root:root main :is(.surface, .info-group, .settings-card, .about-toc, .overview-commit .commit-card) {
+:root:root main :is(.surface, .info-group, .settings-card, .about-toc) {
     border-radius: var(--radius-card);
     background: var(--c-surface); border: 1px solid var(--c-separator); box-shadow: none;
 }
 
 /* Crisper card elevation, hover borders, and active pill definition */
-:root:root :is(main.catalog-home, .card-preview) .library-card, :root:root main :is(.surface, .info-group, .settings-card, .about-toc, .overview-commit .commit-card, .news-teaser, .news-card) {
+:root:root :is(main.catalog-home, .card-preview) .library-card, :root:root main :is(.surface, .info-group, .settings-card, .about-toc, .news-teaser, .news-card) {
     box-shadow: 0 1px 2px light-dark(rgb(15 17 23 / .08), rgb(0 0 0 / .45));
 }

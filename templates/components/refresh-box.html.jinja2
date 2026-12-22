@@ -1,43 +1,39 @@
 {# Refresh timing on a library's overview: the visitor's "Request refresh", what the public setting
    shows, and for the owner the score breakdown and controls. #}
+{% from "components/library-cards.html.jinja2" import card_head, fold %}
 {% set r = refresh_box %}
+{% macro breakdown() %}
+<div class="breakdown">
+    {% for s in r.signals %}<div><span>{{ s.label }}</span><i style="--v:{{ [s.share, 100] | min }}%"></i><span>+{{ s.points }}</span></div>{% endfor %}
+</div>
+{% endmacro %}
 <section class="info-group" id="refresh" aria-labelledby="refresh-title">
-    <h2 class="info-title" id="refresh-title"><span data-icon="refresh-cw"></span>Freshness</h2>
-    {% if refresh_result == 'auto' %}<p class="settings-note">Thanks, it’s queued for the next scheduled refresh.</p>
-    {% elif refresh_result == 'pending' %}<p class="settings-note">Thanks. Your request is waiting for a quick check before it runs.</p>
-    {% elif refresh_result == 'error' %}<p class="settings-note">{% if refresh_sign_in %}<a href="{{ refresh_sign_in }}">Sign in with Discord</a> to request a refresh.{% else %}{{ refresh_error or 'That didn’t work. Try again later.' }}{% endif %}</p>{% endif %}
+    {{ card_head('refresh-title', 'refresh-cw', 'Freshness', page ~ '/about#refreshing', 'How it works', 'How refreshing works') }}
+    {% if refresh_result == 'auto' %}<p class="card-text">Thanks, it’s queued for the next scheduled refresh.</p>
+    {% elif refresh_result == 'pending' %}<p class="card-text">Thanks. Your request is waiting for a quick check before it runs.</p>
+    {% elif refresh_result == 'error' %}<p class="card-text">{% if refresh_sign_in %}<a href="{{ refresh_sign_in }}">Sign in with Discord</a> to request a refresh.{% else %}{{ refresh_error or 'That didn’t work. Try again later.' }}{% endif %}</p>{% endif %}
     <dl class="info-list">
-        <div class="info-row"><dt>Last updated</dt><dd>{% if selected.checked %}<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>{% else %}not yet{% endif %}
-            {% if not selected.archived %}<form class="request-form" method="post" action="{{ page }}/request-refresh/{{ selected.id }}"><button type="submit" title="Ask for this page to be updated from GitHub. Needs a Discord sign-in.">Request refresh</button></form>{% endif %}</dd></div>
+        <div class="info-row"><dt>Last updated</dt><dd>{% if selected.checked %}<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>{% else %}not yet{% endif %}</dd></div>
         {% if r %}
-        <div class="info-row"><dt>Refreshed</dt><dd>{% if r.pin_label and not owner %}on a schedule set by the owner{% elif r.pin_label %}{{ 'by hand only' if r.pin_label == 'only by hand' else 'every ' ~ r.pin_label }}, pinned{% elif r.interval_hours is none %}by hand only{% else %}about every {{ r.interval }}{% endif %}{% if r.interval_hours is not none and (owner or not r.pin_label) %} · next {{ r.next }}{% endif %}</dd></div>
+        <div class="info-row"><dt>Refreshed</dt><dd>{% if r.pin_label and not owner %}on a schedule set by the owner{% elif r.pin_label %}{{ 'by hand only' if r.pin_label == 'only by hand' else 'every ' ~ r.pin_label }}, pinned{% elif r.interval_hours is none %}by hand only{% else %}about every {{ r.interval }}{% endif %}</dd></div>
+        {% if r.interval_hours is not none and (owner or not r.pin_label) %}<div class="info-row"><dt>Next</dt><dd>{{ r.next }}</dd></div>{% endif %}
         {% endif %}
     </dl>
-    {% if r and r.public == 'full' and not owner %}
-    <div class="breakdown" aria-label="What sets how often this is refreshed">
-        {% for s in r.signals %}<div><span>{{ s.label }}</span><i style="--v:{{ [s.share, 100] | min }}%"></i><span>+{{ s.points }}</span></div>{% endfor %}
-    </div>
-    <p class="settings-note">Priority {{ r.score }} of 100. <a href="{{ page }}/about#refreshing">How refreshing works</a></p>
+    {% if owner %}
+    <form method="post" action="{{ page }}/manage"><input type="hidden" name="library" value="{{ selected.id }}"><button class="button card-action" name="action" value="refresh"{% if busy %} disabled{% endif %}><span data-icon="refresh-cw" aria-hidden="true"></span>Refresh now</button></form>
+    {% elif not selected.archived %}
+    <form method="post" action="{{ page }}/request-refresh/{{ selected.id }}"><button class="button card-action" type="submit" title="Ask for this page to be updated from GitHub. Needs a Discord sign-in."><span data-icon="refresh-cw" aria-hidden="true"></span>Request refresh</button></form>
     {% endif %}
-</section>
-
-{% if owner and r %}
-<aside class="admin-box" aria-labelledby="refresh-admin-title">
-    <h2 id="refresh-admin-title">Refresh <small>only you see this</small></h2>
-    <div style="display:flex;align-items:baseline;gap:.6rem"><span class="big-score">{{ r.score }}</span><span class="why">score · top {{ r.top }}% · {{ r.kind | lower }}</span></div>
-    <div class="breakdown">
-        {% for s in r.signals %}<div><span>{{ s.label }}</span><i style="--v:{{ [s.share, 100] | min }}%"></i><span>+{{ s.points }}</span></div>{% endfor %}
-    </div>
-    <dl class="info-list">
-        <div class="info-row"><dt>Interval</dt><dd>{{ r.interval }}{% if r.pin_label %} (pinned){% endif %}</dd></div>
-        <div class="info-row"><dt>Last refresh</dt><dd>{{ r.last }}{% if r.last_calls %} · {{ r.last_calls }} calls{% endif %}</dd></div>
-        <div class="info-row"><dt>Next</dt><dd>{{ r.next }}</dd></div>
-        <div class="info-row"><dt>Stored</dt><dd>{{ r.stored }}</dd></div>
-        <div class="info-row"><dt>Requests (30 days)</dt><dd>{{ r.requests }} · {{ r.approved }} approved</dd></div>
-    </dl>
-    <div class="row-actions">
-        <form method="post" action="{{ page }}/manage"><input type="hidden" name="library" value="{{ selected.id }}"><button class="primary" name="action" value="refresh"{% if busy %} disabled{% endif %}>Refresh now</button></form>
-        <form method="post" action="{{ page }}/manage/pin">
+    {% if r and owner %}
+    {% call fold('Priority ' ~ r.score ~ ' of 100') %}
+        <p class="card-text">Top {{ r.top }}%, {{ r.kind | lower }}. Only you see this.</p>
+        {{ breakdown() }}
+        <dl class="info-list">
+            <div class="info-row"><dt>Last refresh</dt><dd>{{ r.last }}{% if r.last_calls %} · {{ r.last_calls }} calls{% endif %}</dd></div>
+            <div class="info-row"><dt>Stored</dt><dd>{{ r.stored }}</dd></div>
+            <div class="info-row"><dt>Requests (30 days)</dt><dd>{{ r.requests }} · {{ r.approved }} approved</dd></div>
+        </dl>
+        <form class="refresh-pin" method="post" action="{{ page }}/manage/pin">
             <input type="hidden" name="library" value="{{ selected.id }}">
             <input type="hidden" name="back" value="{{ library_url(selected.id) }}#refresh">
             <select name="pin" aria-label="Refresh interval">
@@ -45,8 +41,10 @@
                 {% for h, label in [(6, 'Every 6 h'), (24, 'Every day'), (168, 'Every week')] %}<option value="{{ h }}"{% if r.pinned_hours == h %} selected{% endif %}>Pin: {{ label | lower }}</option>{% endfor %}
                 <option value="manual"{% if r.pin_label == 'only by hand' %} selected{% endif %}>Pin: by hand only</option>
             </select>
-            <button>Save</button>
+            <button class="button">Save</button>
         </form>
-    </div>
-</aside>
-{% endif %}
+    {% endcall %}
+    {% elif r and r.public == 'full' %}
+    {% call fold('Priority ' ~ r.score ~ ' of 100') %}{{ breakdown() }}{% endcall %}
+    {% endif %}
+</section>

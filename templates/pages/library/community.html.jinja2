@@ -1,209 +1,83 @@
-{% macro community_icon(icon, tone) %}
-<span class="community-icon community-icon--{{ tone }}" aria-hidden="true">
-    {% if icon == 'discord-boost' %}
-    <svg viewBox="0 0 8 12" fill="currentColor"><path d="M4 0 0 4v4l4 4 4-4V4L4 0Zm3 7.59-3 3-3-3V4.41l3-3 3 3v3.18ZM2 4.83v2.34l2 2 2-2V4.83l-2-2-2 2Z"/></svg>
-    {% else %}<span data-icon="{{ icon }}"></span>{% endif %}
-</span>
-{% endmacro %}
-{% macro community_summary(label, icon, tone) %}
-<summary class="community-summary">
-    {{ community_icon(icon, tone) }}<span>{{ label }}</span><span data-icon="chevron-down" aria-hidden="true"></span>
-</summary>
-{% endmacro %}
-{% macro community_stat(value, label, icon, tone) %}
-{% if value is not none %}
-<div class="community-stat">
-    <dt>{{ community_icon(icon, tone) }}{{ label }}</dt>
-    <dd>{{ "{:,}".format(value) }}</dd>
-</div>
-{% endif %}
-{% endmacro %}
-{% macro community_fact(label, value, icon, tone) %}
-<div class="community-fact"><dt>{{ community_icon(icon, tone) }}{{ label }}</dt><dd>{{ value }}</dd></div>
-{% endmacro %}
-
-{% macro community_members(members, channels, offset=0) %}
-<ul class="support-members-list" role="list">
-    {% for member in members %}
-    {% set status = {'online': 'Online', 'idle': 'Idle', 'dnd': 'Do not disturb', 'offline': 'Offline'}.get(member.status, member.status | capitalize) %}
-    {% set member_dialog = 'community-member-' ~ (offset + loop.index) %}
-    {% set voice_channel = channels | selectattr('id', 'equalto', member.channel_id) | first %}
-    <li>
-        <button class="support-member" type="button" aria-haspopup="dialog" data-dialog-open="{{ member_dialog }}">
-            <span class="support-member__avatar" aria-hidden="true">
-                {% if member.avatar_url %}
-                <img src="{{ member.avatar_url }}" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer">
-                {% else %}<span data-icon="user"></span>{% endif %}
-                <span class="support-dot support-dot--{{ member.status }}"></span>
-            </span>
-            <span>{{ member.username }}<span class="sr-only">, {{ status }}</span></span>
-        </button>
-        <dialog class="feature-dialog community-member-sheet" id="{{ member_dialog }}" aria-labelledby="{{ member_dialog }}-title">
-            <div class="feature-dialog__inner">
-                <header class="feature-dialog__head">
-                    {% if member.avatar_url %}
-                    <button class="community-art-button community-member-sheet__avatar" type="button" aria-label="View {{ member.username }} avatar" data-media-view data-media-group="support-members" data-media-src="{{ member.avatar_url }}" data-media-alt="{{ member.username }} avatar">
-                        <img src="{{ member.avatar_url }}" alt="" width="56" height="56" loading="lazy" referrerpolicy="no-referrer">
-                    </button>
-                    {% else %}
-                    <span class="community-member-sheet__avatar" aria-hidden="true"><span data-icon="user"></span></span>
-                    {% endif %}
-                    <div class="feature-dialog__title-group">
-                        <h3 id="{{ member_dialog }}-title">{{ member.username }}</h3>
-                        <p class="feature-dialog__desc"><span class="support-dot support-dot--{{ member.status }}" aria-hidden="true"></span> {{ status }}</p>
-                    </div>
-                    <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close member details" autofocus><span data-icon="x" aria-hidden="true"></span></button>
-                </header>
-                {% if voice_channel or (member.activity and member.activity.name) %}
-                <div class="feature-dialog__body" data-sheet-scroll>
-                    <dl class="community-facts">
-                        {% if voice_channel %}{{ community_fact('Voice channel', voice_channel.name, 'volume-2', 'purple') }}{% endif %}
-                        {% if member.activity and member.activity.name %}{{ community_fact('Activity', member.activity.name, 'activity', 'green') }}{% endif %}
-                    </dl>
-                </div>
-                {% endif %}
-            </div>
-        </dialog>
-    </li>
-    {% endfor %}
-</ul>
-{% endmacro %}
-
+{% from "components/library-cards.html.jinja2" import card_head, face, fold, person_sheet, roster, server_identity %}
+{% from "components/macros.html.jinja2" import info_row %}
 {% if support_server %}
 {% set s = support_server %}
-<section class="support-server" aria-labelledby="support-server-title">
-    {% if s.banner_url or s.splash_url %}
-    {% set art = s.banner_url or s.splash_url %}
-    {% set art_label = s.name ~ (' banner' if s.banner_url else ' invite splash') %}
-    <div class="support-hero__art">
-        <button type="button" class="community-art-button" aria-label="View {{ art_label }}" data-media-view data-media-group="support-server" data-media-src="{{ art }}" data-media-alt="{{ art_label }}">
-            <img src="{{ art | replace('size=2048', 'size=1024') }}" alt="{{ art_label }}" decoding="async" referrerpolicy="no-referrer">
-        </button>
-    </div>
-    {% endif %}
-    <header class="support-hero">
-        <div class="support-hero__identity">
-            {% if s.icon_url %}
-            <button type="button" class="support-server__icon has-avatar community-art-button" aria-label="View {{ s.name }} icon" data-media-view data-media-group="support-server" data-media-src="{{ s.icon_url }}" data-media-alt="{{ s.name }} icon">
-                <img src="{{ s.icon_url }}" alt="" referrerpolicy="no-referrer">
+{% macro member_face(member) %}
+    {% set status = {'online': 'Online', 'idle': 'Idle', 'dnd': 'Do not disturb', 'offline': 'Offline'}.get(member.status, member.status | capitalize) %}
+    {% set voice = s.widget_channels | selectattr('id', 'equalto', member.channel_id) | first %}
+    {% set activity = member.activity.name if member.activity and member.activity.name else '' %}
+    {% set facts = [['Status', status]] %}
+    {% if voice %}{% set _ = facts.append(['Voice channel', voice.name]) %}{% endif %}
+    {% if activity %}{% set _ = facts.append(['Activity', activity]) %}{% endif %}
+    {{ face({'name': member.username, 'avatar': member.avatar_url or '', 'status': member.status, 'status_label': status, 'facts': facts}) }}
+{% endmacro %}
+{% macro raw(label, body) %}
+<details class="card-fold"><summary><span>{{ label }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary><pre class="raw-data"><code>{{ body | e }}</code></pre></details>
+{% endmacro %}
+<div class="overview-workspace">
+    <div class="overview-main">
+        <section class="info-group server-card" aria-labelledby="support-server-title">
+            {% set art = s.banner_url or s.splash_url %}
+            {% if art %}
+            {% set art_label = s.name ~ (' banner' if s.banner_url else ' invite splash') %}
+            <button type="button" class="server-card__art" aria-label="View {{ art_label }}" data-media-view data-media-group="support-server" data-media-src="{{ art }}" data-media-alt="{{ art_label }}">
+                <img src="{{ art | replace('size=2048', 'size=1024') }}" alt="" decoding="async" referrerpolicy="no-referrer">
             </button>
-            {% else %}
-            <span class="support-server__icon" aria-hidden="true"><span data-icon="discord"></span></span>
             {% endif %}
-            <div class="support-hero__text">
-                <div class="support-hero__title-row">
-                    <h2 class="support-hero__title" id="support-server-title">{{ s.name }}</h2>
-                    {% if s.verified %}<span class="badge badge-mint"><span data-icon="badge-check" aria-hidden="true"></span>Verified</span>{% endif %}
-                    {% if s.partnered %}<span class="badge support-badge--partner"><span data-icon="sparkles" aria-hidden="true"></span>Partnered</span>{% endif %}
-                    {% if s.shared_hub %}<span class="badge">Shared community hub</span>{% endif %}
-                </div>
-                {% if s.description %}<p class="support-hero__desc">{{ s.description }}</p>{% endif %}
-            </div>
-        </div>
-        {% if s.invite_url %}
-        <a class="button support-join-btn" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord" aria-hidden="true"></span>Join Discord server</a>
-        {% endif %}
-    </header>
+            {{ server_identity(s, 'support-server-title', 2, 'support-server') }}
+            {% if s.description %}<p class="card-text">{{ s.description }}</p>{% endif %}
+            {% if s.invite_url %}<a class="button primary card-action" href="{{ s.invite_url }}" rel="noopener"><span data-icon="discord" aria-hidden="true"></span>Join server</a>{% endif %}
+        </section>
 
-    {% if s.online_count is not none or s.member_count is not none or s.boost_count is not none %}
-    <dl class="community-stats" aria-label="Server statistics">
-        {{ community_stat(s.online_count, 'Online now', 'activity', 'green') }}
-        {{ community_stat(s.member_count, 'Members', 'users', 'purple') }}
-        {{ community_stat(s.boost_count, 'Server boosts', 'discord-boost', 'pink') }}
-    </dl>
-    {% endif %}
-
-    {% set has_facts = s.invite_json or s.channel_name or s.verification_label or s.boost_level is not none or s.invite_creator or s.age_restriction %}
-    <div class="community-sections">
-        {% if has_facts %}
-        <details class="community-disclosure">
-            {{ community_summary('Server details', 'shield-check', 'green') }}
-            <dl class="community-facts">
-                {% if s.channel_name %}{{ community_fact('Invite channel', '#' ~ s.channel_name, 'tag', 'purple') }}{% endif %}
-                {% if s.invite_json %}
-                {% set expiry %}{% if s.expires_at %}<time datetime="{{ s.expires_at }}" data-relative-time>{{ s.expires_at[:10] }}</time>{% else %}Never{% endif %}{% endset %}
-                {{ community_fact('Invite expires', expiry, 'calendar-clock', 'amber') }}
-                {% endif %}
-                {% if s.verification_label %}{{ community_fact('Verification', s.verification_label, 'shield-check', 'green') }}{% endif %}
-                {% if s.boost_level is not none %}{{ community_fact('Boost level', 'Level ' ~ s.boost_level if s.boost_level else 'No boost level', 'discord-boost', 'pink') }}{% endif %}
-                {% if s.invite_creator %}{{ community_fact('Invite creator', s.invite_creator, 'user', 'purple') }}{% endif %}
-                {% if s.age_restriction %}{{ community_fact('Age restriction', s.age_restriction, 'shield', 'green') }}{% endif %}
-            </dl>
-        </details>
-        {% endif %}
         {% if s.widget_enabled %}
-        <details class="community-disclosure support-widget-box">
-            {{ community_summary('Discord activity', 'activity', 'purple') }}
-            <div class="community-content community-activity">
-                {% if s.widget_channels %}
-                <section aria-labelledby="community-voice-channels">
-                    <h3 id="community-voice-channels">{{ community_icon('volume-2', 'purple') }}Voice channels</h3>
-                    <ul class="community-voice-list">
-                        {% for channel in s.widget_channels %}<li>{{ channel.name }}</li>{% endfor %}
-                    </ul>
-                </section>
-                {% endif %}
-                {% if s.widget_members %}
-                <section aria-labelledby="community-member-sample">
-                    <h3 id="community-member-sample">{{ community_icon('users', 'green') }}Member sample</h3>
-                    {{ community_members(s.widget_members[:12], s.widget_channels) }}
-                    {% if s.widget_members | length > 12 %}
-                    <button class="button community-more-members" type="button" data-dialog-open="community-member-roster" aria-haspopup="dialog">
-                        <span data-icon="users" aria-hidden="true"></span>View {{ s.widget_members | length - 12 }} more members
-                    </button>
-                    <dialog id="community-member-roster" class="feature-dialog community-roster-sheet" aria-labelledby="community-roster-title">
-                        <div class="feature-dialog__inner">
-                            <header class="feature-dialog__head">
-                                <div class="feature-dialog__title-group">
-                                    <h3 id="community-roster-title">More members</h3>
-                                    <p class="feature-dialog__desc">{{ s.widget_members | length }} members in Discord’s public widget sample</p>
-                                </div>
-                                <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close member roster" autofocus><span data-icon="x" aria-hidden="true"></span></button>
-                            </header>
-                            <div class="feature-dialog__body" data-sheet-scroll>
-                                {{ community_members(s.widget_members[12:], s.widget_channels, 12) }}
-                            </div>
-                        </div>
-                    </dialog>
-                    {% endif %}
-                </section>
-                {% endif %}
-                <button type="button" class="button community-widget-button" data-widget-embed="{{ s.guild_id }}"><span data-icon="discord" aria-hidden="true"></span>Load Discord widget</button>
-                <div class="support-widget-frame" data-widget-frame hidden></div>
-            </div>
-        </details>
-        {% endif %}
-
-        {% if s.feature_labels %}
-        <details class="community-disclosure">
-            {{ community_summary('Server features', 'sparkles', 'pink') }}
-            <ul class="community-features">{% for label in s.feature_labels %}<li>{{ label }}</li>{% endfor %}</ul>
-        </details>
-        {% endif %}
-
-        <details class="community-disclosure">
-            {{ community_summary('Discord metadata', 'info', 'amber') }}
-            <dl class="community-metadata">
-                <div><dt>Guild ID</dt><dd><code>{{ s.guild_id }}</code></dd></div>
-                {% if s.invite_channel_id %}<div><dt>Invite channel ID</dt><dd><code>{{ s.invite_channel_id }}</code></dd></div>{% endif %}
-                {% if s.detected_from %}<div><dt>Detected from</dt><dd>{{ s.detected_from }}</dd></div>{% endif %}
-                {% if s.invite_url %}<div><dt>Invite link</dt><dd><a href="{{ s.invite_url }}">{{ s.invite_url | replace('https://', '') }}</a></dd></div>{% endif %}
-                {% if s.vanity_url_code and s.vanity_url_code != s.code %}<div><dt>Vanity invite</dt><dd><a href="https://discord.gg/{{ s.vanity_url_code }}">discord.gg/{{ s.vanity_url_code }}</a></dd></div>{% endif %}
-                {% if s.banner_url or s.splash_url %}<div><dt>Artwork</dt><dd>{{ 'Server banner' if s.banner_url else 'Invite splash' }}</dd></div>{% endif %}
-            </dl>
-        </details>
-        {% if s.invite_json or s.widget_json %}
-        <details class="community-disclosure">
-            {{ community_summary('Raw Discord API data', 'code', 'purple') }}
-            <div class="community-content">
-                {% if s.observed_at %}<p class="community-observed">Fetched <time datetime="{{ s.observed_at }}" data-relative-time>{{ s.observed_at[:10] }}</time></p>{% endif %}
-                {% if s.invite_json %}<details class="community-response">{{ community_summary('Invite response', 'discord', 'purple') }}<pre><code>{{ s.invite_json | e }}</code></pre></details>{% endif %}
-                {% if s.widget_json %}<details class="community-response">{{ community_summary('Server widget response', 'layout-grid', 'green') }}<pre><code>{{ s.widget_json | e }}</code></pre></details>{% endif %}
-            </div>
-        </details>
+        {% set members = s.widget_members %}
+        <section class="info-group support-widget-box" aria-labelledby="online-title">
+            {{ card_head('online-title', 'activity', 'Online now', link='See all ' ~ members | length, label='Everyone in Discord’s public member list', dialog='community-member-roster' if members | length > 5 else '') }}
+            {% if members %}<ul class="faces faces--card faces--two-rows">{% for member in members[:16] %}{{ member_face(member) }}{% endfor %}</ul>
+            {% else %}<p class="card-text">Discord’s public member list is empty right now.</p>{% endif %}
+            {% if s.widget_channels %}
+            <h3 class="faces-label">Voice channels</h3>
+            <ul class="chips">{% for channel in s.widget_channels %}<li><span data-icon="volume-2" aria-hidden="true"></span>{{ channel.name }}</li>{% endfor %}</ul>
+            {% endif %}
+            <button type="button" class="button card-action" data-widget-embed="{{ s.guild_id }}"><span data-icon="discord" aria-hidden="true"></span>Load Discord’s own widget</button>
+            <div class="support-widget-frame" data-widget-frame hidden></div>
+        </section>
         {% endif %}
     </div>
-</section>
+
+    <aside class="overview-sidebar" aria-label="Server details">
+        <section class="info-group" aria-labelledby="server-title">
+            {{ card_head('server-title', 'shield-check', 'Server') }}
+            <dl class="info-list">
+                {% if s.channel_name %}{% call info_row('Invite opens') %}#{{ s.channel_name }}{% endcall %}{% endif %}
+                {% if s.invite_json %}{% call info_row('Invite expires') %}{% if s.expires_at %}<time datetime="{{ s.expires_at }}" data-relative-time>{{ s.expires_at[:10] }}</time>{% else %}Never{% endif %}{% endcall %}{% endif %}
+                {% if s.invite_creator %}{% call info_row('Invite by') %}{{ s.invite_creator }}{% endcall %}{% endif %}
+                {% if s.verification_label %}{% call info_row('Verification') %}{{ s.verification_label }}{% endcall %}{% endif %}
+                {% if s.boost_level is not none %}{% call info_row('Boost level') %}{{ s.boost_level or 'None' }}{% endcall %}{% endif %}
+                {% if s.age_restriction %}{% call info_row('Age restriction') %}{{ s.age_restriction }}{% endcall %}{% endif %}
+                {% if s.detected_from %}{% call info_row('Found in') %}{{ s.detected_from }}{% endcall %}{% endif %}
+            </dl>
+            {% if s.feature_labels %}{% call fold('Server features', s.feature_labels | length) %}<ul class="chips">{% for label in s.feature_labels %}<li>{{ label }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+            {% call fold('For developers') %}
+                <dl class="info-list">
+                    {% call info_row('Server ID') %}<code>{{ s.guild_id }}</code>{% endcall %}
+                    {% if s.invite_channel_id %}{% call info_row('Channel ID') %}<code>{{ s.invite_channel_id }}</code>{% endcall %}{% endif %}
+                    {% if s.invite_url %}{% call info_row('Invite link') %}<a href="{{ s.invite_url }}">{{ s.invite_url | replace('https://', '') }}</a>{% endcall %}{% endif %}
+                    {% if s.vanity_url_code and s.vanity_url_code != s.code %}{% call info_row('Vanity invite') %}<a href="https://discord.gg/{{ s.vanity_url_code }}">discord.gg/{{ s.vanity_url_code }}</a>{% endcall %}{% endif %}
+                    {% if s.observed_at %}{% call info_row('Fetched') %}<time datetime="{{ s.observed_at }}" data-relative-time>{{ s.observed_at[:10] }}</time>{% endcall %}{% endif %}
+                </dl>
+                {% if s.invite_json %}{{ raw('Invite response', s.invite_json) }}{% endif %}
+                {% if s.widget_json %}{{ raw('Widget response', s.widget_json) }}{% endif %}
+            {% endcall %}
+        </section>
+    </aside>
+</div>
+{% if s.widget_enabled and s.widget_members %}
+{% if s.widget_members | length > 5 %}
+{% call roster('community-member-roster', 'Online now', s.widget_members | length ~ ' members in Discord’s public list') %}<ul class="faces">{% for member in s.widget_members %}{{ member_face(member) }}{% endfor %}</ul>{% endcall %}
+{% endif %}
+{{ person_sheet() }}
+{% endif %}
 {% else %}
 <section class="empty-state" aria-labelledby="community-empty-title">
     <span class="empty-state__icon" data-icon="discord" aria-hidden="true"></span>

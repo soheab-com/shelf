@@ -1,0 +1,134 @@
+/* The cards on a library's Overview and Discord pages: headings, faces, folds and the sheets they open. */
+
+/* A card's heading, with the way to more of the same. */
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; margin-bottom: .75rem; }
+.card-head .info-title { margin: 0; }
+.health-card--overview .card-head { margin: 0; }
+:root:root main .card-more {
+    display: inline-flex; align-items: center; gap: .15rem; min-height: 0; padding: .45rem .5rem .45rem .75rem; border: 0;
+    border-radius: var(--radius-capsule); background: var(--c-accent-soft, var(--c-muted-tint)); color: var(--c-accent-text, var(--link));
+    font-size: var(--size-meta); font-weight: 650; line-height: inherit; text-decoration: none; cursor: pointer;
+}
+.card-more [data-icon] { display: inline-grid; width: 1rem; }
+.card-more svg { width: 100%; height: auto; }
+.card-text { margin: .75rem 0 0; color: var(--c-secondary); font-size: var(--size-meta); line-height: 1.5; text-wrap: pretty; }
+.card-head + .card-text { margin-top: 0; }
+.card-head + .info-list { margin-top: -.35rem; }
+:root:root main .card-action { display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; margin-top: .85rem; }
+.card-action [data-icon] { display: inline-grid; width: 1.1rem; }
+
+/* More of a card, closed until it's asked for. */
+.card-fold { margin-top: .6rem; border-top: 1px solid var(--c-separator); }
+.card-fold > summary {
+    display: flex; align-items: center; gap: .5rem; min-height: 44px; list-style: none; cursor: pointer;
+    font-size: var(--size-summary); font-weight: 600;
+}
+.card-fold > summary::-webkit-details-marker { display: none; }
+.card-fold > summary > [data-icon] { width: 1rem; margin-inline-start: auto; color: var(--c-secondary); }
+.card-fold[open] > summary > [data-icon] { rotate: 180deg; }
+.card-fold .count { color: var(--c-secondary); font-size: var(--size-meta); font-weight: 500; font-variant-numeric: tabular-nums; }
+.card-fold__body { padding-bottom: .35rem; }
+.card-fold__body > :first-child { margin-top: 0; }
+.info-group > .card-fold:last-child:not([open]) { margin-bottom: -.6rem; }
+.raw-data {
+    max-height: 27rem; margin: 0 0 .5rem; padding: .75rem; overflow: auto; border-radius: var(--radius-inner);
+    background: var(--c-muted-tint); font-size: var(--size-caption); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; font-size: var(--size-meta); }
+.chips > li { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; padding: .25rem .65rem; border-radius: var(--radius-capsule); background: var(--c-muted-tint); overflow-wrap: anywhere; }
+.chips [data-icon] { flex: none; width: .95rem; color: var(--c-secondary); }
+
+/* People, as a face with a name. The card shows as many as fit its rows; the sheet has everyone. */
+.people-card, .support-widget-box { container-type: inline-size; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: .35rem .15rem; margin: 0; padding: 0; list-style: none; }
+.faces > li { min-width: 0; }
+.faces--card { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-inline: -.35rem; }
+.faces-label { margin: .85rem 0 .3rem; color: var(--c-secondary); font-size: var(--size-meta); font-weight: 600; }
+.card-head + .faces-label { margin-top: 0; }
+@container (max-width: 33.99rem) {
+    .faces--one-row > :nth-child(n + 6), .faces--two-rows > :nth-child(n + 11) { display: none; }
+}
+@container (min-width: 34rem) { .faces--card { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+:root:root:root :is(main, dialog) .face {
+    display: grid; justify-items: center; align-content: start; gap: .1rem; width: 100%; height: 100%; min-height: 0; padding: .4rem 0;
+    border: 0; border-radius: var(--radius-inner); background: none; box-shadow: none; color: var(--c-text);
+    font: inherit; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+}
+@media (hover: hover) { :root:root:root :is(main, dialog) .face:hover { background: var(--c-muted-tint); } }
+.face__avatar {
+    position: relative; flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+    border-radius: 50%; background: var(--c-muted-tint); color: var(--c-secondary); font-weight: 650;
+}
+.face__avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.face__avatar [data-icon] { width: 1.2rem; }
+.face__avatar .support-dot { position: absolute; inset: auto 0 0 auto; width: .75rem; height: .75rem; box-shadow: 0 0 0 2px var(--c-surface); }
+.face__name { max-width: 100%; margin-top: .2rem; overflow: hidden; font-size: var(--size-caption); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.face small { display: inline-flex; align-items: center; gap: .2rem; color: var(--c-secondary); font-size: var(--size-compact, .7rem); font-variant-numeric: tabular-nums; }
+
+.face small [data-icon] { display: inline-grid; width: .85rem; }
+
+/* Commits: the latest on the card, and someone's own in their sheet. */
+.commit-row { display: flex; align-items: center; gap: .85rem; color: inherit; text-decoration: none; }
+.commit-row__body { display: grid; gap: .15rem; min-width: 0; }
+.commit-row__body strong { overflow-wrap: anywhere; line-height: 1.35; }
+.commit-row__body > span { color: var(--c-secondary); font-size: var(--size-meta); }
+@media (hover: hover) { .commit-row:hover strong, .commit-list a:hover strong { text-decoration: underline; } }
+.commit-list { margin: 0; padding: 0; list-style: none; }
+.commit-list > li { box-sizing: border-box; height: 3.5rem; border-top: 1px solid var(--c-separator); }
+.commit-list a { display: grid; align-content: center; gap: .1rem; height: 100%; color: inherit; text-decoration: none; }
+.commit-list strong { overflow: hidden; font-size: var(--size-meta); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.commit-list a > span { color: var(--c-secondary); font-size: var(--size-caption); }
+.commit-list__waiting { background: linear-gradient(var(--c-muted-tint) 0 0) 0 35% / 70% .7rem no-repeat, linear-gradient(var(--c-muted-tint) 0 0) 0 70% / 30% .6rem no-repeat; }
+
+/* The sheets. */
+.person-sheet { width: min(30rem, calc(100% - 2rem)); }
+.roster-sheet { width: min(38rem, calc(100% - 2rem)); }
+.person-sheet .feature-dialog__head { justify-content: start; align-items: center; gap: .85rem; }
+.person-sheet .feature-dialog__title-group { flex: 1; gap: .1rem; overflow-wrap: anywhere; }
+.person-sheet .face__avatar { width: 3.5rem; height: 3.5rem; font-size: 1.3rem; }
+.person-sheet .feature-dialog__body { align-content: start; }
+.person-sheet .info-list { margin: 0; }
+.person-sheet .info-row { flex-wrap: nowrap; align-items: baseline; gap: 1.5rem; }
+.person-sheet h4 { margin: 0 0 .5rem; font-size: var(--size-summary); }
+.person-sheet__links { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
+.person-sheet__links .button { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+.person-sheet__links [data-icon] { width: 1.1rem; }
+.person-sheet [hidden] { display: none; }
+.person-sheet__note { margin: 0; color: var(--c-secondary); font-size: var(--size-caption); line-height: 1.5; }
+.roster-sheet .feature-dialog__body { gap: 0; }
+.roster-sheet .card-fold { margin: 0; }
+.roster-sheet .card-fold:first-child { border-top: 0; }
+.roster-sheet .person-sheet__note { padding-top: .75rem; border-top: 1px solid var(--c-separator); }
+
+/* Discord servers. */
+.server-identity { display: flex; align-items: center; gap: .85rem; }
+.server-identity__icon { flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; overflow: hidden; border-radius: 28%; background: var(--c-muted-tint); color: var(--c-secondary); }
+.server-identity__icon img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+.server-identity__icon [data-icon] { width: 1.7rem; }
+.server-identity__text { display: grid; gap: .25rem; min-width: 0; }
+:root main .server-identity__name { margin: 0; font-size: var(--size-body); font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.server-identity .badges { gap: .3rem; }
+.server-identity .badge { gap: .25rem; padding: .1rem .45rem; font-size: var(--size-compact); }
+.server-identity .badge [data-icon] { display: inline-grid; width: .75rem; }
+.server-identity__presence { display: flex; flex-wrap: wrap; gap: .15rem .85rem; color: var(--c-secondary); font-size: var(--size-meta); font-variant-numeric: tabular-nums; }
+.server-identity__presence > span { display: inline-flex; align-items: center; gap: .35rem; }
+.server-identity__presence strong { color: var(--c-text); }
+.server-identity__presence [data-icon] { width: .85rem; }
+.support-dot { flex: none; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--c-secondary); }
+.support-dot--online { background: #23a55a; }
+.support-dot--idle { background: #f0b232; }
+.support-dot--dnd { background: #f23f43; }
+.server-card { --side: 1.3rem; --top: 1.2rem; overflow: hidden; }
+:root:root:root main .server-card { padding: var(--top) var(--side); }
+:root main .server-card__art {
+    display: block; width: calc(100% + 2 * var(--side)); max-width: none; min-height: 0; margin: calc(-1 * var(--top)) calc(-1 * var(--side)) var(--top);
+    padding: 0; border: 0; border-radius: 0; background: var(--c-muted-tint); cursor: zoom-in;
+}
+.server-card__art img { display: block; width: 100%; height: clamp(8rem, 24vw, 14rem); object-fit: cover; }
+.server-card .server-identity__icon { width: 4rem; height: 4rem; }
+:root:root main .server-card .server-identity__name { font-size: var(--size-section); }
+.support-widget-frame { margin-top: .85rem; }
+.support-widget-frame iframe { display: block; border: 0; border-radius: var(--radius-inner); }
+
+.refresh-pin { display: flex; gap: .5rem; margin-top: .6rem; }
+.refresh-pin select { flex: 1; min-width: 0; }

@@ -1,0 +1,72 @@
+{# Who is behind the library. The card shows faces; everyone, and what is known about them, is in the sheets. #}
+{% from "components/library-cards.html.jinja2" import card_head, face, fold, person_sheet, roster %}
+{% set role_names = {'maintainer': 'maintainer', 'codeowner': 'code owner', 'author': 'author', 'sponsorable': 'accepts sponsorships', 'owner': 'owns the repository', 'member': 'organisation member', 'committer': 'active committer', 'team': 'code-owner team'} %}
+{% macro commit_count(n) %}<span data-icon="git-commit" aria-hidden="true"></span>{{ "{:,}".format(n) }}<span class="sr-only"> commit{{ 's' if n != 1 }}</span>{% endmacro %}
+{% macro person_face(p, note='') %}
+    {% set roles = ['maintainer'] if p.login and p.login in selected.maintainers else [] %}{% for role in p.roles if role != 'maintainer' or not roles %}{% set _ = roles.append(role_names.get(role, role)) %}{% endfor %}
+    {% set facts = [] %}
+    {% if roles %}{% set _ = facts.append(['Role', roles | join(', ') | capitalize]) %}{% endif %}
+    {% if p.sources %}{% set _ = facts.append(['Found in', p.sources | join(', ')]) %}{% endif %}
+    {% if p.commits %}{% set _ = facts.append(['Commits' if people_commits_complete else 'Commits, sampled', "{:,}".format(p.commits)]) %}{% endif %}
+    {{ face({
+        'name': p.name or p.login,
+        'login': p.login or '',
+        'handle': '@' ~ p.login if p.login else '',
+        'url': 'https://github.com/' ~ p.login if p.login else '',
+        'avatar': 'https://github.com/' ~ p.login ~ '.png?size=96' if p.login else '',
+        'commits': p.commits or 0,
+        'facts': facts,
+    }, note) }}
+{% endmacro %}
+
+{% set everyone = (selected.people or []) | rejectattr('roles', 'contains', 'team') | list %}
+{% set teams = (selected.people or []) | selectattr('roles', 'contains', 'team') | list %}
+{% set leads = everyone | selectattr('login') | selectattr('login', 'in', selected.maintainers) | list %}
+{% set known = leads | map(attribute='login') | map('lower') | list %}
+{% for login in selected.maintainers if login | lower not in known %}{% set _ = leads.append({'login': login, 'name': '', 'roles': ['maintainer'], 'sources': ['Shelf edit'], 'commits': 0}) %}{% endfor %}
+{% set committers = everyone | selectattr('commits') | rejectattr('login', 'in', selected.maintainers) | sort(attribute='commits', reverse=true) %}
+{% set named = [] %}{% for p in everyone %}{% if (p.login or p.name) and p.login not in selected.maintainers and not p.commits and ('author' in p.roles or 'codeowner' in p.roles or 'sponsorable' in p.roles or 'maintainer' in p.roles) %}{% set _ = named.append(p) %}{% endif %}{% endfor %}
+{% set members = everyone | selectattr('roles', 'contains', 'member') | list %}
+{% set org = selected.repository.split('/')[0] if selected.owner_type == 'Organization' else '' %}
+{% set shown = leads + committers %}
+{% if shown or named or teams or org %}
+{% set total = shown | length + named | length %}
+<section class="info-group people-card" id="people" aria-labelledby="people-title">
+    {{ card_head('people-title', 'users', 'People', 'https://github.com/' ~ selected.repository ~ '/graphs/contributors', 'See all ' ~ total if total > 1 else 'Details', 'Everyone behind ' ~ selected.name, 'people-roster') }}
+    {% if not shown %}
+    {% if named %}<ul class="faces faces--card">{% for p in named[:16] %}{{ person_face(p) }}{% endfor %}</ul>
+    {% elif org %}<p class="card-text">Owned by the <a href="https://github.com/{{ org }}">{{ selected.owner_name or org }}</a> organisation.</p>{% endif %}
+    {% elif shown | length <= 5 %}
+    <ul class="faces faces--card">
+        {% for p in leads %}{{ person_face(p, 'Maintainer') }}{% endfor %}
+        {% for p in committers %}{{ person_face(p, commit_count(p.commits)) }}{% endfor %}
+    </ul>
+    {% else %}
+    {% if leads %}
+    <h3 class="faces-label">Maintainers</h3>
+    <ul class="faces faces--card faces--two-rows">{% for p in leads[:16] %}{{ person_face(p) }}{% endfor %}</ul>
+    {% endif %}
+    {% if committers %}
+    <h3 class="faces-label">Most commits in the past year</h3>
+    <ul class="faces faces--card faces--one-row">{% for p in committers[:8] %}{{ person_face(p, commit_count(p.commits)) }}{% endfor %}</ul>
+    {% endif %}
+    {% endif %}
+</section>
+
+{% call roster('people-roster', 'People', selected.name) %}
+    {% if leads %}{% call fold('Maintainers', leads | length, true) %}<ul class="faces">{% for p in leads %}{{ person_face(p, commit_count(p.commits) if p.commits else '') }}{% endfor %}</ul>{% endcall %}{% endif %}
+    {% if committers %}{% call fold('Active in the past year', committers | length, true) %}<ul class="faces">{% for p in committers %}{{ person_face(p, commit_count(p.commits)) }}{% endfor %}</ul>{% endcall %}{% endif %}
+    {% if named %}{% call fold('Also named in the repository', named | length, not shown) %}<ul class="faces">{% for p in named %}{{ person_face(p) }}{% endfor %}</ul>{% endcall %}{% endif %}
+    {% if org %}
+    {% call fold(selected.owner_name or org, selected.member_total or none) %}
+        {% if members %}<ul class="faces">{% for p in members %}{{ person_face(p) }}{% endfor %}</ul>{% else %}<p class="card-text">No members of this organisation are public.</p>{% endif %}
+        <p class="card-text">{% if selected.member_total and selected.member_total > members | length %}<a href="https://github.com/orgs/{{ org }}/people">All {{ selected.member_total }} members on GitHub</a>{% else %}<a href="https://github.com/{{ org }}">{{ selected.owner_name or org }} on GitHub</a>{% endif %}</p>
+    {% endcall %}
+    {% endif %}
+    {% if teams %}{% call fold('Code-owner teams', teams | length) %}<ul class="chips">{% for p in teams %}<li><a href="https://github.com/orgs/{{ p.login.split('/')[0] }}/teams/{{ p.login.split('/')[1] }}">{{ p.login.split('/')[1] }}</a></li>{% endfor %}</ul>{% endcall %}{% endif %}
+    {% if shown | selectattr('commits') | list %}
+    <p class="person-sheet__note">{% if people_commits_complete %}Commit counts cover the full history{% else %}Commit counts use up to 100 sampled commits{% endif %} on the default branch{% if people_commit_branch %} <code>{{ people_commit_branch }}</code>{% endif %} {% if people_commit_window %}from <time datetime="{{ people_commit_window[0].date() }}">{{ people_commit_window[0].date() }}</time> to <time datetime="{{ people_commit_window[1].date() }}">{{ people_commit_window[1].date() }}</time> (UTC{% if people_commit_window_estimated %}, estimated from Shelf’s last check{% endif %}){% else %}from the past year at the time of collection{% endif %}.</p>
+    {% endif %}
+{% endcall %}
+{{ person_sheet(selected.repository, people_commit_branch, people_commit_window) }}
+{% endif %}

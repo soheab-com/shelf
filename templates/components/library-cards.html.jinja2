@@ -1,0 +1,99 @@
+{# What the cards on a library's pages share: the heading with its link, and a person as a face with a name. #}
+{% macro card_head(id, icon, title, url='', link='Details', label='', dialog='') %}
+<div class="card-head">
+    <h2 class="info-title" id="{{ id }}"><span data-icon="{{ icon }}" aria-hidden="true"></span>{{ title }}</h2>
+    {% if url or dialog %}
+    <{{ 'a' if url else 'button type="button"' | safe }} class="card-more"{% if url %} href="{{ url }}"{% endif %}{% if dialog %} data-dialog-open="{{ dialog }}" aria-haspopup="dialog"{% endif %}{% if label %} aria-label="{{ label }}"{% endif %}>{{ link }}<span data-icon="chevron-right" aria-hidden="true"></span></{{ 'a' if url else 'button' }}>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{# `person` is what the sheet shows: name, handle, avatar, url, login, commits, status and facts. #}
+{% macro face(person, note='') %}
+<li>
+    <{{ 'a' if person.url else 'button type="button"' | safe }} class="face"{% if person.url %} href="{{ person.url }}" rel="noopener"{% endif %} aria-haspopup="dialog" data-person='{{ person | tojson }}'>
+        <span class="face__avatar">
+            {% if person.avatar %}<img src="{{ person.avatar }}" alt="" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span aria-hidden="true">{{ person.name[:1] | upper }}</span>{% endif %}
+            {% if person.status %}<span class="support-dot support-dot--{{ person.status }}"></span>{% endif %}
+        </span>
+        <span class="face__name">{{ person.name }}</span>
+        {% if note %}<small>{{ note }}</small>{% endif %}
+        {% if person.status_label %}<span class="sr-only">, {{ person.status_label }}</span>{% endif %}
+    </{{ 'a' if person.url else 'button' }}>
+</li>
+{% endmacro %}
+
+{# One sheet for whoever was chosen; `components/person-sheet.ts` fills it in. #}
+{% macro person_sheet(repository='', branch='', window=none) %}
+<dialog class="feature-dialog person-sheet" id="person-sheet" aria-labelledby="person-sheet-name"{% if repository %} data-repository="{{ repository }}" data-branch="{{ branch or '' }}"{% if window %} data-since="{{ window[0].strftime('%Y-%m-%dT%H:%M:%SZ') }}" data-until="{{ window[1].strftime('%Y-%m-%dT%H:%M:%SZ') }}"{% endif %}{% endif %}>
+    <div class="feature-dialog__inner">
+        <header class="feature-dialog__head">
+            <span class="face__avatar" data-person-avatar aria-hidden="true"></span>
+            <div class="feature-dialog__title-group">
+                <h3 id="person-sheet-name" data-person-name></h3>
+                <p class="feature-dialog__desc" data-person-handle></p>
+            </div>
+            <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close" autofocus><span data-icon="x" aria-hidden="true"></span></button>
+        </header>
+        <div class="feature-dialog__body" data-sheet-scroll>
+            <dl class="info-list" data-person-facts></dl>
+            <div class="person-sheet__links">
+                <a class="button" data-person-profile rel="noopener"><span data-icon="github" aria-hidden="true"></span>GitHub profile</a>
+                <a class="button" data-person-history rel="noopener"><span data-icon="git-commit" aria-hidden="true"></span>All commits</a>
+            </div>
+            <section data-person-commits aria-labelledby="person-sheet-commits">
+                <h4 id="person-sheet-commits">Commits in the past year</h4>
+                <ul class="commit-list"></ul>
+                <p class="person-sheet__note" role="status"></p>
+            </section>
+        </div>
+    </div>
+</dialog>
+{% endmacro %}
+
+{# A list too long for its card. The caller fills the body. #}
+{% macro roster(id, title, description='') %}
+<dialog class="feature-dialog roster-sheet" id="{{ id }}" aria-labelledby="{{ id }}-title">
+    <div class="feature-dialog__inner">
+        <header class="feature-dialog__head">
+            <div class="feature-dialog__title-group">
+                <h3 id="{{ id }}-title">{{ title }}</h3>
+                {% if description %}<p class="feature-dialog__desc">{{ description }}</p>{% endif %}
+            </div>
+            <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close" autofocus><span data-icon="x" aria-hidden="true"></span></button>
+        </header>
+        <div class="feature-dialog__body" data-sheet-scroll>{{ caller() }}</div>
+    </div>
+</dialog>
+{% endmacro %}
+
+{% macro fold(label, count=none, open=false) %}
+<details class="card-fold"{% if open %} open{% endif %}>
+    <summary><span>{{ label }}</span>{% if count is not none %}<span class="count">{{ "{:,}".format(count) }}</span>{% endif %}<span data-icon="chevron-down" aria-hidden="true"></span></summary>
+    <div class="card-fold__body">{{ caller() }}</div>
+</details>
+{% endmacro %}
+
+{# A server's name with its icon and who vouches for it: on the Overview card and the community page. #}
+{% macro server_identity(s, id, level, media='') %}
+<div class="server-identity">
+    <span class="server-identity__icon">
+        {% if s.icon_url %}<img src="{{ s.icon_url }}" alt="{{ s.name }} icon" referrerpolicy="no-referrer" loading="lazy" role="button" tabindex="0" data-media-view data-media-group="{{ media }}" data-media-src="{{ s.icon_url }}" data-media-alt="{{ s.name }} icon" data-media-caption="{{ s.name }} · Server icon">{% else %}<span data-icon="discord" aria-hidden="true"></span>{% endif %}
+    </span>
+    <div class="server-identity__text">
+        <h{{ level }} class="server-identity__name" id="{{ id }}">{{ s.name }}</h{{ level }}>
+        {% if s.verified or s.partnered or s.shared_hub %}
+        <span class="badges">
+            {% if s.verified %}<span class="badge badge-mint"><span data-icon="badge-check" aria-hidden="true"></span>Verified</span>{% endif %}
+            {% if s.partnered %}<span class="badge"><span data-icon="sparkles" aria-hidden="true"></span>Partnered</span>{% endif %}
+            {% if s.shared_hub %}<span class="badge">Shared community hub</span>{% endif %}
+        </span>
+        {% endif %}
+        <span class="server-identity__presence">
+            {% if s.online_count is not none %}<span><span class="support-dot support-dot--online"></span><strong>{{ "{:,}".format(s.online_count) }}</strong> online</span>{% endif %}
+            {% if s.member_count is not none %}<span><span class="support-dot"></span><strong>{{ "{:,}".format(s.member_count) }}</strong> members</span>{% endif %}
+            {% if s.boost_count %}<span><span data-icon="zap" aria-hidden="true"></span><strong>{{ "{:,}".format(s.boost_count) }}</strong> boosts</span>{% endif %}
+        </span>
+    </div>
+</div>
+{% endmacro %}
