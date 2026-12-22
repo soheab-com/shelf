@@ -402,7 +402,7 @@
     & main :is(.card-meta, .repo, .news-version) { font-family: ui-monospace, monospace; }
 }
 :root:root[data-style=discord] {
-    --design-font: "gg sans", "DM Sans", var(--font-system);
+    --design-font: "gg sans", "Figtree", var(--font-system);
     --default-ink: #fff;
     /* Mana lays one see-through grey over any surface: 12% for a button, 16% under the pointer, more when selected. */
     --wash: #97979f1f;
@@ -597,7 +597,7 @@
 @keyframes foil-glint { from { background-position: 110% 0, 0 0; } }
 /* Fine bindings: satin burgundy cloth. The cloth and its gold stamping are the same in light and dark. */
 :root:root[data-style=burgundy] {
-    --design-font: "DM Sans", var(--font-system);
+    --design-font: "Cabin", var(--font-system);
     --stamped: "Young Serif", Georgia, serif;
     --cloth: #54132f;
     --cloth-edge: #7c2c4b;
@@ -612,6 +612,8 @@
     --nav-depth: 0 8px 22px -6px light-dark(#2d0d1866, #000000a6);
     --title-tracking: -.012em;
 
+    /* Cabin's own spaces are narrow. */
+    &:not([data-catalog-font]) body { word-spacing: .09em; }
     /* Titles are stamped. The face has one weight, so nothing may fake a bolder one. */
     &:not([data-catalog-font]) main :is(.site-header__title, .cover-name h1, .shelf-home__intro h1,
         .group-heading h2, .settings-group__title, .card-title, .info-title, .gf-fcard__title) {
