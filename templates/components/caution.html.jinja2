@@ -1,0 +1,47 @@
+{# A line above a library that isn't a good start for something new. The sheet has the reasons and what to look at instead. #}
+{% from "components/library-cards.html.jinja2" import reasons, score_links %}
+{% from "components/macros.html.jinja2" import info_row, release_text %}
+{% set h = selected.health %}
+{% set origin = by_repository.get((selected.fork_parent or selected.fork_source or '') | lower) if selected.fork else none %}
+{% set others = ([origin] if origin else []) + (health_alternatives | rejectattr('id', 'equalto', origin.id if origin else 0) | list) %}
+<aside class="caution caution--{{ caution.tone }}" aria-label="About using {{ selected.name }}">
+    <span class="caution__icon" data-icon="alert-triangle" aria-hidden="true"></span>
+    <p><strong>{{ caution.title }}</strong> <span>{{ caution.text }}</span></p>
+    <a class="card-more" href="{{ library_url(selected.id, 'health') }}" data-dialog-open="caution-sheet" aria-haspopup="dialog">{{ 'Details and alternatives' if others else 'Details' }}<span data-icon="chevron-right" aria-hidden="true"></span></a>
+</aside>
+<dialog class="feature-dialog caution-sheet" id="caution-sheet" aria-labelledby="caution-title">
+    <div class="feature-dialog__inner">
+        <header class="feature-dialog__head">
+            <div class="feature-dialog__title-group">
+                <h3 id="caution-title">{{ caution.title }}</h3>
+                <p class="feature-dialog__desc">{{ caution.text }}</p>
+            </div>
+            <button class="icon-button feature-dialog__close" type="button" data-dialog-close aria-label="Close" autofocus><span data-icon="x" aria-hidden="true"></span></button>
+        </header>
+        <div class="feature-dialog__body" data-sheet-scroll>
+            {% if others %}
+            <section aria-labelledby="caution-others">
+                <h4 id="caution-others">{{ 'Look at these instead' if caution.tone == 'bad' else 'You could also look at' }}</h4>
+                {{ score_links(others[:3], library_url, origin.id if origin else 0) }}
+                <a class="button primary card-action" href="{{ comparison_url(selected.repository, *(others[:3] | map(attribute='repository'))) }}"><span data-icon="layers" aria-hidden="true"></span>Compare side by side</a>
+            </section>
+            {% endif %}
+            {% if h.cons %}
+            <section aria-labelledby="caution-why">
+                <h4 id="caution-why">What Shelf sees</h4>
+                {{ reasons(h.cons, 'reasons--cons') }}
+            </section>
+            {% endif %}
+            <dl class="info-list">
+                {% if h.last_activity %}{% call info_row('Last update') %}<time datetime="{{ h.last_activity }}" data-relative-time>{{ h.last_activity[:10] }}</time>{% endcall %}{% endif %}
+                {% if selected.release %}{% call info_row('Newest version') %}{{ release_text(selected.release) }}{% if selected.released %}, <time datetime="{{ selected.released }}" data-relative-time>{{ selected.released[:10] }}</time>{% endif %}{% endcall %}{% endif %}
+                {% call info_row('Health score') %}{{ h.score }} out of 100{% endcall %}
+            </dl>
+            <section aria-labelledby="caution-using">
+                <h4 id="caution-using">Already using it?</h4>
+                <p class="card-text">You don’t have to switch today. It keeps working until Discord changes something it relies on. The risk is that nobody fixes it then.</p>
+            </section>
+            <p class="card-text"><a href="{{ library_url(selected.id, 'health') }}">Full Health page</a> · <a href="{{ library_url(selected.id, 'edit') }}">Is this wrong? Tell us</a> · <a href="{{ page }}/settings/health">Hide these notices</a></p>
+        </div>
+    </div>
+</dialog>

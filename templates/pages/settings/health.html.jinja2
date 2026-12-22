@@ -28,6 +28,7 @@
                     <input type="checkbox" class="switch" id="catalog-health-tab" role="switch" name="catalog-health-tab" checked>
                 </div>
                 {% for key, title, description in [
+                    ('notice', 'Notice on inactive libraries', 'A line above libraries that are archived, no longer updated or score very low, with alternatives.'),
                     ('stats', 'Repository stats', 'Links to commits, contributors, releases, issues, pull requests and stars.'),
                     ('history', 'Health history', 'The score graph, past changes and the “See why” link. Shelf still records changes.'),
                     ('outlook', 'Future updates', 'A guess at whether more updates will come.'),

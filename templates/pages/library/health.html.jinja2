@@ -1,4 +1,4 @@
-{% from "components/library-cards.html.jinja2" import card_head, fact_tiles, fold, health_panel %}
+{% from "components/library-cards.html.jinja2" import card_head, fact_tiles, fold, health_panel, reasons %}
 {% from "components/macros.html.jinja2" import hint, info_row %}
 {% set h = selected.health %}
 {% set git = 'https://github.com/' ~ selected.repository %}
@@ -8,17 +8,7 @@
 {%- endmacro %}
 {% macro update_info() %}{{ explain('health-update-info', 'What counts as an update') }}{% endmacro %}
 {% macro rank_info(text) %}{% if h.star_rank and h.star_rank in text %}{{ explain('star-rank-info', 'How the star ranking works') }}{% endif %}{% endmacro %}
-{# "Ships often: 14 releases in the past year." The part before the colon is the point, the rest is the proof. #}
-{% macro reason(text) %}
-{% set point, _, proof = text.partition(': ') %}
-<li>{% if proof and point | length < 45 %}<strong>{{ point }}</strong><span>{{ proof[:1] | upper }}{{ proof[1:] }}{% else %}<span>{{ text }}{% endif %}{{ rank_info(text) }}{% if text == h.activity_reason %}{{ update_info() }}{% endif %}</span></li>
-{% endmacro %}
-{# The first few say the most. One more than fits isn't worth a tap. #}
-{% macro reasons(items, kind='') %}
-{% set first = items if items | length <= 5 else items[:4] %}
-<ul class="reasons {{ kind }}">{% for item in first %}{{ reason(item) }}{% endfor %}</ul>
-{% if first | length < items | length %}{% call fold((items | length - first | length) ~ ' more') %}<ul class="reasons {{ kind }}">{% for item in items[4:] %}{{ reason(item) }}{% endfor %}</ul>{% endcall %}{% endif %}
-{% endmacro %}
+{% macro about_reason(text) %}{{ rank_info(text) }}{% if text == h.activity_reason %}{{ update_info() }}{% endif %}{% endmacro %}
 <div class="overview-workspace health-page">
     <div class="overview-main">
         <section class="info-group health-card" aria-labelledby="health-title">
@@ -79,7 +69,7 @@
             {% if h.pros %}
             <section class="info-group" aria-labelledby="pros-title">
                 {{ card_head('pros-title', 'badge-check', 'Why use it') }}
-                {{ reasons(h.pros) }}
+                {{ reasons(h.pros, note=about_reason) }}
                 {% if not h.cons %}<p class="card-text">Shelf found no warning signs in the data.</p>{% endif %}
             </section>
             {% endif %}

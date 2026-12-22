@@ -27,6 +27,7 @@
         </aside>
         {% endif %}
         {% if detail_tab == 'overview' %}
+        {% if caution and not is_excluded %}{% include "components/caution.html.jinja2" %}{% endif %}
         {% set with_banner = selected.banner and request.headers.get('save-data', '') | lower != 'on' %}
         <section class="library-hero{% if with_banner %} library-hero--with-banner{% endif %}" data-library-header>
             {% if with_banner %}

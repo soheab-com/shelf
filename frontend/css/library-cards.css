@@ -105,14 +105,14 @@
 .outlook + .card-text { margin-top: .35rem; }
 #health-outlook { scroll-margin-block-start: 9rem; }
 [data-health-result]:empty { display: none; }
-.health-alternatives ul { display: grid; margin: 0; padding: 0; list-style: none; }
-.health-alternatives li a { display: flex; align-items: center; gap: .8rem; padding: .55rem 0; border-top: 1px solid var(--c-separator); color: inherit; text-decoration: none; }
-.health-alternatives li:first-child a { padding-top: 0; border-top: 0; }
-.health-alternatives li:last-child a { padding-bottom: 0; }
-@media (hover: hover) { .health-alternatives li a:hover strong { text-decoration: underline; } }
-.health-alternatives li a > span:nth-child(2) { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
-.health-alternatives small { color: var(--c-secondary); font-size: var(--size-meta); }
-.health-alternatives li [data-icon] { flex: none; display: inline-grid; width: 1rem; color: var(--c-secondary); }
+.score-links { display: grid; margin: 0; padding: 0; list-style: none; }
+.score-links li a { display: flex; align-items: center; gap: .8rem; padding: .55rem 0; border-top: 1px solid var(--c-separator); color: inherit; text-decoration: none; }
+.score-links li:first-child a { padding-top: 0; border-top: 0; }
+.score-links li:last-child a { padding-bottom: 0; }
+@media (hover: hover) { .score-links li a:hover strong { text-decoration: underline; } }
+.score-links li a > span:nth-child(2) { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.score-links small { color: var(--c-secondary); font-size: var(--size-meta); }
+.score-links li [data-icon] { flex: none; display: inline-grid; width: 1rem; color: var(--c-secondary); }
 .health-report { display: grid; gap: .8rem; }
 .health-report fieldset { display: grid; gap: .1rem; margin: 0; padding: 0; border: 0; }
 .health-report legend { margin-bottom: .25rem; font-weight: 650; }
@@ -120,6 +120,28 @@
 .health-report input { flex: none; width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--c-accent); }
 .health-report > label { display: grid; gap: .35rem; font-weight: 650; }
 .health-report textarea { padding: .6rem .75rem; border: 1px solid var(--c-separator); border-radius: var(--radius-inner); background: var(--c-bg); color: var(--c-text); font: inherit; font-weight: 400; resize: vertical; }
+
+/* The line above a library that isn't a good start for something new, and its sheet. */
+.caution {
+    --tone: var(--c-bad); display: flex; align-items: center; gap: .75rem; margin: 0; padding: .7rem .8rem .7rem 1rem;
+    border-radius: var(--radius-card); background: color-mix(in srgb, var(--tone) 12%, var(--c-surface)); font-size: var(--size-meta); line-height: 1.45;
+}
+.caution--warn { --tone: var(--c-warning); }
+.caution__icon { flex: none; display: inline-grid; width: 1.3rem; color: var(--tone); }
+.caution p { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
+.caution p strong { font-size: var(--size-summary); }
+.caution p span { color: var(--c-secondary); }
+:root:root main .caution .card-more { background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--c-text); }
+@media (max-width: 699px) {
+    .caution { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1rem .7rem; padding: .8rem .9rem; }
+    .caution__icon { align-self: start; margin-top: .1rem; }
+    .caution p strong { display: block; }
+    .caution .card-more { grid-column: 2; justify-self: start; margin-top: .5rem; }
+}
+.caution-sheet { width: min(32rem, calc(100% - 2rem)); }
+.caution-sheet h4 { margin: 0 0 .6rem; font-size: var(--size-summary); }
+.caution-sheet .info-list { margin: 0; }
+.caution-sheet .card-text { margin-top: 0; }
 
 /* More of a card, closed until it's asked for. */
 .card-fold[hidden] { display: none; }

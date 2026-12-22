@@ -96,7 +96,7 @@ async def test_health_visibility_switches():
     async with AsyncTestClient(application) as client:
         response = await client.get("/settings/health")
     assert response.status_code == 200
-    for key in ("stats", "history", "outlook", "refresh", "reasons", "alternatives", "breakdown"):
+    for key in ("notice", "stats", "history", "outlook", "refresh", "reasons", "alternatives", "breakdown"):
         assert response.text.count(f'name="catalog-health-{key}"') == 1
         assert f'for="catalog-health-{key}"' in response.text
 
@@ -349,3 +349,22 @@ def test_licenses_are_explained_by_family():
     assert meaning("GPL-3.0-or-later") == NAMED["GPL"] != meaning("LGPL-2.1")
     assert meaning("MIT") == NAMED["MIT"]
     assert meaning("SomethingElse-1.0") == ""
+
+
+def test_only_a_poor_start_gets_a_notice():
+    from datetime import UTC, datetime
+
+    from shelf.catalog.caution import caution
+
+    def said(status, verdict="care", last="2024-12-01", score=50):
+        row = {"health": {"status": status, "verdict": verdict, "score": score, "last_activity": last}}
+        return caution(row, datetime(2026, 12, 22, tzinfo=UTC))
+
+    assert said("active", "recommended") is None
+    assert said("new") is None
+    assert said("sporadic") is None
+    assert said("abandoned", "avoid").title == "No updates for 2 years"
+    assert said("abandoned", "avoid", last="").title == "No sign of recent work"
+    assert said("slowing").tone == "warn"
+    assert "20 out of 100" in said("maintained", "avoid", score=20).title
+    assert said("archived", "dead").tone == "bad"

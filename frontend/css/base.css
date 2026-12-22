@@ -1574,6 +1574,7 @@ body:has(.media-lightbox[open]) {
 
 /* These preferences also apply when a repository is opened directly. */
 :root[data-health-card="off"] .overview-workspace:not(.health-page) .health-card,
+:root[data-health-notice="off"] .caution,
 :root[data-health-tab="off"] [data-catalog-destination="health"],
 :root[data-health-stats="off"] .health-page .fact-tiles,
 :root[data-health-history="off"] :is(.health-history, .health-change),

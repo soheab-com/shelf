@@ -21,6 +21,29 @@
 </div>
 {% endmacro %}
 
+{# "Ships often: 14 releases in the past year." The part before the colon is the point, the rest is the proof.
+   `note` is a macro that gets the text and may add something to it. #}
+{% macro reason(text, note=none) %}
+{% set point, _, proof = text.partition(': ') %}
+<li>{% if proof and point | length < 45 %}<strong>{{ point }}</strong><span>{{ proof[:1] | upper }}{{ proof[1:] }}{% else %}<span>{{ text }}{% endif %}{% if note %}{{ note(text) }}{% endif %}</span></li>
+{% endmacro %}
+{# The first few say the most. One more than fits isn't worth a tap. #}
+{% macro reasons(items, kind='', note=none) %}
+{% set first = items if items | length <= 5 else items[:4] %}
+<ul class="reasons {{ kind }}">{% for item in first %}{{ reason(item, note) }}{% endfor %}</ul>
+{% if first | length < items | length %}{% call fold((items | length - first | length) ~ ' more') %}<ul class="reasons {{ kind }}">{% for item in items[4:] %}{{ reason(item, note) }}{% endfor %}</ul>{% endcall %}{% endif %}
+{% endmacro %}
+
+{# Libraries with their score. `original` is the id of the one a fork came from. #}
+{% macro score_links(rows, library_url, original=0) %}
+{% from "components/macros.html.jinja2" import health_gauge %}
+<ul class="score-links">
+    {% for row in rows %}
+    <li><a href="{{ library_url(row.id) }}">{{ health_gauge(row.health, 'tiny') }}<span><strong>{{ row.name }}</strong><small>{{ 'The original' if row.id == original else row.health.status_label }} · {{ "{:,}".format(row.stars) }} star{{ 's' if row.stars != 1 }}</small></span><span data-icon="chevron-right" aria-hidden="true"></span></a></li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+
 {# Numbers that lead somewhere: icon, label, value and address. A value Shelf doesn't know is left out. #}
 {% macro fact_tiles(facts) %}
 <ul class="fact-tiles">

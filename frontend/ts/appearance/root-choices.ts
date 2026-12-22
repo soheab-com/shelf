@@ -36,7 +36,7 @@ export const ROOT_CHOICES = new Map<string, RootChoice>([
   ...switches('', 'style-gradient card-compact', 'off'),
   ...switches('', 'card-avatar card-banner card-repository card-description card-language card-language-icon '
     + 'card-relationship card-archived card-stars card-forks card-activity card-favorites', 'on'),
-  ...switches('', 'health-icon health-score health-card health-tab health-stats health-history health-outlook '
+  ...switches('', 'health-icon health-score health-notice health-card health-tab health-stats health-history health-outlook '
     + 'health-refresh health-reasons health-alternatives health-breakdown health-sorting', 'on'),
   ...switches('catalog-', 'glass-soft-blur glass-flat-panels material-neutral-surfaces material-compact-header '
     + 'section-navbar-bottom touch-zoom', 'off'),

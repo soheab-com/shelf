@@ -36,7 +36,7 @@ CHOICES = {
     "catalog-card-banner-placement": "top-right above background",
     "catalog-banner-size": "small medium large",
     **{f"catalog-health-{key}": "on off" for key in (
-        "icon", "score", "card", "tab", "stats", "history", "outlook", "refresh",
+        "icon", "score", "notice", "card", "tab", "stats", "history", "outlook", "refresh",
         "reasons", "alternatives", "breakdown", "sorting",
     )},
     **{key: "on off" for key in (
