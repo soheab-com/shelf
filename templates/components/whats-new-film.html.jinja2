@@ -1,0 +1,23 @@
+{# The film of the latest update, and the site before and after it. #}
+<div class="wn-show">
+    <article class="settings-card">
+        <video class="wn-film" controls muted playsinline preload="none" width="1600" height="900" poster="{{ static_url('/whats-new/film.webp') }}" src="{{ static_url('/whats-new/film.mp4') }}" aria-label="A tour of what’s new in Shelf, without sound"></video>
+        <h4>Watch it move</h4>
+        <p>All five designs, falling books, turning pages and phones, filmed in Shelf itself. It takes 38 seconds and has no sound.</p>
+        <a class="wn-cta" href="{{ route_url('settings-look', fragment='prefs-theme') }}">Pick your design</a>
+    </article>
+    <article class="settings-card" data-before-after>
+        <div class="wn-compare">
+            {% for key, name in [('home', 'Home'), ('library', 'Library page'), ('health', 'Health')] %}
+            <div data-compare-view="{{ key }}"{% if not loop.first %} hidden{% endif %}><img src="{{ static_url('/whats-new/' ~ key ~ '-after.webp') }}" width="1440" height="900" alt="{{ name }} after this update" loading="lazy" decoding="async"><img src="{{ static_url('/whats-new/' ~ key ~ '-before.webp') }}" width="1440" height="900" alt="{{ name }} before this update" loading="lazy" decoding="async"></div>
+            {% endfor %}
+            <span class="wn-compare__name">Before</span><span class="wn-compare__name">After</span>
+            <span class="wn-compare__line" aria-hidden="true"></span>
+            <input type="range" min="0" max="100" value="50" step="any" aria-label="How much of the old page to show" data-compare-at>
+        </div>
+        <div class="wn-compare__tabs" role="group" aria-label="Page to compare">{% for key, name in [('home', 'Home'), ('library', 'Library page'), ('health', 'Health')] %}<button type="button" data-compare-show="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ name }}</button>{% endfor %}</div>
+        <h4>Before and after</h4>
+        <p>Drag the line across to see what changed on each page.</p>
+        <a class="wn-cta" href="{{ route_url('catalog-home') }}">Open the new Home</a>
+    </article>
+</div>

@@ -24,7 +24,7 @@ from litestar.handlers import BaseRouteHandler
 from litestar.response import Redirect
 
 from shelf import config
-from shelf.web import feedback
+from shelf.web import feedback, maintainers
 from shelf.catalog import health as health_checks
 from shelf.catalog.detection import (
     ACTIVITY_LIMIT,
@@ -291,8 +291,11 @@ def tour_examples(rows: list[dict[str, Any]]) -> dict[str, Any]:
     if len(layouts) < 2:
         layouts = libraries or rows
     search = [row for row in rows if "discord" in row["repository"].lower()]
-    communities = [row for row in libraries if row.get("discord_invite")]
+    communities = sorted((row for row in libraries if row.get("discord_invite")), key=lambda row: row["stars"], reverse=True)[:12]
+    # The pictures in What's new: well-known libraries, so visitors recognize what they see.
+    drawn = [row for row in layouts if row["avatar"] and row["banner"]] or layouts
     return {
+        "scene_libraries": sorted(drawn, key=lambda row: row["stars"], reverse=True)[:8],
         "layout_examples": sample(layouts, min(2, len(layouts))),
         "search_examples": sample(search, min(4, len(search))),
         "community_example": choice(communities) if communities else None,
@@ -301,7 +304,8 @@ def tour_examples(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 def tour_people_library_for(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     candidates = [row for row in rows if any(person.get("commits") for person in row.get("people") or [])]
-    return choice(candidates) if candidates else None
+    known = sorted(candidates, key=lambda row: row["stars"], reverse=True)[:12]
+    return choice(known) if known else None
 
 
 # Pages whose link previews fall back to the home page's.
@@ -357,7 +361,7 @@ async def base_context(
         )
     reviews_enabled = await feedback.reviews_enabled(request)
     switches = await feedback.switches(request)
-    updates = feature_updates(reviews_enabled, switches["favorites_enabled"])
+    updates = feature_updates(reviews_enabled, switches["favorites_enabled"], bool(await maintainers.offered(request)))
     latest = updates[0]
     admin_counts = {}
     if admin:
@@ -404,7 +408,7 @@ async def base_context(
         "preview_tools": config.flag("PREVIEW_TOOLS"),
         "feature_updates": updates,
         "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),
-        "latest_slides": latest["slides"],
+        "latest_slides": [slide for slide in latest["slides"] if not slide.get("more")],
         "tracking_source": TRACKING_SOURCE,
     }
 

@@ -604,6 +604,7 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
         gap: 0.85rem;
         align-items: start;
     }
+    .settings-workspace .wn-release-previews > [data-wide], .settings-workspace .wn-release-previews:has(> [data-wide]) > :last-child:nth-child(even) { grid-column: 1 / -1; }
 }
 
 /* Contact page */

@@ -4,62 +4,214 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+# Each slide's `skin` is the design its picture is drawn in. `wide` ones take a whole row, and `more` ones are only on the
+# page: the pop-up tour keeps to the changes most visitors notice first.
 LATEST_RELEASE: dict[str, object] = {
-    "date": "2026-12-21",
-    "title": "New themes, search by description and fairer Health scores",
+    "date": "2026-12-22",
+    "title": "Four new designs, books on Home and fairer Health scores",
+    "film": True,
     "slides": [
         {
-            "title": "Try Material 3 or Liquid Glass",
+            "title": "Pick a design with its own character",
             "mockup": "preview-styles",
-            "description": "Material 3 uses your palette to color cards and group related buttons. Liquid Glass lets the page show through menus and navigation. Pick either style here to see its options.",
+            "wide": True,
+            "description": "Material 3 colors every surface from your palette, Liquid Glass lets the page shine through, Discord uses Discord’s own controls, and Burgundy is bound in satin cloth and gold foil. Each has its own icons and font.",
+        },
+        {
+            "title": "Turn Liquid Glass holographic",
+            "mockup": "holographic",
+            "skin": "glass",
+            "more": True,
+            "description": "Foil shimmers behind the glass, on its edges and on buttons. With a mouse, cards lean as you move over them and catch the light. The switch sits under Theme when Liquid Glass is on, next to Glass tint.",
+        },
+        {
+            "title": "One slider for speed, presets for the rest",
+            "mockup": "performance",
+            "skin": "default",
+            "description": "Drag Performance from Full to Fastest and Shelf drops the heaviest effects first. Below it are presets like Essentials only, More on screen and Easier to read. Switch one off and your own choices come back.",
+        },
+        {
+            "title": "Libraries stand on a shelf on Home",
+            "mockup": "home-books",
+            "skin": "burgundy",
+            "description": "Every visit puts other active libraries on the shelf, and each design binds the books its own way. Tap one to open it. The totals below the search box take you straight to libraries, add-ons or forks. You can turn off the books, or only their animations.",
         },
         {
             "title": "Describe the library you need",
             "mockup": "intent-search",
-            "description": "On Home, open Describe what you’re looking for and write it in your own words, like a Python library for a music bot that plays audio in voice channels. Shelf ranks repositories by how well their names, descriptions and topics match.",
+            "skin": "material",
+            "description": "On Home, open Describe what you’re looking for and write it in your own words. Shelf ranks repositories by how well their names, descriptions and topics match.",
         },
         {
-            "title": "Move section tabs to the bottom",
-            "mockup": "bottom-sections",
-            "description": "On a phone, you can now keep tabs like Overview, Health and Activity just above the main navigation. Leave this off to keep them near the top.",
+            "title": "Pages move the way their design does",
+            "mockup": "page-motion",
+            "skin": "discord",
+            "more": True,
+            "description": "Open a library and its icon, name and banner travel from the card to the page. Burgundy turns pages like a book, and Discord slides them in from the side. Every kind of animation has a switch, and Shelf turns them off by itself on a device that can’t keep up.",
         },
         {
-            "title": "Jump straight to libraries, add-ons or forks",
-            "mockup": "home-counts",
-            "description": "Home now shows the size of each collection below the search box. Tap a total to browse it.",
+            "title": "A warning before you pick an old library",
+            "mockup": "library-caution",
+            "skin": "burgundy",
+            "description": "Archived, inactive and very low scoring libraries now say so at the top of their page, along with active ones to look at instead.",
         },
         {
-            "title": "Pull down to peek at your results",
-            "mockup": "mobile-sheets",
-            "description": "On phones, Filters and Sort open from the bottom. Drag the handle to make room for the list, then pull it back up to keep editing. You can resize repository feature details the same way.",
+            "title": "Steady work beats one busy week",
+            "mockup": "health-pace",
+            "skin": "default",
+            "more": True,
+            "description": "Active now needs updates in at least three separate weeks of the last three months. One burst in a quiet year shows Occasional. Commits from a repository’s first two weeks count as setup, so one that nobody has touched since shows Just created.",
+        },
+        {
+            "title": "Forks are scored on their own work",
+            "mockup": "fork-commits",
+            "skin": "material",
+            "more": True,
+            "description": "Only commits that the original doesn’t have count toward a fork’s score, and releases from before the fork no longer do. A fork without changes of its own shows Copy. If it has fallen far behind an active original, Health points you there.",
         },
         {
             "title": "See what changed a library’s Health",
             "mockup": "health-history",
-            "description": "Health history names each change in plain words, like Fewer contributors or Development slowed, and the chart holds each score until the next check changes it. Tap a change to see what moved. On a phone, the details open from the bottom.",
+            "skin": "discord",
+            "description": "Health history names each change in plain words, like Fewer contributors or Development slowed, and the chart holds a score until the next check changes it. Tap a change to see what moved.",
+        },
+        {
+            "title": "Meet the people behind a library",
+            "mockup": "people-commits",
+            "skin": "glass",
+            "description": "Tap someone under People to see their latest commits without leaving the page. The library overview and its Discord page have a new layout too.",
+        },
+        {
+            "title": "Every row in Compare explains itself",
+            "mockup": "compare-hints",
+            "skin": "discord",
+            "more": True,
+            "description": "Point at a row’s name, or tap it on a phone, to read what it means and which library comes out ahead.",
+        },
+        {
+            "title": "Menus open from the bottom on phones",
+            "mockup": "mobile-sheets",
+            "skin": "material",
+            "description": "Filters, sorting, menus, details and sharing all open as sheets within reach of your thumb. Drag the handle to make one smaller and see the list behind it, or pull it down to close it.",
+        },
+        {
+            "title": "Keep section tabs at the bottom",
+            "mockup": "bottom-sections",
+            "skin": "glass",
+            "more": True,
+            "description": "On a phone, tabs like Overview, Health and Activity can sit right above the main navigation. Leave this off to keep them near the top.",
+        },
+        {
+            "title": "Settings are easier to find, and to undo",
+            "mockup": "settings-sections",
+            "skin": "default",
+            "more": True,
+            "description": "Presets, Design, Catalog, Sharing and Account each have a tab, and Design is split into Theme, Text, Cards, Layout and Display. Reset all settings is at the bottom of every settings page.",
         },
         {
             "title": "Take your settings to every device",
             "mockup": "account-activity",
-            "description": "Sign in and turn on sync to keep your preferences, comparison and recently viewed repositories the same everywhere. Each one has its own switch, and turning one off deletes its account copy. Account also gathers your favorites, reviews, suggestions and refresh requests, with visit counting and data downloads under Privacy & data.",
+            "skin": "burgundy",
+            "description": "Sign in and turn on sync to keep your preferences, comparison and recently viewed repositories the same everywhere. Each one has its own switch, and turning one off deletes its account copy.",
+        },
+        {
+            "title": "Set the text size with a slider",
+            "mockup": "text-size",
+            "skin": "material",
+            "more": True,
+            "description": "There are two smaller steps, Tiny and Extra small, for fitting more on screen. Choose Style default as the font to follow the design you’re using.",
+        },
+        {
+            "title": "Choose where Shelf opens",
+            "mockup": "opening-tab",
+            "skin": "discord",
+            "more": True,
+            "description": "Start on Home, Overview, Libraries, Add-ons, Forks or Languages. Links to a specific page still open that page.",
+        },
+        {
+            "title": "The bar shows which library is open",
+            "mockup": "bar-mark",
+            "skin": "glass",
+            "more": True,
+            "description": "Open a repository and its icon marks Libraries, Add-ons or Forks in the main bar. Tabs that don’t fit move into More, and the current one always stays in view.",
+        },
+        {
+            "title": "Look around a support server first",
+            "mockup": "support-server",
+            "skin": "discord",
+            "more": True,
+            "description": "A library’s Community tab shows its server the way Discord does, with the banner, who’s online and the open voice channels, so you know what you’re joining.",
+        },
+        {
+            "title": "Maintainers can edit their own listing",
+            "mockup": "maintainers",
+            "skin": "default",
+            "more": True,
+            "description": "Sign in with GitHub and Shelf checks that you have the Maintain or Admin role on the repository. After that you can change the name, description and links, or take the listing off Shelf.",
         },
     ],
-    "items": [
-        "Settings now has four sections. Look in Design for Appearance, Catalog for cards and health scores, Sharing for embeds and images, and Account for privacy and data.",
-        "Appearance is split into Theme, Text, Cards, Layout and Display. Under Text, choose Style default to follow the theme’s font. Material 3 uses Roboto Flex. The amber bar makes unsaved changes easier to spot.",
-        "In Material 3, choose from nine palettes or start with your own color. In Liquid Glass, adjust Glass tint to control how much shows through. Both settings are under Theme.",
-        "On wider screens, Material 3 and Discord start with a left sidebar. Liquid Glass keeps the bar at the bottom. Shelf respects any position you’ve already chosen.",
-        "When you open a repository, its icon marks Libraries, Add-ons or Forks in the main bar. Extra tabs tuck into More while the current tab stays visible. Inside Activity, the second row scrolls away with the page.",
-        "Home has a larger Shelf logo. Discord and Burgundy have new card and navigation designs, and Burgundy adds serif headings.",
-        "Page and tab changes share a short fade that skips when reduced motion is on. A progress line appears for slower searches, and the previous results stay readable while you wait.",
-        "Choose where Shelf opens under Appearance → Layout → Opening tab: Home, Overview, Libraries, Add-ons, Forks or Languages. Links to a specific page still open that page.",
-        "Text size is now a slider with two smaller steps, Tiny and Extra small, for fitting more on screen.",
-        "Pinch and double-tap zoom are off by default. To turn them back on, open Appearance → Display and enable Touch zoom.",
-        "Tapping controls no longer leaves extra focus outlines. Keyboard focus stays visible, and the arrow keys adjust the height of open panels.",
-        "Health scores are stricter about upkeep. Commits from a repository’s first two weeks count as setup, so a repository nobody has touched since then shows Just created. One burst of updates in an otherwise quiet year shows Occasional. Active now needs updates in at least three separate weeks of the last three months.",
-        "Forks are judged on their own work. Shelf asks GitHub which commits a fork has that the original doesn’t, and only those count toward its score. A fork with no changes of its own shows Copy. If the original is still active and the fork has fallen well behind, Health suggests the original instead. Releases from before the fork was made belong to the original and no longer count for the fork.",
-        "Development pace now notes how many weeks had updates and the usual gap between them. Last commit shows the repository’s own latest change, and Gaining interest needs at least five new stars.",
-        "Because of these changes, some scores moved at once. Health history marks that change so you can tell it apart from changes in the repository.",
+    # Smaller changes, with a small picture each.
+    "minor": [
+        {
+            "title": "Nine palettes and a tint",
+            "mockup": "palettes",
+            "skin": "material",
+            "description": "Pick a palette or your own color in Material 3. In Liquid Glass, Glass tint sets how much shows through.",
+        },
+        {
+            "title": "A sidebar on wide screens",
+            "mockup": "sidebar",
+            "skin": "discord",
+            "description": "Material 3 and Discord start with one, and Liquid Glass keeps its bar at the bottom. A position you chose earlier stays.",
+        },
+        {
+            "title": "Pace in plain numbers",
+            "mockup": "pace-notes",
+            "skin": "default",
+            "description": "Development pace notes how many weeks had updates and the usual gap between them. Gaining interest needs at least five new stars.",
+        },
+        {
+            "title": "Why some scores jumped",
+            "mockup": "score-jump",
+            "skin": "burgundy",
+            "description": "The new Health rules moved some scores at once. Health history marks that day, so you can tell it apart from changes in the repository.",
+        },
+        {
+            "title": "Reload and stay put",
+            "mockup": "kept-tab",
+            "skin": "glass",
+            "description": "The tab you were on is still open after a reload, on every page.",
+        },
+        {
+            "title": "Pages open faster",
+            "mockup": "fast-pages",
+            "skin": "discord",
+            "description": "Only the part that changes is replaced. A line shows progress on slower searches, and the old results stay readable.",
+        },
+        {
+            "title": "Empty pages that help",
+            "mockup": "empty-pages",
+            "skin": "burgundy",
+            "description": "Pages that are empty or don’t exist say what happened and where to go next.",
+        },
+        {
+            "title": "Info icons on library pages",
+            "mockup": "info-icons",
+            "skin": "material",
+            "description": "They explain terms and buttons. On a phone, the explanation opens from the bottom.",
+        },
+        {
+            "title": "Pinch to zoom is a choice",
+            "mockup": "touch-zoom",
+            "skin": "glass",
+            "description": "Pinch and double-tap zoom are off by default. Turn them on with Touch zoom, under Design and then Display.",
+        },
+        {
+            "title": "Outlines only for keyboards",
+            "mockup": "focus-outline",
+            "skin": "default",
+            "description": "Tapping no longer leaves an outline behind. Keyboard focus stays visible, and the arrow keys resize open panels.",
+        },
     ],
 }
 
@@ -517,10 +669,15 @@ FEATURES: list[dict[str, object]] = [
 
 
 def feature_updates(
-    reviews_enabled: bool, favorites_enabled: bool = True,
+    reviews_enabled: bool, favorites_enabled: bool = True, maintainers_enabled: bool = True,
 ) -> list[dict[str, object]]:
-    """FEATURES without what's turned off: library reviews, and favorites (Admin → Tools)."""
+    """FEATURES without what's turned off: library reviews, favorites (Admin → Tools) and listings run by maintainers."""
     updates = FEATURES
+    if not maintainers_enabled:
+        updates = [
+            {**entry, "slides": [s for s in entry["slides"] if s["mockup"] != "maintainers"]} if "slides" in entry else entry
+            for entry in updates
+        ]
     if not reviews_enabled:
         updates = [
             {

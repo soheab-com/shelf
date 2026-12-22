@@ -1,0 +1,246 @@
+{# The moving pictures in What's new, one per change, each in the colors, font and corners of one design (`skin`). They play while
+   they are in view (components/scenes.ts, css/scenes.css) and without movement show how each one ends. #}
+{% from "components/macros.html.jinja2" import health_gauge %}
+
+{% macro ic(name) %}<span data-icon="{{ name }}"></span>{% endmacro %}
+{% macro score(value, tone, size='tiny') %}{{ health_gauge({'score': value, 'tone': tone}, size) }}{% endmacro %}
+{% macro art(row, icon='library') %}<span class="wn-art">{% if row and row.avatar %}<img src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}{{ ic(icon) }}{% endif %}</span>{% endmacro %}
+{% macro lib(row, scored=true) %}
+<div class="wn-lib">{{ art(row) }}<span class="wn-lib__name"><b>{{ row.name }}</b><i>{{ row.repository }}</i></span>{% if scored %}{{ health_gauge(row.health, 'tiny') }}{% endif %}</div>
+{% endmacro %}
+{% macro line(icon, title, detail='') %}<div class="wn-lib"><span class="wn-art">{{ ic(icon) }}</span><span class="wn-lib__name"><b>{{ title }}</b>{% if detail %}<i>{{ detail }}</i>{% endif %}</span>{{ caller() if caller }}</div>{% endmacro %}
+{% macro banner(row) %}<span class="wn-banner">{% if row and row.banner %}<img src="{{ row.banner }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}</span>{% endmacro %}
+{% macro texts(count=3) %}<span class="wn-text">{% for n in range(count) %}<u></u>{% endfor %}</span>{% endmacro %}
+{% macro toggle(label, detail='', kind='') %}<div class="wn-row{{ ' ' ~ kind if kind }}"><span><b>{{ label }}</b>{% if detail %}<i>{{ detail }}</i>{% endif %}</span><span class="wn-knob"></span></div>{% endmacro %}
+{% macro tap() %}<u class="wn-tap"></u>{% endmacro %}
+{% macro faces(names, first=0) %}<div class="wn-faces">{% for initials in names %}<span style="--turn:{{ first + loop.index0 * 57 }};--i:{{ loop.index0 }}">{{ initials }}</span>{% endfor %}</div>{% endmacro %}
+
+{# The same page in each design. The chips under it, or the clock, bring another one to the front. #}
+{% macro designs(libraries) %}
+{% set styles = [('material', 'Material 3'), ('glass', 'Liquid Glass'), ('discord', 'Discord'), ('burgundy', 'Burgundy')] %}
+<div class="wn-designs" aria-hidden="true">
+    {% for key, name in styles %}
+    <div class="wn-design style-preview" data-preview-style="{{ key }}" data-design="{{ key }}"{% if loop.first %} data-front{% endif %}>
+        <div class="wn-design__side">{% for icon in ('house', 'layout-grid', 'library', 'blocks', 'settings') %}<span{% if loop.index == 2 %} class="is-on"{% endif %}>{{ ic(icon) }}</span>{% endfor %}</div>
+        <div class="wn-design__page">
+            <strong>{{ name }}</strong>
+            <div class="wn-field">{{ ic('search') }}<i>Search repositories</i><span class="wn-go">Search</span></div>
+            <div class="wn-design__cards">{% for row in libraries %}<div class="wn-design__card">{{ lib(row) }}<p>{{ row.description }}</p></div>{% endfor %}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+<div class="wn-chips-row" role="group" aria-label="Design in the picture">{% for key, name in styles %}<button type="button" data-show-design="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ name }}</button>{% endfor %}</div>
+{% endmacro %}
+
+{# Commits in 26 weeks, as bars. #}
+{% macro pace(title, weeks, label, value, tone) %}
+<div class="wn-pace wn-pace--{{ tone }}">
+    <div class="wn-pace__head"><span><b>{{ title }}</b><i>{{ label }}</i></span>{{ score(value, tone) }}</div>
+    <div class="wn-pace__weeks">{% for height in weeks %}<u style="--h:{{ height }}%;--i:{{ loop.index0 }}"></u>{% endfor %}</div>
+</div>
+{% endmacro %}
+
+{% macro drawing(kind, repo, libraries) %}
+{% set first = libraries[0] if libraries else repo %}
+{% set second = libraries[1] if libraries | length > 1 else repo %}
+{% if kind == 'holographic' %}
+    <div class="wn-foil"></div>
+    <div class="wn-foil-card">{% if first %}{{ lib(first) }}<p>{{ first.description }}</p>{% endif %}<span class="wn-foil-button">Holographic</span><u class="wn-gleam"></u></div>
+
+{% elif kind == 'performance' %}
+    <div class="wn-screen">
+        <h5>Performance</h5>
+        <div class="wn-slider"><u></u><em></em></div>
+        <div class="wn-steps">{% for step in ('Fastest', 'Fast', 'Balanced', 'Full') %}<span>{{ step }}</span>{% endfor %}</div>
+        <div class="wn-panel"><b>What changes</b>{% for text in ('Pages open right away', 'Lighter blur in Liquid Glass', 'Icons and banners don’t travel', 'No falling books') %}<span class="wn-check" style="--i:{{ loop.index0 }}">{{ ic('check') }}{{ text }}</span>{% endfor %}</div>
+        {{ toggle('More on screen', 'Smaller cards and headers') }}
+    </div>
+
+{% elif kind == 'home-books' %}
+    <div class="wn-shelf">{% for row in libraries[:7] %}<i class="wn-book"{% if row.language %}{{ row.language | language_style }}{% endif %}><span>{{ row.name }}</span></i>{% endfor %}</div>
+    <div class="wn-screen">
+        <div class="wn-field">{{ ic('search') }}<i>Search repositories</i><span class="wn-go">Search</span></div>
+        <div class="wn-counts">{% for key, label, name in [('wrapper', 'Libraries', 'library'), ('addon', 'Add-ons', 'blocks'), ('fork', 'Forks', 'git-fork')] %}<span>{{ ic(name) }}<b>{{ "{:,}".format(navbar_counts[key]) }}</b>{{ label }}</span>{% endfor %}</div>
+    </div>
+
+{% elif kind == 'intent-search' %}
+    <div class="wn-screen">
+        <h5>Describe what you’re looking for</h5>
+        <div class="wn-write"><p><span>A <mark>Python</mark> library for a <mark>music</mark> bot</span><span>that plays in <mark>voice</mark> channels</span></p><span class="wn-go">{{ ic('search') }}Find</span></div>
+        {% for name, words, icon in [('Voice playback for bots', ('python', 'music', 'voice'), 'volume-2'), ('Audio queue add-on', ('python', 'music'), 'blocks')] %}
+        <div class="wn-lib wn-found" style="--i:{{ loop.index0 }}"><span class="wn-art">{{ ic(icon) }}</span><span class="wn-lib__name"><b>{{ name }}</b><span class="wn-words">{% for word in words %}<mark>{{ word }}</mark>{% endfor %}</span></span></div>
+        {% endfor %}
+    </div>
+
+{% elif kind == 'page-motion' %}
+    <div class="wn-screen wn-old"><h5>Overview</h5>{% for row in libraries[1:4] %}{{ lib(row) }}{% endfor %}</div>
+    <div class="wn-screen wn-new">{{ banner(second) }}<div class="wn-lib"><span class="wn-art wn-art--gap"></span><span class="wn-lib__name"><b>{{ second.name if second }}</b><i>{{ second.repository if second }}</i></span></div>{{ texts(4) }}</div>
+    <span class="wn-travel">{{ art(second) }}</span>{{ tap() }}
+
+{% elif kind == 'library-caution' %}
+    <div class="wn-screen">
+        {% call line('package', 'An older library', 'Last update 2 years ago') %}{{ score(12, 'bad') }}{% endcall %}
+        <div class="wn-alert">{{ ic('alert-triangle') }}<span><b>This project is archived</b><i>The owner made it read-only, so it won’t get fixes.</i></span></div>
+        <div class="wn-panel wn-rise"><b>Look at these instead</b>{% for row in libraries[:2] %}{{ lib(row) }}{% endfor %}</div>
+    </div>
+
+{% elif kind == 'health-pace' %}
+    <div class="wn-screen">
+        {{ pace('One busy week', [2,2,2,2,2,2,2,2,2,2,18,100,30,2,2,2,2,2,2,2,2,2,2,2,2,2], 'Occasional', 46, 'warn') }}
+        {{ pace('A little every month', [30,12,2,44,20,2,26,38,14,2,52,22,30,2,40,18,34,2,28,46,12,24,2,36,50,32], 'Active', 88, 'good') }}
+    </div>
+
+{% elif kind == 'fork-commits' %}
+    <div class="wn-screen">
+        <svg class="wn-tree" viewBox="0 0 300 118" fill="none"><path class="wn-tree__main" d="M10 88H290"/><path class="wn-tree__fork" pathLength="100" d="M106 88C132 88 128 30 160 30H290"/>
+            {% for x in (18, 47, 76, 106, 150, 190, 230, 270) %}<circle class="wn-tree__old" cx="{{ x }}" cy="88" r="6.5"/>{% endfor %}
+            {% for x in (178, 218, 258) %}<circle class="wn-tree__new" style="--i:{{ loop.index0 }}" cx="{{ x }}" cy="30" r="8.5"/>{% endfor %}
+            <text x="10" y="112">Original</text><text x="170" y="12">The fork’s own work</text>
+        </svg>
+        {% call line('git-fork', 'Fork with changes', '3 commits of its own') %}{{ score(71, 'good') }}{% endcall %}
+        {% call line('copy', 'Copy', 'No changes of its own') %}{{ score(25, 'bad') }}{% endcall %}
+    </div>
+
+{% elif kind == 'health-history' %}
+    <div class="wn-screen">
+        <h5>Health history</h5>
+        <div class="wn-chart"><svg viewBox="0 0 300 96" fill="none" preserveAspectRatio="none"><path class="wn-chart__grid" d="M0 12H300M0 48H300M0 84H300"/><path class="wn-chart__fill" d="M0 26H62V38H138V30H196V60H246V50H300V96H0Z"/><path class="wn-chart__line" d="M0 26H62V38H138V30H196V60H246V50H300"/></svg><u class="wn-chart__cover"></u><u class="wn-chart__dot"></u></div>
+        <div class="wn-event wn-event--on"><span class="wn-art">{{ ic('arrow-down') }}</span><span class="wn-lib__name"><b>Development slowed</b><i>Fewer weeks with updates</i></span><b class="wn-delta">83 to 60</b></div>
+        <div class="wn-event"><span class="wn-art">{{ ic('users') }}</span><span class="wn-lib__name"><b>More contributors</b><i>Two new people</i></span><b class="wn-delta wn-delta--up">74 to 83</b></div>
+    </div>
+
+{% elif kind == 'people-commits' %}
+    <div class="wn-screen">
+        <h5>People</h5>
+        {{ faces(('SR', 'MK', 'JL', 'AN', 'TW')) }}
+        {{ texts(2) }}
+        <div class="wn-panel wn-rise">
+            <div class="wn-lib"><span class="wn-face" style="--turn:57">MK</span><span class="wn-lib__name"><b>Maintainer</b><i>214 commits this year</i></span></div>
+            {% for text, when in [('Reconnect after a lost connection', 'yesterday'), ('Add support for polls', '3 days ago'), ('Speed up the member cache', 'last week')] %}<div class="wn-commit" style="--i:{{ loop.index0 }}">{{ ic('git-commit') }}<span>{{ text }}</span><i>{{ when }}</i></div>{% endfor %}
+        </div>{{ tap() }}
+    </div>
+
+{% elif kind == 'compare-hints' %}
+    {% set pair = libraries[:2] %}
+    <div class="wn-screen">
+        <div class="wn-table">
+            <span></span>{% for row in pair %}<span class="wn-table__head">{{ art(row) }}<b>{{ row.name }}</b></span>{% endfor %}
+            <span>Stars</span>{% for row in pair %}<b>{{ "{:,}".format(row.stars) }}</b>{% endfor %}
+            <span class="wn-asked">Health</span>{% for row in pair %}<b>{{ row.health.score }}</b>{% endfor %}
+            <span>Language</span>{% for row in pair %}<b>{{ row.language }}</b>{% endfor %}
+        </div>
+        <div class="wn-bubble"><b>Health</b><p>A score from 0 to 100, based on recent activity, releases, issues and more.</p>{% if pair | length > 1 %}<i>{% if pair[0].health.score == pair[1].health.score %}Both have the same score.{% else %}{{ (pair | sort(attribute='health.score') | last).name }} has the highest score.{% endif %}</i>{% endif %}</div>{{ tap() }}
+    </div>
+
+{% elif kind == 'mobile-sheets' %}
+    <div class="wn-screen">
+        <h5>Overview</h5>{% for row in libraries[:4] %}{{ lib(row) }}{% endfor %}
+        <u class="wn-shade"></u>
+        <div class="wn-sheet"><em></em><h5>Filters</h5>
+            <div class="wn-row"><b>Language</b><span class="wn-pick">Python{{ ic('chevron-down') }}</span></div>
+            <div class="wn-choices"><span class="is-on">{{ ic('check') }}Active</span><span class="is-on">{{ ic('check') }}Has docs</span><span>Voice</span><span>Sharding</span></div>
+            <span class="wn-wide">Show results</span>
+        </div>
+    </div>
+
+{% elif kind == 'bottom-sections' %}
+    <div class="wn-screen wn-screen--full">{{ banner(repo) }}<h5>{{ repo.name if repo else 'Library' }}</h5>
+        <div class="wn-panel wn-side">{{ score(88, 'good', 'small') }}{{ texts(2) }}</div>{{ texts(3) }}
+        <div class="wn-tabs">{% for name in ('Overview', 'Health', 'Activity') %}<span{% if loop.index == 2 %} class="is-on"{% endif %}>{{ name }}</span>{% endfor %}</div>
+        <div class="wn-bar">{% for name in ('house', 'layout-grid', 'library', 'settings') %}<span{% if name == 'library' %} class="is-on"{% endif %}>{{ ic(name) }}</span>{% endfor %}</div>
+    </div>
+
+{% elif kind == 'settings-sections' %}
+    <div class="wn-screen">
+        <h5>Settings</h5>
+        <div class="wn-icons">{% for name, icon in [('Presets', 'sliders'), ('Design', 'palette'), ('Catalog', 'layout-grid'), ('Sharing', 'layers'), ('Account', 'user')] %}<span style="--i:{{ loop.index0 }}">{{ ic(icon) }}{{ name }}</span>{% endfor %}<u></u></div>
+        {{ toggle('Decorative gradients', 'Extra color in the background') }}
+        {{ toggle('Books on Home', 'The shelf above the search box') }}
+        <div class="wn-row wn-reset"><span><b>Reset all settings</b><i>Your favorites and reviews stay.</i></span><span class="wn-ghostbutton">{{ ic('rotate-ccw') }}Reset</span></div>
+    </div>
+
+{% elif kind == 'account-activity' %}
+    <div class="wn-laptop"><div><h5>Account</h5>{{ toggle('Sync preferences', 'On for this account') }}{{ toggle('Comparison', 'The libraries you picked') }}{{ toggle('Recently viewed', 'What you opened last') }}</div></div>
+    <div class="wn-phone"><span class="wn-synced">{{ ic('refresh-cw') }}Synced</span>{% for row in libraries[:3] %}<div class="wn-lib" style="--i:{{ loop.index0 }}">{{ art(row) }}<b>{{ row.name }}</b></div>{% endfor %}</div>
+    <u class="wn-fly"></u>
+
+{% elif kind == 'text-size' %}
+    <div class="wn-screen">
+        <div class="wn-sample"><div><b>{{ repo.name if repo else 'Shelf' }}</b><p>{{ (repo.description or 'Discord libraries, tracked properly.') if repo else 'Discord libraries, tracked properly.' }}</p></div></div>
+        <h5>Text size</h5>
+        <div class="wn-slider"><u></u><em></em></div>
+        <div class="wn-aa">{% for size in range(5) %}<span>Aa</span>{% endfor %}</div>
+    </div>
+
+{% elif kind == 'opening-tab' %}
+    <div class="wn-screen">
+        <h5>Opening tab</h5>
+        <div class="wn-options">{% for label, icon in [('Home', 'house'), ('Overview', 'layout-grid'), ('Libraries', 'library'), ('Add-ons', 'blocks'), ('Forks', 'git-fork'), ('Languages', 'code')] %}<span>{{ ic(icon) }}{{ label }}</span>{% endfor %}<u></u></div>{{ tap() }}
+    </div>
+
+{% elif kind == 'bar-mark' %}
+    <div class="wn-screen wn-screen--full">{{ banner(repo) }}{% if repo %}{{ lib(repo) }}{% endif %}{{ texts(4) }}
+        <div class="wn-bar">{% for label, icon in [('Home', 'house'), ('Overview', 'layout-grid'), ('Libraries', 'library'), ('Settings', 'settings')] %}<span{% if label == 'Libraries' %} class="is-on"{% endif %}>{% if label == 'Libraries' %}<em>{{ ic(icon) }}{{ art(repo) }}</em>{% else %}{{ ic(icon) }}{% endif %}{{ label }}</span>{% endfor %}</div>
+    </div>
+
+{% elif kind == 'support-server' %}
+    <div class="wn-screen">
+        <div class="wn-server"></div>
+        {% call line('discord', community_example.name ~ ' server' if community_example else 'Support server', 'Public invite') %}<span class="wn-go">Join</span>{% endcall %}
+        <h5>Online now</h5>
+        {{ faces(('RO', 'DV', 'KI', 'LU', 'PZ'), 30) }}
+        <div class="wn-voice">{{ ic('volume-2') }}<b>General</b><span class="wn-waves">{% for n in range(5) %}<u style="--i:{{ n }}"></u>{% endfor %}</span></div>
+        <div class="wn-voice">{{ ic('volume-2') }}<b>Help</b></div>
+    </div>
+
+{% elif kind == 'maintainers' %}
+    <div class="wn-screen">
+        {% call line('library', 'Your library', 'you/your-library') %}<span class="wn-verified">{{ ic('badge-check') }}Verified</span>{% endcall %}
+        <div class="wn-entry"><i>Documentation</i><b>docs.example.dev</b></div>
+        <div class="wn-entry"><i>Changelog</i><b>example.dev/changes</b></div>
+        <span class="wn-wide"><span>Save changes</span><span>{{ ic('check') }}Saved</span></span>{{ tap() }}
+    </div>
+{% elif kind == 'palettes' %}
+    <div class="wn-swatches">{% for hue in (295, 262, 230, 195, 155, 110, 75, 40, 5) %}<span style="--turn:{{ hue }};--i:{{ loop.index0 }}"></span>{% endfor %}</div>
+
+{% elif kind == 'sidebar' %}
+    <div class="wn-window"><div class="wn-window__side">{% for icon in ('house', 'layout-grid', 'library', 'blocks') %}<span{% if loop.index == 3 %} class="is-on"{% endif %}>{{ ic(icon) }}<u></u></span>{% endfor %}</div>{{ texts(5) }}</div>
+
+{% elif kind == 'pace-notes' %}
+    <div class="wn-note"><div class="wn-pace__weeks">{% for height in [30,12,2,44,20,2,26,38,14,2,52,22,30] %}<u style="--h:{{ height * 1.7 }}%;--i:{{ loop.index0 }}"></u>{% endfor %}</div><b>10 of 13 weeks</b><i>Usually a week apart</i></div>
+
+{% elif kind == 'score-jump' %}
+    <div class="wn-note"><svg class="wn-jump" viewBox="0 0 200 70" fill="none"><path class="wn-jump__line" pathLength="100" d="M4 20H92V46H196"/><path class="wn-jump__day" d="M92 6V64"/></svg><b>New Health rules</b><i>The repository didn’t change</i></div>
+
+{% elif kind == 'kept-tab' %}
+    <div class="wn-note"><span class="wn-reload">{{ ic('refresh-cw') }}</span><div class="wn-tabs"><span>Overview</span><span class="is-on">Health</span><span>Activity</span></div>{{ texts(2) }}</div>
+
+{% elif kind == 'fast-pages' %}
+    <div class="wn-note wn-loads"><u class="wn-progress"></u>{% for row in libraries[4:6] %}{{ lib(row, false) }}{% endfor %}</div>
+
+{% elif kind == 'empty-pages' %}
+    <div class="wn-gap">{% for n in range(2) %}<i class="wn-book"></i>{% endfor %}<span>{{ ic('search') }}</span>{% for n in range(2) %}<i class="wn-book"></i>{% endfor %}</div>
+
+{% elif kind == 'info-icons' %}
+    <div class="wn-note"><span class="wn-term"><b>Open issues</b>{{ ic('info') }}</span><div class="wn-says">Reports and requests that nobody has closed yet.</div></div>
+
+{% elif kind == 'touch-zoom' %}
+    <div class="wn-note wn-zoom">{% if libraries %}{{ lib(libraries[0], false) }}{% endif %}{{ texts(2) }}</div><u class="wn-finger"></u><u class="wn-finger"></u>
+
+{% elif kind == 'focus-outline' %}
+    <div class="wn-keys"><span class="wn-go">Search</span><span class="wn-ghostbutton">Filters</span><span class="wn-ghostbutton">Sort</span><u></u></div>
+{% endif %}
+{% endmacro %}
+
+{# `skin` is empty for the picture that shows all four designs. #}
+{% macro scene(slide, repo) %}
+{% set libraries = scene_libraries or [] %}
+{% set skin = slide.get('skin') %}
+<div class="wn-stage{% if skin %} style-preview" data-preview-style="{{ skin }}{% endif %}" data-stage="{{ slide.mockup }}">
+    {% if skin %}<div class="wn-scene wn-scene--{{ slide.mockup }}" aria-hidden="true">{{ drawing(slide.mockup, repo, libraries) }}</div>
+    <span class="wn-skin">{{ catalog_styles[skin] }}</span>
+    {% else %}{{ designs(libraries) }}{% endif %}
+    <button type="button" class="wn-pause" data-scene-pause aria-pressed="false" aria-label="Pause this picture" hidden><span aria-hidden="true"></span></button>
+</div>
+{% endmacro %}

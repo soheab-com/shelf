@@ -99,8 +99,8 @@ document.addEventListener('click', async event => {
   if (!source) return;
   const finishProgress = startProgress();
   try {
-    const { tourSource, tourStyle } = source.dataset;
-    const [open] = await Promise.all([tour ??= load(tourSource!), loadStylesheet(tourStyle!)]);
+    const { tourSource, tourStyle, tourScenes } = source.dataset;
+    const [open] = await Promise.all([tour ??= load(tourSource!), loadStylesheet(tourStyle!), loadStylesheet(tourScenes!)]);
     if (source.isConnected) open();
   } catch (error) {
     tour = undefined;

@@ -266,12 +266,6 @@
 
 .wn-mock, .wn-card { min-width: 0; }
 
-.wn-slide__link { display: inline-flex; align-items: center; gap: .25rem; justify-self: start; font-weight: 650; color: var(--link); text-decoration: none; }
-
-.wn-slide__link [data-icon] { display: inline-grid; width: .95rem; }
-
-.wn-slide__link svg { width: 100%; height: auto; }
-
 .wn-tour__x { display: grid; place-items: center; padding: 0; line-height: 0; }
 
 .wn-tour__x [data-icon] { display: grid; place-items: center; width: 14px; height: 14px; }
@@ -573,15 +567,6 @@
     border-block-start: 1px solid var(--c-separator);
     overflow-wrap: anywhere;
 }
-
-.wn-preview-counts {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .25rem;
-    flex-wrap: wrap;
-    font-size: .6875rem;
-}
 /* Live preferences are separate from the decorative tour examples. */
 .wn-settings {
     display: grid;
@@ -635,49 +620,3 @@
 @media (prefers-reduced-motion:no-preference) {
     :root:not([data-motion=off]) .wn-toggle > span::after { transition: translate .18s ease-out; }
 }
-.wn-preview-counts > div {
-    display: grid;
-    justify-items: center;
-    flex: 1;
-    gap: .2rem;
-    background: var(--c-muted-tint);
-    padding: .6rem .25rem;
-    border-radius: 10px;
-}
-.wn-preview-counts b { font-size: 1rem; }
-.wn-preview-sheet { border-radius: 18px 18px 0 0; }
-.wn-preview-sheet::before {
-    content: "";
-    width: 2rem;
-    height: 4px;
-    background: var(--c-secondary);
-    border-radius: 4px;
-    justify-self: center;
-}
-
-.wn-dock-example { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; text-align: center; }
-.wn-dock-phone {
-    display: flex;
-    flex-direction: column;
-    margin-top: .35rem;
-    padding: .4rem;
-    gap: .35rem;
-    border-radius: 14px;
-    background: var(--c-surface);
-    border: 1px solid var(--c-separator);
-    font-size: .625rem;
-}
-.wn-dock-tabs, .wn-dock-main {
-    display: flex;
-    align-items: center;
-    justify-content: space-evenly;
-    flex-wrap: wrap;
-    background: var(--c-muted-tint);
-    padding: .22rem;
-    border-radius: 9px;
-}
-.wn-dock-tabs b { background: var(--c-accent); color: var(--c-on-accent); padding: .2rem .3rem; border-radius: 9px; }
-.wn-dock-content { margin: .2rem; height: 2rem; background: repeating-linear-gradient(var(--c-separator) 0 4px, transparent 4px 10px); }
-.wn-dock-example > div:last-child .wn-dock-content { order: 1; }
-.wn-dock-example > div:last-child .wn-dock-tabs { order: 2; }
-.wn-dock-main { order: 3; padding-block: .4rem; }

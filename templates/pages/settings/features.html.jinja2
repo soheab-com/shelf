@@ -1,4 +1,5 @@
 {% extends "base.html.jinja2" %}
+{% from "components/whats-new-scenes.html.jinja2" import scene with context %}
 {% from "components/whats-new-tour.html.jinja2" import featured_link, tour_mockup, update_controls with context %}
 
 {% block title %}What's new · Shelf{% endblock %}
@@ -6,6 +7,7 @@
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
     <link rel="stylesheet" href="{{ static_url('/css/tour.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/scenes.css') }}" data-page-style>
 {% endblock %}
 
 {% block header %}
@@ -39,16 +41,25 @@
                     {% for entry in day.entries %}
                     <section class="feature-update" aria-labelledby="feature-{{ day.date }}-{{ loop.index }}">
                         <h3 class="feature-update__title" id="feature-{{ day.date }}-{{ loop.index }}">{{ entry.title }}</h3>
+                        {% if entry.get('film') %}{% include "components/whats-new-film.html.jinja2" %}{% endif %}
                         {% if entry.get('slides') %}
                         <div class="wn-release-previews">
                             {% for slide in entry.get('slides') %}
-                            <article class="settings-card">
-                                {{ tour_mockup(slide.mockup, tour_library) }}
+                            <article class="settings-card"{% if slide.get('wide') %} data-wide{% endif %}>
+                                {% if slide.skin is defined or slide.get('wide') %}{{ scene(slide, tour_library) }}{% else %}{{ tour_mockup(slide.mockup, tour_library) }}{% endif %}
                                 <h4>{{ slide.title }}</h4>
                                 <p>{{ slide.description | safe }}</p>
                                 {{ update_controls(slide.mockup) }}
                                 {{ featured_link(slide.mockup, tour_library) }}
                             </article>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        {% if entry.get('minor') %}
+                        <h4 class="wn-minor__title">Smaller changes</h4>
+                        <div class="wn-minor">
+                            {% for slide in entry.minor %}
+                            <article class="settings-card">{{ scene(slide, tour_library) }}<h4>{{ slide.title }}</h4><p>{{ slide.description }}</p>{{ featured_link(slide.mockup, tour_library) }}</article>
                             {% endfor %}
                         </div>
                         {% endif %}
