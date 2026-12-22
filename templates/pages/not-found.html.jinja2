@@ -1,0 +1,19 @@
+{% extends "base.html.jinja2" %}
+{% from "components/macros.html.jinja2" import empty_shelf %}
+{% block title %}Page not found · Shelf{% endblock %}
+{% block main_attrs %} class="not-found"{% endblock %}
+{% block content %}
+<section class="empty-state" aria-labelledby="not-found-title">
+    {{ empty_shelf('search') }}
+    <h1 id="not-found-title">{% if library %}{{ library }} isn’t on Shelf{% else %}There’s no page here{% endif %}</h1>
+    <p>{% if library %}It may have been renamed or removed, or Shelf hasn’t found it yet.{% else %}The link may be old, or part of the address is missing.{% endif %}</p>
+    <div class="empty-state__actions">
+        {% if library %}
+        <a class="button primary" href="{{ route_url('catalog-home') }}?q={{ library | urlencode }}">Search for {{ library }}</a>
+        <a class="button" href="{{ page }}/suggest">Suggest a library</a>
+        {% else %}
+        <a class="button primary" href="{{ route_url('catalog-home') }}?browse=1">Browse libraries</a>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

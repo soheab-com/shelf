@@ -37,6 +37,15 @@
                 <span>Shelf</span>
             </h1>
             <p class="shelf-home__tagline" data-home-tagline>Find a Discord library for your next bot.</p>
+            {% if recent_releases.rows %}
+            {# The newest releases, standing on the search box. The list further down holds the same ones for keyboards and screen readers.
+               A longer name makes a taller book, more stars a thicker one. #}
+            <div class="book-row" aria-hidden="true">
+                {% for row in recent_releases.rows %}
+                <a class="book" href="{{ library_url(row.id) }}" tabindex="-1" data-language="{{ row.language | lower }}" data-tip="{{ row.name }} {{ release_text(row.release) | striptags }}" style="--tall:{{ [[2 + 0.46 * (row.name | length), 4.1] | max, 8] | min | round(2) }}rem;--thick:{{ 1.35 + 0.16 * (row.stars | string | length) }}rem"><span>{{ row.name }}</span></a>
+                {% endfor %}
+            </div>
+            {% endif %}
             <form class="shelf-home__search" role="search" method="get" action="{{ route_url('catalog-home') }}" data-catalog-quick-filter>
                 <div class="shelf-home__search-field">
                     <div class="shelf-home__input">

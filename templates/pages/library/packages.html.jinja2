@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import hint, release_text %}
+{% from "components/macros.html.jinja2" import hint, release_text, empty_shelf %}
 {% macro dep_chip(d) %}<li class="dep-chip"{% if d.note %} title="{{ d.note }}"{% endif %}>{% if d.url %}<a class="dep-chip__name" href="{{ d.url }}" rel="noopener" title="Open {{ d.name }} on its registry">{{ d.name }}</a>{% else %}<span class="dep-chip__name">{{ d.name }}</span>{% endif %}{% if d.source %}<a class="dep-chip__version" href="{{ d.source }}" rel="noopener" title="See it in the manifest">{{ d.version or ('line ' ~ d.line) }}</a>{% elif d.version %}<span class="dep-chip__version">{{ d.version }}</span>{% endif %}{% if d.note %}<span class="dep-chip__note" aria-hidden="true">•</span><span class="sr-only">, {{ d.note }}</span>{% endif %}</li>{% endmacro %}
 {% macro section_key(section) %}{% if section.source %}{% if section.source_url %}<a class="dep-source" href="{{ section.source_url }}" rel="noopener" title="See this section in the manifest"><code>{{ section.source }}</code></a>{% else %}<code class="dep-source">{{ section.source }}</code>{% endif %}{% endif %}{% endmacro %}
 {% macro package_head(pkg) %}
@@ -55,7 +55,7 @@
 </div>
 {% else %}
 <section class="empty-state" aria-labelledby="packages-empty-title">
-    <span class="empty-state__icon" data-icon="package" aria-hidden="true"></span>
+    {{ empty_shelf('package') }}
     <h2 id="packages-empty-title">No package files found</h2>
     <p>Shelf reads package manifests in the repository's root folder, such as <code>pyproject.toml</code>, <code>package.json</code>, <code>Cargo.toml</code>, <code>go.mod</code> or a <code>.csproj</code>, and none were there when it last checked{% if selected.checked %} (<time datetime="{{ selected.checked }}" data-relative-time>{{ selected.checked[:10] }}</time>){% endif %}.</p>
     <p class="empty-state__actions">

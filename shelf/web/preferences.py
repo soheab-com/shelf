@@ -28,6 +28,7 @@ CHOICES = {
     "catalog-navbar-position": "top bottom left right",
     "catalog-activity-tab": "issues pulls commits stars changes",
     "catalog-navbar-sticky": "on off",
+    "catalog-news-teaser": "on collapsed off",
     "catalog-start-tab": "home overview libraries addons forks languages",
     "catalog-remember-scroll": "on off",
     "catalog-result-view": "cards list strips tiles",

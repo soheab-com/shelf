@@ -1,6 +1,6 @@
 {% extends "base.html.jinja2" %}
 {% from "components/paginator.html.jinja2" import pagination %}
-{% from "components/macros.html.jinja2" import card, day, parent_link, release_text %}
+{% from "components/macros.html.jinja2" import card, day, empty_shelf, parent_link, release_text %}
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
@@ -139,7 +139,33 @@
     </section>
     {% endif %}
     {% if not matches and not mixed_sections %}
-    <p class="empty surface">{% if total %}No repositories match these filters.{% elif filters.intent %}No repositories matched your description. Try a language or feature, such as Python or voice playback.{% elif excluded %}No excluded libraries.{% elif not busy %}Run discovery to populate Shelf.{% else %}Waiting for GitHub results.{% endif %}</p>
+    <section class="empty-state" aria-labelledby="no-results-title">
+        {{ empty_shelf('search') }}
+        {% if filters.intent %}
+        <h2 id="no-results-title">Nothing fits that description</h2>
+        <p>Try a language or a feature, such as Python or voice playback.</p>
+        {% elif total and filters.q %}
+        <h2 id="no-results-title">No results for “{{ filters.q }}”</h2>
+        <p>{% if unfiltered_matches %}Your filters hide {{ unfiltered_matches }} {{ 'repository that matches' if unfiltered_matches == 1 else 'repositories that match' }}.{% else %}Check the spelling, or try part of the name.{% endif %}</p>
+        {% elif total %}
+        <h2 id="no-results-title">No repositories match these filters</h2>
+        <p>Remove a filter or two to see more.</p>
+        {% elif excluded %}
+        <h2 id="no-results-title">No excluded libraries</h2>
+        {% elif busy %}
+        <h2 id="no-results-title">Waiting for GitHub</h2>
+        <p>Libraries appear here as soon as the first refresh is done.</p>
+        {% else %}
+        <h2 id="no-results-title">Shelf is empty</h2>
+        <p>Run discovery to fill it.</p>
+        {% endif %}
+        {% if total %}
+        <div class="empty-state__actions">
+            {% if unfiltered_matches %}<a class="button primary" href="{{ route_url('catalog-home') }}?{{ {'browse': 1, 'q': filters.q, 'health': 'any', 'status': 'any', 'activity': 0} | urlencode }}">Search without filters</a>
+            {% else %}<a class="button" href="{{ filter_clear_url }}">Show everything</a>{% endif %}
+        </div>
+        {% endif %}
+    </section>
     {% endif %}
     {% if not mixed_sections %}{{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}{% endif %}
     <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}/suggest">Suggest one</a>{% if site_reviews_enabled %} · <a class="text-button" href="{{ page }}/review">Review the site</a>{% endif %}</p>

@@ -456,11 +456,12 @@ class CatalogController(Controller):
                     **await base_context(
                         request, nav_section="home", catalog=catalog, owner=owner, busy=busy,
                     ),
-                    "recent_releases": recent_releases(active_rows),
+                    "recent_releases": recent_releases(active_rows, limit=14),
                     "home_repositories": home_repositories,
                     "home_fallback": choice(home_repositories) if home_repositories else None,
                 },
             )
+        unfiltered_matches = 0
         if terms and intent:
             scores = rank_intent(q, scoped_rows)
             visible = [row for row in scoped_rows if row["id"] in scores]
@@ -470,6 +471,10 @@ class CatalogController(Controller):
                 for row in scoped_rows
             }
             visible = [row for row in scoped_rows if scores[row["id"]]]
+            if not visible and not autocomplete:
+                unfiltered_matches = sum(
+                    1 for row in rows if row["search_entry"].score(query, terms, compact)
+                )
         else:
             scores = {}
             visible = scoped_rows
@@ -718,6 +723,7 @@ class CatalogController(Controller):
                 "push_windows": PUSH_WINDOWS,
                 "rows": wrappers,
                 "matches": len(visible),
+                "unfiltered_matches": unfiltered_matches,
                 "mixed_sections": mixed_sections,
                 "preview": preview,
                 "preview_sizes": sorted(PREVIEW_SIZES),

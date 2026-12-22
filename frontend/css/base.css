@@ -1052,13 +1052,37 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 
 .empty-state { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; border-radius: var(--radius-card); border: 1px dashed var(--c-separator); }
 
-:root:root main .empty-state__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--c-muted-tint); color: var(--c-secondary); }
+/* A book, seen from its spine: this week's releases on Home and what stands on an empty shelf. Designs bind it their own way in designs.css. */
+.book {
+    --dye: oklch(from var(--tone, var(--c-accent)) .47 min(c, .15) h);
+    --title: #fff;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    border-radius: 5px 5px 2px 2px; background: var(--dye); color: var(--title);
+    font-size: .75rem; font-weight: 650; line-height: 1; text-decoration: none;
+    &:nth-child(3n) { --dye: oklch(from var(--tone, var(--c-accent)) .88 min(c, .06) h); --title: oklch(from var(--tone, var(--c-accent)) .33 min(c, .1) h); }
+}
 
-:root:root main .empty-state__icon svg { width: 24px; }
+.empty-shelf {
+    display: flex; align-items: end; gap: 3px; margin-block-end: var(--space-2); padding-inline: 14px;
+    border-block-end: 5px solid var(--c-separator); border-radius: 0 0 3px 3px;
+    & > .book { width: 17px; height: 58px; }
+    & > .book:nth-child(2) { height: 46px; }
+    & > .book:nth-child(3) { height: 64px; }
+    & > .book:nth-child(5) { height: 52px; }
+    & > .book:nth-child(6) { width: 15px; height: 60px; margin-inline-start: 9px; rotate: -8deg; transform-origin: 0 100%; }
+}
+:root:root main .empty-shelf__gap {
+    display: grid; place-items: center; width: 40px; height: 62px; margin-inline: 3px;
+    border: 1.5px dashed var(--c-secondary); border-block-end: 0; border-radius: 6px 6px 0 0; color: var(--c-secondary);
+    & svg { width: 20px; }
+}
 
-.empty-state h2 { margin: var(--space-1) 0 0; font-size: var(--size-body); }
+.empty-state :is(h1, h2) { margin: var(--space-1) 0 0; font-size: var(--size-body); }
 
 .empty-state p { margin: 0; max-width: 42ch; font-size: var(--size-meta); color: var(--c-secondary); line-height: 1.5; }
+
+.not-found .empty-state { border: 0; padding-block: clamp(2rem, 14svh, 9rem) 2rem; }
+:root:root main.not-found h1 { font-size: 1.5rem; }
 
 .empty-state__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-2) !important; }
 

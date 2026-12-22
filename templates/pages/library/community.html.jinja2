@@ -1,5 +1,5 @@
 {% from "components/library-cards.html.jinja2" import card_head, face, fold, person_sheet, roster, server_identity %}
-{% from "components/macros.html.jinja2" import hint, info_row %}
+{% from "components/macros.html.jinja2" import hint, info_row, empty_shelf %}
 {% if support_server %}
 {% set s = support_server %}
 {% macro member_face(member) %}
@@ -80,7 +80,7 @@
 {% endif %}
 {% else %}
 <section class="empty-state" aria-labelledby="community-empty-title">
-    <span class="empty-state__icon" data-icon="discord" aria-hidden="true"></span>
+    {{ empty_shelf('discord') }}
     <h2 id="community-empty-title">No Discord support server detected</h2>
     <p>We didn't find an active Discord invite link or widget badge in {{ selected.name }}'s repository metadata or README.</p>
 </section>

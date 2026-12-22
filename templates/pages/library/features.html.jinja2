@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import feature_progress_ring, hint, release_text %}
+{% from "components/macros.html.jinja2" import feature_progress_ring, hint, release_text, empty_shelf %}
 {% if feature_tracking %}
 {% set total_feats = feature_tracking | length %}
 {% set released_count = feature_tracking | selectattr('status.value', 'equalto', 'Released') | list | length %}
@@ -118,7 +118,7 @@
 {% include "pages/features-source.html.jinja2" %}
 {% else %}
 <section class="empty-state" aria-labelledby="features-empty-title">
-    <span class="empty-state__icon" data-icon="sparkles" aria-hidden="true"></span>
+    {{ empty_shelf('sparkles') }}
     <h2 id="features-empty-title">No feature tracking data available</h2>
     {% if tracking_initialized %}
     <p>This library isn't currently listed in <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a> by {{ tracking_source.credit }}.</p>

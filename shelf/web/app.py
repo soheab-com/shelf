@@ -18,7 +18,7 @@ from shelf.db.database import database
 from shelf.paths import PROJECT
 from shelf.refresh.scan import is_dev_mode
 from shelf.refresh.scheduler import scheduler
-from shelf.web import assets, edge, error_alerts, feedback, icons, licenses, pages, visits
+from shelf.web import assets, edge, error_alerts, feedback, icons, licenses, not_found, pages, visits
 from shelf.web.controllers import CONTROLLERS
 from shelf.web.controllers.common import assessed_catalog
 
@@ -157,5 +157,5 @@ application = Litestar(
     ),
     debug=False,
     lifespan=[error_alerts.lifespan, lifespan, visits.lifespan],
-    exception_handlers={500: internal_server_error},
+    exception_handlers={404: not_found.not_found, 500: internal_server_error},
 )

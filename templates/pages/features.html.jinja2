@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/macros.html.jinja2" import feature_progress_ring %}
+{% from "components/macros.html.jinja2" import feature_progress_ring, empty_shelf %}
 
 {% block title %}Discord features · Shelf{% endblock %}
 {% block styles %}
@@ -69,7 +69,7 @@
 
 {% else %}
 <section class="empty-state">
-    <span class="empty-state__icon" data-icon="sparkles" aria-hidden="true"></span>
+    {{ empty_shelf('sparkles') }}
     <h2>No feature data yet</h2>
     <p>{% if tracking_initialized %}The tracker hasn't listed any features.{% else %}Features show up here after the first tracker refresh.{% endif %}</p>
 </section>

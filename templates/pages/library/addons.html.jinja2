@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import parent_link %}
+{% from "components/macros.html.jinja2" import parent_link, empty_shelf %}
 {% from "components/paginator.html.jinja2" import pagination %}
 {% if selected.parents %}
 <section class="surface detail">
@@ -21,5 +21,10 @@
     {{ pagination('addon_page', addon_page, addon_pages, 'library-addons', 'Add-ons pages', pagination_url) }}
 </section>
 {% elif not selected.parents %}
-<p class="surface empty">No add-ons are catalogued for this library yet.</p>
+<section class="empty-state" aria-labelledby="addons-empty-title">
+    {{ empty_shelf('blocks') }}
+    <h2 id="addons-empty-title">No add-ons yet</h2>
+    <p>Shelf doesn't know of any add-ons or extensions for {{ selected.name }}. If you do, suggest one.</p>
+    <div class="empty-state__actions"><a class="button" href="{{ page }}/suggest">Suggest an add-on</a></div>
+</section>
 {% endif %}
