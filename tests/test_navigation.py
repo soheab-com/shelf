@@ -191,3 +191,31 @@ def test_app_starts_in_a_fresh_process() -> None:
     import sys
 
     subprocess.run([sys.executable, "-c", "import shelf.web.app"], cwd=Path(__file__).parents[1], check=True)
+
+
+def test_compare_hints_say_who_stands_where():
+    from shelf.web.compare_hints import standing
+
+    def row(name: str, stars: int | None, pushed: str = "2026-01-01") -> dict:
+        return {"name": name, "repository": f"owner/{name}", "stars": stars, "pushed": pushed}
+
+    one, two, three = row("one", 1200), row("two", 30, "2026-02-01"), row("three", 30)
+    assert standing("stars", [one, two]) == ["Most: one (1,200)", "Fewest: two (30)"]
+    # Two share the last place.
+    assert standing("stars", [one, two, three]) == ["Most: one (1,200)"]
+    assert standing("stars", [two, three]) == ["No difference here."]
+    assert standing("stars", [one, row("unknown", None)]) == []
+    assert standing("pushed", [one, two]) == ["two had the latest push."]
+    assert standing("stars", [one, {**two, "name": "one"}])[0] == "Most: owner/one (1,200)"
+
+
+def test_a_feature_is_explained_without_its_code():
+    from shelf.models.tracking import GlobalFeature
+    from shelf.web.compare_hints import feature_hint
+
+    def explained(text: str) -> str:
+        return feature_hint(GlobalFeature(key="a", title="A", tracker_url="", description_markdown=text))
+
+    assert explained("## Size\n\nA [thumbnail](https://x.test) can have a **size** now.\n```ts\ninterface A {}\n```") == "A thumbnail can have a size now."
+    assert explained("```ts\ncode\n```") == ""
+    assert explained("word " * 100).endswith("word…")

@@ -331,7 +331,7 @@
     & .catalog-totals [data-icon] { grid-row: span 2; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; }
     & .catalog-totals [data-icon] { background: var(--active); color: var(--c-accent-text); border-radius: var(--radius-inner); }
     & .catalog-totals svg { width: 55%; height: auto; }
-    & :is(.shelf-nav__menu, .catalog-sort__menu.surface, .repository-suggestions, .health-peek, .feature-sheet__frame) {
+    & :is(.shelf-nav__menu, .catalog-sort__menu.surface, .repository-suggestions, .peek, .feature-sheet__frame) {
         background: var(--popup);
         border-color: var(--outline);
     }
@@ -695,7 +695,7 @@
     background-attachment: fixed;
 
     &[data-style-gradient] { background-image: var(--style-backdrop); }
-    & :is(.shelf-nav,.shelf-nav__menu,.repository-suggestions,.catalog-sort__menu,.health-peek,.feature-sheet__frame,.appearance-preview) {
+    & :is(.shelf-nav,.shelf-nav__menu,.repository-suggestions,.catalog-sort__menu,.peek,.feature-sheet__frame,.appearance-preview) {
         -webkit-backdrop-filter: blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(165%);
         backdrop-filter: blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(165%);
     }
@@ -926,8 +926,8 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     & > :is(strong:first-child, p) { margin: 0; }
 }
 .control-sheet .health-info > strong:first-child { display: none; }
-.control-sheet .health-peek .health-gauge { width: 3.25rem; height: 3.25rem; }
-:root:root .control-sheet .health-peek__more {
+.control-sheet .peek .health-gauge { width: 3.25rem; height: 3.25rem; }
+:root:root .control-sheet .peek__more {
     justify-content: center; min-height: 48px; margin-top: .3rem; border-radius: var(--control-radius, var(--radius-inner));
     background: var(--c-accent-fill); color: var(--c-on-accent);
 }

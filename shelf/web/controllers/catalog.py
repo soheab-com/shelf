@@ -25,6 +25,7 @@ from shelf.web.controllers.favorites import favorite_ids
 from shelf.refresh.feature_tracking import tracking
 from shelf.web import summary
 from shelf.web.assessment import catalog_search_rows
+from shelf.web.compare_hints import feature_hint, hints
 from shelf.web.icons import language_color, language_icon
 from shelf.web.controllers.common import (
     alphabetical,
@@ -198,7 +199,7 @@ class CatalogController(Controller):
                         (peer.status, peer.version) if peer else None
                         for peer in statuses
                     }) == 1
-                    tracked_features.append((feature, statuses, matches))
+                    tracked_features.append((feature, statuses, matches, feature_hint(feature)))
         return Template(
             "pages/compare.html.jinja2",
             headers=HEADERS,
@@ -212,6 +213,7 @@ class CatalogController(Controller):
                 "compare_missing": missing,
                 "compare_ideas": comparison_ideas(rows, excluded) if not selected else [],
                 "compare_groups": COMPARE_FIELDS,
+                "compare_hints": hints(selected) if len(selected) > 1 else {},
                 "compare_tracked_features": tracked_features,
                 "compare_same": {
                     key for _, fields_in_group in COMPARE_FIELDS for _, key in fields_in_group

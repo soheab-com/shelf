@@ -5,7 +5,7 @@ import './components/dialogs.js';
 import './components/favorites.js';
 import './components/health-history.js';
 import './components/popovers.js';
-import './components/health-peek.js';
+import './components/peek.js';
 import './components/lightbox.js';
 import './components/media.js';
 import './components/banner-art.js';

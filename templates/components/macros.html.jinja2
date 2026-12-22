@@ -56,17 +56,17 @@
                     <h3><a class="card-title" href="{{ library_url(row.id) }}">{{ row.name }}</a></h3>
                     <span class="card-health">
                         <span class="card-health-score__minimal"><span class="sr-only">Health score </span>{{ h.score }}<small>/100</small></span>
-                        <button type="button" class="health-icon health-icon--{{ h.status_tone }}" popovertarget="health-peek-{{ row.id }}" data-health-peek aria-label="Health: {{ h.status_label }}, {{ h.score }} of 100. Show summary">
+                        <button type="button" class="health-icon health-icon--{{ h.status_tone }}" popovertarget="health-peek-{{ row.id }}" data-peek aria-label="Health: {{ h.status_label }}, {{ h.score }} of 100. Show summary">
                             <span class="card-health-heart" data-icon="heart-pulse" aria-hidden="true"></span>
                             {{ health_gauge(h, 'tiny') }}
                         </button>
                     </span>
-                    <div class="health-peek" id="health-peek-{{ row.id }}" popover role="dialog" aria-label="{{ row.name }} health" data-sheet-title="{{ row.name }}">
-                        <div class="health-peek__head">{{ health_gauge(h, 'tiny') }}<span><strong class="health-status health-status--{{ h.status_tone }}">{{ h.status_label }}</strong><span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span></div>
-                        <p class="health-peek__summary">{{ h.summary }}</p>
-                        <p class="health-peek__line">{{ h.release_frequency }}.</p>
-                        {% if h.cons %}<p class="health-peek__line health-peek__con">{{ h.cons[0] }}</p>{% elif h.pros %}<p class="health-peek__line">{{ h.pros[0] }}</p>{% endif %}
-                        <a class="health-peek__more" href="{{ library_url(row.id, 'health') }}">Health details<span data-icon="chevron-right" aria-hidden="true"></span></a>
+                    <div class="peek" id="health-peek-{{ row.id }}" popover role="dialog" aria-label="{{ row.name }} health" data-sheet-title="{{ row.name }}">
+                        <div class="peek__head">{{ health_gauge(h, 'tiny') }}<span><strong class="health-status health-status--{{ h.status_tone }}">{{ h.status_label }}</strong><span class="health-status-sep" aria-hidden="true">·</span><span class="health-verdict health-verdict--{{ h.verdict_tone }}">{{ h.verdict_label }}</span></span></div>
+                        <p class="peek__summary">{{ h.summary }}</p>
+                        <p class="peek__line">{{ h.release_frequency }}.</p>
+                        {% if h.cons %}<p class="peek__line peek__con">{{ h.cons[0] }}</p>{% elif h.pros %}<p class="peek__line">{{ h.pros[0] }}</p>{% endif %}
+                        <a class="peek__more" href="{{ library_url(row.id, 'health') }}">Health details<span data-icon="chevron-right" aria-hidden="true"></span></a>
                     </div>
                     {% if row.archived %}<span class="status-badge status-badge--warning" data-card-part="archived">Archived</span>{% endif %}
                 </div>

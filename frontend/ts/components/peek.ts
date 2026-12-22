@@ -1,4 +1,4 @@
-/** The heart on a card opens a short health summary: with a click, or a mouse that rests on it. See also popovers.ts. */
+/** Short explanations next to what they explain, like the heart on a card: a click opens one, or a mouse that rests on it. See also popovers.ts. */
 import { sheets } from './snap-sheet.js';
 
 const GAP = 12;
@@ -18,25 +18,25 @@ function open(button: HTMLElement): void {
   close();
   panel.showPopover();
   shown = { button, panel };
-  const heart = button.getBoundingClientRect();
+  const opener = button.getBoundingClientRect();
   const { offsetWidth, offsetHeight } = panel;
-  const middle = heart.left + heart.width / 2;
+  const middle = opener.left + opener.width / 2;
   const left = Math.min(Math.max(EDGE, middle - offsetWidth / 2), innerWidth - offsetWidth - EDGE);
-  const below = heart.bottom + GAP + offsetHeight <= innerHeight;
+  const below = opener.bottom + GAP + offsetHeight <= innerHeight;
   panel.style.left = `${left}px`;
-  panel.style.top = `${below ? heart.bottom + GAP : Math.max(EDGE, heart.top - GAP - offsetHeight)}px`;
-  // The arrow points at the heart, also when the panel had to stay inside the window.
+  panel.style.top = `${below ? opener.bottom + GAP : Math.max(EDGE, opener.top - GAP - offsetHeight)}px`;
+  // The arrow points at the button, also when the panel had to stay inside the window.
   panel.style.setProperty('--peek-arrow-x', `${Math.min(Math.max(16, middle - left), offsetWidth - 16)}px`);
   panel.dataset.side = below ? 'below' : 'above';
 }
 
-const heartAt = (target: EventTarget | null): HTMLElement | null =>
-  target instanceof Element ? target.closest<HTMLElement>('[data-health-peek]') : null;
+const openerAt = (target: EventTarget | null): HTMLElement | null =>
+  target instanceof Element ? target.closest<HTMLElement>('[data-peek]') : null;
 const within = (target: EventTarget | null): boolean =>
   Boolean(shown && target instanceof Node && (shown.panel.contains(target) || shown.button.contains(target)));
 
 document.addEventListener('click', event => {
-  const button = event.defaultPrevented ? null : heartAt(event.target);
+  const button = event.defaultPrevented ? null : openerAt(event.target);
   if (!button) return;
   // The browser would open it first and move it into place a frame later.
   event.preventDefault();
@@ -55,13 +55,13 @@ addEventListener('resize', () => { if (shown) close(); });
 
 document.addEventListener('pointerover', event => {
   if (!hoverable.matches || sheets.matches) return;
-  const button = heartAt(event.target);
+  const button = openerAt(event.target);
   if (!button && !within(event.target)) return;
   clearTimeout(timer);
   if (button) timer = window.setTimeout(open, 250, button);
 });
 document.addEventListener('pointerout', event => {
-  if (!hoverable.matches || (!heartAt(event.target) && !within(event.target))) return;
+  if (!hoverable.matches || (!openerAt(event.target) && !within(event.target))) return;
   clearTimeout(timer);
   if (!within(event.relatedTarget)) timer = window.setTimeout(close, 200);
 });

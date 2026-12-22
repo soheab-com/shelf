@@ -96,7 +96,7 @@
                     <tr class="repository-compare__group" role="row"><th scope="rowgroup" role="rowheader" colspan="{{ compare_rows | length + 1 }}"><span>{{ group }}</span></th></tr>
                     {% for label, key in fields %}
                     <tr role="row" data-compare-row{% if key in compare_same %} data-compare-same{% endif %}>
-                        <th scope="row" role="rowheader"><span>{{ label }}</span></th>
+                        <th scope="row" role="rowheader"><span><button type="button" class="hint" popovertarget="hint-{{ key }}" data-peek>{{ label }}<span data-icon="info" aria-hidden="true"></span></button></span></th>
                         {% for row in compare_rows %}
                         <td role="cell"><span class="repository-compare__cell-name" aria-hidden="true">{{ compare_rows[loop.index0].repository }}</span><div>
                             {% if key == 'kind' %}
@@ -137,9 +137,9 @@
                     <tr class="repository-compare__group" role="row">
                         <th scope="rowgroup" role="rowheader" colspan="{{ compare_rows | length + 1 }}"><a href="{{ route_url('catalog-features') }}">Tracked Discord features <span aria-hidden="true">›</span></a></th>
                     </tr>
-                    {% for feature, statuses, matches in compare_tracked_features %}
+                    {% for feature, statuses, matches, meaning in compare_tracked_features %}
                     <tr role="row" data-compare-row{% if matches %} data-compare-same{% endif %}>
-                        <th scope="row" role="rowheader"><a href="{{ route_url('catalog-feature', feature_key=feature.key) }}">{{ feature.title }} <span aria-hidden="true">›</span></a></th>
+                        <th scope="row" role="rowheader"><span><a href="{{ route_url('catalog-feature', feature_key=feature.key) }}">{{ feature.title }} <span aria-hidden="true">›</span></a>{% if meaning %} <button type="button" class="hint hint--icon" popovertarget="hint-feature-{{ loop.index }}" data-peek aria-label="What {{ feature.title }} is"><span data-icon="info" aria-hidden="true"></span></button>{% endif %}</span></th>
                         {% for peer in statuses %}
                         <td role="cell"><span class="repository-compare__cell-name" aria-hidden="true">{{ compare_rows[loop.index0].repository }}</span><div>
                             {% if peer %}
@@ -154,6 +154,20 @@
                 {% endif %}
             </table>
         </div>
+        {% for group, fields in compare_groups %}{% for label, key in fields %}
+        {% set hint = compare_hints[key] %}
+        <div class="peek" id="hint-{{ key }}" popover role="dialog" aria-label="{{ label }}" data-sheet-title="{{ label }}">
+            <p class="peek__summary">{{ hint.meaning }}</p>
+            {% for line in hint.standing %}<p class="peek__line">{{ line }}</p>{% endfor %}
+            {% if hint.link %}<a class="peek__more" href="{{ page }}/about#{{ hint.link[1] }}">{{ hint.link[0] }}<span data-icon="chevron-right" aria-hidden="true"></span></a>{% endif %}
+        </div>
+        {% endfor %}{% endfor %}
+        {% for feature, statuses, matches, meaning in compare_tracked_features %}{% if meaning %}
+        <div class="peek" id="hint-feature-{{ loop.index }}" popover role="dialog" aria-label="{{ feature.title }}" data-sheet-title="{{ feature.title }}">
+            <p class="peek__summary">{{ meaning }}</p>
+            <a class="peek__more" href="{{ route_url('catalog-feature', feature_key=feature.key) }}">Which libraries have it<span data-icon="chevron-right" aria-hidden="true"></span></a>
+        </div>
+        {% endif %}{% endfor %}
         {% if not compare_tracked_features %}
         <p class="repository-compare__scroll-note">None of these repositories has a status on the <a href="{{ route_url('catalog-features') }}">Discord features tracker</a>.</p>
         {% endif %}
