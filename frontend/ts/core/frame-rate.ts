@@ -20,8 +20,8 @@ function judge(gaps: number[]): void {
   choppy = 0;
   try { localStorage.setItem(SLOW_KEY, String(Date.now())); } catch { return; }
   applyAppearance(choiceValue);
-  notify('Animations are off, because pages moved slowly on this device.',
-    { href: `${document.body.dataset.catalogBase ?? ''}/settings/presets`, text: 'Change this' });
+  notify('Animations are off: this device is slow.',
+    { href: `${document.body.dataset.catalogBase ?? ''}/settings/presets`, text: 'Change' });
 }
 
 /** Call when a page change starts to move. */

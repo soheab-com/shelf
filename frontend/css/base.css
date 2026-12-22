@@ -1456,7 +1456,7 @@ body:has(.media-lightbox[open]) {
     position: fixed; z-index: 60; inset-inline-start: 50%; translate: -50% 0;
     bottom: calc(var(--catalog-navbar-bottom) + 1rem + env(safe-area-inset-bottom));
     max-width: calc(100vw - 2rem); width: max-content; padding: .55rem 1rem;
-    border: 1px solid var(--c-separator); border-radius: 999px;
+    border: 1px solid var(--c-separator); border-radius: 22px;
     background: var(--c-surface); color: var(--c-text);
     box-shadow: 0 4px 18px var(--glass-shadow, #0003);
 }
