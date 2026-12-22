@@ -66,6 +66,25 @@
                 <div class="actions"><button class="primary" type="submit">Save</button></div>
             </form>
         </section>
+        <section class="settings-card" id="maintainer-switches">
+            <h2>Repository maintainers</h2>
+            <p class="settings-note">People GitHub confirms as Maintain or Admin on a repository can manage its listing.{% if not github_sign_in %} This starts working once GitHub sign-in is set up.{% endif %} What they do is listed under Requests.</p>
+            <form method="post" action="{{ page }}/manage">
+                <input type="hidden" name="action" value="set-switches">
+                <input type="hidden" name="group" value="maintainers">
+                {% for key, label, note in [
+                    ('maintainer_edits', 'Edit the listing', 'Name, description, links, maintainers and features. Parent libraries stay with you.'),
+                    ('maintainer_reviews', 'Hide reviews', 'The Reviews page still says how many are hidden.'),
+                    ('maintainer_hiding', 'Hide the listing', 'Nothing is deleted. Listings you hide yourself can’t be shown again by maintainers.')
+                ] %}
+                <div class="setting-row">
+                    <label for="admin-{{ key }}"><strong>{{ label }}</strong><span>{{ note }}</span></label>
+                    <input type="checkbox" class="switch" id="admin-{{ key }}" name="{{ key }}" role="switch"{% if switches[key] %} checked{% endif %}>
+                </div>
+                {% endfor %}
+                <div class="actions"><button class="primary" type="submit">Save</button></div>
+            </form>
+        </section>
         <section class="settings-card">
             <h2>Run now</h2>
             <p class="settings-note">Discover popular checks recent matches and resumes its crawl from where it left off at the selected minimum star count.</p>

@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from shelf import config
-from shelf.web import feedback
+from shelf.web import feedback, maintainers, oauth
 from shelf.models import Catalog, SupportServer
 
 from litestar import Controller, Request, Response, get
@@ -52,7 +52,6 @@ from shelf.web.controllers.common import (
     HEALTH_TOPICS,
     LIST_FIELDS,
     PAGE_SIZES,
-    TAB_ORDER,
     assessed_catalog,
     base_context,
     feature_url,
@@ -404,7 +403,13 @@ class LibraryController(Controller):
         owner = is_owner(request)
         busy = scan_busy(owner)
         selected = next((row for row in rows if row["id"] == library_id), None)
-        if selected is None or (library_id in catalog.excluded and not owner):
+        excluded = library_id in catalog.excluded
+        offered = await maintainers.offered(request)
+        manageable = owner or bool(offered)
+        if selected is None or (excluded and not owner and not (
+            # Maintainers can get back to a listing they hid themselves, not to one the owner hid.
+            tab == "manage" and offered.hide and await maintainers.hidden_by_maintainer(library_id)
+        )):
             raise NotFoundException("Library not found.")
 
         excluded_ids = set(catalog.excluded)
@@ -415,7 +420,7 @@ class LibraryController(Controller):
             "addons"
             if tab == "ecosystem"
             else tab
-            if tab in DETAIL_TABS and (tab != "manage" or owner)
+            if tab in DETAIL_TABS and (tab != "manage" or manageable)
             else "overview"
         )
 
@@ -661,10 +666,19 @@ class LibraryController(Controller):
                 "surprise_pick": surprise and tab == "overview",
                 "surprise_count": surprise_count,
                 "surprise_pool": surprise_pool,
-                "fields": EDITABLE,
+                "maintain_offered": offered,
+                "maintain_access": (
+                    access := await maintainers.access(request, library_id) if tab == "manage" else maintainers.Access()
+                ),
+                "maintain_reviews": await feedback.moderation(library_id) if access.reviews else [],
+                "maintain_url": oauth.login_path("github") + f"?maintains={library_id}",
+                "maintain_result": request.query_params.get("result", ""),
+                "maintain_problem": request.query_params.get("access", ""),
+                "github_identity": identity if tab == "manage"
+                and (identity := await oauth.current_identity(request)) and identity.provider == "github" else None,
+                "fields": EDITABLE if owner else maintainers.EDIT_FIELDS,
                 "field_names": FIELD_NAMES,
                 "list_fields": LIST_FIELDS,
-                "tab_order": TAB_ORDER + (["manage"] if owner else []),
                 "package_views": package_views(
                     selected.get("packages") or [],
                     f"https://github.com/{selected['repository']}/blob/{quote(selected.get('default_branch') or 'HEAD', safe='')}",

@@ -46,9 +46,10 @@ def make_catalog(libraries: list[Library]) -> Catalog:
 async def empty_tables():
     from shelf.catalog import store
     from shelf.refresh import refresher
-    from shelf.web import assessment
+    from shelf.web import assessment, edge
 
     refresher._last_rescore = None
+    edge._window = edge._Window()  # The tests are one visitor and would run into the limit together.
     database.forget_revision()
     # Each test has its own catalog, so nothing cached from an earlier test may be served.
     store._snapshot_lock = asyncio.Lock()

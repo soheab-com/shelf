@@ -117,14 +117,17 @@
             'edit': 'Suggest an edit',
             'manage': 'Manage',
         } %}
+        {# Someone who hid their own listing can only open its Manage page. #}
+        {% set closed = is_excluded and not owner %}
+        {% set home_url = 'https://github.com/' ~ selected.repository if closed else library_url(selected.id) %}
         <header class="site-header library-title library-subpage-header" data-library-header>
-            <a class="language-tile{% if selected.avatar %} has-avatar{% endif %}" href="{{ library_url(selected.id) }}" aria-label="{{ selected.name }} overview">
+            <a class="language-tile{% if selected.avatar %} has-avatar{% endif %}" href="{{ home_url }}" aria-label="{{ selected.name }} {{ 'on GitHub' if closed else 'overview' }}">
                 {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar | card_avatar }}" decoding="async" alt="" referrerpolicy="no-referrer">{% endif %}
                 <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>
             </a>
             <div class="library-title__text">
                 <h1 class="site-header__title">{{ subpage_titles.get(detail_tab, selected.name) }}</h1>
-                <p class="site-header__sub"><a href="{{ library_url(selected.id) }}">{{ selected.repository }}</a></p>
+                <p class="site-header__sub"><a href="{{ home_url }}">{{ selected.repository }}</a></p>
             </div>
             <div class="library-title__actions">
                 {% if detail_tab == 'health' %}
@@ -137,7 +140,7 @@
         </header>
         {% endif %}
         <div class="repository-sections">
-            {% include "components/section-tabs.html.jinja2" %}
+            {% if not is_excluded or owner %}{% include "components/section-tabs.html.jinja2" %}{% endif %}
         </div>
         <div{% if catalog_views_enabled and detail_tab == 'overview' and not is_excluded %} data-health-view-url="{{ page }}/feedback/view/{{ selected.id }}"{% endif %} data-detail-content="{{ selected.id }}-{{ detail_tab }}{% if selected_feature %}-{{ selected_feature.key }}{% endif %}">
             {% if detail_tab == 'overview' %}
@@ -160,7 +163,7 @@
                 {% include "pages/library/activity.html.jinja2" %}
             {% elif detail_tab == 'edit' %}
                 {% include "pages/library/edit.html.jinja2" %}
-            {% elif detail_tab == 'manage' and owner %}
+            {% elif detail_tab == 'manage' %}
                 {% include "pages/library/manage.html.jinja2" %}
             {% endif %}
 
@@ -173,6 +176,7 @@
                 <span>Something wrong or missing?</span>
                 <a class="text-button" href="{{ library_url(selected.id, 'edit') }}">Suggest an edit</a>
                 {% if feedback_preview and not selected.archived and not is_excluded %}<a class="text-button" href="{{ library_url(selected.id, 'reviews') }}#feedback-reviews">Review this repository</a>{% endif %}
+                {% if maintain_offered and not owner %}<a class="text-button" href="{{ library_url(selected.id, 'manage') }}">Manage this listing</a>{% endif %}
                 {% if owner %}<a class="text-button" href="{{ library_url(selected.id, 'manage') }}">Edit</a>
                 <form method="post" action="{{ page }}/manage" class="library-footer__form"><input type="hidden" name="library" value="{{ selected.id }}"><button class="text-button" name="action" value="refresh"{% if busy %} disabled{% endif %}>Refresh from GitHub</button></form>{% endif %}
             </footer>

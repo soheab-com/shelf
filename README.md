@@ -99,6 +99,10 @@ read who you are and then keeps nothing but its own session, which expires. GitH
 accounts stay separate. Discord data is stored by Discord user ID, so existing favorites and reviews
 are still there when you sign in with the same Discord account.
 
+With GitHub sign-in set up, people with the Maintain or Admin role on a repository can manage its
+listing from the library page. Shelf asks GitHub for the role once, remembers it for a week and needs
+no extra scope. Admin → Tools decides what they may do; Admin → Requests lists what they did.
+
 This GitHub sign-in app has nothing to do with the optional GitHub App that sends refresh webhooks.
 
 ## Data

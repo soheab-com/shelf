@@ -269,6 +269,8 @@ async def health_inputs(
                     """
                     SELECT library, COUNT(rating), AVG(rating) FROM posts
                     WHERE kind = 'review' AND author_id NOT GLOB 'sample-*' AND rating BETWEEN 0.5 AND 5
+                      AND NOT EXISTS(SELECT 1 FROM review_hidden h WHERE h.library = posts.library
+                                     AND h.author_id = posts.author_id)
                     GROUP BY library
                     """
                 )
@@ -393,6 +395,32 @@ async def reviews_used(db: asqlite.ProxiedConnection, library: int, author: str,
     return row[0] if row else 0
 
 
+async def moderation(library: int) -> list[dict[str, Any]]:
+    """Every review of a repository, hidden ones too, for the people who manage its page."""
+    async with reviews_connection() as db:
+        rows = await db.fetchall("""
+            SELECT posts.*, EXISTS(SELECT 1 FROM review_hidden h WHERE h.library = posts.library
+                                   AND h.author_id = posts.author_id) AS hidden
+            FROM posts WHERE library = ? AND kind = 'review' ORDER BY posted DESC, author_id
+        """, (library,))
+    return [dict(row) for row in rows]
+
+
+async def set_review_hidden(library: int, author: str, hidden: bool) -> str | None:
+    """Hide a review or show it again. Returns its author's name, or None without such a review."""
+    async with reviews_transaction(immediate=True, reviews=True) as db:
+        post = await db.fetchone(
+            "SELECT username FROM posts WHERE library = ? AND kind = 'review' AND author_id = ?", (library, author),
+        )
+        if post is None:
+            return None
+        await db.execute(
+            "INSERT OR IGNORE INTO review_hidden VALUES (?, ?)" if hidden
+            else "DELETE FROM review_hidden WHERE library = ? AND author_id = ?", (library, author),
+        )
+    return post["username"]
+
+
 async def view(request: Request, library: int, kind: str) -> dict[str, Any]:
     order = "popular" if request.query_params.get("review_sort") == "popular" else "latest"
     async with reviews_connection() as db:
@@ -401,6 +429,8 @@ async def view(request: Request, library: int, kind: str) -> dict[str, Any]:
             SELECT posts.*, substr(posts.author_id, 1, 7) = 'sample-' AS sample,
                    EXISTS(SELECT 1 FROM review_edits e WHERE e.library = posts.library
                           AND e.author_id = posts.author_id) AS edited,
+                   EXISTS(SELECT 1 FROM review_hidden h WHERE h.library = posts.library
+                          AND h.author_id = posts.author_id) AS hidden,
                    COALESCE(v.likes, 0) AS likes, COALESCE(v.dislikes, 0) AS dislikes,
                    COALESCE(v.my_vote, 0) AS my_vote
             FROM posts LEFT JOIN (
@@ -411,8 +441,9 @@ async def view(request: Request, library: int, kind: str) -> dict[str, Any]:
             WHERE posts.library = ? AND kind = ?
             ORDER BY posted DESC, posts.author_id
         """, (user["author_id"] if user else "", library, library, kind))
-        posts = [dict(row) for row in post_rows]
-        own = next((post for post in posts if user and post["author_id"] == user["author_id"]), None)
+        every = [dict(row) for row in post_rows]
+        posts = [post for post in every if not post["hidden"]]
+        own = next((post for post in every if user and post["author_id"] == user["author_id"]), None)
         at_limit = bool(
             user
             and await reviews_used(db, library, user["author_id"], datetime.now(UTC).date().isoformat())
@@ -427,13 +458,16 @@ async def view(request: Request, library: int, kind: str) -> dict[str, Any]:
         if any(oauth.credentials(provider) for provider in oauth.PROVIDERS) else ""
     )
     result = request.query_params.get("feedback_result", "")
+    # People still see their own hidden review, to change or delete it.
+    own_hidden = [own] if own and own["hidden"] else []
     return {
-        "result": result, "posts": popular if order == "popular" else posts,
+        "result": result, "posts": own_hidden + (popular if order == "popular" else posts),
+        "count": len(posts), "hidden_count": len(every) - len(posts),
         "order": order, "featured": featured, "latest": posts[:2], "popular": popular[:2], "user": dict(user) if user else None, "login_url": login_url,
         "own_post": own, "at_limit": at_limit, "native_login_url": native_login_url,
         "average": sum(post["rating"] for post in posts) / len(posts) if posts and kind == "review" else None,
         "message": MESSAGES.get(result, ""),
-        "has_samples": any(post["sample"] for post in posts),
+        "has_samples": any(post["sample"] for post in every),
         "action": ROOT + "/post",
     }
 
@@ -713,8 +747,10 @@ async def submit(request: Request) -> Response[Any]:
             allowed = ("1", "-1", "0") if json_vote else ("1", "-1")
             if target == user["author_id"] or vote not in allowed:
                 raise ValidationException("Invalid vote.")
-            if not await db.fetchone("SELECT 1 FROM posts WHERE library = ? AND kind = ? AND author_id = ?",
-                              (library, kind, target)):
+            if not await db.fetchone("""
+                SELECT 1 FROM posts WHERE library = ? AND kind = ? AND author_id = ? AND NOT EXISTS(
+                    SELECT 1 FROM review_hidden h WHERE h.library = posts.library AND h.author_id = posts.author_id)
+            """, (library, kind, target)):
                 raise NotFoundException("Review unavailable.")
             key = (library, target, user["author_id"])
             value = int(vote)

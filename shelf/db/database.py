@@ -263,15 +263,21 @@ class Database:
     async def set_reviews_enabled(self, enabled: bool) -> None:
         await self.set_site_switch("reviews_enabled", enabled)
 
+    SITE_SWITCHES = (
+        "favorites_enabled", "site_reviews_enabled",
+        "maintainer_edits", "maintainer_reviews", "maintainer_hiding",
+    )
+
     async def site_switches(self) -> dict[str, bool]:
         """Site-wide on/off settings for features the admin can turn off for everyone (on unless
         set to off)."""
+        marks = ", ".join("?" * len(self.SITE_SWITCHES))
         async with self.catalog_connection() as conn:
             rows = await conn.fetchall(
-                "SELECT key, value FROM site_settings WHERE key IN ('favorites_enabled', 'site_reviews_enabled')"
+                f"SELECT key, value FROM site_settings WHERE key IN ({marks})", self.SITE_SWITCHES
             )
         saved = {key: value == "1" for key, value in rows}
-        return {key: saved.get(key, True) for key in ("favorites_enabled", "site_reviews_enabled")}
+        return {key: saved.get(key, True) for key in self.SITE_SWITCHES}
 
     async def set_site_switch(self, key: str, enabled: bool) -> None:
         async with self.catalog_transaction(immediate=True) as conn:

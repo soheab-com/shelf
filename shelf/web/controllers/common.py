@@ -117,19 +117,8 @@ DETAIL_TABS = {
     "stars": ("Stars", "star"),
     "changes": ("Shelf changes", "history"),
     "edit": ("Suggest an edit", "message-square-plus"),
-    "manage": ("Edit", "pencil"),
+    "manage": ("Manage", "pencil"),
 }
-TAB_ORDER = [
-    "overview",
-    "health",
-    "features",
-    "community",
-    "issues",
-    "packages",
-    "addons",
-    "forks",
-    "edit",
-]
 
 FIELD_NAMES = {
     "name": "Display name",
@@ -881,7 +870,6 @@ __all__ = [
     "SORTS",
     "SORT_DIRECTIONS",
     "SORT_LABELS",
-    "TAB_ORDER",
     "TRACKING_SOURCE",
     "VIEWS",
     "about_context",

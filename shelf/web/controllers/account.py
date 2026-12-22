@@ -11,7 +11,7 @@ from litestar.params import Body, JSONBody
 from litestar.response import Redirect, Response, Template
 
 from shelf import config
-from shelf.web import account_repositories, feedback, oauth, preferences
+from shelf.web import account_repositories, feedback, maintainers, oauth, preferences
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
 from shelf.web.controllers.common import HEADERS, base_context, is_owner
@@ -75,6 +75,9 @@ class AccountController(Controller):
         activity = await account_activity(identity[0]) if identity else {}
         if native and native.provider == "github":
             activity["repository_reviews"] = await repository_reviews(native.author_id)
+            maintained = await maintainers.libraries_of(native.subject) if await maintainers.offered(request) else []
+        else:
+            maintained = []
         return Template(
             "pages/settings/account.html.jinja2",
             headers=HEADERS,
@@ -93,6 +96,9 @@ class AccountController(Controller):
                     row["library"]: catalog.libraries[row["library"]].repository
                     for row in activity.get("repository_reviews", [])
                     if row["library"] in catalog.libraries
+                },
+                "maintained_repositories": {
+                    key: catalog.libraries[key].repository for key in maintained if key in catalog.libraries
                 },
                 "favorites_cleared": not demo and request.query_params.get("cleared") == "1",
             },

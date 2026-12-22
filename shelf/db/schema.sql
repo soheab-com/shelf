@@ -220,6 +220,39 @@ CREATE TABLE IF NOT EXISTS oauth_attempts (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS oauth_attempts_expiry ON oauth_attempts(expires);
 
+-- Sign-ins started from a listing: the repository to check the person's role on.
+CREATE TABLE IF NOT EXISTS oauth_claims (
+    state TEXT PRIMARY KEY,
+    library INTEGER NOT NULL,
+    expires INTEGER NOT NULL
+) WITHOUT ROWID;
+
+-- GitHub accounts GitHub confirmed as a repository's maintainer or admin, until `expires`.
+CREATE TABLE IF NOT EXISTS maintainer_access (
+    subject TEXT NOT NULL,
+    library INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    expires INTEGER NOT NULL,
+    PRIMARY KEY (subject, library)
+) WITHOUT ROWID;
+
+-- Listings a maintainer hid. One the owner hid has no row, so only the owner can show it again.
+CREATE TABLE IF NOT EXISTS maintainer_hidden (
+    library INTEGER PRIMARY KEY
+);
+
+-- What maintainers changed, for the owner.
+CREATE TABLE IF NOT EXISTS maintainer_actions (
+    id INTEGER PRIMARY KEY,
+    subject TEXT NOT NULL,
+    username TEXT NOT NULL,
+    library INTEGER NOT NULL,
+    repository TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '{}',
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 CREATE TABLE IF NOT EXISTS oauth_sessions (
     token TEXT PRIMARY KEY,
     provider TEXT NOT NULL,
@@ -368,6 +401,13 @@ CREATE TABLE IF NOT EXISTS repository_review_daily_usage (
     author_id TEXT NOT NULL,
     total INTEGER NOT NULL,
     PRIMARY KEY (day, library, author_id)
+);
+
+-- Reviews hidden from a repository's page. Hiding belongs to the person, so posting again doesn't undo it.
+CREATE TABLE IF NOT EXISTS review_hidden (
+    library INTEGER NOT NULL,
+    author_id TEXT NOT NULL,
+    PRIMARY KEY (library, author_id)
 );
 
 CREATE TABLE IF NOT EXISTS review_edits (

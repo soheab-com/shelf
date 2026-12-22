@@ -1,7 +1,49 @@
-<h2 class="library-subpage-title">{{ detail_tabs['manage'][0] }}</h2>
-<section class="surface detail editor" id="edit">
-    <form method="post" action="{{ page }}/manage" class="editor-form">
-        <input type="hidden" name="library" value="{{ selected.id }}">
+{# The owner's form and the one for verified maintainers. Without access: how to get it. #}
+{% set results = {
+    'edit': 'Saved. The listing shows your changes now.',
+    'reset': 'The listing shows GitHub’s values again.',
+    'unchanged': 'Nothing changed.',
+    'hide': 'Hidden. The listing no longer appears on Shelf.',
+    'show': 'The listing is back on Shelf.',
+    'hide-review': 'Review hidden.',
+    'show-review': 'Review shown again.',
+} %}
+{% if maintain_result in results %}<p class="status" role="status">{{ results[maintain_result] }}</p>
+{% elif maintain_result == 'busy' %}<p class="status" role="alert">Shelf is updating from GitHub, so nothing was saved. Try again in a minute.</p>{% endif %}
+{% if not maintain_access %}
+<section class="surface detail manage-claim" aria-labelledby="manage-claim-title">
+    <h2 id="manage-claim-title">Do you maintain {{ selected.name }}?</h2>
+    {% if maintain_problem == 'denied' %}
+    <p class="status" role="alert">GitHub says {% if github_identity %}@{{ github_identity.username }}{% else %}this account{% endif %} doesn’t have the Maintain or Admin role on {{ selected.repository }}. Ask someone who does, or <a href="{{ library_url(selected.id, 'edit') }}">suggest an edit</a>.</p>
+    {% elif maintain_problem == 'unknown' %}
+    <p class="status" role="alert">GitHub didn’t answer, so your role couldn’t be checked. Try again in a moment.</p>
+    {% endif %}
+    <p>Confirm it with GitHub and you can manage this page yourself:</p>
+    <ul>
+        {% if maintain_offered.edit %}<li>Change the name, description, links, maintainers and features</li>{% endif %}
+        {% if maintain_offered.reviews %}<li>Hide reviews that don’t belong here</li>{% endif %}
+        {% if maintain_offered.hide %}<li>Take the listing off Shelf, and put it back</li>{% endif %}
+    </ul>
+    <div class="actions"><a class="button primary" href="{{ maintain_url }}" target="_self"><span data-icon="github" aria-hidden="true"></span>Confirm with GitHub</a></div>
+    <p class="manage-note">You need the Maintain or Admin role on the repository. Shelf asks for no access to your code, doesn’t keep GitHub’s token, and checks your role again after a week.</p>
+</section>
+{% endif %}
+{% macro visibility() %}
+<section class="surface detail" id="visibility" aria-labelledby="manage-visibility-title">
+    <h2 id="manage-visibility-title">{{ 'Hidden from Shelf' if is_excluded else 'Hide from Shelf' }}</h2>
+    <p class="manage-note">{{ 'Nobody can find or open this listing. Nothing was deleted, and you can put it back here.' if is_excluded else 'Takes the listing out of search, lists and comparisons. Nothing is deleted, and you can put it back from this page.' }}</p>
+    <form method="post" action="{{ page }}/maintain/{{ selected.id }}" class="actions">
+        <button name="action" value="{{ 'show' if is_excluded else 'hide' }}"{% if is_excluded %} class="primary"{% endif %}>{{ 'Show on Shelf' if is_excluded else 'Hide from Shelf' }}</button>
+    </form>
+</section>
+{% endmacro %}
+{% set can_hide = maintain_access.hide and not owner %}
+{% if can_hide and is_excluded %}{{ visibility() }}{% endif %}
+{% if maintain_access.edit %}
+<section class="surface detail editor" id="edit" aria-labelledby="manage-edit-title">
+    <h2 id="manage-edit-title">Edit listing</h2>
+    <form method="post" action="{{ page }}/{{ 'manage' if owner else 'maintain/%d' | format(selected.id) }}" class="editor-form">
+        {% if owner %}<input type="hidden" name="library" value="{{ selected.id }}">{% endif %}
         {% set labels = {'name': 'Display name', 'description': 'Description', 'documentation': 'Documentation URL', 'changelog': 'Changelog URL', 'maintainers': 'Maintainers (comma-separated)', 'features': 'Features (comma-separated)', 'parents': 'Parent libraries (GitHub owner/repo, comma-separated)'} %}
         {% for field in fields %}
         <label>{{ labels[field] }}
@@ -15,7 +57,29 @@
         <div class="actions">
             <button class="primary" name="action" value="edit"{% if busy %} disabled{% endif %}>Save edits</button>
             {% if overrides %}<button name="action" value="reset" formnovalidate{% if busy %} disabled{% endif %}>Restore GitHub values</button>{% endif %}
-            <button name="action" value="{{ 'restore' if is_excluded else 'exclude' }}" formnovalidate{% if busy %} disabled{% endif %}>{{ 'Show on Shelf' if is_excluded else 'Hide from Shelf' }}</button>
+            {% if owner %}<button name="action" value="{{ 'restore' if is_excluded else 'exclude' }}" formnovalidate{% if busy %} disabled{% endif %}>{{ 'Show on Shelf' if is_excluded else 'Hide from Shelf' }}</button>{% endif %}
         </div>
     </form>
 </section>
+{% endif %}
+{% if maintain_reviews %}
+<section class="surface detail" id="reviews" aria-labelledby="manage-reviews-title">
+    <h2 id="manage-reviews-title">Reviews</h2>
+    <p class="manage-note">A hidden review stays visible to the person who wrote it, and no longer counts in the rating. The Reviews page says how many are hidden.</p>
+    <ul class="manage-reviews">
+        {% for item in maintain_reviews %}
+        <li{% if item.hidden %} data-hidden{% endif %}>
+            <div>
+                <p class="manage-reviews__by"><strong>{{ item.global_name or item.username }}</strong> <span>{{ item.rating | round(1) }} / 5</span>{% if item.hidden %} <span class="badge">Hidden</span>{% endif %}</p>
+                <p class="manage-reviews__text">{{ item.body }}</p>
+            </div>
+            <form method="post" action="{{ page }}/maintain/{{ selected.id }}">
+                <input type="hidden" name="author" value="{{ item.author_id }}">
+                <button name="action" value="{{ 'show' if item.hidden else 'hide' }}-review" aria-label="{{ 'Show' if item.hidden else 'Hide' }} the review by {{ item.global_name or item.username }}">{{ 'Show' if item.hidden else 'Hide' }}</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% if can_hide and not is_excluded %}{{ visibility() }}{% endif %}

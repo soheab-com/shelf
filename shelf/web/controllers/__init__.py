@@ -12,6 +12,7 @@ from shelf.web.controllers.favorites import FavoritesController
 from shelf.web.controllers.features import FeaturesController
 from shelf.web.controllers.library import LibraryController
 from shelf.web.controllers.github_webhook import github_webhook
+from shelf.web.controllers.maintain import MaintainController
 from shelf.web.controllers.news import NewsController
 from shelf.web.controllers.oauth import OAuthController
 from shelf.web.controllers.reviews import ReviewsController
@@ -24,6 +25,7 @@ from shelf.web.controllers.share import ShareController
 CONTROLLERS = [
     CatalogController,
     LibraryController,
+    MaintainController,
     FavoritesController,
     FeaturesController,
     NewsController,

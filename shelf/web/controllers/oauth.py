@@ -7,8 +7,9 @@ from litestar.exceptions import NotFoundException
 from litestar.params import FromPath
 from litestar.response import Redirect, Template
 
-from shelf.web import feedback, oauth
-from shelf.web.controllers.common import HEADERS, base_context, is_owner
+from shelf.catalog.store import snapshot
+from shelf.web import feedback, maintainers, oauth
+from shelf.web.controllers.common import HEADERS, base_context, is_owner, library_url
 
 OAUTH_HEADERS = {**HEADERS, "Referrer-Policy": "no-referrer"}
 
@@ -39,7 +40,14 @@ class OAuthController(Controller):
         if credentials is None:
             raise NotFoundException()
         next_path = oauth.return_path(request.query_params.get("next", ""))
-        state, nonce, verifier = await oauth.start_attempt(provider, next_path)
+        # From a listing: also ask GitHub whether this person maintains the repository.
+        claimed = request.query_params.get("maintains", "")
+        library = int(claimed) if provider == "github" and claimed.isascii() and claimed.isdecimal() and len(claimed) < 19 else 0
+        if library:
+            if library not in (await snapshot()).libraries or not await maintainers.offered(request):
+                raise NotFoundException()
+            next_path = library_url(request.app, library, "manage")
+        state, nonce, verifier = await oauth.start_attempt(provider, next_path, library)
         settings = oauth.PROVIDERS[provider]
         params = {
             "client_id": credentials[0], "redirect_uri": oauth.origin() + oauth.callback_path(provider),
@@ -71,10 +79,17 @@ class OAuthController(Controller):
             attempt and 0 < len(code) <= 2048 and not request.query_params.get("error")
             and request.query_params.get("iss", "") == issuer
         ):
-            account = await oauth.exchange(provider, code, attempt[0], *credentials)
-            if account is not None:
+            library = attempt[2]
+            result = await oauth.exchange(provider, code, attempt[0], *credentials, library)
+            if result is not None:
+                account, role = result
+                if library and role is not None:
+                    await maintainers.remember(account.subject, library, role)
                 token = await oauth.issue_session(request, account)
-                return Redirect(oauth.return_path(destination), status_code=303, headers=OAUTH_HEADERS,
+                target = oauth.return_path(destination)
+                if library and not role:
+                    target += "?access=" + ("unknown" if role is None else "denied")
+                return Redirect(target, status_code=303, headers=OAUTH_HEADERS,
                                 cookies=[clear, oauth.cookie(oauth.SESSION_COOKIE, token, oauth.SESSION_AGE)])
         login = oauth.login_path(next_path=destination)
         separator = "&" if "?" in login else "?"

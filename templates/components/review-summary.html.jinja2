@@ -1,9 +1,9 @@
 <section class="info-group review-summary" data-catalog-reviews aria-labelledby="review-summary-title">
     <header class="review-summary__heading">
         <h2 class="info-title" id="review-summary-title"><span data-icon="star" aria-hidden="true"></span>Reviews</h2>
-        {% if feedback.posts %}<span><strong>{{ '%.1f' | format(feedback.average) }} / 5</strong> · {{ feedback.posts | length }} {{ 'review' if feedback.posts | length == 1 else 'reviews' }}</span>{% endif %}
+        {% if feedback.count %}<span><strong>{{ '%.1f' | format(feedback.average) }} / 5</strong> · {{ feedback.count }} {{ 'review' if feedback.count == 1 else 'reviews' }}</span>{% endif %}
     </header>
-    {% if feedback.posts %}
+    {% if feedback.count %}
     <div class="review-filters" role="group" aria-label="Filter review preview" data-needs-script>
         <button type="button" data-review-filter="featured" aria-pressed="true">Highlights</button>
         <button type="button" data-review-filter="latest" aria-pressed="false">Latest</button>
@@ -28,5 +28,5 @@
     {% if not feedback.own_post and not feedback.at_limit and not selected.archived and not is_excluded %}
     <a class="button primary" href="{{ library_url(selected.id, 'reviews') }}#add-my-review">Add my review</a>
     {% endif %}
-    <a class="health-more" data-all-reviews href="{{ library_url(selected.id, 'reviews') }}">{{ 'See all reviews' if feedback.posts else 'Open reviews' }}<span data-icon="chevron-right" aria-hidden="true"></span></a>
+    <a class="health-more" data-all-reviews href="{{ library_url(selected.id, 'reviews') }}">{{ 'See all reviews' if feedback.count else 'Open reviews' }}<span data-icon="chevron-right" aria-hidden="true"></span></a>
 </section>

@@ -51,6 +51,23 @@
             <div class="settings-card">{% for item in refresh_decided %}{{ refresh_item(item, true) }}{% endfor %}</div>
         </section>
         {% endif %}
+        {% if maintainer_actions %}
+        <section class="settings-group" id="maintainer-actions">
+            <h2 class="settings-group__title">Changes by maintainers</h2>
+            <div class="settings-card review-queue">
+                {% for item in maintainer_actions %}
+                <article class="review-item">
+                    <header class="review-item__head">
+                        <span class="review-item__kind">{{ {'edit': 'Edited', 'reset': 'Restored GitHub values', 'hide': 'Hid the listing', 'show': 'Showed the listing', 'hide-review': 'Hid a review', 'show-review': 'Showed a review'}[item.action] }}</span>
+                        <h2><a href="{{ library_url(item.library, 'manage') }}">{{ item.repository }}</a></h2>
+                        <time datetime="{{ item.at }}">{{ '@' ~ item.username if item.username else 'You' }} · {{ item.at[:10] }} · {{ item.at[11:16] }} UTC</time>
+                    </header>
+                    {% for label, value in item.detail.items() %}<p class="suggestion-value"><span>{{ label }}</span>{{ value }}</p>{% endfor %}
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
         <h2 class="settings-group__title">Suggestions · {{ suggestions | length }}</h2>
         <section class="settings-card review-queue">
             {% for item in suggestions %}

@@ -52,9 +52,10 @@
     {% if feedback.average is not none %}
     <div class="feedback-preview__summary">
         <strong>{{ '%.1f' | format(feedback.average) }} <span data-icon="star" aria-hidden="true"></span></strong>
-        <span>{{ feedback.posts | length }} {{ 'review' if feedback.posts | length == 1 else 'reviews' }}</span>
+        <span>{{ feedback.count }} {{ 'review' if feedback.count == 1 else 'reviews' }}</span>
     </div>
     {% endif %}
+    {% if feedback.hidden_count %}<p class="manage-note">{{ feedback.hidden_count }} {{ 'review is' if feedback.hidden_count == 1 else 'reviews are' }} hidden by the people who manage this page.</p>{% endif %}
     {% if feedback.result in ('posted', 'deleted') %}
     <aside class="surprise-notice feedback-result-notice" data-feedback-notice aria-label="{{ 'Post published' if feedback.result == 'posted' else 'Post removed' }}">
         <span class="surprise-notice__icon" aria-hidden="true">✓</span>
@@ -126,6 +127,7 @@
                     <time datetime="{{ item.posted }}" data-relative-time>{{ item.posted[:10] }}</time>{% if item.edited %} <span>Edited</span>{% endif %}
                 </div>
             </div>
+            {% if item.hidden %}<p class="manage-note">Hidden by the people who manage this page. Only you can see it.</p>{% endif %}
             <p class="feedback-preview__post-body">{{ item.body }}</p>
             <div class="review-actions">
             {% if feedback.user and feedback.user.author_id != item.author_id %}
@@ -169,7 +171,7 @@
             {% endif %}
         </li>
         {% else %}
-        <li class="info-empty">No reviews yet.</li>
+        <li class="info-empty">{{ 'No other reviews.' if feedback.hidden_count else 'No reviews yet.' }}</li>
         {% endfor %}
     </ul>
 </section>

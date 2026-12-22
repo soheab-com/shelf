@@ -3364,3 +3364,17 @@ shelf-health-history { display: block; container: history / inline-size; scroll-
     font: inherit; font-weight: 600; text-align: start; text-decoration: none; cursor: pointer;
 }
 .share-dialog__more [data-icon] { flex: none; width: 1.25rem; height: 1.25rem; color: var(--c-accent-text); }
+
+/* Manage: the owner's and maintainers' page for one listing. */
+.manage-note { color: var(--muted); font-size: var(--size-summary); line-height: 1.5; max-width: 68ch; }
+:is(#visibility, #reviews) .manage-note { margin-top: .35rem; }
+#visibility .actions { margin-top: .85rem; }
+.library-page .editor-form .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.manage-claim { display: grid; gap: .85rem; }
+.manage-claim ul { display: grid; gap: .35rem; margin: 0; padding-left: 1.2rem; }
+.manage-reviews { display: grid; margin: .6rem 0 0; padding: 0; list-style: none; }
+.manage-reviews > li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-top: 1px solid var(--border); }
+.manage-reviews > li > div { min-width: 0; }
+.manage-reviews > li[data-hidden] .manage-reviews__text { color: var(--muted); }
+.manage-reviews__by { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.manage-reviews__text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }

@@ -2,15 +2,14 @@
 
 ## Repository permissions
 
-Let verified repository maintainers manage their listing. Consider letting the catalog owner configure which actions trusted contributors can take on each repository.
+People GitHub confirms as Maintain or Admin on a repository can edit its listing, hide reviews and hide the listing. Hiding deletes nothing, and the owner chooses which of the three are allowed. It needs GitHub sign-in to be set up, and a check against real repositories, organisation ones included.
 
-- Remove community reviews on their repository’s catalog page.
-- Edit the catalog listing.
-- Remove the page from the catalog. Decide whether removal should hide the listing or permanently delete it.
+- Consider letting the owner set the allowed actions for a single repository.
+- Consider letting the owner block one account.
 
 ## GitHub sign-in
 
-Shelf-owned GitHub and Discord sign-in is implemented in the preview branch. Register a separate app for each provider and configure the HTTPS callbacks before live testing. Both providers can use community reviews when enabled. Use verified GitHub repository access to determine who can manage a listing. Decide how account linking should affect review ownership and the one-review-per-person limit.
+Shelf-owned GitHub and Discord sign-in is implemented in the preview branch. Register a separate app for each provider and configure the HTTPS callbacks before live testing. Both providers can use community reviews when enabled. Decide how account linking should affect review ownership and the one-review-per-person limit.
 
 ## Account-synced settings
 

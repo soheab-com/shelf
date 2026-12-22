@@ -167,19 +167,23 @@ def state_cookie(provider: str) -> str:
     return f"shelf-auth-{provider}-state"
 
 
-async def start_attempt(provider: str, next_path: str) -> tuple[str, str, str]:
+async def start_attempt(provider: str, next_path: str, library: int = 0) -> tuple[str, str, str]:
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
     now = int(time.time())
     async with database.suggestions_transaction(immediate=True) as conn:
         await conn.execute("DELETE FROM oauth_attempts WHERE expires <= ?", (now,))
+        await conn.execute("DELETE FROM oauth_claims WHERE expires <= ?", (now,))
         await conn.execute(
             "INSERT INTO oauth_attempts VALUES (?, ?, ?, ?, ?, ?)",
             (digest(state), digest(nonce), provider, verifier, next_path, now + STATE_AGE),
         )
+        if library:
+            await conn.execute("INSERT INTO oauth_claims VALUES (?, ?, ?)", (digest(state), library, now + STATE_AGE))
     return state, nonce, verifier
 
 
-async def consume_attempt(provider: str, state: str, nonce: str) -> tuple[str, str] | None:
+async def consume_attempt(provider: str, state: str, nonce: str) -> tuple[str, str, int] | None:
+    """The attempt's verifier, destination and the repository to check (0 for a plain sign-in)."""
     if not TOKEN_PATTERN.fullmatch(state) or not TOKEN_PATTERN.fullmatch(nonce):
         return None
     async with database.suggestions_transaction(immediate=True) as conn:
@@ -188,12 +192,38 @@ async def consume_attempt(provider: str, state: str, nonce: str) -> tuple[str, s
             "AND expires > ? RETURNING verifier, destination",
             (digest(state), digest(nonce), provider, int(time.time())),
         )
-    return (row[0], row[1]) if row else None
+        claim = await conn.fetchone(
+            "DELETE FROM oauth_claims WHERE state = ? RETURNING library", (digest(state),),
+        ) if row else None
+    return (row[0], row[1], claim[0] if claim else 0) if row else None
+
+
+async def repository_role(token: str, library: int) -> str | None:
+    """"admin" or "maintain" when GitHub says the token's owner has it on this repository, "" when they
+    don't, None when GitHub didn't answer. By id: a name can pass to someone else's repository."""
+    try:
+        response = await transport().send(
+            "GET", f"https://api.github.com/repositories/{library}",
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "Shelf",
+                     "Authorization": f"Bearer {token}"},
+            timeout=10, redirects=False, limit=262144,
+        )
+        if response.status in (404, 451):
+            return ""
+        response.raise_for_status()
+        repository = msgspec.json.decode(response.body, type=dict[str, object])
+    except (HTTPError, msgspec.DecodeError):
+        return None
+    allowed = repository.get("permissions")
+    if repository.get("id") != library or not isinstance(allowed, dict):
+        return ""
+    return next((role for role in ("admin", "maintain") if allowed.get(role) is True), "")
 
 
 async def exchange(
-    provider: str, code: str, verifier: str, client_id: str, secret: str,
-) -> Identity | None:
+    provider: str, code: str, verifier: str, client_id: str, secret: str, library: int = 0,
+) -> tuple[Identity, str | None] | None:
+    """Who signed in, and their role on `library` when the sign-in asked for one. The token ends here."""
     endpoints = PROVIDERS[provider]
     headers = {"Accept": "application/json", "User-Agent": "Shelf"}
     try:
@@ -237,7 +267,8 @@ async def exchange(
             avatar = f"https://cdn.discordapp.com/avatars/{subject}/{image}.png?size=96"
         else:
             avatar = f"https://cdn.discordapp.com/embed/avatars/{(int(subject) >> 22) % 6}.png"
-    return Identity(provider, str(subject), username, name[:100] if isinstance(name, str) else "", avatar)
+    identity = Identity(provider, str(subject), username, name[:100] if isinstance(name, str) else "", avatar)
+    return identity, await repository_role(token, library) if library and provider == "github" else ""
 
 
 async def issue_session(request: Request, identity: Identity) -> str:

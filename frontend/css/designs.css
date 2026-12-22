@@ -301,6 +301,8 @@
         border-color: var(--outline);
         box-shadow: var(--control-shadow, none);
     }
+    /* A pill's corners would cut into several lines of text. */
+    & main .editor-form.editor-form textarea { border-radius: min(var(--field-radius), 1rem); }
     & main.catalog-home .catalog-search.glass--field { min-height: var(--search-height); padding-inline: 1rem; }
     & main.catalog-home .catalog-controls__row > .glass--primary,
     & main :is(button.primary, .button.primary) {

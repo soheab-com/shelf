@@ -115,7 +115,6 @@
             </section>
             {% endfor %}
         </div>
-||||||| base
     </section>
     {% endif %}
 
@@ -136,6 +135,12 @@
             <div><dt>Refresh requests</dt><dd>{{ 2 if account_demo else activity.refresh_requests | length }}</dd></div>
             {% endif %}
         </dl>
+        {% if maintained_repositories %}
+        <details class="account-disclosure" open>
+            <summary>Listings you maintain</summary>
+            <ul>{% for id, repository in maintained_repositories.items() %}<li><a href="{{ library_url(id, 'manage') }}">{{ repository }}</a></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
         {% if review_repositories %}
         <details class="account-disclosure">
             <summary>Manage repository reviews</summary>

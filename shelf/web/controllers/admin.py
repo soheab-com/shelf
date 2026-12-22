@@ -28,7 +28,7 @@ from shelf.refresh.scan import is_dev_mode, run_scan
 from shelf.db.database import database
 from shelf.refresh.discovery import describe_state
 from shelf.models import Catalog, Library
-from shelf.web import assessment, oauth
+from shelf.web import assessment, feedback, maintainers, oauth
 from shelf.web.controllers.common import (
     DISCOVER_INTERVALS,
     EDITABLE,
@@ -258,6 +258,7 @@ class AdminController(Controller):
                     [item.id for item in pending] + [int(row["id"]) for row in handled]
                 ),
                 "field_names": FIELD_NAMES,
+                "maintainer_actions": await maintainers.recent_actions(),
                 "refresh_waiting": waiting,
                 "refresh_decided": decided,
                 "refresh_counts": await refresh_requests.counts_today("", datetime.now(UTC)),
@@ -370,6 +371,8 @@ class AdminController(Controller):
                 ] if oauth.configuration_directory() is not None else [],
                 "oauth_saved": request.query_params.get("oauth_saved") == "1",
                 "excluded_rows": excluded_rows,
+                "switches": await feedback.switches(request),
+                "github_sign_in": bool(oauth.credentials("github")),
                 "can_refresh": bool(catalog.libraries),
                 "check_query": check_query,
                 "check": await detection_check(check_query, catalog)
@@ -552,10 +555,12 @@ class ManageController(Controller):
         form = await request.form()
         action = form.get("action")
         if action == "set-switches":
-            for key in ("favorites_enabled", "site_reviews_enabled"):
-                await database.set_site_switch(key, form.get(key) == "on")
+            maintainer = form.get("group") == "maintainers"
+            for key in database.SITE_SWITCHES:
+                if key.startswith("maintainer_") == maintainer:
+                    await database.set_site_switch(key, form.get(key) == "on")
             return Redirect(
-                route_url(app, "admin-tools", fragment="site-switches"),
+                route_url(app, "admin-tools", fragment="maintainer-switches" if maintainer else "site-switches"),
                 status_code=303,
                 headers=HEADERS,
             )
@@ -670,6 +675,7 @@ class ManageController(Controller):
                     catalog.libraries.setdefault(library.id, library)
                     if library.id not in catalog.excluded:
                         catalog.excluded.append(library.id)
+                await maintainers.set_hidden_by_maintainer(library.id, False)
                 catalog.message = (
                     f"Kept {library.repository} off Shelf."
                     if action == "keep-out"
@@ -791,6 +797,8 @@ class ManageController(Controller):
                 else:
                     catalog.edits.pop(library_id, None)
                 catalog.message = "Saved library edits."
+            if action in ("exclude", "restore"):
+                await maintainers.set_hidden_by_maintainer(library_id, False)  # The owner's choice counts now.
             await save_and_show(catalog)
         finally:
             if background is None:
