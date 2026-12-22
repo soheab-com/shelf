@@ -1,4 +1,4 @@
-/** Settings → Presets: a switch for many settings (shelf/web/presets.py), which remembers what they were before. */
+/** Settings → Presets: switches and a slider for many settings at once (shelf/web/presets.py), which remember what they were before. */
 import { moveThumbs } from '../components/controls.js';
 import { applyChoices, choiceValue, fallbackOf, onChoicesChanged, saveChoice } from '../core/choices.js';
 import { onPage } from '../core/page.js';
@@ -25,12 +25,20 @@ export const forgetPresets = (): void => store({ on: [], before: {} });
 
 const valueOf = (key: string): string => choiceValue(key) ?? fallbackOf(key);
 
-interface Preset { input: HTMLInputElement; name: string; values: [string, string][] }
+interface Preset { name: string; title: string; values: [string, string][] }
+const read = (element: HTMLElement, name: string, title = element.dataset.title!): Preset =>
+  ({ name, title, values: Object.entries(JSON.parse(element.dataset.values!) as Record<string, string>) });
 
 onPage(signal => {
-  const presets = [...document.querySelectorAll<HTMLInputElement>('[data-preset]')].map((input): Preset =>
-    ({ input, name: input.dataset.preset!, values: Object.entries(JSON.parse(input.dataset.values!) as Record<string, string>) }));
-  if (!presets.length) return;
+  const slider = document.querySelector<HTMLInputElement>('[data-performance]');
+  if (!slider) return;
+  const switches = [...document.querySelectorAll<HTMLInputElement>('[data-preset]')]
+    .map(input => ({ input, preset: read(input, input.dataset.preset!) }));
+  /** From fast to full; the last step of the slider is none of them. */
+  const levels = [...document.querySelectorAll<HTMLElement>('[data-level]')]
+    .map(about => ({ about, preset: read(about, about.dataset.level!, `Performance: ${about.dataset.title}`) }));
+  const full = document.querySelector<HTMLElement>('[data-level-full]')!;
+  const presets = [...switches, ...levels].map(({ preset }) => preset);
   const off = document.querySelector<HTMLButtonElement>('[data-presets-off]')!;
 
   /** The larger preset that is on and holds everything this one does. */
@@ -44,15 +52,19 @@ onPage(signal => {
   };
   const sync = (): void => {
     const on = active();
-    for (const preset of presets) {
-      const { input } = preset;
+    for (const { input, preset } of switches) {
       const holder = holderOf(preset, on);
       input.checked = Boolean(holder) || on.includes(preset);
       input.disabled = Boolean(holder);
       const part = input.closest('.setting-row')!.querySelector<HTMLElement>('[data-preset-part]')!;
       part.hidden = !holder;
-      part.textContent = holder ? `Included in ${holder.input.dataset.title}` : '';
+      part.textContent = holder ? `Included in ${holder.title}` : '';
     }
+    const level = levels.findIndex(({ preset }) => on.includes(preset));
+    slider.value = String(level < 0 ? levels.length : level);
+    levels.forEach(({ about }, index) => { about.hidden = index !== level; });
+    full.hidden = level >= 0;
+    slider.setAttribute('aria-valuetext', level < 0 ? 'Full' : levels[level].about.dataset.title!);
     off.hidden = !on.length;
     moveThumbs();
   };
@@ -103,11 +115,16 @@ onPage(signal => {
   catchUp();
   sync();
   onChoicesChanged(sync, signal);
-  for (const preset of presets) {
-    preset.input.addEventListener('change', () => turn(preset, preset.input.checked), { signal });
+  slider.addEventListener('input', () => {
+    const wanted = levels[Number(slider.value)]?.preset;
+    for (const { preset } of levels) if (preset !== wanted && active().includes(preset)) turn(preset, false);
+    if (wanted) turn(wanted, true);
+  }, { signal });
+  for (const { input, preset } of switches) {
+    input.addEventListener('change', () => turn(preset, input.checked), { signal });
   }
   off.addEventListener('click', () => {
     for (const preset of active()) turn(preset, false);
-    presets[0].input.focus({ preventScroll: true });
+    slider.focus({ preventScroll: true });
   }, { signal });
 });

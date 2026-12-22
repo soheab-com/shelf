@@ -15,8 +15,37 @@
     </header>
 {% endblock %}
 
+{% macro what_changes(preset) %}
+                <details class="card-fold">
+                    <summary><span>What changes</span><span class="count">{{ preset.changes | length }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
+                    <ul class="card-fold__body">{% for change in preset.changes %}<li>{{ change.label }}</li>{% endfor %}</ul>
+                </details>
+{% endmacro %}
+
 {% block content %}
     <div class="settings-stack settings-page" data-detail-content="settings-presets">
+        <section class="settings-group" aria-labelledby="presets-performance">
+            <h2 class="settings-group__title" id="presets-performance">Performance</h2>
+            <div class="settings-card preset-card" data-needs-script>
+                <div class="performance">
+                    <input type="range" min="0" max="{{ levels | length }}" step="1" value="{{ levels | length }}" aria-labelledby="presets-performance" data-performance autocomplete="off">
+                    <div class="performance__steps" aria-hidden="true">{% for level in levels %}<span>{{ level.title }}</span>{% endfor %}<span>Full</span></div>
+                </div>
+                {% for level in levels %}
+                <div data-level="{{ level.key }}" data-title="{{ level.title }}" data-values="{{ level.values | tojson | forceescape }}" hidden>
+                    <p class="performance__about">{{ level.description }}</p>
+                    {{ what_changes(level) }}
+                </div>
+                {% endfor %}
+                <p class="performance__about" data-level-full>Everything you turned on yourself, at full quality.</p>
+            </div>
+            <div class="settings-card preset-card" data-needs-script>
+                <div class="setting-row">
+                    <label for="catalog-motion-auto"><strong>Adjust to this device</strong><span>Shelf stops animating when pages move slowly here.</span><span class="motion-adapted">Animations are off now, because this device is slow.</span></label>
+                    <input id="catalog-motion-auto" name="catalog-motion-auto" type="checkbox" class="switch" role="switch" checked>
+                </div>
+            </div>
+        </section>
         {% for title, presets in groups %}
         <section class="settings-group" aria-labelledby="presets-{{ loop.index }}">
             <h2 class="settings-group__title" id="presets-{{ loop.index }}">{{ title }}</h2>
@@ -26,22 +55,9 @@
                     <label for="preset-{{ preset.key }}"><strong>{{ preset.title }}</strong><span>{{ preset.description }}</span><span class="preset-card__part" data-preset-part hidden></span></label>
                     <input type="checkbox" class="switch" role="switch" id="preset-{{ preset.key }}" data-preset="{{ preset.key }}" data-title="{{ preset.title }}" data-values="{{ preset.values | tojson | forceescape }}" autocomplete="off">
                 </div>
-                {% if preset.changes | length > 1 %}
-                <details class="card-fold">
-                    <summary><span>What changes</span><span class="count">{{ preset.changes | length }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>
-                    <ul class="card-fold__body">{% for change in preset.changes %}<li>{{ change.label }}</li>{% endfor %}</ul>
-                </details>
-                {% endif %}
+                {% if preset.changes | length > 1 %}{{ what_changes(preset) }}{% endif %}
             </div>
             {% endfor %}
-            {% if loop.first %}
-            <div class="settings-card preset-card" data-needs-script>
-                <div class="setting-row">
-                    <label for="catalog-motion-auto"><strong>Adjust to this device</strong><span>Shelf stops animating when pages move slowly here.</span><span class="motion-adapted">Animations are off now, because this device is slow.</span></label>
-                    <input id="catalog-motion-auto" name="catalog-motion-auto" type="checkbox" class="switch" role="switch" checked>
-                </div>
-            </div>
-            {% endif %}
         </section>
         {% endfor %}
         <button type="button" class="button" data-presets-off hidden>Turn all presets off</button>

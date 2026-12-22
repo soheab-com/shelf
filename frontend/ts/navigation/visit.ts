@@ -302,6 +302,7 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       // Between tabs the real bar stays, and glides if it has another place.
       moveSmoothly([bar], swap, 'highlights');
       fadeIn(bar);
+      watchFrames();
     } else {
       const part = changingPart(next);
       const arrive = part === 'main' ? beforeLeaving(target) : undefined;
@@ -309,6 +310,7 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       else {
         swap();
         fadeIn();
+        watchFrames();
       }
       arrive?.();
     }

@@ -32,17 +32,28 @@ FLAT = Change("catalog-glass-flat-panels", "on", "Flat panels in Liquid Glass")
 BANNERS = Change("catalog-card-banner", "off", "No banners on library cards")
 HINTS = Change("catalog-hints", "off", "No hints that point out features")
 
+# The steps of the Performance slider, from fast to full. Each one holds everything the next one does.
+_BALANCED = (
+    Change("catalog-motion-shared", "off", "Icons and banners don’t travel between pages"),
+    Change("catalog-motion-books", "off", "No falling books"),
+    Change("catalog-glass-soft-blur", "on", "Lighter blur in Liquid Glass"),
+    HOLOGRAPHIC,
+)
+_FAST = (MOTION, BOOKS, GRADIENTS, FLAT, *_BALANCED)
+LEVELS = (
+    Preset("fast", "Fastest", "For an old device or a slow connection.", (
+        BANNERS, Change("catalog-shadow", "off", "No shadows"), *_FAST,
+    )),
+    Preset("light", "Fast", "No animations or decoration.", _FAST),
+    Preset("balanced", "Balanced", "Without the heaviest animations and effects.", _BALANCED),
+)
+
 GROUPS = (
     ("How Shelf looks and moves", (
         Preset("still", "No animations", "Nothing slides, fades or falls.", (MOTION,)),
         Preset("plain", "No extras", "Every feature stays, without animations and decoration.", (
             MOTION, BOOKS, GRADIENTS, HOLOGRAPHIC, FLAT, HINTS,
             Change("catalog-color-accents", "off", "Icons and section badges in one color"),
-        )),
-        Preset("fast", "Faster", "Less to load and draw, for an older device or a slow connection.", (
-            MOTION, BOOKS, GRADIENTS, HOLOGRAPHIC, FLAT, BANNERS,
-            Change("catalog-shadow", "off", "No shadows"),
-            Change("catalog-glass-soft-blur", "on", "Lighter blur in Liquid Glass"),
         )),
     )),
     ("What Shelf shows", (

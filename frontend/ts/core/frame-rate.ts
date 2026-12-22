@@ -5,6 +5,7 @@
 import { applyAppearance, SLOW_KEY, wantsMotionToAdapt } from '../appearance/apply.js';
 import { notify } from '../components/message.js';
 import { choiceValue } from './choices.js';
+import { reducedMotion } from './motion.js';
 
 /** Milliseconds that a page change is watched, and the usual time between its frames from which it looks choppy (below 25 a second). */
 const WATCHED = 400;
@@ -25,7 +26,7 @@ function judge(gaps: number[]): void {
 
 /** Call when a page change starts to move. */
 export function watchFrames(): void {
-  if (!wantsMotionToAdapt(choiceValue)) return;
+  if (reducedMotion() || !wantsMotionToAdapt(choiceValue)) return;
   const gaps: number[] = [];
   const start = performance.now();
   let last = start;
