@@ -167,6 +167,23 @@ CREATE TABLE IF NOT EXISTS visit_term_hashes (
     PRIMARY KEY (day, term, hash)
 ) WITHOUT ROWID;
 
+-- Which libraries are compared with each other. `libraries` holds their ids in order, like "12,34".
+CREATE TABLE IF NOT EXISTS comparisons_daily (
+    day TEXT NOT NULL,
+    libraries TEXT NOT NULL,
+    views INTEGER NOT NULL,
+    visitors INTEGER NOT NULL,
+    PRIMARY KEY (day, libraries)
+) WITHOUT ROWID;
+
+-- Today's salted visitor hashes, like visitor_days. Older days are deleted.
+CREATE TABLE IF NOT EXISTS comparison_hashes (
+    day TEXT NOT NULL,
+    libraries TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    PRIMARY KEY (day, libraries, hash)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS scan_logs (
     started TEXT NOT NULL,
     line INTEGER NOT NULL,

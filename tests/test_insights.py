@@ -13,7 +13,8 @@ from conftest import make_catalog, make_library
 from shelf.catalog import store
 from shelf.db.database import database
 from shelf.web.app import application
-from shelf.web.insights import github, libraries, visitors
+from shelf.web import visits as counting
+from shelf.web.insights import comparisons, github, libraries, visitors
 from shelf.web.insights.base import Filters, period_of
 
 TODAY = datetime.now(UTC).date()
@@ -142,3 +143,38 @@ async def test_github_calls_by_caller_and_api(visited):
     narrowed = await github.report(catalog, Filters({"range": "yesterday", "caller": "stars"}, github.FIELDS))
     assert narrowed.calls == 10 and narrowed.chart[4] == ("04:00", 10)
     assert {item.key for item in narrowed.callers} == {"libraries", "stars"}
+
+
+async def test_comparisons_are_counted_by_what_is_compared(visited):
+    await store.save(make_catalog([make_library(1), make_library(2, language="Rust"), make_library(3)]))
+    counting.state.repositories_revision = ""
+    await counting.library_ids()
+    of = counting.comparison_of
+    # The order and the spelling don't matter, and a library that isn't on Shelf or is alone doesn't count.
+    assert of("repos=owner2/repo2,Owner1/Repo1") == of("repos=owner1/repo1,owner2/repo2,not/here") == "1,2"
+    assert of("repos=owner1/repo1") == of("repos=owner1/repo1,owner1/repo1") == of("") == ""
+
+    def seen(compared: str, person: str, bot: bool = False) -> None:
+        counting.record(counting.Visit(
+            day=day(0), page="Compare", referrer="Direct", country="NL", browser="Firefox", device="Phone",
+            returning=False, bot=bot, hash=person, comparison=compared))
+
+    for args in (("1,2", "a"), ("1,2", "a"), ("1,2", "b"), ("1,2,3", "a"), ("1,3", "robot", True)):
+        seen(*args)
+
+    async def report(**query: str) -> comparisons.Report:
+        return await comparisons.report(Filters({"range": "7", **query}, comparisons.FIELDS))
+
+    everything = await report()
+    assert (everything.visitors, everything.views, everything.groups, everything.libraries) == (3, 4, 2, 3)
+    assert [(item.name, item.count) for item in everything.lists["pairs"]][0] == ("owner1/repo1 and owner2/repo2", 3)
+    # The next flush of the same person on the same day adds a view, not a visitor.
+    seen("1,2", "a")
+    assert ((await report()).visitors, (await report()).views) == (3, 5)
+    assert [(item.key, item.count) for item in (await report(library="3")).together] == [("1", 1), ("2", 1)]
+    assert (await report(size="3")).views == 1 and (await report(languages="same")).views == 0
+    async with AsyncTestClient(application) as client:
+        path = "/admin/comparisons/export"
+        assert (await client.get(path)).status_code == 403
+        rows = list(csv.DictReader(io.StringIO((await client.get(path, headers={"X-Shelf-Owner": "1"})).text)))
+    assert [row["libraries"] for row in rows] == ["owner1/repo1 owner2/repo2", "owner1/repo1 owner2/repo2 owner3/repo3"]

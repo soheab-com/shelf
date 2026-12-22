@@ -62,7 +62,7 @@ async def empty_tables():
     assessment._reviews = None
     assessment._scoring.clear()
     async with database.catalog_transaction(immediate=True) as conn:
-        for table in ("edits", "exclusions", "refresh_state", "api_calls", "rate_limits", "repositories", "scan_state", "star_counts", "health_history", "refresh_requests", "theme_applications", "visits_daily", "visitor_days", "visit_terms", "visit_term_hashes"):
+        for table in ("edits", "exclusions", "refresh_state", "api_calls", "rate_limits", "repositories", "scan_state", "star_counts", "health_history", "refresh_requests", "theme_applications", "visits_daily", "visitor_days", "visit_terms", "visit_term_hashes", "comparisons_daily", "comparison_hashes"):
             await conn.execute(f"DELETE FROM {table}")
     yield
 

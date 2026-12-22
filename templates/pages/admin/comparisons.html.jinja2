@@ -1,0 +1,49 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Comparisons · Admin · Shelf{% endblock %}
+{% block admin %}
+{% macro compare_link(names) %}{{ route_url('catalog-compare', query={'repos': names}) }}{% endmacro %}
+{{ parts.period_nav(filters, ranges) }}
+{% call parts.filter_fold(page ~ '/admin/comparisons', active) %}
+    {{ parts.dates(filters, oldest) }}
+    <label class="admin-field"><span>Library</span><select name="library" autocomplete="off">
+        <option value="">All libraries</option>
+        {% if filters['library'] and filters['library'] not in data.lists.library | map(attribute='key') %}<option value="{{ filters['library'] }}" selected>{{ active[0][1] }}</option>{% endif %}
+        {% for item in data.lists.library | sort(attribute='name', case_sensitive=false) %}<option value="{{ item.key }}"{% if item.key == filters['library'] %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select></label>
+    {{ parts.choice('size', 'Libraries at once', 'Any number', sizes.items() | list, filters['size']) }}
+    {{ parts.choice('languages', 'Languages', 'Any', languages.items() | list, filters['languages']) }}
+    {{ parts.choice('by', 'Count', '', [('visitors', 'Visitors'), ('views', 'Times opened')], filters['by']) }}
+{% endcall %}
+<section class="settings-group">
+    <h2 class="settings-group__title">Comparisons</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Comparisons', '{:,}'.format(data.visitors), parts.versus(data.visitors_change, period)) }}
+        {{ parts.stat('Times opened', '{:,}'.format(data.views), parts.versus(data.views_change, period)) }}
+        {{ parts.stat('Different comparisons', '{:,}'.format(data.groups)) }}
+        {{ parts.stat('Libraries compared', '{:,}'.format(data.libraries)) }}
+        {{ parts.stat('Same language', data.same_language ~ '%' if data.views else '—', 'of comparisons') }}
+    </dl>
+    <div class="settings-card">{{ parts.chart(data.chart, 'comparisons', 'Comparisons per ' ~ ('week' if period.unit == 'week' else 'day'), before=data.before) }}</div>
+</section>
+{% if data.views %}
+<div class="admin-columns">
+    {% if data.together %}{{ parts.top_list('Compared with ' ~ active[0][1], data.together, filters, 'library') }}{% endif %}
+    {{ parts.top_list('Most compared libraries', data.lists.library, filters, 'library') }}
+    {% if not data.together %}{{ parts.top_list('Compared together', data.lists.pairs, link=compare_link) }}{% endif %}
+    {{ parts.top_list('Three or four at once', data.lists.groups, link=compare_link) }}
+    {{ parts.top_list('Languages', data.lists.spoken) }}
+</div>
+<section class="settings-group">
+    <h2 class="settings-group__title">Log</h2>
+    <div class="settings-card">
+        <div class="table-wrap" role="region" aria-label="Comparisons by day" tabindex="0"><table class="admin-table">
+            <thead><tr><th scope="col">Day</th><th scope="col">Libraries</th><th scope="col" class="num">Opened</th><th scope="col" class="num">Visitors</th></tr></thead>
+            <tbody>{% for day, names, views, visitors in data.log %}<tr><td>{{ day }}</td><th scope="row"><a href="{{ compare_link(names | join(',')) }}">{{ names | join(', ') }}</a></th><td class="num">{{ '{:,}'.format(views) }}</td><td class="num">{{ '{:,}'.format(visitors) }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+</section>
+<div class="settings-card"><div class="setting-row"><p><strong>Download</strong><span>Every comparison in this period, with the same filters, as CSV.</span></p><a class="button" href="{{ page }}/admin/comparisons/export{{ filters.address() }}" download>Download</a></div></div>
+{% endif %}
+<p class="settings-footnote">Adding another library to a comparison counts as a new one. A visitor counts once a day for each comparison. Bots, your own visits and people who turned off view counting are left out.</p>
+{% endblock %}

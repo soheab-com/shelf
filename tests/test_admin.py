@@ -119,6 +119,21 @@ def test_bot_counted_separately():
     assert found.bot and found.country == "NL" and found.page == "Catalog"
 
 
+def test_a_click_on_shelf_without_an_earlier_page_is_a_bot(monkeypatch):
+    monkeypatch.setattr(visits, "state", visits.Counter_())
+
+    def click(address, **more):
+        found = visit(line("/compare", referer="https://shelf.soheab.com/library/a/b", headers={"Cf-Connecting-Ip": [address]}, **more))
+        visits.record(found)
+        return found.bot
+
+    assert click("203.0.113.50") and click("203.0.113.50")
+    assert not click("203.0.113.51", shelf_visited="2026-01-01")
+    # Blocks cookies, but did come in from somewhere.
+    visits.record(visit(line(referer="https://example.com/", headers={"Cf-Connecting-Ip": ["203.0.113.52"]})))
+    assert not click("203.0.113.52")
+
+
 def test_unique_hash_changes_each_day():
     one, same = visit(line()), visit(line())
     other = visit(line(ts=NOW + timedelta(days=1)))

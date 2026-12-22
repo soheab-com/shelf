@@ -9,6 +9,7 @@ import os
 import shutil
 import sqlite3
 import tempfile
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -23,12 +24,12 @@ from shelf.db.database import database
 from shelf.web import browse
 from shelf.web.controllers.admin import admin_page
 from shelf.web.controllers.common import FIELD_NAMES, HEADERS, require_owner
-from shelf.web.insights import community, github, libraries, storage, visitors
+from shelf.web.insights import community, comparisons, github, libraries, storage, visitors
 from shelf.web.insights.base import OLDEST, RANGES, Filters
 
 DOWNLOAD_LOCK = asyncio.Lock()
 # Today's salted visitor hashes only exist to count unique visitors; they don't leave the server.
-PRIVATE_TABLES = ("visitor_days", "visit_term_hashes")
+PRIVATE_TABLES = ("visitor_days", "visit_term_hashes", "comparison_hashes")
 
 
 def strip_private(path: str) -> None:
@@ -42,6 +43,25 @@ def strip_private(path: str) -> None:
 def safe_cell(value: str | int) -> str | int:
     """Search terms and referrers come from anyone, and a spreadsheet runs a cell that starts like a formula."""
     return f"'{value}" if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+
+
+def csv_file(name: str, filters: Filters, header: Iterable[str], rows: Iterable[Iterable[str | int]]) -> Response[str]:
+    text = io.StringIO()
+    sheet = csv.writer(text)
+    sheet.writerow(header)
+    sheet.writerows([safe_cell(value) for value in row] for row in rows)
+    file = f"shelf-{name}-{filters.period.start}-{filters.period.end}.csv"
+    return Response(
+        text.getvalue(), media_type="text/csv; charset=utf-8",
+        headers={**HEADERS, "Content-Disposition": f'attachment; filename="{file}"'},
+    )
+
+
+def comparison_filters(request: Request) -> Filters:
+    return Filters(
+        request.query_params, comparisons.FIELDS, {"by": "visitors"},
+        {"by": ("visitors", "views"), "size": comparisons.SIZES, "languages": comparisons.LANGUAGES},
+    )
 
 
 def visitor_filters(request: Request) -> Filters:
@@ -75,15 +95,27 @@ class InsightsController(Controller):
     @get("/visitors/export", name="admin-visitors-export")
     async def export(self, request: Request) -> Response[str]:
         filters = visitor_filters(request)
-        text = io.StringIO()
-        sheet = csv.writer(text)
-        sheet.writerow(visitors.EXPORT)
-        sheet.writerows([safe_cell(value) for value in row] for row in await visitors.export(filters))
-        name = f"shelf-visitors-{filters.period.start}-{filters.period.end}.csv"
-        return Response(
-            text.getvalue(), media_type="text/csv; charset=utf-8",
-            headers={**HEADERS, "Content-Disposition": f'attachment; filename="{name}"'},
+        return csv_file("visitors", filters, visitors.EXPORT, await visitors.export(filters))
+
+    @get("/comparisons", name="admin-comparisons")
+    async def comparisons(self, request: Request) -> Template:
+        filters = comparison_filters(request)
+        catalog = await snapshot()
+
+        def library(key: str) -> str:
+            found = catalog.libraries.get(int(key)) if key.isdecimal() else None
+            return found.repository if found else f"#{key}"
+
+        return await insights_page(
+            request, "comparisons", filters, catalog=catalog, data=await comparisons.report(filters),
+            active=filters.active({"library": library, "size": comparisons.SIZES.__getitem__, "languages": comparisons.LANGUAGES.__getitem__}),
+            sizes=comparisons.SIZES, languages=comparisons.LANGUAGES,
         )
+
+    @get("/comparisons/export", name="admin-comparisons-export")
+    async def export_comparisons(self, request: Request) -> Response[str]:
+        filters = comparison_filters(request)
+        return csv_file("comparisons", filters, comparisons.EXPORT, await comparisons.export(filters))
 
     @get("/community", name="admin-community")
     async def community(self, request: Request) -> Template:

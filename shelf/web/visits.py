@@ -21,6 +21,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import msgspec
@@ -105,6 +106,8 @@ class Visit(msgspec.Struct):
     term: str = ""
     clicked_term: str = ""
     library: int = 0
+    comparison: str = ""
+    """The ids of the libraries that were compared, in order: "12,34"."""
     path: str = ""
     ts: float = 0.0
 
@@ -140,6 +143,8 @@ def page_of(path: str, root: str) -> str:
         return "Library page" if len(parts) <= 3 else f"Library · {parts[3].capitalize()} tab"
     return {
         "news": "Releases",
+        "compare": "Compare",
+        "features": "Discord features",
         "about": "About",
         "settings": "Settings",
         "suggest": "Suggest",
@@ -151,6 +156,13 @@ def page_of(path: str, root: str) -> str:
 def search_term(query: str) -> str:
     values = parse_qs(query).get("q") or [""]
     return " ".join(values[0].lower().split())[:60]
+
+
+def comparison_of(query: str) -> str:
+    """Which libraries a Compare address shows. One on its own isn't a comparison yet."""
+    names = (parse_qs(query).get("repos") or [""])[0][:4096].split(",")
+    found = {state.repositories.get(name.strip().casefold(), 0) for name in [name for name in names if name.strip()][:4]} - {0}
+    return ",".join(map(str, sorted(found))) if len(found) > 1 else ""
 
 
 class Counter_:
@@ -166,9 +178,12 @@ class Counter_:
         # under yesterday.
         self.hashes: set[tuple[str, str]] = set()
         self.seen: set[str] = set()
+        self.strangers: set[str] = set()
         self.terms: Counter[tuple[str, str]] = Counter()
         self.term_hashes: set[tuple[str, str, str]] = set()
         self.clicks: Counter[tuple[str, str]] = Counter()
+        self.comparisons: Counter[tuple[str, str]] = Counter()
+        self.comparison_hashes: set[tuple[str, str, str]] = set()
         self.repositories: dict[str, int] = {}
         self.repositories_revision = ""
         self.saved_position = ""
@@ -178,7 +193,7 @@ class Counter_:
 
     def salted(self, day: str, key: str) -> str:
         if day != self.day:
-            self.day, self.salt, self.seen = day, secrets.token_bytes(32), set()
+            self.day, self.salt, self.seen, self.strangers = day, secrets.token_bytes(32), set(), set()
         return hashlib.sha256(self.salt + key.encode()).hexdigest()[:16]
 
 
@@ -201,6 +216,9 @@ def record(visit: Visit) -> None:
     if visit.term and not visit.bot:
         state.terms[visit.day, visit.term] += 1
         state.term_hashes.add((visit.day, visit.term, visit.hash))
+    if visit.comparison and not visit.bot:
+        state.comparisons[visit.day, visit.comparison] += 1
+        state.comparison_hashes.add((visit.day, visit.comparison, visit.hash))
     if visit.clicked_term and not visit.bot:
         state.clicks[visit.day, visit.clicked_term] += 1
 
@@ -248,6 +266,11 @@ def from_log(line: LogLine, root: str) -> Visit | None:
     first = first_day(line.shelf_visited)
     client = _first(request.headers, "Cf-Connecting-Ip") or request.client_ip
     page = page_of(path, "")
+    key = state.salted(day, f"{client}|{agent}")
+    # Following a link on Shelf takes an earlier page, which sets the cookie. A scraper that sends every request
+    # from another address has neither the cookie nor an earlier page. Someone who blocks cookies has the page.
+    if referrer_url.hostname == request.host and not first and key not in state.seen:
+        state.strangers.add(key)
     return Visit(
         day=day,
         page=page,
@@ -256,11 +279,12 @@ def from_log(line: LogLine, root: str) -> Visit | None:
         browser=browser_of(agent),
         device=device_of(agent),
         returning=bool(first) and first < day,
-        bot=bool(BOT.search(agent)) or not agent,
-        hash=state.salted(day, f"{client}|{agent}"),
+        bot=bool(BOT.search(agent)) or not agent or key in state.strangers,
+        hash=key,
         term=search_term(target.query) if page == "Catalog" else "",
         clicked_term=search_term(referrer_url.query) if own_search and page.startswith("Library") else "",
         library=_library_of(path),
+        comparison=comparison_of(target.query) if page == "Compare" else "",
         path=unquote(target.path)[:200],
         ts=line.ts,
     )
@@ -345,6 +369,8 @@ async def flush() -> None:
     terms, term_hashes, clicks = state.terms, state.term_hashes, state.clicks
     state.views, state.first, state.hashes = Counter(), Counter(), set()
     state.terms, state.term_hashes, state.clicks = Counter(), set(), Counter()
+    comparisons, comparison_hashes = state.comparisons, state.comparison_hashes
+    state.comparisons, state.comparison_hashes = Counter(), set()
     today = datetime.now(UTC).date().isoformat()
     try:
         async with database.catalog_transaction(immediate=True) as conn:
@@ -379,12 +405,15 @@ async def flush() -> None:
                     (day, term, terms.get((day, term), 0), new_term_visitors.get((day, term), 0),
                      clicks.get((day, term), 0)),
                 )
+            await save_comparisons(conn, comparisons, comparison_hashes)
+            await conn.execute("DELETE FROM comparison_hashes WHERE day < ?", (today,))
             await conn.execute("DELETE FROM visitor_days WHERE day < ?", (today,))
             await conn.execute("DELETE FROM visit_term_hashes WHERE day < ?", (today,))
             cutoff = (datetime.now(UTC).date() - timedelta(days=KEEP_DAYS)).isoformat()
             await conn.execute("DELETE FROM visits_daily WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM visit_terms WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM visits_hourly WHERE day < ?", (cutoff,))
+            await conn.execute("DELETE FROM comparisons_daily WHERE day < ?", (cutoff,))
             await conn.execute("INSERT OR REPLACE INTO scan_state VALUES (?, ?)", (POSITION_KEY, reader.position()))
         state.saved_position = reader.position()
     except Exception:
@@ -396,7 +425,22 @@ async def flush() -> None:
         state.terms.update(terms)
         state.term_hashes |= term_hashes
         state.clicks.update(clicks)
+        state.comparisons.update(comparisons)
+        state.comparison_hashes |= comparison_hashes
         raise
+
+
+async def save_comparisons(conn: Any, counts: Counter[tuple[str, str]], hashes: set[tuple[str, str, str]]) -> None:
+    visitors: Counter[tuple[str, str]] = Counter()
+    for day, libraries, h in hashes:
+        await conn.execute("INSERT OR IGNORE INTO comparison_hashes VALUES (?, ?, ?)", (day, libraries, h))
+        if (await conn.fetchone("SELECT changes()"))[0]:
+            visitors[day, libraries] += 1
+    await conn.executemany(
+        "INSERT INTO comparisons_daily VALUES (?, ?, ?, ?)"
+        " ON CONFLICT DO UPDATE SET views = views + excluded.views, visitors = visitors + excluded.visitors",
+        [(*key, count, visitors[key]) for key, count in counts.items()],
+    )
 
 
 # scan_state key holding the last UTC day a summary was posted for.

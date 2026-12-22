@@ -242,6 +242,9 @@
     :root:root main .admin .settings-card { padding: .9rem; }
     /* Names of different lengths share the row by their length, so five of them fit. */
     :root:root main.admin-workspace .admin > .preferences-tabs > a { flex: 1 1 auto; padding-inline: .3rem; }
+    /* Six don't. */
+    :root:root:root main.admin-workspace .admin > .preferences-tabs:has(> :nth-child(6)) { display: grid; border-radius: 17px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    :root:root:root main.admin-workspace .admin > .preferences-tabs:has(> :nth-child(6)) > a { border-radius: 14px; }
     :root:root main .admin .admin-period a.button { flex: 1 0 30%; padding-inline: .3rem; font-size: var(--size-meta); }
     .admin-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

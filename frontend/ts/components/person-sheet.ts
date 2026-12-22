@@ -84,12 +84,12 @@ function listCommits(dialog: HTMLDialogElement, person: Person): void {
     if (shown !== person) return;
     list.replaceChildren(...commits.map(row));
     renderRelativeTimes(list);
-    note.textContent = commits.length === LISTED ? `The newest ${LISTED}. “All commits” has the rest.`
-      : commits.length ? '' : 'GitHub lists none for this period.';
+    note.textContent = commits.length === LISTED ? `These are the newest ${LISTED}.`
+      : commits.length ? '' : 'No commits found on GitHub for this period.';
   }).catch(() => {
     if (shown !== person) return;
     list.replaceChildren();
-    note.textContent = 'GitHub didn’t answer. “All commits” opens the list there.';
+    note.textContent = 'Couldn’t load the commits from GitHub. Try “All commits”.';
   }).finally(() => { if (shown === person) list.removeAttribute('aria-busy'); });
 }
 

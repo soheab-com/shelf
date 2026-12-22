@@ -58,5 +58,5 @@
 </section>
 {% endif %}
 <div class="settings-card"><div class="setting-row"><p><strong>Download</strong><span>The counts behind this page, with the same filters, as CSV.</span></p><a class="button" href="{{ page }}/admin/visitors/export{{ filters.address() }}" download>Download</a></div></div>
-<p class="settings-footnote">Only counts are kept. Shelf stores no IP addresses and counts visitors with a code that changes every day, so nobody can be followed from one day to the next. People who turned off view counting aren’t in here. A visitor counts once a day, on the page they came in on.</p>
+<p class="settings-footnote">Only counts are kept. Shelf stores no IP addresses and counts visitors with a code that changes every day, so nobody can be followed from one day to the next. People who turned off view counting aren’t in here. A visitor counts once a day, on the page they came in on. A request that says it came from a Shelf page, by someone who never opened one, counts as a bot.</p>
 {% endblock %}
