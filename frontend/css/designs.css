@@ -446,12 +446,13 @@
 
     /* The tab bar has no chip on a phone: the current tab is only brighter. A side rail marks it like a channel. */
     & .catalog-floating-navigation :is(.shelf-nav a, .shelf-nav summary, .shelf-nav button) { color: var(--muted); }
-    & .catalog-floating-navigation :is(.shelf-nav a, .shelf-nav summary, .shelf-nav button):is([aria-current], [data-current], :hover) { color: var(--text); }
+    & .catalog-floating-navigation :is(.shelf-nav a, .shelf-nav summary, .shelf-nav button):is([aria-current], [data-current], [data-navbar-active="true"]) { color: var(--text); }
+    @media (hover: hover) { & .catalog-floating-navigation :is(.shelf-nav a, .shelf-nav summary, .shelf-nav button):hover { color: var(--text); } }
     & .shelf-nav__indicator { background: transparent; box-shadow: none; }
     &:is([data-navbar-position=left],[data-navbar-position=right],[data-navbar-position=top]) .shelf-nav__indicator { background: var(--chosen); border-radius: 8px; }
 
     /* Tabs: a line under the current one, no filled chip. */
-    & .section-tabs :is(a, summary) { color: var(--muted); background: transparent; border-radius: 4px; }
+    & .section-tabs :is(a, summary) { color: var(--muted); background: transparent; border-radius: 0; }
     & .section-tabs :is(a, summary):hover { color: var(--text); background: transparent; }
     & .section-tabs :is(a[aria-current], summary[data-current]) {
         color: var(--text); background: transparent; text-decoration: none; box-shadow: inset 0 -2px var(--c-accent-text);
@@ -479,7 +480,12 @@
     }
     &:root main .info-language :is(.language-pill, .language-badge) { background: none; }
     &:root main .commit-sha { color: var(--text); background: var(--wash); }
-    &:root main .health-hero__badges :is(.health-status--good, .health-verdict--good) { background: #008545; color: #fff; }
+    &:root main .health-hero__badges {
+        display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
+        & .health-status-sep { display: none; }
+        & :is(.health-status, .health-verdict) { padding: .15rem .55rem; border-radius: 999px; font-size: var(--size-compact); line-height: 1.35; background: var(--wash); }
+        & :is(.health-status--good, .health-verdict--good) { background: #008545; color: #fff; }
+    }
     &:root main .health-change { color: var(--strong); }
     & main .news-version { background: var(--wash); color: var(--strong); }
 

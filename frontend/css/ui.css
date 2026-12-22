@@ -317,10 +317,13 @@
   transition: color 140ms ease, background-color 140ms ease;
 }
 
-.shelf-nav > [data-navbar-section] > :is(a, button):hover,
-.shelf-nav__more:hover {
-  color: var(--c-text);
-  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+/* A phone keeps :hover on what was tapped last. */
+@media (hover: hover) {
+  .shelf-nav > [data-navbar-section] > :is(a, button):hover,
+  .shelf-nav__more:hover {
+    color: var(--c-text);
+    background: color-mix(in srgb, var(--c-text) 6%, transparent);
+  }
 }
 
 .shelf-nav > [data-navbar-section] > :is(a, button)[aria-current="page"],
