@@ -1515,3 +1515,8 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     text-decoration-color:var(--accent);
 }
 :root[data-style=material] .section-tabs__more summary[data-current] {border-radius:999px;}
+
+/* A switch stays beside its text, however long that is. */
+:root:root main .setting-row:has(> .switch) { flex-wrap: nowrap; }
+:root:root main .setting-row:has(> .switch) > label { flex: 1; min-width: 0; }
+:root:root main .setting-row > .switch { flex: none; }

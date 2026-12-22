@@ -56,7 +56,7 @@ export function animateSheet(
       dialog.style.setProperty('--shade', shade);
       lastShade = shade;
     }
-  }, { response: .39, dampingRatio: .96, precision: .4, onRest() {
+  }, { response: .39, dampingRatio: .96, precision: .4, kind: 'sheets', onRest() {
     if (stop === 'closed') dialog.close();
   } });
   function snap(to: typeof stop, speed = 0) {
@@ -175,7 +175,7 @@ export function animatePanel(dialog: HTMLDialogElement, surface: HTMLElement, si
     surface.style.transform = x ? `translate3d(${x}px,0,0)` : '';
     dialog.style.setProperty('--shade', Math.max(0, 1 - x / width).toFixed(3));
     if (closing && x >= width) dialog.close();
-  }, { response: .36, precision: .4, onRest() { if (closing) dialog.close(); } });
+  }, { response: .36, precision: .4, kind: 'sheets', onRest() { if (closing) dialog.close(); } });
   const dismiss = () => {
     closing = true;
     // A little past the edge, so its shadow is gone too.

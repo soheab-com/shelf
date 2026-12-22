@@ -1,7 +1,7 @@
 /** Opens Shelf's pages in place: fetches the next one and swaps the part that differs. */
 import { leavePage, showPage } from '../core/page.js';
 import { focusedByPointer } from '../core/pointer-focus.js';
-import { revealContent } from '../core/motion.js';
+import { moveSmoothly, revealContent } from '../core/motion.js';
 import { startProgress } from '../core/progress.js';
 import { skipTransition, smoothly, viewTransitions } from '../core/transitions.js';
 import { queueNavbar } from './navbar.js';
@@ -48,24 +48,41 @@ export function announceResults(): void {
 
 const TABS = '.section-tabs';
 
-/** Moves the tab bars that both pages have into `next`, so the same ones stay on the screen. */
-function carryTabs(main: Element, next: Element): () => void {
-  const shown = [...main.querySelectorAll<HTMLElement>(TABS)];
-  const kept = [...next.querySelectorAll<HTMLElement>(TABS)].flatMap((nav, index) => {
-    const bar = shown[index];
-    if (!bar || !keepTabs(bar, nav)) return [];
-    const scroll = bar.querySelector('.section-tabs__scroll')!;
-    return [{ bar, nav, scroll, left: scroll.scrollLeft }];
-  });
-  return () => {
-    for (const { bar, nav, scroll, left } of kept) {
-      nav.replaceWith(bar);
-      scroll.scrollLeft = left;
-    }
-  };
+/** Gives `shown` the attributes of `next`. */
+function matchAttributes(shown: Element, next: Element): void {
+  for (const { name } of [...shown.attributes]) if (!next.hasAttribute(name)) shown.removeAttribute(name);
+  for (const { name, value } of next.attributes) if (shown.getAttribute(name) !== value) shown.setAttribute(name, value);
 }
 
-/** The same within one library, where the bars don't even have to move. */
+/** The elements from `inner` up to `outer`. */
+function pathTo(inner: Element, outer: Element): Element[] {
+  const path = [inner];
+  for (let each = inner; each !== outer; path.push(each)) each = each.parentElement!;
+  return path;
+}
+
+/**
+ * Swaps everything around a tab bar that both pages have, and returns whether they had one. The bar never
+ * leaves the page: taking it out, even for a moment, makes it blink on a phone.
+ */
+function swapAroundTabs(main: Element, nextMain: Element): boolean {
+  const bars = main.querySelectorAll(TABS), nextBars = nextMain.querySelectorAll(TABS);
+  if (bars.length !== 1 || nextBars.length !== 1) return false;
+  const path = pathTo(bars[0], main), nextPath = pathTo(nextBars[0], nextMain);
+  if (path.map(each => each.tagName).join() !== nextPath.map(each => each.tagName).join()) return false;
+  if (!keepTabs(bars[0], nextBars[0])) return false;
+  for (let i = 0; i < path.length - 1; i++) {
+    const kept = path[i], siblings = [...nextPath[i + 1].childNodes];
+    const place = siblings.indexOf(nextPath[i] as ChildNode);
+    for (const node of [...path[i + 1].childNodes]) if (node !== kept) node.remove();
+    kept.before(...siblings.slice(0, place));
+    kept.after(...siblings.slice(place + 1));
+    matchAttributes(path[i + 1], nextPath[i + 1]);
+  }
+  return true;
+}
+
+/** The same within one library, which can have a second bar. */
 function updateSections(shown: Element | null | undefined, next: Element | null): void {
   if (!shown || !next) return;
   const bars = [...shown.children], nextBars = [...next.children];
@@ -97,11 +114,7 @@ export function replacePage(next: Document): boolean {
     if (header) library!.querySelector('[data-library-header]')?.replaceWith(header);
     updateSections(library!.querySelector('.repository-sections'), nextLibrary!.querySelector('.repository-sections'));
     detail!.replaceWith(nextDetail!);
-  } else {
-    const placeTabs = carryTabs(main, nextMain);
-    main.replaceWith(nextMain);
-    placeTabs();
-  }
+  } else if (!swapAroundTabs(main, nextMain)) main.replaceWith(nextMain);
   const footer = next.querySelector('.site-footer');
   if (footer) document.querySelector('.site-footer')?.replaceWith(footer);
   document.title = next.title;
@@ -166,13 +179,24 @@ function changingPart(next: Document): string {
   return kind(document) === kind(next) && PARTS.find(part => document.querySelector(part) && next.querySelector(part)) || 'main';
 }
 
-/** Without view transitions, only what changed fades in. Search, filters and the bars stay as they are. */
-function fadeIn(): void {
+/** The tab bar under the title, when `next` has it too. */
+function sharedTabs(next: Document): HTMLElement | undefined {
+  const [bar, nextBar] = [document, next].map(page =>
+    page.querySelector<HTMLElement>('main .section-tabs:not(.section-tabs--activity, [hidden])'));
+  const library = (page: Document): string | undefined => page.querySelector<HTMLElement>('.library-page')?.dataset.library;
+  return bar && nextBar && bar.getAttribute('aria-label') === nextBar.getAttribute('aria-label')
+    && library(document) === library(next) ? bar : undefined;
+}
+
+/** Only what changed fades in. Search, filters and the bars stay as they are. */
+function fadeIn(bar?: HTMLElement): void {
   const detail = document.querySelector(`main ${DETAIL}`);
-  const parts = detail ? [detail] : document.querySelectorAll(document.querySelector('main .catalog-listing')
-    ? 'main .catalog-listing > :not(.catalog-toolbar, template, [hidden])'
-    : 'main > :not(header, nav, template, dialog, script, [hidden])');
-  parts.forEach(revealContent);
+  const still = ':not(header, nav, template, dialog, script, [hidden])';
+  const parts = detail ? [detail]
+    : bar?.isConnected ? [...bar.parentElement!.children].filter(each => each.matches(still))
+      : document.querySelectorAll(document.querySelector('main .catalog-listing')
+        ? 'main .catalog-listing > :not(.catalog-toolbar, template, [hidden])' : `main > ${still}`);
+  parts.forEach(part => revealContent(part));
 }
 
 let named: HTMLElement | null = null;
@@ -257,7 +281,13 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       } else if (!body) settle(partial, keepTop);
       refocus();
     };
-    if (viewTransitions()) {
+    const bar = sharedTabs(next);
+    if (bar) {
+      // A view transition shows pictures of the page, and draws the changing part over a bar at the bottom.
+      // Between tabs the real bar stays, and glides if it has another place.
+      moveSmoothly([bar], swap, 'highlights');
+      fadeIn(bar);
+    } else if (viewTransitions()) {
       const part = changingPart(next);
       await swapWithTransition(swap, part, part === 'main' ? sharedParts(shown, target) : undefined);
     }

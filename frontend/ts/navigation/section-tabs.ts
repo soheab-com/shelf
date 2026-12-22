@@ -61,7 +61,7 @@ function mount(nav: HTMLElement): Row {
     }
   }
   nav.hidden = !group.childElementCount && !own.length;
-  details?.addEventListener('toggle', () => { if (details.open) revealContent(menu!); });
+  details?.addEventListener('toggle', () => { if (details.open) revealContent(menu!, 'sheets'); });
   details?.querySelector('summary')!.addEventListener('click', event => {
     const signal = pageSignal();
     if (!sheets.matches || !signal) return;

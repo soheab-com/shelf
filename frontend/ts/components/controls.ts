@@ -17,7 +17,7 @@ export function moveThumbs(): void {
 onPage(signal => {
   for (const input of document.querySelectorAll<HTMLInputElement>('input.switch')) {
     const spring = switches.get(input) ?? createSpring(0, value => input.style.setProperty('--thumb', value.toFixed(4)), {
-      response: .32, dampingRatio: .85, precision: .001,
+      response: .32, dampingRatio: .85, precision: .001, kind: 'highlights',
     });
     switches.set(input, spring);
     spring.set(Number(input.checked));
@@ -31,8 +31,8 @@ onPageLayout(signal => {
     thumb.className = 'segmented__thumb';
     thumb.setAttribute('aria-hidden', 'true');
     group.prepend(thumb);
-    const x = createSpring(0, value => thumb.style.setProperty('--x', `${value}px`), { response: .36, dampingRatio: .9 });
-    const width = createSpring(0, value => thumb.style.setProperty('--w', `${value}px`), { response: .36 });
+    const x = createSpring(0, value => thumb.style.setProperty('--x', `${value}px`), { response: .36, dampingRatio: .9, kind: 'highlights' });
+    const width = createSpring(0, value => thumb.style.setProperty('--w', `${value}px`), { response: .36, kind: 'highlights' });
     let placed = false;
     const place = (): void => {
       const checked = group.querySelector('input:checked')?.closest('label');

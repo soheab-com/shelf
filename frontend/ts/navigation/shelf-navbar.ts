@@ -215,7 +215,7 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
 
   // The pill can change direction before a previous slide has settled.
   const slide = ['--lens-x', '--lens-y', 'width', 'height'].map(property =>
-    createSpring(0, px => indicator.style.setProperty(property, `${px}px`), { response: .38, dampingRatio: .92 }));
+    createSpring(0, px => indicator.style.setProperty(property, `${px}px`), { response: .38, dampingRatio: .92, kind: 'highlights' }));
   indicator.style.transform = 'translate3d(var(--lens-x),var(--lens-y),0)';
   signal.addEventListener('abort', () => slide.forEach(spring => spring.stop()), { once: true });
 
@@ -272,7 +272,7 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
       return;
     }
     positionMenu();
-    revealContent(menu);
+    revealContent(menu, 'sheets');
     (menu.querySelector<HTMLElement>('[aria-current="page"]') ?? menu.querySelector<HTMLElement>('a'))?.focus({ preventScroll: true });
   }
 

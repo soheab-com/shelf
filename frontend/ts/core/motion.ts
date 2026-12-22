@@ -5,9 +5,9 @@
 
 const reveals = new WeakMap<Element, Animation>();
 /** Fades new content in. Only the opacity, so what is sticky or fixed inside it stays where it is. */
-export function revealContent(element: Element): void {
+export function revealContent(element: Element, kind: MotionKind = 'pages'): void {
   reveals.get(element)?.cancel();
-  if (reducedMotion()) return;
+  if (reducedMotion(kind)) return;
   const animation = element.animate([{ opacity: .2 }, { opacity: 1 }], {
     id: 'shelf-content', duration: 220, easing: 'cubic-bezier(.2,0,0,1)',
   });
@@ -30,9 +30,14 @@ export function rubberBanded(value: number, min: number, max: number, dimension:
   return value;
 }
 
-/** The OS setting or the site's own motion switch asks for no movement. */
-export function reducedMotion(): boolean {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+/** What Settings → Display can turn off on its own. Effects on buttons and cards are CSS. */
+export type MotionKind = 'pages' | 'shared' | 'sheets' | 'highlights';
+
+/** The device, a slow device or the visitor asks for no movement, at all or of this kind. */
+export function reducedMotion(kind?: MotionKind): boolean {
+  const root = document.documentElement;
+  return matchMedia("(prefers-reduced-motion: reduce)").matches || root.dataset.motion === "off"
+    || root.dataset.motionAll === "off" || (kind !== undefined && root.getAttribute(`data-motion-${kind}`) === "off");
 }
 
 export interface SpringOptions {
@@ -42,6 +47,8 @@ export interface SpringOptions {
   dampingRatio?: number;
   /** Distance from the target that counts as arrived. 0.1 suits pixels; use 0.001 for a 0..1 value. */
   precision?: number;
+  /** The switch in Settings that turns it off. */
+  kind?: MotionKind;
   /** Called once each time the spring comes to rest on its target. */
   onRest?: (value: number) => void;
 }
@@ -59,7 +66,7 @@ export interface Spring {
 
 /** A value that springs towards its target and can be retargeted mid-flight, keeping its speed. */
 export function createSpring(initial: number, onUpdate: (value: number) => void,
-  { response = 0.35, dampingRatio = 1, precision = 0.1, onRest }: SpringOptions = {}): Spring {
+  { response = 0.35, dampingRatio = 1, precision = 0.1, kind, onRest }: SpringOptions = {}): Spring {
   const stiffness = ((2 * Math.PI) / response) ** 2;
   const damping = (4 * Math.PI * dampingRatio) / response;
   let value = initial, velocity = 0, target = initial, frame = 0, last = 0;
@@ -87,7 +94,7 @@ export function createSpring(initial: number, onUpdate: (value: number) => void,
   return {
     to(next, releaseVelocity) {
       target = next;
-      if (reducedMotion()) { cancelAnimationFrame(frame); rest(); return; }
+      if (reducedMotion(kind)) { cancelAnimationFrame(frame); rest(); return; }
       if (releaseVelocity !== undefined) velocity = releaseVelocity;
       if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); }
     },
@@ -117,10 +124,10 @@ export function offsetOf(element: HTMLElement): { x: Spring; y: Spring } {
 }
 
 /** Runs `update`, which puts `elements` in other places, and lets them glide there from where they were. */
-export function moveSmoothly(elements: Iterable<HTMLElement>, update: () => void): void {
+export function moveSmoothly(elements: Iterable<HTMLElement>, update: () => void, kind?: MotionKind): void {
+  if (reducedMotion(kind)) { update(); return; }
   const before = new Map([...elements].map(element => [element, element.getBoundingClientRect()]));
   update();
-  if (reducedMotion()) return;
   const after = [...before.keys()].map(element => element.getBoundingClientRect());
   [...before].forEach(([element, from], i) => {
     if (!element.isConnected || !from.width || !after[i].width) return;

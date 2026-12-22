@@ -2,7 +2,7 @@ import { reducedMotion } from './motion.js';
 
 let active: ViewTransition | undefined;
 
-export const viewTransitions = (): boolean => typeof document.startViewTransition === 'function' && !reducedMotion();
+export const viewTransitions = (): boolean => typeof document.startViewTransition === 'function' && !reducedMotion('pages');
 
 export function skipTransition(): void { active?.skipTransition(); }
 

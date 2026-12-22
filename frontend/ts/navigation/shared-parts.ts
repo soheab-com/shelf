@@ -4,6 +4,7 @@
  * this only says which elements are the same thing.
  */
 import { base } from '../core/base.js';
+import { reducedMotion } from '../core/motion.js';
 
 const NAMES = ['avatar', 'name', 'banner'] as const;
 type Part = typeof NAMES[number];
@@ -50,7 +51,7 @@ function tabs(): HTMLElement | undefined {
 export function sharedParts(from: URL, to: URL): { before(): void; after(): void; clear(): void } {
   // The library that is opened or left. Between the tabs of one library, that is the same one.
   const opened = libraryPath(to), left = libraryPath(from);
-  const path = opened && left && opened !== left ? undefined : opened ?? left;
+  const path = reducedMotion('shared') || (opened && left && opened !== left) ? undefined : opened ?? left;
   let named: HTMLElement[] = [];
   let shown: Parts = {};
   let tabsLabel: string | null | undefined;

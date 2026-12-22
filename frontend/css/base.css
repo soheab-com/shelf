@@ -932,8 +932,8 @@ main .site-header:not(.surface) + * { margin-top: 0; }
     from { transform: translateX(-100%); }
     to { transform: translateX(350%); }
 }
-:root[data-motion="off"] .page-progress { transition: none; }
-:root[data-motion="off"] .page-progress::before { width: 100%; animation: none; }
+:root:is([data-motion="off"], [data-motion-all="off"]) .page-progress { transition: none; }
+:root:is([data-motion="off"], [data-motion-all="off"]) .page-progress::before { width: 100%; animation: none; }
 @media (prefers-reduced-motion: reduce) {
     .page-progress::before { width: 100%; }
 }
@@ -1445,7 +1445,7 @@ body:has(.media-lightbox[open]) {
 }
 @keyframes media-loader-show { to { opacity: 1; } }
 @keyframes media-loader-rotate { to { transform: rotate(1turn); } }
-:root[data-motion="off"] .media-lightbox__slide:has(> [data-loading])::after {
+:root:is([data-motion="off"], [data-motion-all="off"]) .media-lightbox__slide:has(> [data-loading])::after {
     animation: none;
     opacity: 1;
 }
@@ -1548,6 +1548,19 @@ body:has(.media-lightbox[open]) {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
 }
+
+/* The visitor's own switches in Settings → Display (see reducedMotion in motion.ts). */
+:root[data-motion-all="off"] *, :root[data-motion-all="off"] *::before, :root[data-motion-all="off"] *::after,
+:root[data-motion-all="off"] dialog::backdrop, :root[data-motion-sheets="off"] dialog::backdrop,
+:root[data-motion-sheets="off"] :is(dialog, .catalog-sort > form, .shelf-nav__menu, .section-tabs__menu, .repository-suggestions) {
+    animation: none !important;
+    transition: none !important;
+}
+:root:is([data-motion-all="off"], [data-motion-press="off"]) {
+    & :is(a, button, summary, .button, .library-card, .style-option):is(:hover, :active) { scale: none !important; }
+    & :is(a, button, .button):active { transform: none !important; }
+}
+:root[data-motion-all="off"] .motion-kind { opacity: .5; }
 
 :root:root[data-motion="off"] {
     --glass-bg: var(--glass-solid);

@@ -29,6 +29,8 @@ export const ROOT_CHOICES = new Map<string, RootChoice>([
   ['catalog-card-preview', ['card-preview', 'open', 'collapsed']],
   ['catalog-health-score-style', ['health-score-style', 'round', 'minimal']],
   ['catalog-reviews', ['catalog-reviews', 'on', 'off']],
+  ['catalog-motion', ['motion-all', 'on', 'off']],
+  ...switches('', 'motion-pages motion-shared motion-sheets motion-highlights motion-press', 'on'),
   ...switches('', 'color-accents navbar-sticky', 'on'),
   ...switches('', 'style-gradient card-compact', 'off'),
   ...switches('', 'card-avatar card-banner card-repository card-description card-language card-language-icon '

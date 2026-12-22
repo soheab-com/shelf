@@ -241,6 +241,27 @@
                     {% endif %}
                 </div>
             </section>
+            <section class="settings-group" aria-labelledby="settings-motion">
+                <h2 class="settings-group__title" id="settings-motion">Animations</h2>
+                <div class="settings-card appearance-card">
+                    <div class="setting-row">
+                        <label for="catalog-motion"><strong>All animations</strong><span>Turn everything that moves or fades off at once. If your device asks for less motion, Shelf always follows it.</span></label>
+                        <input id="catalog-motion" name="catalog-motion" type="checkbox" class="switch" role="switch" checked>
+                    </div>
+                    {% for key, label, hint in [
+                        ('pages', 'Page changes', 'New pages and tabs fade in.'),
+                        ('shared', 'Moving icons and banners', 'A library’s icon, name and banner travel from its card into its page. Needs page changes to be on.'),
+                        ('sheets', 'Sheets and menus', 'They slide open and closed. You can still drag them.'),
+                        ('highlights', 'Moving highlights', 'The marker behind the current tab and the knob of a switch slide.'),
+                        ('press', 'Buttons and cards', 'They give a little when you press or point at them.'),
+                    ] %}
+                    <div class="setting-row motion-kind">
+                        <label for="catalog-motion-{{ key }}"><strong>{{ label }}</strong><span>{{ hint }}</span></label>
+                        <input id="catalog-motion-{{ key }}" name="catalog-motion-{{ key }}" type="checkbox" class="switch" role="switch" checked>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
         </div>
 
         </div>
