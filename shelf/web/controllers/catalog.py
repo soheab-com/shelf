@@ -446,6 +446,9 @@ class CatalogController(Controller):
                     "repo": row["repository"],
                     "href": library_url(request.app, row["id"]),
                     "packages": bool(row.get("packages")),
+                    "name": row["name"],
+                    "language": row["language"] or "",
+                    "stars": row["stars"],
                 }
                 for row in scoped_rows
             ]
@@ -456,7 +459,7 @@ class CatalogController(Controller):
                     **await base_context(
                         request, nav_section="home", catalog=catalog, owner=owner, busy=busy,
                     ),
-                    "recent_releases": recent_releases(active_rows, limit=14),
+                    "recent_releases": recent_releases(active_rows),
                     "home_repositories": home_repositories,
                     "home_fallback": choice(home_repositories) if home_repositories else None,
                 },

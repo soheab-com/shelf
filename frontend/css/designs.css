@@ -1743,11 +1743,6 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         border-radius: 8px 8px 0 0; transition: border-radius .2s ease;
         @media (hover: hover) { &:hover { border-radius: 14px 14px 0 0; } }
     }
-    /* The newest one is unread. */
-    & .book-row > .book:first-child {
-        position: relative; overflow: visible;
-        &::before { content: ""; position: absolute; inset: -6px -5px auto auto; width: 14px; height: 14px; border-radius: 50%; background: #da373c; box-shadow: 0 0 0 3px var(--background); }
-    }
 }
 :root[data-style=burgundy] .book {
     --title: #f3dba4;
@@ -1759,6 +1754,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     border-radius: 2px 2px 0 0; font-family: var(--stamped); font-weight: 400; font-synthesis: none;
     &:nth-child(3n) { --leather: oklch(from var(--tone, #a03058) .27 min(c, .06) h); }
 }
+:root:root[data-style=burgundy] .book-row { height: 9rem; }
 :root:root[data-style=burgundy] .book-row > .book {
     height: calc(var(--tall) + 1rem);
     & > span { max-height: calc(100% - 1.9rem); translate: .22em 0; }

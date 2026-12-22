@@ -37,12 +37,12 @@
                 <span>Shelf</span>
             </h1>
             <p class="shelf-home__tagline" data-home-tagline>Find a Discord library for your next bot.</p>
-            {% if recent_releases.rows %}
-            {# The newest releases, standing on the search box. The list further down holds the same ones for keyboards and screen readers.
-               A longer name makes a taller book, more stars a thicker one. #}
+            {% if home_repositories %}
+            {# Active libraries, standing on the search box: other ones on every visit (home-suggestions.ts).
+               A longer name makes a taller book, more stars a thicker one. Browsing has the same libraries for keyboards and screen readers. #}
             <div class="book-row" aria-hidden="true">
-                {% for row in recent_releases.rows %}
-                <a class="book" href="{{ library_url(row.id) }}" tabindex="-1" data-language="{{ row.language | lower }}" data-tip="{{ row.name }} {{ release_text(row.release) | striptags }}" style="--tall:{{ [[2 + 0.46 * (row.name | length), 4.1] | max, 8] | min | round(2) }}rem;--thick:{{ 1.35 + 0.16 * (row.stars | string | length) }}rem"><span>{{ row.name }}</span></a>
+                {% for row in home_repositories[:14] %}
+                <a class="book" href="{{ row.href }}" tabindex="-1" data-language="{{ row.language | lower }}" data-tip="{{ row.name }}{% if row.language %}, {{ row.language }}{% endif %}" style="--letters:{{ row.name | length }};--digits:{{ row.stars | string | length }}"><span>{{ row.name }}</span></a>
                 {% endfor %}
             </div>
             {% endif %}

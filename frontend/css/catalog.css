@@ -1451,6 +1451,7 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 .shelf-home__tagline:has(+ .book-row) { margin-block-end: 1rem; }
 .book-row {
     display: flex; justify-content: center; align-items: end; gap: 2px;
+    height: 8rem; /* The tallest book, so the search box stays where it is. */
     padding-inline: 1.75rem;
     /* The books come up from behind the search box. */
     clip-path: inset(-3rem -3rem 0);
@@ -1460,6 +1461,8 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
     @media (max-width: 600px) { & > .book:nth-child(n + 9) { display: none; } }
 }
 .book-row > .book {
+    --tall: clamp(4.1rem, 2rem + .46rem * var(--letters), 8rem);
+    --thick: calc(1.35rem + .16rem * var(--digits));
     flex: 0 1 var(--thick); min-width: 1.35rem; height: var(--tall);
     transition: translate var(--spring-duration) var(--spring);
     &:nth-child(7n + 5) { margin-inline: calc(var(--tall) * .14) .7rem; rotate: -8deg; transform-origin: 0 100%; }
@@ -1467,7 +1470,7 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
     @media (hover: hover) { &:hover { translate: 0 -.6rem; } }
 }
 /* Settings can leave the releases out of Home, or the colours that mean something. */
-:root[data-news-teaser="off"] :is(.book-row, .shelf-home__releases) { display: none; }
+:root[data-news-teaser="off"] .shelf-home__releases { display: none; }
 :root[data-color-accents="off"] .book-row > .book { --tone: var(--c-secondary); }
 @keyframes book-up { from { translate: 0 110%; } }
 .shelf-home__search {

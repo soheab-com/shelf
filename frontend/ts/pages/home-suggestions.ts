@@ -1,7 +1,7 @@
-/** A fresh tagline and three places to start, on every visit to Home. */
+/** A fresh tagline, three places to start and other books on the shelf, on every visit to Home. */
 import { comparisonQuery } from '../core/comparison-query.js';
 
-interface Repository { repo: string; href: string; packages: boolean }
+interface Repository { repo: string; href: string; packages: boolean; name: string; language: string; stars: number }
 
 const random = <T>(items: readonly T[]): T | undefined => items[Math.floor(Math.random() * items.length)];
 const linksIn = (template: HTMLTemplateElement | null): HTMLAnchorElement[] => [...template?.content.querySelectorAll('a') ?? []];
@@ -33,6 +33,22 @@ function repositoryLink({ repo, href, packages }: Repository): HTMLAnchorElement
   return link;
 }
 
+/** The books keep their places; which library each one is changes. */
+function fillShelf(repositories: Repository[]): void {
+  // Some repositories share a name, and two of the same book look like a mistake.
+  const chosen = shuffled([...new Map(shuffled([...repositories]).map(item => [item.name, item])).values()]);
+  document.querySelectorAll<HTMLAnchorElement>('.book-row > .book').forEach((book, i) => {
+    if (!chosen[i]) { book.remove(); return; }
+    const { name, href, language, stars } = chosen[i];
+    book.href = href;
+    book.dataset.language = language.toLowerCase();
+    book.dataset.tip = language ? `${name}, ${language}` : name;
+    book.style.setProperty('--letters', `${name.length}`);
+    book.style.setProperty('--digits', `${`${stars}`.length}`);
+    book.firstElementChild!.textContent = name;
+  });
+}
+
 export function suggest(): void {
   const tagline = document.querySelector<HTMLElement>('[data-home-tagline]');
   const pills = document.querySelector('[data-home-pills]');
@@ -44,6 +60,7 @@ export function suggest(): void {
   tagline.setAttribute('data-chosen', '');
 
   const repositories: Repository[] = JSON.parse(document.querySelector('[data-home-repositories]')?.textContent || '[]');
+  fillShelf(repositories);
   const repository = another(repositories, 'shelf-home-repository', ({ repo }) => repo);
   // One that goes with the tagline, one repository, and the rest from the other topics.
   const links = [random(linksIn(topic)), repository && repositoryLink(repository)].filter(link => link !== undefined);
