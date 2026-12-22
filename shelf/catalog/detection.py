@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urljoin, urlsplit
 
@@ -78,7 +79,7 @@ ADDON = re.compile(
     re.I,
 )
 ADDON_RELATION = re.compile(
-    r"^(?:[\w-]+ ){0,3}(?:for|of|to|around) (?:[\w.,/-]+ ){0,5}$", re.I
+    r"^(?:[\w-]+ ){0,3}(?:for|of|to|around|extending|supplementing) (?:[\w.,/-]+ ){0,5}$", re.I
 )
 ADDON_QUALIFIER = re.compile(r"^\s*(?:[\w-]+ ){0,2}$")
 SEEDS = (
@@ -120,12 +121,19 @@ PROJECT = re.compile(
     # built on discord.js", "Arashi is a public Discord bot", "…, an advanced Discord payment bot". Up to four
     # describing words may come between, but not "to", "for" and the like, so "a library to create a bot"
     # still counts as a library. "Bot framework", "bot library" and plural "bots" never match.
+    # "All in one" is the exception among the small words, and "Discord-Bot" counts like "Discord bot".
     r"|(?:^\W*(?:this is |it(?:'s| is) )?(?:an?\s+|the\s+|my\s+|our\s+)?|\bis\s+an?\s+|,\s*an?\s+)"
-    r"(?:(?!(?:to|for|with|of|and|or|a|an|the|your|my|in|on|that|which|using|built|every|any|all)\b)[\w.'’+,-]+\s+){0,6}"
-    r"(?:self-?bot|\w*bot|template|boilerplate|game)\b(?!s\b|-)"
+    r"(?:all[ -]in[ -]one\s+|(?!(?:to|for|with|of|and|or|a|an|the|your|my|in|on|that|which|using|built|every|any|all)\b)"
+    r"[\w.'’+,-]+\s+){0,6}"
+    r"(?:(?:[\w.'’]+-){0,3}\w*bot|template|boilerplate|game)\b(?!s\b|-)"
     r"(?!\s*(?:(?!(?:to|for|with|of|in|on|every|any|all|using)\b)[\w.'’-]+\s+){0,2}?(?:framework|library|libraries|lib|sdk|wrapper|api|maker|builder|toolkit|kit|creation|"
     r"development|developers?|handler|commands?|core|base|engine|platform|tools?|modules?|packages?|clients?|"
-    r"interactions?|plugins?|extensions?|add-?ons?)\b)",
+    r"interactions?|plugins?|extensions?|add-?ons?)\b)"
+    # The code of one bot, and what someone made to learn or to teach.
+    r"|\b(?:source code|(?:start-?up )?scripts?|(?:barebones?|bare|demo) version) (?:for|of) (?:[\w.'’&-]+ ){0,5}[\w-]*bot\b"
+    r"(?! (?:framework|library|sdk))"
+    r"|\bmy (?:very )?first (?:\w+ ){0,3}(?:attempts?|bot|project|time|try)\b|\b(?:educational|tutorial|video) series\b"
+    r"|\bdemonstrates? (?:how to )?(?:building|build|creating|create|making|make)\b|\bteaching the basics\b",
     re.I,
 )
 DEPENDENCY = re.compile(
@@ -252,6 +260,15 @@ NOT_BUILT_ON = re.compile(
 )
 
 
+# "Built with the Discord.py framework" calls discord.py itself a framework: the project only uses it.
+MADE_WITH = re.compile(
+    r"(?<![\w-])(?:(?:built|made|written|coded|programmed|created|developed|powered|based|runs?|running)"
+    r"(?: up)? (?:on|in|with|by|using|via|from)|using|uses|utili[sz](?:es|ing))(?: top of)?(?: (?:the|a|modern|latest|popular|powerful|official)){0,4}\s*$",
+    re.I,
+)
+ITSELF = re.compile(r"\s*(?:v?\d[\w.]*\s+)?(?:framework|library)\b", re.I)
+
+
 def addon_parents(description: str, intro: list[str]) -> list[str]:
     if PROJECT.search(description):
         return []
@@ -263,6 +280,12 @@ def addon_parents(description: str, intro: list[str]) -> list[str]:
                 before = line[marker.end() : parent.start()].strip() + " "
                 after = line[parent.end() : marker.start()]
                 between = before if marker.end() < parent.start() else after
+                if (
+                    parent.end() <= marker.start()
+                    and ITSELF.fullmatch(line[parent.end() : marker.end()])
+                    and MADE_WITH.search(line[: parent.start()])
+                ):
+                    continue
                 if NOT_BUILT_ON.search(between) or NOT_BUILT_ON.match(
                     line[parent.end() :]
                 ):
@@ -310,6 +333,41 @@ def readme_intro(readme: str) -> list[str]:
     return "\n".join(lines)[:1600].splitlines()
 
 
+# Without a push for this long, a repository needs some stars to be added.
+QUIET = timedelta(days=5 * 365)
+QUIET_STARS = 10
+
+
+def forgotten(repo: dict[str, Any]) -> bool:
+    pushed = repo.get("pushed_at") or ""
+    return bool(
+        pushed
+        and pushed[:10] < (datetime.now(UTC) - QUIET).date().isoformat()
+        and int(repo.get("stargazers_count") or 0) < QUIET_STARS
+    )
+
+
+BOT_NAME = re.compile(r"bot(?:[-_.]?(?:v?\d[\d.]*|js|ts|py))?$", re.I)
+USES = re.compile(r"\b(?:using|via|with|from|by|utili[sz]ing)\b", re.I)
+
+
+def named_like_a_bot(repo: dict[str, Any]) -> bool:
+    """Named "…bot", and the description doesn't say it's a library or add-on before it says what it uses."""
+    name = str(repo.get("full_name") or "").rpartition("/")[2]
+    claim = USES.split(repo.get("description") or "", maxsplit=1)[0]
+    return bool(BOT_NAME.search(name) and not (LIBRARY.search(claim) or ADDON.search(claim)))
+
+
+def readme_project(intro: list[str]) -> str:
+    """What the README's opening calls the project, when that's a bot or the like and not a library."""
+    for line in intro[:3]:
+        if description_matches(line) or addon_parents("", [line]):
+            return ""
+        if hit := _hit(PROJECT, line):
+            return hit
+    return ""
+
+
 def _hit(pattern: re.Pattern[str], text: str) -> str:
     match = pattern.search(text)
     return f"“{match.group().strip()}”" if match else ""
@@ -317,13 +375,14 @@ def _hit(pattern: re.Pattern[str], text: str) -> str:
 
 def detect(
     repo: dict[str, Any],
-    readme: str,
+    readme: str | None,
     *,
     known: bool = False,
     previous_parents: tuple[str, ...] = (),
 ) -> Detection:
     """Discovery's verdict on a repository from its GitHub metadata and README. `inspect` and the
-    owner's detection check both use this, so the check always explains the real rules."""
+    owner's detection check both use this, so the check always explains the real rules.
+    `readme` is None while it hasn't been read, and empty when there is none."""
     description = repo.get("description") or ""
     topics = repo.get("topics") or ()
     steps: list[tuple[str, bool | None, str]] = []
@@ -363,12 +422,37 @@ def detect(
             )
         )
 
-    intro = readme_intro(readme)
+    if not known and forgotten(repo):
+        steps.append(
+            (
+                "Active or well known",
+                False,
+                f"Last push {repo['pushed_at'][:10]}, over 5 years ago, and fewer than {QUIET_STARS} stars",
+            )
+        )
+        return Detection(False, "", [], False, steps)
+
+    if not known and named_like_a_bot(repo):
+        steps.append(
+            (
+                "Not named like a bot",
+                False,
+                "Its name ends in “bot”, and the description doesn't call it a library or an add-on",
+            )
+        )
+        return Detection(False, "", [], False, steps)
+
+    if not known and readme is not None and not readme.strip():
+        steps.append(("Has a README", False, "There's no README, or it's empty"))
+        return Detection(False, "", [], False, steps)
+
+    intro = readme_intro(readme or "")
+    unfit = "" if known else readme_project(intro)
     described = description_matches(description)
     parents = (
         []
         if known and not previous_parents
-        else addon_parents(description, [] if described else intro)
+        else addon_parents(description, [] if described or unfit else intro)
     )
     # A library's README naming itself ("discordgo helpers") doesn't make it an add-on of itself.
     parents = [
@@ -397,6 +481,8 @@ def detect(
                 "The description calls itself a project, not an add-on: "
                 + _hit(PROJECT, description)
                 if PROJECT.search(description)
+                else f"The README opens with a project: {unfit}"
+                if unfit
                 else "No add-on word (extension, plugin, cog, handler…) next to a known library's name",
             )
         )
@@ -476,6 +562,8 @@ def detect(
                 + ")",
             )
         )
+    elif unfit:
+        steps.append(("README intro", False, f"Skipped: it opens with a project, {unfit}"))
     elif intro_line:
         steps.append(("README intro", True, intro_line[:240]))
     else:
@@ -490,7 +578,11 @@ def detect(
         )
 
     accepted = bool(
-        known or parents or topic_match or described or (not blocked and intro_line)
+        known
+        or parents
+        or topic_match
+        or described
+        or (not blocked and not unfit and intro_line)
     )
     if known:
         steps.append(

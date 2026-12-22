@@ -665,6 +665,8 @@ def about_context(catalog: Any) -> dict[str, Any]:
                 "TOPIC_REJECT",
                 source.TOPIC_REJECT.pattern,
             ),
+            ("Named like a bot", "BOT_NAME", source.BOT_NAME.pattern),
+            ("Names what it uses", "USES", source.USES.pattern),
             ("Describes an add-on", "ADDON", source.ADDON.pattern),
             ("Names a known library", "PARENT_NAME", source.PARENT_NAME.pattern),
             (
@@ -842,7 +844,7 @@ async def fetch_library(
                 readme = await github.get(
                     f"/repos/{repo['full_name']}/readme", optional=True, raw=True
                 )
-                parents = tuple(detect(repo, readme or "").parents)
+                parents = tuple(detect(repo, readme or None).parents)
             library = (
                 await github.inspect(repo, known=True, previous_parents=parents or ())
                 if repo
