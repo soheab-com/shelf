@@ -1010,6 +1010,7 @@ main .site-header:not(.surface) + * { margin-top: 0; }
 body { padding-top: var(--catalog-navbar-top); padding-bottom: var(--catalog-navbar-bottom); }
 
 :root[data-style="material"] { --catalog-navbar-default-space: 88px; }
+:root[data-style="material"][data-navbar-position="top"] { --catalog-navbar-default-space: 67px; }
 :root[data-style="glass"] { --catalog-navbar-default-space: 77px; }
 :root[data-navbar-position="top"]:not([data-style="material"], [data-style="glass"]) { --catalog-navbar-default-space: 78px; }
 
@@ -1747,6 +1748,11 @@ html.page-return::view-transition-new(page-content) { animation: var(--page-arri
 
 .subfilters::-webkit-scrollbar { display: none; }
 
+/* A mouse can't swipe the row, so there every chip gets a place. */
+@media (min-width: 900px) and (hover: hover) {
+    :root:root main .subfilters.subfilters { flex-wrap: wrap; overflow-x: visible; margin-inline: 0; padding-inline: 0; }
+}
+
 :root:root main .subfilter.subfilter {
     flex: none; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--space-8); padding: 0 var(--space-3);
     border-radius: var(--radius-capsule); border: 1px solid var(--c-separator); background: var(--c-surface);
@@ -1783,6 +1789,8 @@ body:has(.feature-dialog[open]) {
     box-shadow: 0 24px 64px rgb(0 0 0 / .42);
     overflow: hidden;
 }
+/* Pages space out whatever is in them, and a dialog lies inside its page: this keeps it in the middle. */
+:root dialog.feature-dialog { margin: auto; }
 .feature-dialog::backdrop {
     background: rgb(0 0 0 / .55);
     backdrop-filter: blur(4px);

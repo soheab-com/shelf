@@ -118,8 +118,13 @@ for (const width of [840, 900]) {
 }
 
 // The page keeps this much room free for the bar. The stylesheet knows it for each design;
-// larger text or a second row can need more. Below a bar at the top, headings get some air as well.
-const spare = (): number => document.documentElement.dataset.navbarPosition === 'top' ? 28 : 18;
+// larger text or a second row can need more. Below a bar at the top, headings get some air as well,
+// except in Material, whose page header joins the bar.
+const spare = (): number => {
+  const { navbarPosition, style } = document.documentElement.dataset;
+  if (navbarPosition !== 'top') return 18;
+  return style === 'material' ? 0 : 28;
+};
 let reserved: number | undefined;
 new ResizeObserver(() => {
   reserved ??= parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--catalog-navbar-default-space'));

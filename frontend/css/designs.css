@@ -825,7 +825,7 @@
     & main .catalog-totals a + a { border-top: 1px solid var(--border); }
     & main .catalog-totals [data-icon] { background: var(--active); color: var(--c-accent-text); border-radius: 10px; }
     & main .shelf-home__utilities { margin: 0; justify-content: start; }
-    & main .shelf-home__releases { grid-column: 1 / -1; }
+    & main :is(.shelf-home__utilities, .shelf-home__releases) { grid-column: 1 / -1; }
     & main .shelf-home__search :is(.catalog-search,button) { min-height: 42px; }
     & main .catalog-title .site-header__title { text-align: left; font-size: 1.7rem; }
     & main .catalog-title { justify-content: start; }
@@ -1376,6 +1376,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         &:not([hidden]) {align-items:stretch;}
     }
     &:not([data-navbar-position]) .catalog-floating-navigation {bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+    &[data-navbar-position=top] .catalog-floating-navigation {top:0;padding-top:calc(8px + env(safe-area-inset-top));}
     &:is([data-navbar-position=left],[data-navbar-position=right]) .catalog-floating-navigation {
         inset-block:0; overflow-y:auto; pointer-events:auto; scrollbar-width:none; gap:12px;
         & > nav.shelf-nav {
@@ -1422,7 +1423,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
             line-height:1.2; margin:0; color:var(--text); text-align:start; white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
         }
         &:has(.material-back) :is(h1.site-header__title,.material-heading) {font-size:clamp(1.25rem,5.8vw,1.625rem);}
-        & .site-header__sub {font-size:.8125rem; color:var(--muted); margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+        & .site-header__sub {max-width:none; font-size:.8125rem; color:var(--muted); margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
         &:has(> .site-header__sub) {flex-wrap:wrap;}
         & > .site-header__sub {order:1;flex-basis:100%;white-space:normal;text-align:start;}
         & :is(.material-action,.appearance-reset-btn) {
@@ -1449,6 +1450,9 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         --material-header-safe-area:0px;
         --app-bar-height:calc(46px + 2 * var(--material-header-padding));
         &[data-catalog-material-compact-header] { --material-header-padding:12px; }
+        /* The bar's color runs on to both edges of the window; its contents keep the page's width. */
+        & main#main-content .material-header { box-shadow:0 0 0 100vmax var(--field); clip-path:inset(0 -100vmax); }
+        & main.shelf-home#main-content .material-header { max-width:56rem; }
     }
 }
 
