@@ -224,9 +224,13 @@ export function keepTabs(shown: Element, next: Element): boolean {
   const current = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.getAttribute('aria-current')]));
   const moved = setCurrent(row, link => current.get(destination(link)));
   const labels = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.querySelector('[data-navbar-label]')?.innerHTML]));
+  const actives = new Map([...next.querySelectorAll('a')].map(link => [destination(link), link.dataset.navbarActive]));
   for (const link of linksOf(row)) {
     const label = link.querySelector('[data-navbar-label]'), html = labels.get(destination(link));
     if (label && html !== undefined && label.innerHTML !== html) label.innerHTML = html;
+    const active = actives.get(destination(link));
+    if (active) link.dataset.navbarActive = active;
+    else delete link.dataset.navbarActive;
   }
   row.source = next.cloneNode(true) as HTMLElement;
   if (row.glass) {

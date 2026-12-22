@@ -45,6 +45,16 @@ export function mountGlassTabs(bar: HTMLElement, choose: (slots: number) => void
   };
 }
 
+/** A label without its number, which the bar doesn't show. */
+const nameOf = (item: Element): string => item.querySelector('[data-navbar-label]')?.firstChild?.textContent?.trim() ?? '';
+/** What an item looks like and is called. The bar gives an item without a label for screen readers the text it shows. */
+function faceOf(item: Element): string {
+  const icon = item.querySelector<HTMLElement>('[data-navbar-icon]');
+  const label = item.getAttribute('aria-label'), text = item.querySelector('[data-navbar-label]')?.textContent?.trim();
+  return [nameOf(item), label === text ? '' : label, icon?.dataset.icon, icon?.querySelector('img')?.getAttribute('src')].join('|');
+}
+const PATCHED = ['href', 'data-catalog-destination', 'data-navbar-overflow', 'data-navbar-active', 'aria-current'];
+
 export function mountGlassNavbar(element: HTMLElement): Navbar {
   addStyles();
   // One continuous lens across Shelf's separate groups.
@@ -62,18 +72,48 @@ export function mountGlassNavbar(element: HTMLElement): Navbar {
     bar.replaceChildren(...items);
   }
   flatten(element);
-  const navbar = mountLiquidGlassNavbar(element, {
-    ...LOOK, transparency: transparency(),
-    overflow: { maxVisible: width => {
-      const slots = slotsIn(width - 20);
-      return Math.max(1, slots - pinned - Number(total > slots));
-    } },
-  });
+  /** How many items the bar shows besides the pinned ones. */
+  const maxVisible = (width: number): number => {
+    const slots = slotsIn(width - 20);
+    return Math.max(1, slots - pinned - Number(total > slots));
+  };
+  // Without sources Safari has nothing to bend, but it would look for them in every frame of scrolling.
+  const navbar = mountLiquidGlassNavbar(element, { ...LOOK, transparency: transparency(), refractionSources: false, overflow: { maxVisible } });
+
+  /**
+   * Between most pages the bar shows the same items and only another one is current. Then this changes them in place:
+   * the full update measures every item several times, while the new page still has to be laid out.
+   */
+  function retouch(next: HTMLElement): boolean {
+    const items = new Map([...element.querySelectorAll('a')].map(item => [nameOf(item), item]));
+    const wanted = [...next.querySelectorAll('a')];
+    if (items.size !== wanted.length || element.querySelector('[aria-expanded=true]')
+      || wanted.some(item => { const shown = items.get(nameOf(item)); return !shown || faceOf(shown) !== faceOf(item); })) return false;
+    // The library keeps the pinned items and then the first ones that fit.
+    let room = maxVisible(innerWidth);
+    const kept = wanted.filter(item => item.dataset.navbarOverflow === 'never' || room-- > 0).map(nameOf);
+    const inBar = [...element.querySelectorAll(':scope > a')].map(nameOf);
+    if (kept.join('|') !== inBar.join('|')) return false;
+    let moved = false;
+    for (const item of wanted) {
+      const shown = items.get(nameOf(item))!;
+      for (const name of PATCHED) {
+        const value = item.getAttribute(name);
+        if (shown.getAttribute(name) === value) continue;
+        if (value === null) shown.removeAttribute(name);
+        else shown.setAttribute(name, value);
+        moved ||= name === 'aria-current' || name === 'data-navbar-active';
+      }
+    }
+    // After a tap the glass has moved its lens already.
+    if (moved) navbar.sync();
+    return true;
+  }
   return {
     sync: () => navbar.sync(),
     // The glass bar moves its own selection on tap.
     select() {},
-    update(next) { flatten(next); navbar.update(next); },
+    update(next) { flatten(next); if (!retouch(next)) navbar.update(next); },
     setTransparency: value => navbar.setTransparency(value),
     destroy: () => navbar.destroy(),
   };

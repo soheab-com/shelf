@@ -120,6 +120,8 @@
 }
 
 .library-card { position: relative; isolation: isolate; overflow: hidden; }
+/* Below the screen, until the page has arrived (navigation/later-cards.ts). */
+.library-card[data-later] { content-visibility: hidden; contain-intrinsic-block-size: 190px; }
 
 :root, .surface, .library-card, button, .button, input, select, textarea {
     transition-property: background-color, border-color, color, box-shadow;

@@ -32,6 +32,8 @@ interface Window {
   shelfDrawings?: Record<string, import('./appearance/drawings.js').Drawings | undefined>;
   /** Draws the icons and the logo as the chosen design does. Set by `first-paint.ts`. */
   shelfDraw: () => void;
+  /** The same for a page that isn't shown yet. Set by `first-paint.ts`. */
+  shelfRedraw: (within: Element) => void;
 }
 
 interface Navigator {

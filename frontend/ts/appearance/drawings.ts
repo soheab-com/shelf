@@ -34,7 +34,8 @@ function each(within: Element, selector: string, act: (element: Element) => void
   else within.querySelectorAll(selector).forEach(act);
 }
 
-function redraw(within: Element): void {
+/** Draws what is in `within`, which can be a page that isn't shown yet. */
+export function redraw(within: Element): void {
   each(within, ICON, svg => {
     if ((svg.getAttribute('data-set') ?? 'default') === shown) return;
     const drawing = drawingOf(svg.parentElement!.dataset.icon!);

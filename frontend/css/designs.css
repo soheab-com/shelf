@@ -1267,7 +1267,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 @media (prefers-reduced-transparency:reduce) {
     :root:root[data-style=glass] { --chrome:var(--surface); --pane:var(--surface); }
 }
-/* A name cuts the bar's glass off from the page behind it. It has one only while a page changes, when its picture blurs what is behind it instead. */
+/* A name cuts the bar's glass off from the page behind it. It has one only while a page changes. */
 :root[data-style=glass] .catalog-floating-navigation { view-transition-name:none; }
 :root[data-style=glass].page-swap .site-navbar { view-transition-name:catalog-navigation; }
 :root:root[data-style=glass] .shelf-nav__more [data-icon=ellipsis] {
@@ -1336,9 +1336,8 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     :root[data-style=glass] .section-tabs[data-glass] > .lg-navbar--enabled::before {
         backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
     }
-    /* In the picture of a changing page, a blur would leave the bar out. */
-    :root[data-style=glass].page-swap .section-tabs[data-glass] > .lg-navbar--enabled::before { backdrop-filter:none; background:var(--chrome); }
-    :root[data-style=glass]::view-transition-group(catalog-navigation) { backdrop-filter:blur(calc(6.3px * var(--glass-backdrop-scale,1))) saturate(135%); border-radius:32px; }
+    /* While a page changes the bars are plain: a blur would leave them out of the picture, and one over the moving pages drops frames on phones. */
+    :root[data-style=glass].page-swap :is(.section-tabs[data-glass], .catalog-floating-navigation) > .lg-navbar--enabled::before { backdrop-filter:none; background:var(--chrome); }
 }
 
 /* Material's selection belongs to the icon, leaving its label on the bar. */
@@ -1919,14 +1918,16 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     --holo-ink: #1b1340;
     --shine-on-foil: linear-gradient(#ffffff8c, #fff0 45%);
     --rays: linear-gradient(light-dark(#ffffff47, #08070f40) 0 0),
-        repeating-conic-gradient(from 38deg at 14% -6% in oklab, light-dark(#ffc6ec, #5c1766) 0, light-dark(#d9c6ff, #35209a) 4deg, light-dark(#bdd0ff, #0f3f9e) 8deg,
+        repeating-conic-gradient(from var(--turned, 38deg) at 14% -6% in oklab, light-dark(#ffc6ec, #5c1766) 0, light-dark(#d9c6ff, #35209a) 4deg, light-dark(#bdd0ff, #0f3f9e) 8deg,
             light-dark(#b0edff, #065a80) 12deg, light-dark(#c2f7df, #0b4f5c) 16deg, light-dark(#f8f7c6, #17306e) 19deg, light-dark(#ffd8ca, #401a72) 22deg, light-dark(#ffc6ec, #5c1766) 26deg);
     --glass-density: calc(44% + .5 * var(--tint,45%));
     background: light-dark(#f4f2fb,#08070f);
-    & body::before {
+    & body::before, & body::after {
         content: ""; position: fixed; z-index: -1; inset: -14lvh -8vw; pointer-events: none; transform-origin: 14% -6%;
         background: radial-gradient(58% 34% at 26% 30%, light-dark(#fffffff2, #08070fe6), transparent), radial-gradient(46% 30% at 82% 66%, light-dark(#ffffffd9, #08070fd9), transparent), var(--rays);
     }
+    /* The same foil, turned a third further. It fades in while you scroll, so every ray takes on another colour. */
+    & body::after { --turned: 47deg; opacity: 0; }
     /* One layer of foil under the glass. It shows clearly on the edge and shimmers through the rest. */
     &:not([data-catalog-glass-flat-panels]) {
         --glint: linear-gradient(118deg, #ff9de01f, #b49dff1f 30%, #7fd8ff1f 60%, #8ff5c81c);
@@ -1968,12 +1969,13 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
         &[data-lit=off] > .card-light { opacity: 0; }
     }
     @supports (animation-timeline: scroll()) {
-        &:not([data-motion=off], [data-motion-all=off]) body::before {
+        &:not([data-motion=off], [data-motion-all=off]) body::after {
             @media (prefers-reduced-motion: no-preference) { animation: foil-turns linear both; animation-timeline: scroll(root); }
         }
     }
 }
-@keyframes foil-turns { to { filter: hue-rotate(110deg); translate: 0 -10lvh; } }
+/* Only the opacity: a filter on something as large as the screen is worked out again in every frame of scrolling. */
+@keyframes foil-turns { to { opacity: 1; } }
 @media (prefers-reduced-transparency: reduce) {
     :root:root[data-style=glass][data-catalog-glass-holographic] { --glass-density: 100%; }
 }

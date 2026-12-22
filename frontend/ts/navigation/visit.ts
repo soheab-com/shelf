@@ -5,6 +5,7 @@ import { watchFrames } from '../core/frame-rate.js';
 import { moveSmoothly, revealContent } from '../core/motion.js';
 import { startProgress } from '../core/progress.js';
 import { skipTransition, smoothly, viewTransitions } from '../core/transitions.js';
+import { holdBackCards } from './later-cards.js';
 import { queueNavbar } from './navbar.js';
 import { forgetPages, loadPage, rememberPage } from './pages.js';
 import { preparePageStyles } from './page-styles.js';
@@ -28,7 +29,12 @@ export function replaceAddress(address: URL | string): void {
   if (shown.href !== location.href) history.replaceState(null, '', shown);
 }
 
-export const readPage = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
+/** Its icons are drawn for the chosen design before it is shown, or the browser would lay the page out twice. */
+export function readPage(html: string): Document {
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  window.shelfRedraw(page.documentElement);
+  return page;
+}
 
 /**
  * A tab can outlive a deployment, and settings can change in another tab.
@@ -287,7 +293,10 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
       if (!back && target.href !== location.href) history.pushState(null, '', target);
       releaseFocus();
       styles.apply();
+      const atTop = !back && !target.hash && !(keepTop ?? (listingKey(target) ? positionOf(target)?.top : 0));
+      const fillIn = atTop ? holdBackCards(next) : undefined;
       const partial = replacePage(next);
+      fillIn?.();
       shown = new URL(location.href);
       if (back) {
         const position = positionOf(shown);

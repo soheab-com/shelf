@@ -3,7 +3,7 @@
  * The build inlines it into the base template; keep it small.
  */
 import { applyAppearance } from '../appearance/apply.js';
-import { drawDesign } from '../appearance/drawings.js';
+import { drawDesign, redraw } from '../appearance/drawings.js';
 
 window.shelfChoice = key => {
   const account = window.shelfPreferences;
@@ -15,6 +15,7 @@ const { dataset } = document.documentElement;
 if (navigator.connection?.saveData) dataset.saveData = '';
 applyAppearance(window.shelfChoice);
 window.shelfDraw = drawDesign;
+window.shelfRedraw = redraw;
 drawDesign();
 
 // Without this the font is only fetched once every stylesheet is in, and the text is drawn twice.

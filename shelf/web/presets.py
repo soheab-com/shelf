@@ -34,6 +34,7 @@ HINTS = Change("catalog-hints", "off", "No hints that point out features")
 
 # The steps of the Performance slider, from fast to full. Each one holds everything the next one does.
 _BALANCED = (
+    Change("catalog-motion-pages", "off", "Pages open right away, without an animation"),
     Change("catalog-motion-shared", "off", "Icons and banners don’t travel between pages"),
     Change("catalog-motion-books", "off", "No falling books"),
     Change("catalog-glass-soft-blur", "on", "Lighter blur in Liquid Glass"),
