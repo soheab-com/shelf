@@ -376,6 +376,23 @@ CREATE TABLE IF NOT EXISTS site_review_visitors (
     review_id INTEGER NOT NULL REFERENCES site_reviews (id)
 );
 
+-- A preview version of Shelf: who was offered it, joined and left. No visitor is stored with it.
+CREATE TABLE IF NOT EXISTS preview_events (
+    id INTEGER PRIMARY KEY,
+    event TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS preview_events_created ON preview_events (created_at);
+
+-- Answers to the questions in shelf/web/preview.py.
+CREATE TABLE IF NOT EXISTS preview_feedback (
+    id INTEGER PRIMARY KEY,
+    moment TEXT NOT NULL,
+    answer TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '' CHECK (length(message) <= 1000),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 -- @section reviews
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,

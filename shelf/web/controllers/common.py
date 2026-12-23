@@ -24,7 +24,7 @@ from litestar.handlers import BaseRouteHandler
 from litestar.response import Redirect
 
 from shelf import config
-from shelf.web import feedback, maintainers
+from shelf.web import feedback, maintainers, preview
 from shelf.catalog import health as health_checks
 from shelf.catalog.detection import (
     ACTIVITY_LIMIT,
@@ -403,6 +403,8 @@ async def base_context(
         "suggestion_error": suggestion_error[:200],
         "now_iso": now(),
         "preview_tools": config.flag("PREVIEW_TOOLS"),
+        "preview_mode": preview.mode(),
+        "preview_moments": preview.MOMENTS,
         "feature_updates": updates,
         "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),
         "latest_slides": [slide for slide in latest["slides"] if not slide.get("more")],
