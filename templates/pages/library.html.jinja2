@@ -164,7 +164,7 @@
                 {% include "pages/library/manage.html.jinja2" %}
             {% endif %}
 
-            {% if detail_tab == "overview" and feedback_preview and not is_excluded and not selected.archived %}
+            {% if detail_tab == "overview" and feedback_preview and preview_mode != "trial" and not is_excluded and not selected.archived %}
                 {% set review_kind = "repository" %}
                 {% include "components/review-popup.html.jinja2" %}
             {% endif %}

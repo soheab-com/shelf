@@ -1,3 +1,4 @@
+{% set on_trial = preview_mode == 'trial' and not owner -%}
 <!doctype html>
 <html lang="en" data-build="{{ build_id() }}" data-glass-navbar="{{ static_url('/js/glass-navbar.js') }}"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
 <head>
@@ -9,7 +10,9 @@
     <style>{% include "components/catalog-fonts.css.jinja2" %}</style>
     <script>window.shelfPreferences = {{ (preferences or none) | tojson }};window.shelfIconSets = {{ icon_sets() | tojson }};{{ inline_script('first-paint') }}</script>
     <link rel="stylesheet" href="{{ static_url('/css/base.css') }}">
-    {% if nav_section in ('catalog', 'review', 'repository-reviews') or admin == 'site-reviews' or (selected and detail_tab == 'overview' and feedback_preview) %}
+    {% if on_trial %}
+    <link rel="stylesheet" href="{{ static_url('/css/site-review.css') }}">
+    {% elif nav_section in ('catalog', 'review', 'repository-reviews') or admin == 'site-reviews' or (selected and detail_tab == 'overview' and feedback_preview) %}
     <link rel="stylesheet" href="{{ static_url('/css/site-review.css') }}" data-page-style>
     {% endif %}
     {% block styles %}{% endblock %}
@@ -82,8 +85,9 @@
     {% endif %}
     {% endblock %}
     {% block content %}{% endblock %}
-    {% if site_reviews_enabled %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
+    {% if site_reviews_enabled and preview_mode != 'trial' %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
     {% if nav_section == 'settings' %}
+    {% if on_trial %}{% include "components/preview-settings.html.jinja2" %}{% endif %}
     {% if settings != 'features' %}{% include "components/reset-settings.html.jinja2" %}{% endif %}
     </div>
     {% endif %}
@@ -119,6 +123,10 @@
             <li><a href="{{ page }}/settings/features"{% if nav_section == 'settings' and settings == 'features' %} aria-current="page"{% endif %}>What's new</a></li>
             <li><a href="{{ page }}/settings/look"{% if nav_section == 'settings' and settings != 'features' %} aria-current="page"{% endif %}>Settings</a></li>
             <li><a href="https://github.com/soheab-com/shelf" rel="noopener">Source code on GitHub</a></li>
+            {% if on_trial %}
+            <li data-needs-script><button type="button" data-preview-feedback>Give feedback on the preview</button></li>
+            <li data-needs-script><button type="button" data-preview-leave>Leave the preview</button></li>
+            {% endif %}
         </ul>
     </nav>
 </footer>
@@ -126,6 +134,7 @@
     <span data-icon="layers" aria-hidden="true"></span><span>Compare</span><span class="compare-pending__count" data-compare-count></span>
 </a>
 <p class="sr-only" role="status" data-compare-status></p>
+{% if on_trial %}{% include "components/preview-trial.html.jinja2" %}{% endif %}
 <div class="page-notice" data-page-notice{% if favorites_enabled %} data-favorites-url="{{ route_url('catalog-favorites') }}"{% endif %} role="status"></div>
 <dialog class="media-lightbox" data-media-lightbox aria-label="Image viewer">
     <div class="media-lightbox__frame">

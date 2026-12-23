@@ -1,0 +1,165 @@
+/** For someone who joined the preview: What's new on arrival, a question now and then, and the way back. */
+import { notify } from '../components/message.js';
+import { openDialog } from '../components/snap-sheet.js';
+import { openTour } from '../components/tour.js';
+import { base } from '../core/base.js';
+import { onPage } from '../core/page.js';
+import { FIRST_LOOK, isBusy, read, remember } from './invitation.js';
+import { fresh, nextQuestion, seePage, type TrialState } from './trial-rules.js';
+
+const STATE = 'shelf-preview-trial';
+/** Set by the current version when someone joins. */
+const WELCOME = 'shelf-preview-welcome';
+/** The current version doesn't offer the preview again when this is set. */
+const OFF = 'shelf-preview-off';
+const FAILED = 'That didn’t work. Try again in a minute.';
+
+const trial = document.querySelector<HTMLElement>('[data-preview-trial]');
+/** Without storage it only lasts until the page is loaded again. */
+let unsaved: TrialState | undefined;
+
+function load(): TrialState {
+  try {
+    const saved = JSON.parse(read(STATE) ?? 'null') as Partial<TrialState> | null;
+    if (saved) return { ...fresh(Date.now()), ...saved };
+  } catch { /* It starts over. */ }
+  return unsaved ?? fresh(Date.now());
+}
+
+function update(change: (state: TrialState) => void): TrialState {
+  const state = load();
+  change(state);
+  unsaved = state;
+  remember(STATE, JSON.stringify(state));
+  return state;
+}
+
+const messageOf = (form: HTMLFormElement): string => new FormData(form).get('message')?.toString().trim() ?? '';
+const answerOf = (part: Element): string =>
+  part.querySelector<HTMLElement>('[data-answer][aria-pressed="true"]')?.dataset.answer ?? '';
+const bodyOf = (part: HTMLElement): URLSearchParams => new URLSearchParams({
+  moment: part.dataset.moment!, answer: answerOf(part), message: messageOf(part.querySelector('form')!),
+});
+
+/** Marks the answer, and makes room to say more. Another tap on it takes it back. */
+function choose(part: Element, chosen: HTMLElement): void {
+  const pressed = chosen.getAttribute('aria-pressed') !== 'true';
+  for (const button of part.querySelectorAll('[data-answer]')) button.setAttribute('aria-pressed', String(pressed && button === chosen));
+  for (const extra of part.querySelectorAll<HTMLElement>('[data-trial-more], [data-trial-send], [data-trial-skip]')) extra.hidden = !pressed;
+}
+
+/** The question that is on the page now. It stays when the page changes, until it is answered or closed. */
+let asking: HTMLElement | undefined;
+
+function finish(): void {
+  if (!asking) return;
+  const question = asking;
+  asking = undefined;
+  if (answerOf(question)) {
+    navigator.sendBeacon(`${base}/preview/feedback`, bodyOf(question));
+    notify('Thanks, that helps.');
+  }
+  question.hidden = true;
+}
+
+function ask(key: string): void {
+  const question = trial!.querySelector<HTMLElement>(`[data-moment="${key}"]`);
+  if (!question || asking) return;
+  asking = question;
+  question.hidden = false;
+  trial!.querySelector('[data-trial-announcement]')!.textContent = question.querySelector('h2')!.textContent;
+  update(state => {
+    state.asked.push(key);
+    state.lastAsked = Date.now();
+  });
+}
+
+function mountQuestions(): void {
+  trial!.addEventListener('click', event => {
+    if (!(event.target instanceof Element) || !asking) return;
+    const answer = event.target.closest<HTMLElement>('[data-answer]');
+    if (answer) choose(asking, answer);
+    else if (event.target.closest('[data-trial-stop]')) {
+      update(state => { state.stopped = true; });
+      finish();
+    } else if (event.target.closest('[data-trial-skip]')) {
+      asking.querySelector('form')!.reset();
+      finish();
+    } else if (event.target.closest('[data-trial-close]')) finish();
+  });
+  trial!.addEventListener('submit', event => {
+    event.preventDefault();
+    finish();
+  });
+  // An answer counts, also when they go somewhere else before sending it.
+  addEventListener('pagehide', finish);
+}
+
+const post = async (path: string, body?: URLSearchParams): Promise<void> => {
+  const response = await fetch(`${base}/preview/${path}`, { method: 'POST', body });
+  if (!response.ok) throw new Error('Shelf request failed.');
+};
+
+/** Runs what a dialog is for. When it fails, it stays open with what was typed. */
+function mountDialog(moment: string, opener: string, submit: (dialog: HTMLDialogElement) => Promise<void>): void {
+  const dialog = document.querySelector<HTMLDialogElement>(`dialog[data-moment="${moment}"]`)!;
+  const error = dialog.querySelector<HTMLElement>('[data-trial-error]')!;
+  const button = dialog.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  document.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest(opener)) openDialog(dialog);
+  });
+  dialog.addEventListener('click', event => {
+    const answer = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-answer]') : null;
+    if (answer) choose(dialog, answer);
+  });
+  dialog.addEventListener('submit', async event => {
+    event.preventDefault();
+    button.disabled = true;
+    error.textContent = '';
+    try { await submit(dialog); } catch { error.textContent = FAILED; }
+    button.disabled = false;
+  });
+}
+
+if (trial) {
+  mountQuestions();
+  mountDialog('anytime', '[data-preview-feedback]', async dialog => {
+    const form = dialog.querySelector('form')!;
+    if (!messageOf(form)) {
+      form.reset();
+      form.reportValidity();
+      return;
+    }
+    await post('feedback', bodyOf(dialog));
+    dialog.close();
+    form.reset();
+    notify('Thanks, your feedback was sent.');
+  });
+  mountDialog('leaving', '[data-preview-leave]', async dialog => {
+    await post('leave');
+    if (answerOf(dialog)) navigator.sendBeacon(`${base}/preview/feedback`, bodyOf(dialog));
+    try { localStorage.removeItem(STATE); } catch { /* There was none. */ }
+    remember(OFF, '1');
+    location.assign(`${base}/`);
+  });
+  document.addEventListener('shelf:style-chosen', () => update(state => { state.styleChosen = Date.now(); }));
+
+  onPage(signal => {
+    const page = { path: location.pathname.slice(base.length).replace(/(.)\/$/, '$1'), search: location.search };
+    if (read(WELCOME)) {
+      try { localStorage.removeItem(WELCOME); } catch { /* It was read, so it can be removed. */ }
+      update(state => { Object.assign(state, fresh(Date.now()), { asked: state.asked, stopped: state.stopped }); });
+      void openTour();
+    }
+    update(state => seePage(state, page));
+    let timer = 0;
+    function show(): void {
+      const key = nextQuestion(load(), page, Date.now());
+      if (!key) return;
+      if (isBusy()) timer = window.setTimeout(show, 4000);
+      else ask(key);
+    }
+    timer = window.setTimeout(show, FIRST_LOOK);
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  });
+}

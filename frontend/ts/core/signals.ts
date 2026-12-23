@@ -9,6 +9,7 @@ export function setSignal(name: string, on: boolean): void {
 }
 
 export function recordTheme(theme: string): void {
+  document.dispatchEvent(new Event('shelf:style-chosen'));
   if (signalOff('views')) return;
   void fetch(`${base}/settings/look/applied`, {
     method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme }),

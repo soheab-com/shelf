@@ -37,6 +37,7 @@ import './pages/reset-settings.js';
 import './pages/settings.js';
 import './pages/sharing.js';
 import './reviews/invitation.js';
+import './reviews/preview-trial.js';
 import './reviews/votes.js';
 import './reviews/write.js';
 import { onContent, onPage, showPage } from './core/page.js';

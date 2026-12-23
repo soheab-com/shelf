@@ -93,8 +93,7 @@ async function load(address: string): Promise<() => void> {
 }
 
 let tour: Promise<() => void> | undefined;
-document.addEventListener('click', async event => {
-  if (!(event.target instanceof Element) || !event.target.closest('[data-tour-open]')) return;
+export async function openTour(): Promise<void> {
   const source = document.querySelector<HTMLElement>('[data-tour-source]');
   if (!source) return;
   const finishProgress = startProgress();
@@ -108,4 +107,8 @@ document.addEventListener('click', async event => {
   } finally {
     finishProgress();
   }
+}
+
+document.addEventListener('click', event => {
+  if (event.target instanceof Element && event.target.closest('[data-tour-open]')) void openTour();
 });

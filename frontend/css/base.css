@@ -1849,7 +1849,7 @@ body:has(.feature-dialog[open]) {
     gap: .9rem;
 }
 .question { width: min(24rem, calc(100% - 2rem)); }
-.question > div { display: grid; gap: .5rem; padding: 1.3rem; }
+.question > :is(div, form) { display: grid; gap: .5rem; padding: 1.3rem; }
 .question h2 { margin: 0; font-size: var(--size-section); }
 .question p { margin: 0; color: var(--c-secondary); text-wrap: pretty; }
 .question__answers { display: grid; gap: .5rem; margin-top: .7rem; }

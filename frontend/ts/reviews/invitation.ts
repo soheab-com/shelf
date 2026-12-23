@@ -7,13 +7,13 @@ type Moment = 'shown' | 'opened' | 'dismissed' | 'opted_out' | 'closed' | 'repos
 
 const DAYS_BETWEEN = 3;
 const CHANCE = .5;
-const FIRST_LOOK = 10_000;
+export const FIRST_LOOK = 10_000;
 const LAST_SHOWN = 'catalog-review-last-shown';
 
-function read(key: string): string | null {
+export function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
-function remember(key: string, value: string): void {
+export function remember(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* It may ask again. */ }
 }
 const askedLately = (): boolean => Date.now() - Number(read(LAST_SHOWN)) < DAYS_BETWEEN * 86_400_000;
@@ -23,7 +23,7 @@ function record(event: Moment, kind = 'site', library = ''): void {
 }
 
 /** Not over a dialog, not while someone is typing and not in a tab in the background. */
-const isBusy = (): boolean => document.hidden || Boolean(document.querySelector('dialog:modal'))
+export const isBusy = (): boolean => document.hidden || Boolean(document.querySelector('dialog:modal'))
   || Boolean(document.activeElement?.matches('input, textarea, select, [contenteditable="true"]'));
 
 document.addEventListener('click', event => {

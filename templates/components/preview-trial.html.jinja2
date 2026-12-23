@@ -1,0 +1,57 @@
+{% macro more(key, required=false) %}
+<label class="site-review-field"{% if not required %} data-trial-more hidden{% endif %}>
+    <span>{% if required %}Your message{% else %}Want to say more? <small>Optional</small>{% endif %}</span>
+    <textarea name="message" rows="3" maxlength="1000"{% if required %} required{% endif %}></textarea>
+</label>
+{% endmacro %}
+{% macro answers(key) %}
+<div class="preview-answers" role="group" aria-labelledby="preview-{{ key }}-title">
+    {% for value, label in preview_moments[key][1].items() %}
+    <button type="button" class="button" data-answer="{{ value }}" aria-pressed="false">{{ label }}</button>
+    {% endfor %}
+</div>
+{% endmacro %}
+<div class="site-review" data-preview-trial data-needs-script>
+    <span class="site-review-sr" role="status" data-trial-announcement></span>
+    {% for key, (question, _) in preview_moments.items() if key not in ('leaving', 'anytime') %}
+    <aside class="site-review-invite preview-question" data-moment="{{ key }}" aria-labelledby="preview-{{ key }}-title" hidden>
+        <form>
+            <div class="preview-question__head">
+                <h2 id="preview-{{ key }}-title">{{ question }}</h2>
+                <button class="site-review-close" type="button" data-trial-close aria-label="Close question"><span data-icon="x" aria-hidden="true"></span></button>
+            </div>
+            {{ answers(key) }}
+            {{ more(key) }}
+            <div class="preview-question__foot">
+                <button class="site-review-primary" type="submit" data-trial-send hidden>Send</button>
+                <button class="site-review-quiet" type="button" data-trial-skip hidden>Skip</button>
+                <button class="site-review-quiet" type="button" data-trial-stop>Stop asking</button>
+            </div>
+        </form>
+    </aside>
+    {% endfor %}
+</div>
+<dialog class="site-review feature-dialog question" data-moment="leaving" aria-labelledby="preview-leaving-title">
+    <form>
+        <h2 id="preview-leaving-title">{{ preview_moments['leaving'][0] }}</h2>
+        <p>You go back to the current Shelf. Your settings, favorites and reviews stay.</p>
+        {{ answers('leaving') }}
+        {{ more('leaving') }}
+        <p class="preview-error" role="alert" data-trial-error></p>
+        <div class="question__answers">
+            <button class="button primary" type="submit">Go back</button>
+            <button class="button" type="button" data-dialog-close>Stay</button>
+        </div>
+    </form>
+</dialog>
+<dialog class="site-review feature-dialog question" data-moment="anytime" aria-labelledby="preview-anytime-title">
+    <form>
+        <h2 id="preview-anytime-title">{{ preview_moments['anytime'][0] }}</h2>
+        {{ more('anytime', true) }}
+        <p class="preview-error" role="alert" data-trial-error></p>
+        <div class="question__answers">
+            <button class="button primary" type="submit">Send</button>
+            <button class="button" type="button" data-dialog-close>Cancel</button>
+        </div>
+    </form>
+</dialog>

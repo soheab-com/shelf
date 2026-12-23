@@ -116,7 +116,7 @@
   gap: 0.2rem;
 }
 
-.site-footer__group a {
+.site-footer__group :is(a, button) {
   display: inline-flex;
   align-items: center;
   color: var(--c-secondary);
@@ -128,7 +128,9 @@
   transition: color 140ms ease, background-color 140ms ease;
 }
 
-.site-footer__group a:hover {
+.site-footer__group button { background: none; border: 0; min-height: 0; font: inherit; font-weight: 540; text-align: start; cursor: pointer; }
+
+.site-footer__group :is(a, button):hover {
   color: var(--c-text);
   background: var(--c-muted-tint);
   text-decoration: none;
