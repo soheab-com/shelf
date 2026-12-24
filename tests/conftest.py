@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import atexit
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
 _DIR = Path(tempfile.mkdtemp(prefix="shelf-tests-"))
+atexit.register(shutil.rmtree, _DIR, ignore_errors=True)
 os.environ["SHELF_DATABASE"] = str(_DIR / "catalog.sqlite3")
 os.environ["SHELF_SITE_DIR"] = str(_DIR / "site")
 os.environ["SHELF_ORIGIN"] = "http://testserver.local"
