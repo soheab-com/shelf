@@ -12,12 +12,14 @@ export interface TrialState {
   lastAsked: number;
   asked: string[];
   stopped: boolean;
+  /** Whether What's new has opened. It does so once, however often they switch. */
+  toured: boolean;
   lastPath: string;
   lastComparison: string;
 }
 
 export const fresh = (now: number): TrialState => ({
-  joined: now, pages: 0, releases: 0, compares: 0, styleChosen: 0, lastAsked: 0, asked: [], stopped: false,
+  joined: now, pages: 0, releases: 0, compares: 0, styleChosen: 0, lastAsked: 0, asked: [], stopped: false, toured: false,
   lastPath: '', lastComparison: '',
 });
 

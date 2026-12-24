@@ -53,10 +53,12 @@ async def test_without_a_trial_nothing_of_it_is_there(monkeypatch):
     assert "data-review-prompt" in html
 
 
-async def test_the_owner_is_not_asked(monkeypatch):
+async def test_the_owner_can_switch_but_is_not_asked(monkeypatch):
     monkeypatch.setenv("SHELF_PREVIEW", "trial")
-    html = await page("/", **{"X-Shelf-Owner": "1"})
-    assert "data-preview-leave" not in html and "data-moment" not in html
+    html = await page("/settings/navbar", **{"X-Shelf-Owner": "1"})
+    assert html.count("data-preview-leave") == 2 and "Switch to the current Shelf" in html
+    assert "data-preview-feedback" not in html and "data-moment" not in html
+    assert html.count("data-tour-source=") == 1
 
 
 @pytest.mark.parametrize(("on", "text"), [(True, "Your settings and favorites stay."), (False, "Your settings stay.")])

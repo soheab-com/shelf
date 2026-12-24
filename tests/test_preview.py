@@ -124,3 +124,12 @@ async def test_other_sites_cannot_post(monkeypatch, mode, path):
     async with AsyncTestClient(application) as client:
         response = await client.post(f"/preview/{path}", data={"event": "shown"}, headers={"Origin": "https://example.com"})
         assert response.status_code == 403
+
+
+async def test_the_owner_switches_without_being_counted(monkeypatch):
+    monkeypatch.setenv("SHELF_PREVIEW", "offer")
+    async with AsyncTestClient(application) as client:
+        for path in ("join", "leave"):
+            response = await client.post(f"/preview/{path}", headers={**ORIGIN, "X-Shelf-Owner": "1"})
+            assert response.status_code == 204 and "shelf-preview=" in response.headers["set-cookie"]
+        assert await events() == []

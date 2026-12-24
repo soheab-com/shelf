@@ -1,4 +1,4 @@
-/** For someone who joined the preview: What's new on arrival, a question now and then, and the way back. */
+/** For someone in the preview: What's new on arrival, a question now and then, and the way back. */
 import { notify } from '../components/message.js';
 import { openDialog } from '../components/snap-sheet.js';
 import { openTour } from '../components/tour.js';
@@ -100,14 +100,19 @@ const post = async (path: string, body?: URLSearchParams): Promise<void> => {
   if (!response.ok) throw new Error('Shelf request failed.');
 };
 
+const dialogOf = (moment: string): HTMLDialogElement | null => document.querySelector(`dialog[data-moment="${moment}"]`);
+
+/** Their version is chosen by now. The popup doesn't have to offer the preview again: Settings does. */
+function goBack(): void {
+  remember(OFF, '1');
+  location.assign(`${base}/`);
+}
+
 /** Runs what a dialog is for. When it fails, it stays open with what was typed. */
-function mountDialog(moment: string, opener: string, submit: (dialog: HTMLDialogElement) => Promise<void>): void {
-  const dialog = document.querySelector<HTMLDialogElement>(`dialog[data-moment="${moment}"]`)!;
+function mountDialog(moment: string, submit: (dialog: HTMLDialogElement) => Promise<void>): void {
+  const dialog = dialogOf(moment)!;
   const error = dialog.querySelector<HTMLElement>('[data-trial-error]')!;
   const button = dialog.querySelector<HTMLButtonElement>('[type="submit"]')!;
-  document.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest(opener)) openDialog(dialog);
-  });
   dialog.addEventListener('click', event => {
     const answer = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-answer]') : null;
     if (answer) choose(dialog, answer);
@@ -121,9 +126,37 @@ function mountDialog(moment: string, opener: string, submit: (dialog: HTMLDialog
   });
 }
 
+// Why they leave is asked once. After that, switching is one tap.
+document.addEventListener('click', async event => {
+  if (!(event.target instanceof Element) || !event.target.closest('[data-preview-leave]')) return;
+  const dialog = dialogOf('leaving');
+  if (dialog && !load().asked.includes('leaving')) {
+    openDialog(dialog);
+    return;
+  }
+  try {
+    await post('leave');
+    goBack();
+  } catch { notify(FAILED); }
+});
+
+onPage(() => {
+  if (!read(WELCOME) || !document.querySelector('[data-preview-leave]')) return;
+  try { localStorage.removeItem(WELCOME); } catch { /* It was read, so it can be removed. */ }
+  const { toured } = load();
+  update(state => {
+    const { asked, stopped, lastAsked } = state;
+    Object.assign(state, fresh(Date.now()), { asked, stopped, lastAsked, toured: true });
+  });
+  if (!toured) void openTour();
+});
+
 if (trial) {
   mountQuestions();
-  mountDialog('anytime', '[data-preview-feedback]', async dialog => {
+  document.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('[data-preview-feedback]')) openDialog(dialogOf('anytime')!);
+  });
+  mountDialog('anytime', async dialog => {
     const form = dialog.querySelector('form')!;
     if (!messageOf(form)) {
       form.reset();
@@ -135,22 +168,16 @@ if (trial) {
     form.reset();
     notify('Thanks, your feedback was sent.');
   });
-  mountDialog('leaving', '[data-preview-leave]', async dialog => {
+  mountDialog('leaving', async dialog => {
     await post('leave');
     if (answerOf(dialog)) navigator.sendBeacon(`${base}/preview/feedback`, bodyOf(dialog));
-    try { localStorage.removeItem(STATE); } catch { /* There was none. */ }
-    remember(OFF, '1');
-    location.assign(`${base}/`);
+    update(state => { state.asked.push('leaving'); });
+    goBack();
   });
   document.addEventListener('shelf:style-chosen', () => update(state => { state.styleChosen = Date.now(); }));
 
   onPage(signal => {
     const page = { path: location.pathname.slice(base.length).replace(/(.)\/$/, '$1'), search: location.search };
-    if (read(WELCOME)) {
-      try { localStorage.removeItem(WELCOME); } catch { /* It was read, so it can be removed. */ }
-      update(state => { Object.assign(state, fresh(Date.now()), { asked: state.asked, stopped: state.stopped }); });
-      void openTour();
-    }
     update(state => seePage(state, page));
     let timer = 0;
     function show(): void {

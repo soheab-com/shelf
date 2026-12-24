@@ -16,7 +16,7 @@ from litestar.response import Response
 
 from shelf.db.database import database
 from shelf.web import events, preview
-from shelf.web.controllers.common import HEADERS
+from shelf.web.controllers.common import HEADERS, is_owner
 from shelf.web.controllers.reviews import require_same_origin
 
 
@@ -58,13 +58,15 @@ class PreviewController(Controller):
     @post("/join", status_code=204, request_max_body_size=1024, guards=[require_offer])
     async def join(self, request: Request) -> Response[None]:
         require_same_origin(request)
-        await record("joined")
+        if not is_owner(request):
+            await record("joined")
         return switched("1", preview.COOKIE_AGE)
 
     @post("/leave", status_code=204, request_max_body_size=1024)
     async def leave(self, request: Request) -> Response[None]:
         require_same_origin(request)
-        await record("left")
+        if not is_owner(request):
+            await record("left")
         return switched("", 0)
 
     @post("/events", status_code=204, request_max_body_size=1024, guards=[require_offer])

@@ -1,4 +1,6 @@
-{% set on_trial = preview_mode == 'trial' and not owner -%}
+{# The owner can switch versions too, but isn't asked what they think. #}
+{% set on_trial = preview_mode == 'trial' -%}
+{% set asks = on_trial and not owner -%}
 <!doctype html>
 <html lang="en" data-build="{{ build_id() }}" data-glass-navbar="{{ static_url('/js/glass-navbar.js') }}"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
 <head>
@@ -84,11 +86,11 @@
     <p class="status" data-scan-status role="status">{{ 'Refreshed from GitHub.' if last.refreshed else last.message }}</p>
     {% endif %}
     {% endblock %}
+    {% if on_trial and nav_section == 'settings' and settings != 'features' %}{% include "components/preview-settings.html.jinja2" %}{% endif %}
     {% block content %}{% endblock %}
     {% if on_trial and nav_section not in ('home', 'catalog') and settings != 'features' %}{% include "components/tour-source.html.jinja2" %}{% endif %}
     {% if site_reviews_enabled and preview_mode != 'trial' %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
     {% if nav_section == 'settings' %}
-    {% if on_trial %}{% include "components/preview-settings.html.jinja2" %}{% endif %}
     {% if settings != 'features' %}{% include "components/reset-settings.html.jinja2" %}{% endif %}
     </div>
     {% endif %}
@@ -125,7 +127,8 @@
             <li><a href="{{ page }}/settings/look"{% if nav_section == 'settings' and settings != 'features' %} aria-current="page"{% endif %}>Settings</a></li>
             <li><a href="https://github.com/soheab-com/shelf" rel="noopener">Source code on GitHub</a></li>
             {% if on_trial %}
-            <li data-needs-script><button type="button" data-preview-feedback>Give feedback on the preview</button></li>
+            {% if asks %}<li data-needs-script><button type="button" data-preview-feedback>Give feedback on the preview</button></li>{% endif %}
+
             <li data-needs-script><button type="button" data-preview-leave>Leave the preview</button></li>
             {% endif %}
         </ul>
@@ -135,7 +138,7 @@
     <span data-icon="layers" aria-hidden="true"></span><span>Compare</span><span class="compare-pending__count" data-compare-count></span>
 </a>
 <p class="sr-only" role="status" data-compare-status></p>
-{% if on_trial %}{% include "components/preview-trial.html.jinja2" %}{% endif %}
+{% if asks %}{% include "components/preview-trial.html.jinja2" %}{% endif %}
 <div class="page-notice" data-page-notice{% if favorites_enabled %} data-favorites-url="{{ route_url('catalog-favorites') }}"{% endif %} role="status"></div>
 <dialog class="media-lightbox" data-media-lightbox aria-label="Image viewer">
     <div class="media-lightbox__frame">

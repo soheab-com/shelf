@@ -1,10 +1,11 @@
-<div class="settings-stack settings-reset" data-needs-script>
+<div class="settings-stack settings-reset preview-switch" data-needs-script>
     <section class="settings-card" aria-labelledby="preview-settings-title">
         <div>
-            <h2 id="preview-settings-title">You’re trying the new Shelf</h2>
-            <p>Tell us what works and what doesn’t, or go back to the current version. Your settings{% if favorites_enabled %} and favorites{% endif %} stay.</p>
+            <h2 id="preview-settings-title">You’re on the new Shelf</h2>
+            <p>Go back to the current version whenever you like. Your settings{% if favorites_enabled %} and favorites{% endif %} stay.</p>
         </div>
-        <button type="button" class="button" data-preview-feedback><span data-icon="message-square-plus" aria-hidden="true"></span>Give feedback</button>
-        <button type="button" class="button" data-preview-leave><span data-icon="arrow-left" aria-hidden="true"></span>Leave the preview</button>
+        {% if asks %}<button type="button" class="button" data-preview-feedback><span data-icon="message-square-plus" aria-hidden="true"></span>Give feedback</button>{% endif %}
+
+        <button type="button" class="button" data-preview-leave><span data-icon="arrow-left" aria-hidden="true"></span>Switch to the current Shelf</button>
     </section>
 </div>

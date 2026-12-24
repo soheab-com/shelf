@@ -1147,6 +1147,7 @@ a.sign-in-provider:focus-visible { outline: 2px solid var(--c-accent); outline-o
 
 /* The reset under every settings page. */
 :root:root main.settings-workspace .settings-reset { margin-block-start: 1.4rem; }
+:root:root main.settings-workspace .preview-switch { margin-block: 0 1rem; }
 .settings-reset .settings-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1rem; }
 .settings-reset .settings-card > div { flex: 1 1 16rem; }
 .settings-reset p { margin: .2rem 0 0; color: var(--c-secondary); font-size: var(--size-meta); }
