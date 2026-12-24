@@ -25,6 +25,18 @@
         {{ parts.stat('Left', '{:,}'.format(trial.left)) }}
     </dl>
 </section>
+{% if trial.groups %}
+<section class="settings-group">
+    <h2 class="settings-group__title">New visitors, half and half</h2>
+    <div class="settings-card">
+        <div class="table-wrap" role="region" aria-label="What each half does" tabindex="0"><table class="admin-table">
+            <thead><tr><th scope="col">Got</th><th scope="col" class="num">Visitors</th><th scope="col" class="num">Opened a library</th><th scope="col" class="num">Searched</th><th scope="col" class="num">Pages each</th><th scope="col" class="num">Came back another day</th><th scope="col" class="num">Switched</th></tr></thead>
+            <tbody>{% for group in trial.groups %}<tr><th scope="row">{{ group.name }}</th><td class="num">{{ '{:,}'.format(group.visitors) }}</td>{% for count in (group.opened, group.searched) %}<td class="num">{{ count }} · {{ (100 * count / group.visitors) | round | int }}%</td>{% endfor %}<td class="num">{{ group.pages }}</td>{% for count in (group.came_back, group.switched) %}<td class="num">{{ count }} · {{ (100 * count / group.visitors) | round | int }}%</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+    <p class="settings-footnote">Each visitor counts once a day, under the version they got on their first visit, also after switching. {% if trial.groups | map(attribute='visitors') | min < 350 or trial.groups | length < 2 %}Below about 350 visitors in each half, a difference can easily be chance.{% endif %}</p>
+</section>
+{% endif %}
 {% if trial.answers %}
 <div class="admin-columns admin-columns--three">
     {% for question, given in trial.answers.items() %}{{ parts.top_list(question, given) }}{% endfor %}

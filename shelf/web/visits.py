@@ -39,6 +39,11 @@ KEEP_DAYS = 400
 KEEP_DESCRIPTIONS = 90
 # How long someone can pause in the middle of a word, in seconds.
 TYPING_FOR = 20
+# A page says it is open (core/here.ts). A visitor that doesn't within this many seconds is a bot, whatever it calls itself.
+HERE = "/here"
+HOLD = 120
+GROUPS = ("new", "current")
+GROUP_COUNTS = ("visitors", "came_back", "opened", "searched", "views")
 THEMES = {
     "default": "Default",
     "material": "Material 3",
@@ -92,6 +97,7 @@ class LogLine(msgspec.Struct, gc=False):
     shelf_visited: str = ""
     shelf_opt_out: str = ""
     shelf_owner: str = ""
+    shelf_group: str = ""
 
 
 _LINE = msgspec.json.Decoder(LogLine)
@@ -111,6 +117,11 @@ class Visit(msgspec.Struct):
     clicked_term: str = ""
     # Shelf searches while people type. Only the last of those is what they searched for.
     typing: bool = False
+    searched: bool = False
+    # Which version they got on their first visit, for who came after that began.
+    group: str = ""
+    # Whether this is surely a browser.
+    proven: bool = False
     library: int = 0
     comparison: str = ""
     """The ids of the libraries that were compared, in order: "12,34"."""
@@ -188,7 +199,11 @@ class Counter_:
         # under yesterday.
         self.hashes: set[tuple[str, str]] = set()
         self.seen: set[str] = set()
-        self.strangers: set[str] = set()
+        # Who is surely a browser, with their group, and the pages of who hasn't shown it yet.
+        self.proven: dict[str, str] = {}
+        self.held: dict[str, list[Visit]] = {}
+        self.groups: Counter[tuple[str, str, str]] = Counter()
+        self.group_seen: set[tuple[str, str]] = set()
         self.terms: Counter[tuple[str, str]] = Counter()
         self.term_hashes: set[tuple[str, str, str]] = set()
         # The last thing each visitor was typing: its day, the term, when, and whether it was their first time with it.
@@ -205,14 +220,62 @@ class Counter_:
 
     def salted(self, day: str, key: str) -> str:
         if day != self.day:
-            self.day, self.salt, self.seen, self.strangers = day, secrets.token_bytes(32), set(), set()
+            self.day, self.salt, self.seen, self.proven, self.group_seen = day, secrets.token_bytes(32), set(), {}, set()
         return hashlib.sha256(self.salt + key.encode()).hexdigest()[:16]
 
 
 state = Counter_()
 
 
+def _keep(visit: Visit) -> None:
+    record(visit)
+    if visit.bot:
+        state.recent_bots[visit.browser] += 1
+    else:
+        state.recent.append(visit)
+
+
+def take(visit: Visit) -> None:
+    """Counts a visit, or holds it until the page has said that a browser opened it."""
+    if visit.bot:
+        _keep(visit)
+    elif visit.proven:
+        prove(visit.hash, visit.group)
+        visit.group = visit.group or state.proven[visit.hash]
+        _keep(visit)
+    else:
+        state.held.setdefault(visit.hash, []).append(visit)
+
+
+def prove(key: str, group: str) -> None:
+    state.proven[key] = group or state.proven.get(key, "")
+    for visit in state.held.pop(key, ()):
+        visit.group = visit.group or state.proven[key]
+        _keep(visit)
+
+
+def give_up(now: float) -> None:
+    """What was held long enough came from a bot."""
+    for key in [key for key, visits in state.held.items() if now - visits[0].ts > HOLD]:
+        for visit in state.held.pop(key):
+            visit.bot = True
+            _keep(visit)
+
+
+def count_group(visit: Visit) -> None:
+    if visit.bot or not visit.group:
+        return
+    where = (visit.day, visit.group)
+    if not visit.typing:
+        state.groups[*where, "views"] += 1
+    for count, happened in (("visitors", True), ("came_back", visit.returning), ("opened", bool(visit.library)), ("searched", visit.searched)):
+        if happened and (visit.hash, count) not in state.group_seen:
+            state.group_seen.add((visit.hash, count))
+            state.groups[*where, count] += 1
+
+
 def record(visit: Visit) -> None:
+    count_group(visit)
     row = (
         visit.day, visit.page, visit.library, visit.referrer, visit.country,
         visit.browser, visit.device, int(bool(visit.returning)), int(bool(visit.bot)),
@@ -278,6 +341,23 @@ def first_day(value: str) -> str:
     return value if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else ""
 
 
+def here(line: LogLine, root: str) -> tuple[str, str] | None:
+    """Who a page says is there, and their group."""
+    request = line.request
+    if request.method != "POST" or line.status != 204 or urlsplit(request.uri).path.removeprefix(root) != HERE:
+        return None
+    if line.shelf_opt_out == "off" or line.shelf_owner:
+        return None
+    day = datetime.fromtimestamp(line.ts, UTC).date().isoformat()
+    return visitor(day, request), line.shelf_group if line.shelf_group in GROUPS else ""
+
+
+def visitor(day: str, request: LogRequest) -> str:
+    agent = " ".join(_first(request.headers, "User-Agent")[:512].split())
+    client = _first(request.headers, "Cf-Connecting-Ip") or request.client_ip
+    return state.salted(day, f"{client}|{agent}")
+
+
 def from_log(line: LogLine, root: str) -> Visit | None:
     """A visit from one access-log line, or None when it isn't a page view to count."""
     request = line.request
@@ -299,13 +379,8 @@ def from_log(line: LogLine, root: str) -> Visit | None:
     own_search = referrer_url.hostname == request.host and referrer_url.path.rstrip("/") in ("", root)
     day = datetime.fromtimestamp(line.ts, UTC).date().isoformat() if line.ts else datetime.now(UTC).date().isoformat()
     first = first_day(line.shelf_visited)
-    client = _first(request.headers, "Cf-Connecting-Ip") or request.client_ip
     page = page_of(path, "")
-    key = state.salted(day, f"{client}|{agent}")
-    # Following a link on Shelf takes an earlier page, which sets the cookie. A scraper that sends every request
-    # from another address has neither the cookie nor an earlier page. Someone who blocks cookies has the page.
-    if referrer_url.hostname == request.host and not first and key not in state.seen:
-        state.strangers.add(key)
+    key = visitor(day, request)
     return Visit(
         day=day,
         page=page,
@@ -314,10 +389,13 @@ def from_log(line: LogLine, root: str) -> Visit | None:
         browser=browser_of(agent),
         device=device_of(agent),
         returning=bool(first) and first < day,
-        bot=bool(BOT.search(agent)) or not agent or key in state.strangers,
+        bot=bool(BOT.search(agent)) or not agent,
         hash=key,
         term=search_term(target.query) if page == "Catalog" else "",
         typing=_first(request.headers, "X-Shelf-Typing") == "1",
+        searched=page == "Catalog" and bool("".join(parse_qs(target.query).get("q", ())).strip()),
+        group=line.shelf_group if line.shelf_group in GROUPS else "",
+        proven=bool(first) or key in state.proven,
         clicked_term=search_term(referrer_url.query) if own_search and page.startswith("Library") else "",
         library=_library_of(path),
         comparison=comparison_of(target.query) if page == "Compare" else "",
@@ -376,6 +454,7 @@ async def ingest() -> None:
     marker = b'"host":"' + host + b'"'
     lines = await asyncio.to_thread(reader.read)
     if not lines:
+        give_up(datetime.now(UTC).timestamp())
         return
     await library_ids()
     root = config.url_prefix()
@@ -383,25 +462,27 @@ async def ingest() -> None:
         if marker not in raw:
             continue
         try:
-            visit = from_log(_LINE.decode(raw), root)
+            line = _LINE.decode(raw)
+            found = here(line, root)
+            visit = None if found else from_log(line, root)
         except (msgspec.ValidationError, msgspec.DecodeError):
             continue
-        if visit is not None:
-            record(visit)
-            if visit.bot:
-                state.recent_bots[visit.browser] += 1
-            else:
-                state.recent.append(visit)
+        if found:
+            prove(*found)
+        elif visit is not None:
+            give_up(visit.ts)
+            take(visit)
 
 
 async def flush() -> None:
-    if not (state.views or state.terms or state.clicks or state.hashes):
+    if not (state.views or state.terms or state.clicks or state.hashes or state.groups):
         if reader.position() != state.saved_position:
             await database.save_discovery_state(reader.position(), POSITION_KEY)
             state.saved_position = reader.position()
         return
     views, first, hashes, hourly = state.views, state.first, state.hashes, state.hourly
     state.hourly = Counter()
+    groups, state.groups = state.groups, Counter()
     terms, term_hashes, clicks = state.terms, state.term_hashes, state.clicks
     state.views, state.first, state.hashes = Counter(), Counter(), set()
     state.terms, state.term_hashes, state.clicks = Counter(), set(), Counter()
@@ -425,6 +506,10 @@ async def flush() -> None:
                 [(day, hour, count) for (day, hour), count in hourly.items()],
             )
             await conn.executemany("INSERT OR IGNORE INTO visitor_days VALUES (?, ?)", list(hashes))
+            for (day, group, name), count in groups.items():
+                await conn.execute(
+                    f"INSERT INTO visit_groups(day, grp, {name}) VALUES (?, ?, ?)"
+                    f" ON CONFLICT DO UPDATE SET {name} = {name} + excluded.{name}", (day, group, count))
             new_term_visitors: Counter[tuple[str, str]] = Counter()
             for day, term, h in term_hashes:
                 await conn.execute(
@@ -452,6 +537,7 @@ async def flush() -> None:
             await conn.execute("DELETE FROM visits_hourly WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM comparisons_daily WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM settings_daily WHERE day < ?", (cutoff,))
+            await conn.execute("DELETE FROM visit_groups WHERE day < ?", (cutoff,))
             descriptions = (datetime.now(UTC).date() - timedelta(days=KEEP_DESCRIPTIONS)).isoformat()
             await conn.execute("DELETE FROM descriptions_daily WHERE day < ?", (descriptions,))
             await conn.execute("INSERT OR REPLACE INTO scan_state VALUES (?, ?)", (POSITION_KEY, reader.position()))
@@ -462,6 +548,7 @@ async def flush() -> None:
         state.first.update(first)
         state.hourly.update(hourly)
         state.hashes |= hashes
+        state.groups.update(groups)
         state.terms.update(terms)
         state.term_hashes |= term_hashes
         state.clicks.update(clicks)

@@ -13,12 +13,27 @@ from shelf.web.preview import MOMENTS
 MESSAGE_LIMIT = 50
 
 
+class Group(msgspec.Struct):
+    """What the people did who got this version on their first visit, chosen by chance."""
+
+    name: str
+    visitors: int
+    """Counted once a day each."""
+    came_back: int
+    opened: int
+    searched: int
+    pages: float
+    switched: int
+    """How many chose the other version."""
+
+
 class TrialReport(msgspec.Struct):
     shown: int
     joined: int
     dismissed: int
     opted_out: int
     left: int
+    groups: list[Group]
     answers: dict[str, list[Item]]
     """Each question that was answered, with how often each answer was given."""
     messages: list[tuple[str, str, str, str]]
@@ -39,9 +54,19 @@ async def report(period: Period) -> TrialReport | None:
             "SELECT created_at, moment, answer, message FROM preview_feedback"
             " WHERE message != '' AND created_at >= ? AND created_at < ? ORDER BY created_at DESC, id DESC LIMIT ?",
             (*period.stamps, MESSAGE_LIMIT))
+    async with database.catalog_connection() as conn:
+        totals = {row[0]: row[1:] for row in await conn.fetchall(
+            "SELECT grp, sum(visitors), sum(came_back), sum(opened), sum(searched), sum(views) FROM visit_groups"
+            " WHERE day BETWEEN ? AND ? GROUP BY 1", period.bounds)}
+    groups = [
+        Group(name, visitors, back, opened, searched, round(views / visitors, 1), events.get(switch, 0))
+        for key, name, switch in (("new", "New Shelf", "left_assigned"), ("current", "Current Shelf", "joined_assigned"))
+        if key in totals for visitors, back, opened, searched, views in (totals[key],) if visitors
+    ]
     counts = Counter({(moment, answer): count for moment, answer, count in answers})
     return TrialReport(
         **{name: events.get(name, 0) for name in ("shown", "joined", "dismissed", "opted_out", "left")},
+        groups=groups,
         answers={
             question: given for moment, (question, labels) in MOMENTS.items()
             if (given := [Item(name=label, count=count) for answer, label in labels.items() if (count := counts[moment, answer])])

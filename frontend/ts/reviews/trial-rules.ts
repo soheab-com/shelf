@@ -50,13 +50,14 @@ export function seePage(state: TrialState, { path, search }: { path: string; sea
 /** Someone who switches back and forth isn't asked every time. */
 export const asksWhy = (state: TrialState, now: number): boolean => now - state.askedWhy >= DAY;
 
-export function nextQuestion(state: TrialState, { path }: { path: string }, now: number): string | undefined {
+/** `assigned` is someone who got the new Shelf on their first visit: they can't say whether it is better. */
+export function nextQuestion(state: TrialState, { path }: { path: string }, now: number, assigned = false): string | undefined {
   if (state.stopped || now - state.lastAsked < DAY) return undefined;
   const due: [string, boolean][] = [
     ['design', state.styleChosen > 0 && now - state.styleChosen > 60_000],
-    ['releases', path === '/news' && state.releases >= 3],
+    ['releases', !assigned && path === '/news' && state.releases >= 3],
     ['compare', path === '/compare' && state.compares >= 2],
-    ['first-look', state.pages >= 10 || new Date(state.joined).toDateString() !== new Date(now).toDateString()],
+    [assigned ? 'fresh-look' : 'first-look', state.pages >= 10 || new Date(state.joined).toDateString() !== new Date(now).toDateString()],
   ];
   return due.find(([key, isDue]) => isDue && !state.asked.includes(key))?.[0];
 }

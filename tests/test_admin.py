@@ -3,6 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from shelf.db.database import database
 from shelf.web import browse, feedback, visits
 from shelf.web.insights import community, visitors
 from shelf.web.insights.base import Filters
@@ -119,19 +120,48 @@ def test_bot_counted_separately():
     assert found.bot and found.country == "NL" and found.page == "Catalog"
 
 
-def test_a_click_on_shelf_without_an_earlier_page_is_a_bot(monkeypatch):
+def person(address="203.0.113.9", ts=NOW, **more):
+    """What a page logs when a browser has opened it."""
+    raw = line("/here", method="POST", status=204, content_type="", ts=ts, headers={"Cf-Connecting-Ip": [address]}, **more)
+    return visits.here(visits._LINE.decode(raw), "")
+
+
+def test_a_visit_counts_as_a_person_once_the_page_says_so(monkeypatch):
     monkeypatch.setattr(visits, "state", visits.Counter_())
 
-    def click(address, **more):
-        found = visit(line("/compare", referer="https://shelf.soheab.com/library/a/b", headers={"Cf-Connecting-Ip": [address]}, **more))
-        visits.record(found)
-        return found.bot
+    def opens(path, address, **more):
+        visits.take(visit(line(path, headers={"Cf-Connecting-Ip": [address]}, **more)))
 
-    assert click("203.0.113.50") and click("203.0.113.50")
-    assert not click("203.0.113.51", shelf_visited="2026-01-01")
-    # Blocks cookies, but did come in from somewhere.
-    visits.record(visit(line(referer="https://example.com/", headers={"Cf-Connecting-Ip": ["203.0.113.52"]})))
-    assert not click("203.0.113.52")
+    opens("/", "203.0.113.50")
+    opens("/compare", "203.0.113.51", referer="https://shelf.soheab.com/library/a/b")
+    opens("/", "203.0.113.52", shelf_visited="2026-01-01")
+    assert len(visits.state.recent) == 1  # The cookie from an earlier visit is enough.
+    visits.prove(*person("203.0.113.50"))
+    opens("/news", "203.0.113.50")
+    assert len(visits.state.recent) == 3
+    visits.give_up(NOW.timestamp() + visits.HOLD + 1)
+    assert [row[-1] for row in visits.state.views].count(1) == 1 and not visits.state.held
+
+
+def test_only_a_page_of_someone_who_is_counted_says_so():
+    assert person() and not person(shelf_opt_out="off") and not person(shelf_owner="1")
+    assert visits.here(visits._LINE.decode(line("/here")), "") is None
+
+
+async def test_each_half_is_counted_once_a_day_by_what_it_does(monkeypatch):
+    monkeypatch.setattr(visits, "state", visits.Counter_())
+    visits.state.repositories, visits.state.repositories_revision = {"a/b": 1}, "x"
+    for path in ("/", "/?q=python", "/library/a/b", "/library/a/b"):
+        visits.take(visit(line(path)))
+    visits.take(visit(line("/", headers={"Cf-Connecting-Ip": ["203.0.113.77"]})))  # a bot
+    visits.prove(*person(shelf_group="new"))
+    visits.take(visit(line("/news", shelf_visited="2026-01-01", shelf_group="current", headers={"Cf-Connecting-Ip": ["203.0.113.60"]})))
+    await visits.flush()
+    async with database.catalog_connection() as conn:
+        rows = [tuple(row)[1:] for row in await conn.fetchall("SELECT grp, * FROM visit_groups ORDER BY grp DESC")]
+    #       day, group, visitors, came back, opened, searched, views
+    day = NOW.date().isoformat()
+    assert rows == [(day, "new", 1, 0, 1, 1, 4), (day, "current", 1, 1, 0, 0, 1)]
 
 
 def test_unique_hash_changes_each_day():

@@ -15,6 +15,8 @@ from shelf import config
 
 COOKIE = "shelf-preview"
 COOKIE_AGE = 90 * 86400
+# The version Caddy picked on their first visit, "new" or "current". It stays when they switch.
+GROUP_COOKIE = "shelf-group"
 MESSAGE_LIMIT = 1000
 # The pages someone opened, which their browser remembers and sends along when they leave.
 PAGES_KEPT = 60
@@ -25,6 +27,8 @@ ANYTIME = "anytime"
 # Every question: its text and its answers.
 MOMENTS: dict[str, tuple[str, dict[str, str]]] = {
     "first-look": ("How is the new Shelf so far?", {"better": "Better", "same": "About the same", "worse": "Worse"}),
+    # For who got the new Shelf by chance, and has nothing to compare it with.
+    "fresh-look": ("What do you think of Shelf so far?", {"good": "Good", "okay": "Okay", "bad": "Not great"}),
     "design": ("Does this design work for you?", {"yes": "Yes", "almost": "Almost", "no": "No"}),
     "releases": ("Is the new Releases page easier to follow?", {"yes": "Yes", "same": "About the same", "no": "No"}),
     "compare": ("Did Compare help you choose?", {"yes": "Yes", "partly": "Partly", "no": "No"}),

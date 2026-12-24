@@ -56,7 +56,7 @@ async def test_without_a_trial_nothing_of_it_is_there(monkeypatch):
 async def test_the_owner_gets_what_visitors_get(monkeypatch):
     monkeypatch.setenv("SHELF_PREVIEW", "trial")
     html = await page("/settings/navbar", **{"X-Shelf-Owner": "1"})
-    assert html.count("data-preview-leave") == 2 and html.count("data-preview-feedback") == 2
+    assert html.count("data-preview-leave") == 3 and html.count("data-preview-feedback") == 2
     assert html.count("data-moment=") == len(preview.MOMENTS)
     here = re.search(r'aria-label="Switch to the current Shelf".*?</button>\s*<span class="version-option" aria-current="true">.*?In use', html, re.S)
     assert here and "<b>New</b>" in here[0]

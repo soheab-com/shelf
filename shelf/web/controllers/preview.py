@@ -65,8 +65,11 @@ class PreviewController(Controller):
     async def join(self, request: Request) -> Response[None]:
         require_same_origin(request)
         mine = is_owner(request)
+        assigned = request.cookies.get(preview.GROUP_COOKIE) == "current"
         if not mine:
             await record("joined")
+            if assigned:
+                await record("joined_assigned")
         events.log("Switched to the new Shelf" + " (you)" * mine, request=request, emoji="✨", colour=events.GREEN)
         return switched("1", preview.COOKIE_AGE)
 
@@ -79,12 +82,15 @@ class PreviewController(Controller):
         if not preview.accepts("leaving", answer, message):
             answer = message = ""
         mine = is_owner(request)
+        assigned = request.cookies.get(preview.GROUP_COOKIE) == "new"
         if not mine:
             await record("left")
+            if assigned:
+                await record("left_assigned")
             if answer:
                 await keep("leaving", answer, message)
         events.log(
-            "Switched back to the current Shelf" + " (you)" * mine, request=request, emoji="↩️", colour=events.YELLOW,
+            "Switched back to the current Shelf" + (" (you)" if mine else ", got the new one on their first visit" if assigned else ""), request=request, emoji="↩️", colour=events.YELLOW,
             reason=preview.MOMENTS["leaving"][1].get(answer), pages=preview.describe(preview.visited(sent)), body=message,
         )
         return switched("", 0)

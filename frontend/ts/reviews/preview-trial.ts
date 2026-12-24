@@ -14,6 +14,9 @@ const STATE = 'shelf-preview-trial';
 const WELCOME = 'shelf-preview-welcome';
 /** The current version doesn't offer the preview again when this is set. */
 const OFF = 'shelf-preview-off';
+/** Chosen by chance on the first visit (deploy/shelf.caddy). */
+const assigned = /(?:^|; )shelf-group=new(?:;|$)/.test(document.cookie);
+const TOLD = 'shelf-group-told';
 const FAILED = 'That didn’t work. Try again in a minute.';
 
 const trial = document.querySelector<HTMLElement>('[data-preview-trial]');
@@ -158,7 +161,22 @@ onPage(() => {
   if (!toured) void Promise.resolve(window.shelfArrival).then(openTour);
 });
 
+/** Someone who didn't ask for the new Shelf hears that it is new, and how to get the other one. Once. */
+const welcome = trial?.querySelector<HTMLElement>('[data-trial-welcome]');
+function greet(): void {
+  if (!welcome || !assigned || read(TOLD)) return;
+  if (isBusy()) { setTimeout(greet, 3000); return; }
+  welcome.hidden = false;
+  trial!.querySelector('[data-trial-announcement]')!.textContent = welcome.querySelector('h2')!.textContent;
+  welcome.addEventListener('click', event => {
+    if (!(event.target instanceof Element) || !event.target.closest('button')) return;
+    remember(TOLD, '1');
+    welcome.hidden = true;
+  });
+}
+
 if (trial) {
+  setTimeout(greet, 2500);
   mountQuestions();
   document.addEventListener('click', event => {
     if (event.target instanceof Element && event.target.closest('[data-preview-feedback]')) openDialog(dialogOf('anytime')!);
@@ -189,9 +207,9 @@ if (trial) {
     });
     let timer = 0;
     function show(): void {
-      const key = nextQuestion(load(), page, Date.now());
+      const key = nextQuestion(load(), page, Date.now(), assigned);
       if (!key) return;
-      if (isBusy()) timer = window.setTimeout(show, 4000);
+      if (isBusy() || welcome?.hidden === false) timer = window.setTimeout(show, 4000);
       else ask(key);
     }
     timer = window.setTimeout(show, FIRST_LOOK);

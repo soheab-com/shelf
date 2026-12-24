@@ -13,6 +13,17 @@
 {% endmacro %}
 <div class="site-review" data-preview-trial data-needs-script>
     <span class="site-review-sr" role="status" data-trial-announcement></span>
+    <aside class="site-review-invite preview-question" data-trial-welcome aria-labelledby="preview-welcome-title" hidden>
+        <div class="preview-question__head">
+            <h2 id="preview-welcome-title">You’re using the new Shelf</h2>
+            <button class="site-review-close" type="button" aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
+        </div>
+        <p class="preview-question__text">Some new visitors get it first. Prefer the current one? You can switch now, or later in Settings.</p>
+        <div class="preview-question__foot">
+            <button class="site-review-primary" type="button">Got it</button>
+            <button class="site-review-quiet" type="button" data-preview-leave>Use the current one</button>
+        </div>
+    </aside>
     {% for key, (question, _) in preview_moments.items() if key not in ('leaving', 'anytime') %}
     <aside class="site-review-invite preview-question" data-moment="{{ key }}" aria-labelledby="preview-{{ key }}-title" hidden>
         <form>

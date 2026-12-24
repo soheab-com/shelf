@@ -323,6 +323,7 @@
             <p>When you apply a different visual style, Shelf adds one to the daily total for that theme. These totals contain no account or visitor identifiers.</p>
             <p>When you open a person on a library's page, your browser asks GitHub for their recent commits, so GitHub can see that request.</p>
             <p>If you turn off view counting in <a href="{{ page }}/settings/health">Settings → Health</a>, Shelf leaves this browser out of all of these counts.</p>
+            {% if preview_mode %}<p>Shelf has a current and a new version. On your first visit one of the two is picked at random, and a cookie remembers which one for 90 days. You can switch in <a href="{{ page }}/settings">Settings</a>. Shelf counts per version how many visitors open libraries, search, come back or switch, as daily totals without who it was.</p>{% endif %}
             {% if preview_mode == 'trial' %}<p>While you try the new Shelf, your browser remembers which pages you open in it and how often. If you switch back, that list goes to Shelf’s owner in a message, with your reason if you give one and your country, browser and device type. It has no searches, name or account in it, and Shelf doesn’t store it. It isn’t sent if you turned off view counting.</p>{% endif %}
 
             <p>When you sign in with Discord to post a review, send a suggestion or request a refresh, your Discord username, display name and avatar are kept with it so the owner can see who sent it. Only the owner sees this.</p>

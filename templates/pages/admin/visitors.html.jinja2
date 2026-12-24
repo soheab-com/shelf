@@ -47,5 +47,5 @@
     {% if data.rising %}{{ parts.top_list('Viewed more than before', data.rising, filters, 'library') }}{% endif %}
 </div>
 <div class="settings-card"><div class="setting-row"><p><strong>Download</strong><span>The counts behind this page, with the same filters, as CSV.</span></p><a class="button" href="{{ page }}/admin/visitors/export{{ filters.address() }}" download>Download</a></div></div>
-<p class="settings-footnote">Only counts are kept. Shelf stores no IP addresses and counts visitors with a code that changes every day, so nobody can be followed from one day to the next. People who turned off view counting aren’t in here. A visitor counts once a day, on the page they came in on. A request that says it came from a Shelf page, by someone who never opened one, counts as a bot.</p>
+<p class="settings-footnote">Only counts are kept. Shelf stores no IP addresses and counts visitors with a code that changes every day, so nobody can be followed from one day to the next. People who turned off view counting aren’t in here. A visitor counts once a day, on the page they came in on. A visitor counts as a person once their browser has really opened the page, and as a bot otherwise. Before 24 December 2026 many bots that pose as browsers were counted as visitors.</p>
 {% endblock %}

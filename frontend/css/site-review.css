@@ -245,3 +245,4 @@ html:is([data-navbar-position="right"], [data-navbar-position="left"]) .site-rev
   max-block-size: calc(100dvh - var(--catalog-navbar-bottom, 0px) - var(--section-dock-space, 0px) - 2rem);
   overflow-y: auto;
 }
+.preview-question .preview-question__text { margin: .35rem 0 .9rem; }

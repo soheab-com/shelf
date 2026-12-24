@@ -180,6 +180,18 @@ CREATE TABLE IF NOT EXISTS settings_daily (
     PRIMARY KEY (day, key, value)
 ) WITHOUT ROWID;
 
+-- Half of the first-time visitors get the new Shelf (deploy/shelf.caddy). What each half does, as totals by day.
+CREATE TABLE IF NOT EXISTS visit_groups (
+    day TEXT NOT NULL,
+    grp TEXT NOT NULL,
+    visitors INTEGER NOT NULL DEFAULT 0,
+    came_back INTEGER NOT NULL DEFAULT 0,
+    opened INTEGER NOT NULL DEFAULT 0,
+    searched INTEGER NOT NULL DEFAULT 0,
+    views INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, grp)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS visit_term_hashes (
     day TEXT NOT NULL,
     term TEXT NOT NULL,

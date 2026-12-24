@@ -29,6 +29,19 @@ async def answers(monkeypatch):
         ])
 
 
+async def test_the_halves_are_shown_with_who_switched():
+    async with database.catalog_transaction(immediate=True) as conn:
+        await conn.executemany("INSERT INTO visit_groups VALUES (?, ?, ?, ?, ?, ?, ?)", [
+            (day(1), "new", 4, 1, 2, 1, 9), (day(0), "new", 1, 0, 1, 0, 1), (day(0), "current", 2, 0, 1, 1, 3), (day(20), "current", 9, 9, 9, 9, 9)])
+    async with database.suggestions_transaction(immediate=True) as conn:
+        await conn.execute("INSERT INTO preview_events (event, created_at) VALUES ('left_assigned', ?)", (f"{day(1)}T10:00:00Z",))
+    new, current = (await trial.report(period_of({"range": "7"}))).groups
+    assert (new.visitors, new.came_back, new.opened, new.searched, new.pages, new.switched) == (5, 1, 3, 1, 2.0, 1)
+    assert (current.name, current.visitors, current.pages, current.switched) == ("Current Shelf", 2, 1.5, 0)
+    async with AsyncTestClient(application) as client:
+        assert "New visitors, half and half" in (await client.get("/admin/community", headers=OWNER)).text
+
+
 async def test_a_period_counts_only_its_own_days():
     report = await trial.report(period_of({"range": "7"}))
     assert (report.shown, report.joined, report.dismissed, report.opted_out, report.left) == (4, 1, 1, 1, 1)
