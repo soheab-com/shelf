@@ -67,3 +67,9 @@ async def test_what_stays_only_names_what_visitors_have(monkeypatch, on, text):
         assert (await page("/settings/navbar")).count(text) == 2
     finally:
         await database.set_site_switch("favorites_enabled", True)
+
+
+@pytest.mark.parametrize("path", ["/", "/?browse=1", "/about", "/settings/features", "/settings/look", "/library/example/trial"])
+async def test_whats_new_can_open_wherever_someone_joined(monkeypatch, path):
+    monkeypatch.setenv("SHELF_PREVIEW", "trial")
+    assert (await page(path)).count("data-tour-source=") == 1

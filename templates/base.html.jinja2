@@ -85,6 +85,7 @@
     {% endif %}
     {% endblock %}
     {% block content %}{% endblock %}
+    {% if on_trial and nav_section not in ('home', 'catalog') and settings != 'features' %}{% include "components/tour-source.html.jinja2" %}{% endif %}
     {% if site_reviews_enabled and preview_mode != 'trial' %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
     {% if nav_section == 'settings' %}
     {% if on_trial %}{% include "components/preview-settings.html.jinja2" %}{% endif %}
