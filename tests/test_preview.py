@@ -133,3 +133,11 @@ async def test_the_owner_switches_without_being_counted(monkeypatch):
             response = await client.post(f"/preview/{path}", headers={**ORIGIN, "X-Shelf-Owner": "1"})
             assert response.status_code == 204 and "shelf-preview=" in response.headers["set-cookie"]
         assert await events() == []
+
+
+@pytest.mark.parametrize(("mode", "there"), [("offer", 1), ("trial", 1), ("", 0)])
+async def test_the_books_for_switching_are_on_every_page(monkeypatch, mode, there):
+    monkeypatch.setenv("SHELF_PREVIEW", mode)
+    async with AsyncTestClient(application) as client:
+        for path in ("/", "/about", "/settings/look"):
+            assert (await client.get(path)).text.count("data-switching ") == there

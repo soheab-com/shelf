@@ -1609,7 +1609,8 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     background:var(--section-tab-surface);
 }
 .repository-sections {display:contents;}
-.repository-sections > .section-tabs:first-child {margin-block-start:.85rem;}
+/* The page itself already keeps its parts apart. */
+.repository-sections > .section-tabs {margin-block:0;}
 .section-tabs {
     position:sticky;
     top:var(--catalog-navbar-top, 0px);

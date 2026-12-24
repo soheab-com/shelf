@@ -35,5 +35,15 @@ def test_maintainers_are_only_announced_when_they_can_sign_in():
     assert "maintainers" not in mockups(feature_updates(True, maintainers_enabled=False))
 
 
+def test_the_redesign_comes_first_and_ends_as_the_new_page():
+    first = LATEST_RELEASE["slides"][0]
+    assert first["title"] == "Every page redesigned" and first["wide"] and not first.get("more")
+    with TestClient(application) as client:
+        tour = client.get("/whats-new/tour").text
+    assert tour.index('data-stage="redesigned"') < tour.index('data-stage="preview-styles"')
+    picture = tour[tour.index('data-stage="redesigned"'):tour.index('data-stage="preview-styles"')]
+    assert picture.count("wn-redo__old") == picture.count("wn-redo__new") >= 3
+
+
 def test_the_film_is_published():
     assert "/whats-new/film.mp4" in FILES

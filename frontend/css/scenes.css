@@ -95,6 +95,42 @@
 .wn-tabs span { flex: 1; padding: .4rem .3rem; text-align: center; border-radius: var(--design-inner); font-weight: 620; color: var(--muted); }
 .wn-tabs .is-on { background: var(--soft); color: var(--chosen); }
 
+/* An old page that is taken apart and put together again. Each part has a box in both: --ox, --oy, --ow, --oh and --x, --y, --w, --h. */
+[data-stage=redesigned].wn-stage { --loop: 15s; height: 25rem; }
+.wn-scene--redesigned { container-type: inline-size; }
+.wn-redo { --sketch: color-mix(in srgb, var(--accent) 12%, transparent); --plain: light-dark(#fff, #23252d); --rule: light-dark(#b9bdc7, #4b4f5c); display: block; width: min(46rem, calc(100% - 2.4rem)); height: 21.8rem; padding: 0; background: var(--background); }
+.wn-redo::before { content: ""; position: absolute; inset: 0; background: light-dark(#e4e5e9, #17181d); opacity: 0; }
+.wn-redo > div { --fill: var(--card); --line: var(--border); --round: 1.1rem; --shade: var(--style-card-shadow, 0 0 #0000); position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--round); background-color: var(--fill); box-shadow: var(--shade); }
+.wn-redo :is(.wn-redo__old, .wn-redo__new) { position: absolute; inset: 0; display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.wn-redo .wn-redo__old { opacity: 0; gap: .5rem; padding: 0 .6rem; font: 400 .78rem/1.2 Arial, Helvetica, sans-serif; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
+.wn-redo .wn-redo__old b { font-weight: 700; color: light-dark(#1a3fa0, #9db4ff); text-decoration: underline; }
+.wn-redo .wn-redo__old i { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.wn-redo > .wn-redo__title { --ox: .4rem; --oy: 2.9rem; --ow: 60%; --oh: 1.5rem; --x: 1.1rem; --y: 1rem; --w: calc(100% - 2.2rem); --h: 2.3rem; --fill: #0000; --line: #0000; --round: 0; --shade: 0 0 #0000; }
+.wn-redo__title .wn-redo__new { font-size: 1.75rem; font-weight: 750; letter-spacing: -.035em; }
+.wn-redo__title .wn-redo__old { font-size: .98rem; font-weight: 700; }
+.wn-redo > .wn-redo__search { --ox: 1rem; --oy: 4.7rem; --ow: calc(100% - 2rem); --oh: 1.8rem; --x: 1rem; --y: 3.9rem; --w: calc(100% - 2rem); --h: 2.7rem; --round: 1.35rem; --shade: 0 0 #0000; }
+.wn-redo__search .wn-redo__new { padding: .3rem .3rem .3rem .9rem; }
+.wn-redo__search .wn-redo__new i { flex: 1; }
+.wn-redo__search .wn-redo__old em { align-self: stretch; display: grid; place-items: center; margin-inline-end: -.6rem; padding-inline: .8rem; border-inline-start: 1px solid var(--rule); background: light-dark(#dcdee3, #343743); }
+.wn-redo > .wn-redo__card { --ox: 1rem; --oy: calc(7rem + (var(--i) - 3) * 2.85rem); --ow: calc(100% - 2rem); --oh: 2.5rem; --w: calc(50% - 1.35rem); --h: 6.1rem; }
+.wn-redo > .wn-redo__card:nth-child(odd) { --x: 1rem; }
+.wn-redo > .wn-redo__card:nth-child(even) { --x: calc(50% + .35rem); }
+.wn-redo > .wn-redo__card:nth-child(-n+4) { --y: 7.2rem; }
+.wn-redo > .wn-redo__card:nth-child(n+5) { --y: 13.9rem; }
+.wn-redo__card .wn-redo__new { display: grid; align-content: start; align-items: start; gap: .5rem; padding: .8rem; overflow: hidden; }
+.wn-redo__card p { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.wn-redo > .wn-redo__bar { --ox: 0rem; --oy: 0rem; --ow: 100%; --oh: 2.2rem; --x: calc(50% - min(12rem, 50% - 1rem)); --y: 17.4rem; --w: min(24rem, 100% - 2rem); --h: 3.5rem; --fill: var(--surface); --round: 1.2rem; --shade: 0 6px 20px -8px light-dark(#1b204059, #000000a6); z-index: 1; }
+.wn-redo__bar .wn-redo__new { gap: .2rem; padding: .3rem; }
+.wn-redo__bar .wn-redo__new > span { display: grid; justify-items: center; gap: .1rem; flex: 1; padding: .3rem .1rem; border-radius: .95rem; color: var(--muted); font-size: .7rem; font-weight: 600; }
+.wn-redo__bar .wn-redo__new > .is-on { background: var(--soft); color: var(--chosen); }
+.wn-redo__bar .wn-redo__new [data-icon] { width: 1.25rem; }
+.wn-redo__bar .wn-redo__old { gap: 1rem; }
+@container (max-width: 34rem) {
+    .wn-redo > .wn-redo__card:nth-child(n) { --x: 1rem; --y: calc(7.2rem + (var(--i) - 3) * 5.75rem); --w: calc(100% - 2rem); --h: 5.2rem; }
+    .wn-redo__card .wn-redo__new { padding: .65rem .8rem; }
+    .wn-redo__card p { -webkit-line-clamp: 1; }
+}
+
 /* The four designs, one behind the other. A circle opens onto the next one. */
 [data-stage=preview-styles].wn-stage { height: 27rem; background: none; contain: layout paint; }
 .wn-designs { position: absolute; inset: 0 0 3.6rem; border-radius: inherit; overflow: hidden; }
@@ -309,6 +345,12 @@
     & .wn-scene .health-gauge * { animation: none; }
     & .wn-tap { animation: wn-tap var(--loop) cubic-bezier(.45, .05, .25, 1) infinite both; }
 
+    & .wn-redo::before { animation: wn-redo-page var(--loop) infinite; }
+    & .wn-redo > div { animation: wn-redo var(--loop) cubic-bezier(.4, .1, .2, 1) calc(var(--i) * .32s) infinite both; }
+    & .wn-redo > .wn-redo__title { animation-name: wn-redo-title; }
+    & .wn-redo .wn-redo__old { animation: wn-redo-old var(--loop) calc(var(--i) * .32s) infinite both; }
+    & .wn-redo .wn-redo__new { animation: wn-redo-new var(--loop) var(--out) calc(var(--i) * .32s) infinite both; }
+
     & .wn-foil { animation: wn-turn 26s linear infinite; }
     & .wn-foil-card { animation: wn-lean 8s ease-in-out infinite; }
     & .wn-gleam { animation: wn-gleam 8s ease-in-out infinite; }
@@ -411,6 +453,26 @@
     & .wn-scene--maintainers .wn-wide > span:nth-child(1) { animation: wn-unsaved var(--loop) var(--out) infinite; }
     & .wn-scene--maintainers .wn-tap { animation-name: wn-tap-late; left: 50%; top: 14.6rem; }
 }
+/* Old for a moment, an outline that moves, new for as long as it takes to look at, and quietly back. */
+@keyframes wn-redo {
+    0%, 18%, 95%, 100% { left: var(--ox); top: var(--oy); width: var(--ow); height: var(--oh); border: 1px solid var(--rule); border-radius: 0; background-color: var(--plain); box-shadow: 0 0 #0000; opacity: 1; }
+    21% { left: var(--ox); top: var(--oy); width: var(--ow); height: var(--oh); border: 1px dashed var(--accent); border-radius: 0; background-color: var(--sketch); box-shadow: 0 0 #0000; }
+    29% { left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 1px dashed var(--accent); border-radius: var(--round); background-color: var(--sketch); box-shadow: 0 0 #0000; }
+    33%, 90% { left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 1px solid var(--line); border-radius: var(--round); background-color: var(--fill); box-shadow: var(--shade); opacity: 1; }
+    92% { left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 1px solid var(--line); border-radius: var(--round); background-color: var(--fill); box-shadow: var(--shade); opacity: 0; }
+    92.01% { left: var(--ox); top: var(--oy); width: var(--ow); height: var(--oh); border: 1px solid var(--rule); border-radius: 0; background-color: var(--plain); box-shadow: 0 0 #0000; opacity: 0; }
+}
+@keyframes wn-redo-title {
+    0%, 18%, 95%, 100% { left: var(--ox); top: var(--oy); width: var(--ow); height: var(--oh); border: 1px solid #0000; opacity: 1; }
+    21% { left: var(--ox); top: var(--oy); width: var(--ow); height: var(--oh); border: 1px dashed var(--accent); }
+    29% { left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 1px dashed var(--accent); }
+    33%, 90% { left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 1px solid #0000; opacity: 1; }
+    92% { left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 1px solid #0000; opacity: 0; }
+    92.01% { left: var(--ox); top: var(--oy); width: var(--ow); height: var(--oh); border: 1px solid #0000; opacity: 0; }
+}
+@keyframes wn-redo-old { 0%, 18% { opacity: 1; } 21%, 92% { opacity: 0; } 92.01%, 100% { opacity: 1; } }
+@keyframes wn-redo-new { 0%, 28% { opacity: 0; transform: translateY(6px); } 34%, 92% { opacity: 1; transform: none; } 92.01%, 100% { opacity: 0; transform: none; } }
+@keyframes wn-redo-page { 0%, 18% { opacity: 1; } 38%, 90% { opacity: 0; } 95%, 100% { opacity: 1; } }
 @keyframes wn-turn { to { transform: rotate(1turn); } }
 @keyframes wn-lean { 0%, 100% { transform: rotateY(-13deg) rotateX(5deg); } 50% { transform: rotateY(13deg) rotateX(-4deg); } }
 @keyframes wn-gleam { 0%, 12% { transform: translateX(-160%) rotate(14deg); } 55%, 100% { transform: translateX(380%) rotate(14deg); } }

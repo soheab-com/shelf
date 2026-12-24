@@ -479,7 +479,9 @@
 </div>
 {% endmacro %}
 {% macro featured_link(kind, repo, dismiss=false) %}
-    {% if kind == 'preview-styles' %}
+    {% if kind == 'redesigned' %}
+        {% set href, label = route_url('catalog-home', query={'browse': '1'}), 'Look around' %}
+    {% elif kind == 'preview-styles' %}
         {% set href, label = route_url('settings-look', fragment='prefs-theme'), 'Choose your design' %}
     {% elif kind == 'holographic' %}
         {% set href, label = route_url('settings-look', fragment='prefs-theme'), 'Choose Liquid Glass' %}

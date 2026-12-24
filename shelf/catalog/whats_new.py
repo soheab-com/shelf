@@ -8,9 +8,16 @@ from datetime import date, timedelta
 # page: the pop-up tour keeps to the changes most visitors notice first.
 LATEST_RELEASE: dict[str, object] = {
     "date": "2026-12-22",
-    "title": "Four new designs, books on Home and fairer Health scores",
+    "title": "Every page redesigned, four new designs and fairer Health scores",
     "film": True,
     "slides": [
+        {
+            "title": "Every page redesigned",
+            "mockup": "redesigned",
+            "skin": "default",
+            "wide": True,
+            "description": "Home, lists, library pages, Health, Releases and Settings were taken apart and rebuilt from the same cards, bars and sheets. They now work alike, fit phones better and follow the design you choose.",
+        },
         {
             "title": "Pick a design with its own character",
             "mockup": "preview-styles",

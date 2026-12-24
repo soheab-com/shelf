@@ -44,7 +44,18 @@
 {% macro drawing(kind, repo, libraries) %}
 {% set first = libraries[0] if libraries else repo %}
 {% set second = libraries[1] if libraries | length > 1 else repo %}
-{% if kind == 'holographic' %}
+{% if kind == 'redesigned' %}
+    {# Every part has its old and its new face. It moves as an outline, and arrives as the new one. #}
+    <div class="wn-screen wn-redo">
+        <div class="wn-redo__title" style="--i:1"><span class="wn-redo__old">Libraries</span><span class="wn-redo__new">Libraries</span></div>
+        <div class="wn-redo__search" style="--i:2"><span class="wn-redo__old"><i>Search</i><em>Go</em></span><span class="wn-redo__new">{{ ic('search') }}<i>Search repositories</i><span class="wn-go">Search</span></span></div>
+        {% for row in libraries[:4] %}
+        <div class="wn-redo__card" style="--i:{{ loop.index + 2 }}"><span class="wn-redo__old"><b>{{ row.name }}</b><i>{{ row.repository }}</i><em>{{ "{:,}".format(row.stars) }} stars</em></span><span class="wn-redo__new">{{ lib(row) }}<p>{{ row.description }}</p></span></div>
+        {% endfor %}
+        <div class="wn-redo__bar" style="--i:0"><span class="wn-redo__old">{% for label in ('Home', 'Libraries', 'Releases', 'Settings') %}<em>{{ label }}</em>{% endfor %}</span><span class="wn-redo__new">{% for icon, label in [('house', 'Home'), ('library', 'Libraries'), ('newspaper', 'Releases'), ('settings', 'Settings')] %}<span{% if loop.index == 2 %} class="is-on"{% endif %}>{{ ic(icon) }}{{ label }}</span>{% endfor %}</span></div>
+    </div>
+
+{% elif kind == 'holographic' %}
     <div class="wn-foil"></div>
     <div class="wn-foil-card">{% if first %}{{ lib(first) }}<p>{{ first.description }}</p>{% endif %}<span class="wn-foil-button">Holographic</span><u class="wn-gleam"></u></div>
 

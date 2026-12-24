@@ -1,0 +1,85 @@
+{# Between the current version and the preview: books cover the page, the other version loads, and they part.
+   Both versions have this same file. switching.ts plays the first half, the script below the second half. #}
+{% macro spine(titles=('', '')) %}<span class="sw-book"><i><b class="sw-new">{{ titles[0] }}</b><b class="sw-current">{{ titles[1] }}</b></i></span>{% endmacro %}
+<style>
+.sw { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.5%, 1.079 25.5%, 1.064 29.9%, 1.013 39.6%, .995 47.4%, 1); inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #fff; perspective: 1400px; user-select: none; }
+.sw:popover-open { display: flex; justify-content: center; }
+.sw-book { position: relative; flex: 1 1 0; height: 130%; margin: -15vh -.5px 0; background: var(--cloth); color: var(--foil); will-change: transform; }
+.sw-book::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0007, #0000 14%, #ffffff30 30%, #0000 52%, #0006); }
+.sw-book::after { content: ""; position: absolute; inset: 21vh 0 auto; height: 58vh; border-block: 3px solid; box-shadow: 0 -9px 0 -7px, 0 9px 0 -7px; opacity: .75; }
+.sw-book i { position: absolute; inset: 15vh 0 auto; height: 100vh; display: grid; place-items: center; font-style: normal; }
+.sw-book b { grid-area: 1/1; writing-mode: vertical-rl; font-size: clamp(1rem, 2.1vw, 1.9rem); font-weight: 700; white-space: nowrap; }
+.sw-book:nth-child(1) { --n: 5; --cloth: #1b2a63; --foil: #a9b8ff; }
+.sw-book:nth-child(2) { --n: 4; --cloth: #e8def8; --foil: #4f378b; }
+.sw-book:nth-child(3) { --n: 3; --cloth: #6750a4; --foil: #eaddff; }
+.sw-book:nth-child(4) { --n: 2; --cloth: linear-gradient(160deg, #7fe3ff, #6f9bff 34%, #b79bff 60%, #ff9fd6 82%, #ffe3a8); --foil: #0b2447; }
+.sw-book:nth-child(5) { --n: 1; --cloth: #5865f2; --foil: #fff; }
+.sw-book:nth-child(7) { --n: 1; --cloth: #6b1532; --foil: #e4b45a; }
+.sw-book:nth-child(8) { --n: 2; --cloth: #f2f3f5; --foil: #14161f; }
+.sw-book:nth-child(9) { --n: 3; --cloth: #23806a; --foil: #d5fff0; }
+.sw-book:nth-child(10) { --n: 4; --cloth: #dba33d; --foil: #3a2505; }
+.sw-book:nth-child(11) { --n: 5; --cloth: #3b0d20; --foil: #e4b45a; }
+.sw-book:nth-child(7) b { font-family: Georgia, ui-serif, serif; }
+.sw-title { --n: 0; --cloth: #17152e; --foil: #cfc8ff; flex: 0 0 clamp(9.5rem, 24vw, 21rem); z-index: 1; }
+.sw-title::after { display: none; }
+.sw-title i { align-content: center; justify-items: start; gap: 1.1rem; padding-inline: clamp(1rem, 2.4vw, 2.2rem); }
+.sw-title svg { width: clamp(3rem, 6vw, 5rem); height: auto; }
+.sw-title b { grid-area: auto; writing-mode: initial; white-space: normal; text-wrap: balance; color: #fff; font-size: clamp(1.45rem, 3.1vw, 2.9rem); line-height: 1.08; letter-spacing: -.03em; }
+.sw-ribbon { position: absolute; z-index: 2; right: clamp(.8rem, 2vw, 1.8rem); top: 15vh; width: clamp(.8rem, 1.5vw, 1.25rem); height: 34vh; overflow: hidden; }
+.sw-ribbon::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #ff5f8f, #ff8fb0 45%, #e23e72); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - .7rem), 0 100%); transform: translateY(-100%); }
+/* The current version: the books of its logo. */
+.sw[data-to=current] .sw-book:nth-child(4n+1) { --cloth: #5865f2; --foil: #e8eaff; }
+.sw[data-to=current] .sw-book:nth-child(4n+2) { --cloth: #2a2e3f; --foil: #bfc2cc; }
+.sw[data-to=current] .sw-book:nth-child(4n+3) { --cloth: #f2f3f5; --foil: #14161f; }
+.sw[data-to=current] .sw-book:nth-child(4n) { --cloth: #bfc2cc; --foil: #14161f; }
+.sw[data-to=current] .sw-title.sw-title { --cloth: #14161f; }
+.sw[data-to=current] .sw-ribbon::before { background: linear-gradient(90deg, #5865f2, #8891f8 45%, #4650d0); }
+.sw[data-to=current] .sw-new, .sw:not([data-to=current]) .sw-current { display: none; }
+@media (max-width: 760px) { .sw-book:nth-child(-n+2), .sw-book:nth-child(n+10) { display: none; } }
+/* In: they drop onto the shelf, the title first, and keep being leafed past while it loads. */
+.sw[data-phase=leave] .sw-book { animation: sw-drop .95s var(--spring) calc(var(--n) * 75ms) backwards, sw-past 1.5s ease-in-out calc(1s + var(--n) * 95ms) infinite; }
+.sw[data-phase=leave] .sw-ribbon::before { animation: sw-ribbon 2.1s cubic-bezier(.2, .6, .3, 1) .5s both; }
+.sw[data-ready] .sw-ribbon::before { animation: none; transform: none; transition: transform .25s ease-out; }
+@keyframes sw-drop { from { transform: translateY(-104%); } }
+@keyframes sw-past { 0%, 46%, 100% { transform: none; } 20% { transform: translateY(-3.2vh); } }
+.sw[data-phase=leave] .sw-title { animation: sw-drop .95s var(--spring) backwards; }
+@keyframes sw-ribbon { to { transform: translateY(-14%); } }
+.sw[data-phase=cancel] { opacity: 0; transition: opacity .2s; }
+/* Out: the title is pulled from the shelf and the others part. */
+.sw[data-phase=arrive] { animation: sw-over 1.45s; }
+.sw[data-phase=arrive] .sw-ribbon::before { transform: none; }
+.sw[data-phase=arrive] .sw-book { animation: sw-part .95s cubic-bezier(.6, 0, .25, 1) calc(.38s + var(--n) * 28ms) both; }
+.sw[data-phase=arrive] .sw-book:nth-child(n+7) { --side: 1; }
+.sw[data-phase=arrive] .sw-title { animation: sw-pull .72s cubic-bezier(.55, -.18, .3, 1) .14s both; }
+@keyframes sw-pull { 22% { transform: translateY(2.5vh); } to { transform: translateY(-112%); } }
+@keyframes sw-part { to { transform: translateX(calc(var(--side, -1) * 62vw)) rotate(calc(var(--side, -1) * 7deg)); } }
+@keyframes sw-over { to { visibility: hidden; } }
+</style>
+<div class="sw" popover="manual" data-switching aria-hidden="true">
+    {{ spine() }}{{ spine(('Books on Home', 'Forks')) }}{{ spine(('Material 3', 'Libraries')) }}{{ spine(('Liquid Glass', 'Add-ons')) }}{{ spine(('Discord', 'Releases')) }}
+    <span class="sw-book sw-title"><i>
+        <svg viewBox="9 12 47 39" fill="none"><rect x="13" y="17" width="9" height="29" rx="2.5" fill="#f2f3f5"/><rect x="24.5" y="22" width="9" height="24" rx="2.5" fill="#bfc2cc"/><g transform="rotate(14 46 46)"><rect x="37.5" y="13" width="9.5" height="33" rx="2.5" fill="#5865f2"/><rect x="40" y="19" width="4.5" height="2.4" rx="1.2" fill="#e8eaff"/></g><rect x="10" y="46" width="44" height="4" rx="2" fill="#f2f3f5"/></svg>
+        <b class="sw-new">Opening the new Shelf</b><b class="sw-current">Back to the current Shelf</b>
+    </i><span class="sw-ribbon"></span></span>
+    {{ spine(('Burgundy', 'Compare')) }}{{ spine(('Presets', 'Features')) }}{{ spine(('Holographic', 'Languages')) }}{{ spine(('Calendar', 'Favorites' if favorites_enabled else 'Settings')) }}{{ spine() }}
+</div>
+<script>(() => {
+    const cover = document.currentScript.previousElementSibling, root = document.documentElement;
+    /** Resolves when the page can be seen, so that nothing opens behind the books. */
+    window.shelfArrival = Promise.resolve();
+    const hide = () => { if (cover.matches(':popover-open')) cover.hidePopover(); delete cover.dataset.phase; delete cover.dataset.ready; };
+    addEventListener('pageshow', event => { if (event.persisted) hide(); });
+    let note;
+    try { note = sessionStorage.getItem('shelf-switching'); sessionStorage.removeItem('shelf-switching'); } catch { return; }
+    const [to, at] = (note || '').split(' ');
+    if (!to || Date.now() - at > 15000 || !cover.showPopover || matchMedia('(prefers-reduced-motion: reduce)').matches
+        || root.dataset.motion === 'off' || root.dataset.motionAll === 'off') return;
+    cover.dataset.to = to;
+    cover.dataset.phase = 'arrive';
+    cover.showPopover();
+    window.shelfArrival = new Promise(done => {
+        const end = () => { hide(); done(); };
+        cover.addEventListener('animationend', event => { if (event.target === cover) end(); });
+        setTimeout(end, 5000);
+    });
+})();</script>

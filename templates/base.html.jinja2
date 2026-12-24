@@ -35,6 +35,7 @@
 {{ share_head or '' }}
 </head>
 <body{% if preferences %} data-sync-version="{{ preferences.version }}" data-activity-version="{{ preferences.activity.comparison.version if preferences.activity.comparison else '' }}.{{ preferences.activity.recent.version if preferences.activity.recent else '' }}"{% endif %} data-catalog-base="{{ page }}"{% if busy %} data-catalog-busy{% endif %}>
+{% if preview_mode %}{% include "components/switching.html.jinja2" %}{% endif %}
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
     <linearGradient id="lang-gradient-python" x2="1" y2="1"><stop offset=".5" stop-color="#3776AB"/><stop offset=".5" stop-color="#FFD43B"/></linearGradient>
     <linearGradient id="lang-gradient-kotlin" x2="1" y2="1"><stop stop-color="#7F52FF"/><stop offset=".5" stop-color="#C711E1"/><stop offset="1" stop-color="#E44857"/></linearGradient>

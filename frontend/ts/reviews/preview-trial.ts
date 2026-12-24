@@ -4,6 +4,7 @@ import { openDialog } from '../components/snap-sheet.js';
 import { openTour } from '../components/tour.js';
 import { base } from '../core/base.js';
 import { onPage } from '../core/page.js';
+import { switchVersion } from '../navigation/switching.js';
 import { FIRST_LOOK, isBusy, read, remember } from './invitation.js';
 import { fresh, nextQuestion, seePage, type TrialState } from './trial-rules.js';
 
@@ -102,10 +103,13 @@ const post = async (path: string, body?: URLSearchParams): Promise<void> => {
 
 const dialogOf = (moment: string): HTMLDialogElement | null => document.querySelector(`dialog[data-moment="${moment}"]`);
 
-/** Their version is chosen by now. The popup doesn't have to offer the preview again: Settings does. */
-function goBack(): void {
-  remember(OFF, '1');
-  location.assign(`${base}/`);
+function goBack(left = (): void => {}): Promise<void> {
+  return switchVersion('current', new URL(`${base}/`, location.href).href, async () => {
+    await post('leave');
+    // The popup doesn't have to offer the preview again: Settings does.
+    remember(OFF, '1');
+    left();
+  });
 }
 
 /** Runs what a dialog is for. When it fails, it stays open with what was typed. */
@@ -134,10 +138,7 @@ document.addEventListener('click', async event => {
     openDialog(dialog);
     return;
   }
-  try {
-    await post('leave');
-    goBack();
-  } catch { notify(FAILED); }
+  try { await goBack(); } catch { notify(FAILED); }
 });
 
 onPage(() => {
@@ -148,7 +149,7 @@ onPage(() => {
     const { asked, stopped, lastAsked } = state;
     Object.assign(state, fresh(Date.now()), { asked, stopped, lastAsked, toured: true });
   });
-  if (!toured) void openTour();
+  if (!toured) void Promise.resolve(window.shelfArrival).then(openTour);
 });
 
 if (trial) {
@@ -169,10 +170,10 @@ if (trial) {
     notify('Thanks, your feedback was sent.');
   });
   mountDialog('leaving', async dialog => {
-    await post('leave');
-    if (answerOf(dialog)) navigator.sendBeacon(`${base}/preview/feedback`, bodyOf(dialog));
-    update(state => { state.asked.push('leaving'); });
-    goBack();
+    await goBack(() => {
+      if (answerOf(dialog)) navigator.sendBeacon(`${base}/preview/feedback`, bodyOf(dialog));
+      update(state => { state.asked.push('leaving'); });
+    });
   });
   document.addEventListener('shelf:style-chosen', () => update(state => { state.styleChosen = Date.now(); }));
 
