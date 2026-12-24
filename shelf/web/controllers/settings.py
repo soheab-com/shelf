@@ -7,7 +7,7 @@ from litestar.exceptions import ValidationException
 from msgspec import Struct
 from litestar.response import Redirect, Template
 
-from shelf.web import visits
+from shelf.web import usage, visits
 from shelf.web.controllers import share
 from shelf.web.presets import GROUPS, LEVELS
 from shelf.web.controllers.common import (
@@ -55,6 +55,12 @@ class SettingsController(Controller):
             raise ValidationException("Unknown theme")
         if request.cookies.get("catalog-health-views") != "off":
             await visits.record_theme(data.theme)
+
+    @post("/used", name="settings-used", status_code=204, request_max_body_size=16_384)
+    async def used(self, request: Request, data: dict[str, str]) -> None:
+        """Once a day from each browser: the settings that aren't the default."""
+        if usage.counts(request):
+            await usage.record_settings(data)
 
     @get("/presets", name="settings-presets")
     async def presets(self, request: Request) -> Template:

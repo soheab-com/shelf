@@ -71,6 +71,40 @@
             </ul>
             <p>Spotted something wrong? <a href="{{ page }}/suggest">Suggest a library</a>, or open one and choose “Suggest an edit”.</p>
         </section>
+        {% elif tab == 'search' %}
+        <section class="settings-card" id="about-search">
+            <h2>Searching</h2>
+            <p>A regular search looks for every word you type in a library's name, owner, description, language, GitHub topics, features, maintainers, package names and the library it extends. Names come first: the exact name, then names that start with what you typed, then other matches.</p>
+            <p>Small typos are fine in names and most other words. A word of 4 to 7 letters may have one mistake, a longer one two. Descriptions have to match as typed.</p>
+        </section>
+        <section class="settings-card" id="about-describe">
+            <h2>Describing what you need</h2>
+            <p>With “Describe what you’re looking for” you write a sentence, such as <a href="{{ route_url('catalog-home', query={'intent': '1', 'q': 'a Python library for a music bot'}) }}">a Python library for a music bot</a>. Not every word has to match. Shelf ranks libraries by how well they fit the whole sentence:</p>
+            <ol>
+                <li>Words that say little here, like “a”, “for”, “bot” and “library”, are left out.</li>
+                <li>The rarer a word is on Shelf, the more it counts. “Lavalink” says more than “Discord”.</li>
+                <li>Some words bring related ones along, which count for {{ describing.related }}% of a word you typed. In the groups below, any word before the arrow adds the rest of its group.</li>
+                <li>A library that matches with few words beats one that mentions everything, so a long list of topics doesn't help.</li>
+                <li>Libraries that score less than {{ describing.weak }}% of the best match are left out. If you typed the exact name of a library, it comes first.</li>
+            </ol>
+            <details class="about-pattern about-pattern--words">
+                <summary><strong>Related words</strong><span>{{ describing.concepts | length }} groups</span></summary>
+                <ul>{% for words, related in describing.concepts %}<li>{{ words | join(', ') }} → {{ related | join(', ') }}</li>{% endfor %}</ul>
+            </details>
+            <h3>One box for both</h3>
+            <p>In <a href="{{ page }}/settings/look#catalog-one-search">Settings, Display</a> you can turn the search box into one that does both. Five words or more count as a description. So do three or four words when one of them makes it a sentence, like “for”, “with” or “need”.</p>
+        </section>
+        {% if ai_search %}<section class="settings-card" id="about-ai">
+            <h2>What AI adds</h2>
+            <p>Words alone miss some descriptions. “Keep trolls out” is about moderation, but doesn't say so. That's why Shelf shows its own results first, then asks <a href="https://typesafe.ai/" rel="noopener">Jev by TypeSafe</a> what your sentence means and sorts the list again. If you're already reading the results, you get a “Show better matches” button instead.</p>
+            <p>Jev only gets your sentence and a fixed set of questions: which programming language you want, and whether you're after any of the topics below. Shelf uses an answer when Jev is at least {{ describing.sure }}% sure, with {{ describing.most }} topics at most. Each one adds a few words to your search, which count for {{ describing.meant }}% of a word you typed. What it understood is shown above the results.</p>
+            <p>Jev doesn't see Shelf's libraries, pick results or write anything you read. If it's slow or doesn't answer, you keep the first list.</p>
+            <details class="about-pattern about-pattern--words">
+                <summary><strong>Topics</strong><span>{{ describing.topics | length }} questions</span></summary>
+                <ul>{% for label, question in describing.topics %}<li><strong>{{ label }}:</strong> {{ question }}</li>{% endfor %}</ul>
+            </details>
+            <p>You can turn this off in <a href="{{ page }}/settings/look#catalog-health-ai">Settings, Display</a>. What happens to your sentence is on the <a href="{{ page }}/about/privacy">Privacy</a> tab.</p>
+        </section>{% endif %}
         {% elif tab == 'finding' %}
         <section class="settings-card" id="about-find">
             <h2>Finding libraries</h2>
@@ -283,17 +317,19 @@
         {% elif tab == 'privacy' %}
         <section class="settings-card" id="about-privacy">
             <h2>What Shelf keeps about you</h2>
-            <p>Shelf counts visits and stores the totals for each day: which pages were viewed, where people came from, their country, browser and device type, what they searched for and which libraries they compared. Your IP address isn't stored. Unique visitors are counted with a code made from your connection that changes every day and is thrown away at midnight, so a visit today can't be linked to one tomorrow. A small cookie remembers the day of your first visit, which is how returning visitors are told apart from new ones.</p>
-            <p>Settings stay in this browser unless you turn on sync in <a href="{{ page }}/settings/account">Account settings</a>. Sync saves appearance, catalog display, Health display and navigation preferences with your account. You can download them with your Shelf data. Turning sync off deletes the account copy. Visit counting, review controls and Health scoring inputs always stay local.</p>
+            <p>Shelf counts visits and stores the totals for each day: which pages were viewed, where people came from, their country, browser and device type, what they searched for and which libraries they compared. These totals don’t contain your IP address. Unique visitors are counted with a code made from your connection that changes every day and is thrown away at midnight, so a visit today can't be linked to one tomorrow. A small cookie remembers the day of your first visit, which is how returning visitors are told apart from new ones. The web server that Shelf runs on also logs each request with its IP address and full page address, searches included, and deletes that log after 30 days at most.</p>
+            <p>Your settings are saved in this browser only, unless you turn on sync in <a href="{{ page }}/settings/account">Account settings</a>. Sync saves appearance, catalog display, Health display and navigation preferences with your account. You can download them with your Shelf data. Turning sync off deletes the account copy. Visit counting, review controls and Health scoring inputs always stay local.</p>
             <p>You can separately save your current comparison and your ten most recently viewed public repositories. Both are off by default. In Account settings you can clear either list or turn it off to delete it. Your data download includes both saved lists.</p>
             <p>When you apply a different visual style, Shelf adds one to the daily total for that theme. These totals contain no account or visitor identifiers.</p>
             <p>When you open a person on a library's page, your browser asks GitHub for their recent commits, so GitHub can see that request.</p>
-            <p>If you turn off view counting in <a href="{{ page }}/settings/health">Settings → Health</a>, Shelf skips both visit and theme counts for this browser.</p>
+            <p>If you turn off view counting in <a href="{{ page }}/settings/health">Settings → Health</a>, Shelf leaves this browser out of all of these counts.</p>
             {% if preview_mode == 'trial' %}<p>While you try the new Shelf, your browser remembers which pages you open in it and how often. If you switch back, that list goes to Shelf’s owner in a message, with your reason if you give one and your country, browser and device type. It has no searches, name or account in it, and Shelf doesn’t store it. It isn’t sent if you turned off view counting.</p>{% endif %}
 
             <p>When you sign in with Discord to post a review, send a suggestion or request a refresh, your Discord username, display name and avatar are kept with it so the owner can see who sent it. Only the owner sees this.</p>
             {% if ai_search %}<p>When you describe what you’re looking for, Shelf sends that sentence to <a href="https://typesafe.ai/legal/privacy-policy" rel="noopener">TypeSafe</a>, whose AI works out what you mean. Your IP address, name and account don’t go along, so leave personal details out of the sentence too. TypeSafe says it doesn’t train on it. Shelf remembers the answer until it restarts. You can turn this off in <a href="{{ page }}/settings/look#catalog-health-ai">Settings, Display</a>. Regular searches never leave Shelf.</p>{% endif %}
 
+            <p>What you type under Describe what you’re looking for, or as a sentence in the search box, is kept for 90 days with how much it found, so the owner can see what Shelf is missing. Shelf saves it without who wrote it, but word for word, so leave personal details out.</p>
+            <p>Once a day your browser tells Shelf which settings you changed, such as your design, text size, or whether AI may read your descriptions. Shelf only adds them to that day’s totals. Turning off view counting stops this, and keeps your descriptions out of the stats too.</p>
             <p>A search term only appears in the owner's stats once at least two different people have searched for it.</p>
         </section>
         {% elif tab == 'patterns' %}

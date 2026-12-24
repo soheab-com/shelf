@@ -2,6 +2,7 @@
 
 .admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-content: start; }
 :root:root main .admin > .preferences-tabs { margin: 0; justify-self: start; width: min(100%, 34rem); }
+:root:root main .admin > .preferences-tabs:has(> :nth-child(7)) { width: min(100%, 48rem); }
 .admin .settings-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; align-content: start; scroll-margin-top: 5rem; }
 .admin .settings-group__title { display: flex; align-items: center; gap: .5rem; }
 .admin-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.1rem; align-items: start; }
@@ -192,6 +193,10 @@
 .admin-table thead th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-size: var(--size-caption); font-weight: 600; }
 .admin-table .num { text-align: end; }
 .admin-table--fit th { white-space: normal; }
+/* Whole sentences, with the numbers still in view on a phone. */
+.table-wrap--said { max-height: 32rem; }
+.admin-table--said tbody :is(th, .said) { min-width: 9.5rem; white-space: normal; overflow-wrap: anywhere; }
+.admin-table--said tbody > tr > * { vertical-align: top; }
 .admin-table--data td { max-width: 24rem; min-width: 5rem; white-space: normal; overflow-wrap: anywhere; vertical-align: top; font: .82rem ui-monospace, "SF Mono", Menlo, monospace; }
 
 /* Runs, repositories and settings */

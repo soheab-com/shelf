@@ -35,7 +35,7 @@ onPage(signal => {
   async function sortAgain(): Promise<void> {
     const url = new URL(location.href), finishProgress = startProgress();
     try {
-      const response = await fetch(url, { signal });
+      const response = await fetch(url, { signal, headers: { 'X-Shelf-Sorted': '1' } });
       const html = await response.text();
       if (!response.ok || signal.aborted || !show(readPage(html), query!)) return;
       rememberPage({ url, html });

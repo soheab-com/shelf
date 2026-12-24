@@ -21,10 +21,10 @@ from litestar.response import File, Response, Template
 
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
-from shelf.web import browse
+from shelf.web import browse, visits
 from shelf.web.controllers.admin import admin_page
 from shelf.web.controllers.common import FIELD_NAMES, HEADERS, require_owner
-from shelf.web.insights import community, comparisons, github, libraries, storage, trial, visitors
+from shelf.web.insights import choices, community, comparisons, github, libraries, searches, storage, trial, visitors
 from shelf.web.insights.base import OLDEST, RANGES, Filters
 
 DOWNLOAD_LOCK = asyncio.Lock()
@@ -123,6 +123,22 @@ class InsightsController(Controller):
         return await insights_page(
             request, "community", filters, data=await community.report(filters, FIELD_NAMES), shown=community.SHOWN,
             trial=await trial.report(filters.period))
+
+    @get("/searches", name="admin-searches")
+    async def searches(self, request: Request) -> Template:
+        filters = Filters(request.query_params, searches.FIELDS, {"show": "terms"}, {"show": searches.SHOWN})
+        return await insights_page(
+            request, "searches", filters, data=await searches.report(filters), shown=searches.SHOWN, keep=visits.KEEP_DESCRIPTIONS)
+
+    @get("/searches/export", name="admin-searches-export")
+    async def export_descriptions(self, request: Request) -> Response[str]:
+        filters = Filters(request.query_params, {})
+        return csv_file("descriptions", filters, searches.EXPORT, await searches.export(filters))
+
+    @get("/choices", name="admin-choices")
+    async def choices(self, request: Request) -> Template:
+        filters = Filters(request.query_params, {})
+        return await insights_page(request, "choices", filters, data=await choices.report(filters))
 
     @get("/libraries", name="admin-libraries")
     async def libraries(self, request: Request) -> Template:

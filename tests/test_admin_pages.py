@@ -19,6 +19,7 @@ PAGES = (
     "/admin/repositories", "/admin/visitors", "/admin/visitors?range=today", "/admin/visitors?range=365",
     "/admin/visitors?who=new&country=NL&page=Catalog&library=1", "/admin/visitors?who=junk&range=junk&from=junk&library=junk&by=junk",
     "/admin/comparisons", "/admin/comparisons?library=1&size=2&by=views&range=today",
+    "/admin/searches", "/admin/searches?show=described&range=today", "/admin/searches?range=365", "/admin/choices", "/admin/choices?range=7",
     "/admin/community", "/admin/community?show=reviews&range=yesterday", "/admin/community?show=junk",
     "/admin/libraries", "/admin/libraries?show=health&language=Python&range=365", "/admin/libraries?kind=junk&show=junk&range=today",
     "/admin/stats", "/admin/stats?range=today&caller=stars&bucket=core", "/admin/database", "/admin/database?sort=growth",

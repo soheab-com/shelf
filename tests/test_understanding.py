@@ -96,9 +96,12 @@ async def test_the_words_come_first_and_the_meaning_sorts_again(monkeypatch):
         assert "Shelf understood" not in (await client.get(f"/?intent=1&{query}", headers=no)).text and len(jev.asked) == 1
         assert "catalog-health-ai" in (await client.get("/settings/look")).text
         assert "TypeSafe" in (await client.get("/about/privacy")).text
+        assert "What AI adds" in (await client.get("/about/search")).text
         monkeypatch.delenv("SHELF_TYPESAFE_API_KEY")
         assert "catalog-health-ai" not in (await client.get("/settings/look")).text
         assert "TypeSafe" not in (await client.get("/about/privacy")).text
+        page = (await client.get("/about/search")).text
+        assert "Describing what you need" in page and "What AI adds" not in page
 
 
 OWNER = {"X-Shelf-Owner": "1", "Origin": "http://testserver.local"}

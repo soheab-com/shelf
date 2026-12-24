@@ -35,6 +35,10 @@ from shelf.web import events
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 400
+# A description is someone's own words, so it goes sooner than the totals.
+KEEP_DESCRIPTIONS = 90
+# How long someone can pause in the middle of a word, in seconds.
+TYPING_FOR = 20
 THEMES = {
     "default": "Default",
     "material": "Material 3",
@@ -105,6 +109,8 @@ class Visit(msgspec.Struct):
     hash: str
     term: str = ""
     clicked_term: str = ""
+    # Shelf searches while people type. Only the last of those is what they searched for.
+    typing: bool = False
     library: int = 0
     comparison: str = ""
     """The ids of the libraries that were compared, in order: "12,34"."""
@@ -154,7 +160,11 @@ def page_of(path: str, root: str) -> str:
 
 
 def search_term(query: str) -> str:
-    values = parse_qs(query).get("q") or [""]
+    """Not a description: those are counted in usage.py."""
+    fields = parse_qs(query)
+    if fields.get("intent") == ["1"]:
+        return ""
+    values = fields.get("q") or [""]
     return " ".join(values[0].lower().split())[:60]
 
 
@@ -181,6 +191,8 @@ class Counter_:
         self.strangers: set[str] = set()
         self.terms: Counter[tuple[str, str]] = Counter()
         self.term_hashes: set[tuple[str, str, str]] = set()
+        # The last thing each visitor was typing: its day, the term, when, and whether it was their first time with it.
+        self.typed: dict[str, tuple[str, str, float, bool]] = {}
         self.clicks: Counter[tuple[str, str]] = Counter()
         self.comparisons: Counter[tuple[str, str]] = Counter()
         self.comparison_hashes: set[tuple[str, str, str]] = set()
@@ -205,6 +217,10 @@ def record(visit: Visit) -> None:
         visit.day, visit.page, visit.library, visit.referrer, visit.country,
         visit.browser, visit.device, int(bool(visit.returning)), int(bool(visit.bot)),
     )
+    if visit.typing:
+        # Another list on the same page, not another page.
+        count_term(visit)
+        return
     state.views[row] += 1
     if visit.hash not in state.seen:
         state.seen.add(visit.hash)
@@ -213,14 +229,33 @@ def record(visit: Visit) -> None:
         if not visit.bot:
             hour = datetime.fromtimestamp(visit.ts, UTC).hour if visit.ts else datetime.now(UTC).hour
             state.hourly[visit.day, hour] += 1
-    if visit.term and not visit.bot:
-        state.terms[visit.day, visit.term] += 1
-        state.term_hashes.add((visit.day, visit.term, visit.hash))
+    count_term(visit)
     if visit.comparison and not visit.bot:
         state.comparisons[visit.day, visit.comparison] += 1
         state.comparison_hashes.add((visit.day, visit.comparison, visit.hash))
     if visit.clicked_term and not visit.bot:
         state.clicks[visit.day, visit.clicked_term] += 1
+
+
+def count_term(visit: Visit) -> None:
+    if visit.term and not visit.bot:
+        forget_half_typed(visit)
+        key = (visit.day, visit.term, visit.hash)
+        if visit.typing:
+            state.typed[visit.hash] = (visit.day, visit.term, visit.ts, key not in state.term_hashes)
+        state.terms[visit.day, visit.term] += 1
+        state.term_hashes.add(key)
+
+
+def forget_half_typed(visit: Visit) -> None:
+    """Takes back what the same person had typed a moment earlier, when this goes on from it."""
+    day, term, ts, first = state.typed.pop(visit.hash, ("", "", 0.0, False))
+    if term and day == visit.day and visit.ts - ts < TYPING_FOR and (visit.term.startswith(term) or term.startswith(visit.term)):
+        state.terms[day, term] -= 1
+        if not state.terms[day, term]:
+            del state.terms[day, term]
+        if first:
+            state.term_hashes.discard((day, term, visit.hash))
 
 
 async def library_ids() -> dict[str, int]:
@@ -250,7 +285,7 @@ def from_log(line: LogLine, root: str) -> Visit | None:
         return None
     if not _first(line.resp_headers, "Content-Type").startswith("text/html"):
         return None
-    if _first(request.headers, "X-Catalog-Background") == "scan-poll":
+    if _first(request.headers, "X-Catalog-Background") == "scan-poll" or _first(request.headers, "X-Shelf-Sorted") == "1":
         return None
     target = urlsplit(request.uri)
     path = target.path.removeprefix(root) or "/"
@@ -282,6 +317,7 @@ def from_log(line: LogLine, root: str) -> Visit | None:
         bot=bool(BOT.search(agent)) or not agent or key in state.strangers,
         hash=key,
         term=search_term(target.query) if page == "Catalog" else "",
+        typing=_first(request.headers, "X-Shelf-Typing") == "1",
         clicked_term=search_term(referrer_url.query) if own_search and page.startswith("Library") else "",
         library=_library_of(path),
         comparison=comparison_of(target.query) if page == "Compare" else "",
@@ -369,6 +405,7 @@ async def flush() -> None:
     terms, term_hashes, clicks = state.terms, state.term_hashes, state.clicks
     state.views, state.first, state.hashes = Counter(), Counter(), set()
     state.terms, state.term_hashes, state.clicks = Counter(), set(), Counter()
+    state.typed = {}
     comparisons, comparison_hashes = state.comparisons, state.comparison_hashes
     state.comparisons, state.comparison_hashes = Counter(), set()
     today = datetime.now(UTC).date().isoformat()
@@ -414,6 +451,9 @@ async def flush() -> None:
             await conn.execute("DELETE FROM visit_terms WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM visits_hourly WHERE day < ?", (cutoff,))
             await conn.execute("DELETE FROM comparisons_daily WHERE day < ?", (cutoff,))
+            await conn.execute("DELETE FROM settings_daily WHERE day < ?", (cutoff,))
+            descriptions = (datetime.now(UTC).date() - timedelta(days=KEEP_DESCRIPTIONS)).isoformat()
+            await conn.execute("DELETE FROM descriptions_daily WHERE day < ?", (descriptions,))
             await conn.execute("INSERT OR REPLACE INTO scan_state VALUES (?, ?)", (POSITION_KEY, reader.position()))
         state.saved_position = reader.position()
     except Exception:

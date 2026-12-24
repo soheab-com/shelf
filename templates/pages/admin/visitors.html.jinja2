@@ -46,17 +46,6 @@
     {{ parts.top_list('Devices', data.lists.device, filters, 'device') }}
     {% if data.rising %}{{ parts.top_list('Viewed more than before', data.rising, filters, 'library') }}{% endif %}
 </div>
-{% if not active %}
-<section class="settings-group">
-    <h2 class="settings-group__title">What people search for</h2>
-    <div class="settings-card">
-        {% if data.terms %}<div class="table-wrap" role="region" aria-label="Search terms" tabindex="0"><table class="admin-table">
-            <thead><tr><th scope="col">Term</th><th scope="col" class="num">Searches</th><th scope="col" class="num">Visitors</th><th scope="col" class="num">Opened a result</th></tr></thead>
-            <tbody>{% for t in data.terms %}<tr><th scope="row"><a href="{{ route_url('catalog-home', query={'q': t.term}) }}">{{ t.term }}</a></th><td class="num">{{ t.searches }}</td><td class="num">{{ t.visitors }}</td><td class="num">{{ t.clicked }}%</td></tr>{% endfor %}</tbody>
-        </table></div>{% else %}<p class="info-empty">A term shows up once two visitors have searched for it.</p>{% endif %}
-    </div>
-</section>
-{% endif %}
 <div class="settings-card"><div class="setting-row"><p><strong>Download</strong><span>The counts behind this page, with the same filters, as CSV.</span></p><a class="button" href="{{ page }}/admin/visitors/export{{ filters.address() }}" download>Download</a></div></div>
 <p class="settings-footnote">Only counts are kept. Shelf stores no IP addresses and counts visitors with a code that changes every day, so nobody can be followed from one day to the next. People who turned off view counting aren’t in here. A visitor counts once a day, on the page they came in on. A request that says it came from a Shelf page, by someone who never opened one, counts as a bot.</p>
 {% endblock %}

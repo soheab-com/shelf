@@ -7,6 +7,7 @@ from typing import Literal
 from litestar import Controller, Request, get
 from litestar.response import Template
 
+from shelf.catalog import intent_search, understanding
 from shelf.web.controllers.common import (
     alphabetical,
     HEADERS,
@@ -18,11 +19,12 @@ from shelf.web.controllers.common import (
 )
 
 
-Tab = Literal["overview", "finding", "reading", "health", "updates", "privacy", "patterns"]
+Tab = Literal["overview", "search", "finding", "reading", "health", "updates", "privacy", "patterns"]
 TABS: dict[str, tuple[str, str, str]] = {
     # key: (label, icon, subtitle)
     "overview": ("Overview", "info", "What’s on Shelf and where its coverage ends."),
-    "finding": ("Finding", "search", "How libraries, add-ons and forks are found and sorted."),
+    "search": ("Search", "search", "How searching and describing work."),
+    "finding": ("Finding", "binoculars", "How libraries, add-ons and forks are found and sorted."),
     "reading": ("Reading", "code", "What Shelf reads from each repository."),
     "health": ("Health", "heart-pulse", "How health, stars and activity are worked out."),
     "updates": ("Updates", "refresh-cw", "When things are refreshed, and how to ask for it."),
@@ -30,7 +32,7 @@ TABS: dict[str, tuple[str, str, str]] = {
     "patterns": ("Patterns", "list-filter", "The exact patterns the scanner uses."),
 }
 # Sections that used to be anchors on one long page, and the tab that has them now.
-ANCHOR_TABS = {"about-what": "", "about-limits": "", "about-find": "finding", "about-addons": "finding", "about-check": "reading", "about-versions": "reading", "about-packages": "reading", "about-people": "reading", "about-health": "health", "about-activity": "health", "about-updates": "updates", "about-news": "updates", "about-edits": "updates", "about-patterns": "patterns", "about-privacy": "privacy", "refreshing": "updates"}
+ANCHOR_TABS = {"about-what": "", "about-limits": "", "about-search": "search", "about-describe": "search", "about-ai": "search", "about-find": "finding", "about-addons": "finding", "about-check": "reading", "about-versions": "reading", "about-packages": "reading", "about-people": "reading", "about-health": "health", "about-activity": "health", "about-updates": "updates", "about-news": "updates", "about-edits": "updates", "about-patterns": "patterns", "about-privacy": "privacy", "refreshing": "updates"}
 
 
 class AboutController(Controller):
@@ -74,5 +76,14 @@ class AboutController(Controller):
                 "about_tabs": TABS,
                 "tab_titles": {key: value[2] for key, value in TABS.items()},
                 "anchor_tabs": ANCHOR_TABS,
+                "describing": {
+                    "concepts": [(words.split(), related.split()) for words, related in intent_search.CONCEPTS],
+                    "related": round(100 * intent_search.RELATED),
+                    "weak": round(100 * intent_search.WEAK),
+                    "meant": round(100 * intent_search.MEANT),
+                    "sure": round(100 * understanding.SURE),
+                    "most": understanding.MOST_TOPICS,
+                    "topics": [(label, question) for label, question, _ in understanding.TOPICS.values()],
+                },
             },
         )

@@ -1,0 +1,41 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Search · Admin · Shelf{% endblock %}
+{% block admin %}
+{{ parts.period_nav(filters, ranges) }}
+{% call parts.filter_fold(page ~ '/admin/searches') %}{{ parts.dates(filters, oldest) }}{% endcall %}
+<section class="settings-group">
+    <h2 class="settings-group__title">{{ shown[filters['show']][0] }}</h2>
+    <dl class="settings-card admin-stats">
+        {% for key, (label, _) in shown.items() %}{{ parts.stat_link(label, '{:,}'.format(data.counts[key]), parts.versus(data.changes[key], period), filters.address(show=key), filters['show'] == key) }}{% endfor %}
+        {{ parts.stat('Different searches', '{:,}'.format(data.different)) }}
+        {{ parts.stat('Opened a library', data.opened ~ '%' if data.counts.terms else '—', 'after searching') }}
+        {{ parts.stat('Descriptions that found nothing', '{:,}'.format(data.empty)) }}
+    </dl>
+    <div class="settings-card">{{ parts.chart(data.chart, shown[filters['show']][1], shown[filters['show']][0] ~ ' per ' ~ ('week' if period.unit == 'week' else 'day'), before=data.before) }}</div>
+</section>
+<section class="settings-group" id="descriptions">
+    <h2 class="settings-group__title">What people describe</h2>
+    <div class="settings-card">
+        {% if data.descriptions %}<div class="table-wrap table-wrap--said" role="region" aria-label="Descriptions" tabindex="0"><table class="admin-table admin-table--said">
+            <thead><tr><th scope="col">Description</th><th scope="col" class="num">Found</th><th scope="col" class="num">With AI</th><th scope="col" class="num">Searches</th><th scope="col">Understood as</th><th scope="col">Day</th></tr></thead>
+            <tbody>{% for row in data.descriptions %}<tr><th scope="row"><a href="{{ route_url('catalog-home', query={'intent': '1', 'q': row.text}) }}">{{ row.text | e }}</a></th><td class="num">{{ row.found if row.found is not none else '—' }}</td><td class="num">{{ row.found_with_ai if row.found_with_ai is not none else '—' }}</td><td class="num">{{ row.searches }}</td><td class="said">{{ row.understood or '—' }}</td><td>{{ row.day }}</td></tr>{% endfor %}</tbody>
+        </table></div>{% else %}<p class="info-empty">Nobody has described anything in this period.</p>{% endif %}
+    </div>
+</section>
+<div class="admin-columns">
+    {{ parts.top_list('What descriptions are about', data.topics) }}
+    {{ parts.top_list('Searches that find nothing', data.missing) }}
+</div>
+<section class="settings-group">
+    <h2 class="settings-group__title">Search terms</h2>
+    <div class="settings-card">
+        {% if data.terms %}<div class="table-wrap" role="region" aria-label="Search terms" tabindex="0"><table class="admin-table">
+            <thead><tr><th scope="col">Term</th><th scope="col" class="num">Searches</th><th scope="col" class="num">Visitors</th><th scope="col" class="num">Opened a library</th><th scope="col" class="num">Finds today</th></tr></thead>
+            <tbody>{% for row in data.terms %}<tr><th scope="row"><a href="{{ route_url('catalog-home', query={'q': row.term}) }}">{{ row.term | e }}</a></th><td class="num">{{ '{:,}'.format(row.searches) }}</td><td class="num">{{ '{:,}'.format(row.people) }}</td><td class="num">{{ row.opened }}%</td><td class="num">{{ row.finds }}</td></tr>{% endfor %}</tbody>
+        </table></div>{% else %}<p class="info-empty">A term shows up once two visitors have searched for it.</p>{% endif %}
+    </div>
+</section>
+<div class="settings-card"><div class="setting-row"><p><strong>Download</strong><span>The descriptions of this period, as CSV.</span></p><a class="button" href="{{ page }}/admin/searches/export{{ filters.address(show='') }}" download>Download</a></div></div>
+<p class="settings-footnote">{% if data.rare %}{{ '{:,}'.format(data.rare) }} searches had a term only one visitor used, so those stay hidden. {% endif %}Descriptions are kept for {{ keep }} days, without anything about who wrote them. Bots, your own searches and people who turned off view counting are left out. Until 24 December 2026, half-typed words counted as searches too.</p>
+{% endblock %}

@@ -76,6 +76,7 @@ const ICONS = {
   'refresh-cw': 'regular/arrows-clockwise',
   'rotate-ccw': 'regular/arrows-counter-clockwise',
   search: 'regular/magnifying-glass',
+  binoculars: 'regular/binoculars',
   settings: 'regular/gear-six',
   shield: 'regular/shield',
   'shield-check': 'regular/shield-check',

@@ -27,6 +27,10 @@ CONCEPTS = (
     ("dashboard frontend web", "oauth oauth2"),
 )
 
+# How much a related word counts, next to one they used themselves.
+RELATED = 0.32
+# What scores less than this part of the best match is left out.
+WEAK = 0.35
 # Less than a word they used themselves, more than one that is only related to it.
 MEANT = 0.6
 
@@ -44,7 +48,7 @@ def rank_intent(query: str, rows: list[dict[str, Any]], meant: Iterable[str] = (
         aliases = aliases.split()
         if terms.intersection(aliases):
             for word in (*aliases, *related.split()):
-                weights.setdefault(word, 0.32)
+                weights.setdefault(word, RELATED)
 
     for word in meant:
         weights[word] = max(weights.get(word, 0), MEANT)
@@ -68,4 +72,4 @@ def rank_intent(query: str, rows: list[dict[str, Any]], meant: Iterable[str] = (
         scores[row["id"]] = sum(idf[word] * active_weights[word] for word in overlap) / (length * magnitude)
     # Discard weak matches that only share a generic word with a strong result.
     strongest = max((score for score in scores.values() if score < 2), default=0.0)
-    return {key: score for key, score in scores.items() if score >= strongest * 0.35}
+    return {key: score for key, score in scores.items() if score >= strongest * WEAK}

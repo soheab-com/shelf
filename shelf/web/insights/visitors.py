@@ -25,13 +25,6 @@ DIMENSIONS = ("country", "device", "browser", "referrer", "page")
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
-class TermRow(msgspec.Struct):
-    term: str
-    searches: int
-    visitors: int
-    clicked: int
-
-
 class Report(msgspec.Struct):
     visitors: int
     visitors_change: int | None
@@ -51,7 +44,6 @@ class Report(msgspec.Struct):
     rising: list[Item]
     weekdays: list[tuple[str, int]]
     hours: list[tuple[str, int]]
-    terms: list[TermRow]
 
 
 def page_name(page: str) -> str:
@@ -142,10 +134,6 @@ async def report(filters: Filters) -> Report:
         old_libraries = dict(await ranked("library", "views", before, 5000)) if old_views else {}
         landing = [] if filters["page"] or filters["library"] else items(await ranked("page", "visitors", period), page_name)
         hours = await by_hour(period) if period.days > 1 and not narrowed else {}
-        terms = await conn.fetchall(
-            "SELECT term, sum(searches), sum(visitors), sum(clicks) FROM visit_terms WHERE day BETWEEN ? AND ?"
-            " GROUP BY term HAVING sum(visitors) >= 2 ORDER BY 2 DESC LIMIT 50", period.bounds,
-        )
 
     weekdays: list[tuple[str, int]] = []
     if period.days >= 14 and any(days.values()):
@@ -172,10 +160,6 @@ async def report(filters: Filters) -> Report:
         rising=rising,
         weekdays=weekdays,
         hours=[(f"{hour:02}:00", hours.get(f"{hour:02}", 0)) for hour in range(24)] if hours else [],
-        terms=[
-            TermRow(term, searches, people, min(100, round(100 * clicks / searches)) if searches else 0)
-            for term, searches, people, clicks in terms
-        ],
     )
 
 

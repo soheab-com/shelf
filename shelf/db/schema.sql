@@ -160,6 +160,26 @@ CREATE TABLE IF NOT EXISTS visit_terms (
     PRIMARY KEY (day, term)
 ) WITHOUT ROWID;
 
+-- What people described in the search box, for 90 days. Nothing here says who it was.
+CREATE TABLE IF NOT EXISTS descriptions_daily (
+    day TEXT NOT NULL,
+    text TEXT NOT NULL,
+    searches INTEGER NOT NULL,
+    found INTEGER,
+    found_with_ai INTEGER,
+    understood TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (day, text)
+);
+
+-- How many browsers used a setting that day. The empty key counts the browsers.
+CREATE TABLE IF NOT EXISTS settings_daily (
+    day TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    PRIMARY KEY (day, key, value)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS visit_term_hashes (
     day TEXT NOT NULL,
     term TEXT NOT NULL,

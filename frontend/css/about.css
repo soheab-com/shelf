@@ -19,7 +19,8 @@
         grid-column: 1 / -1;
     }
 
-    .about[data-about-tab="reading"] > #about-packages { grid-row: span 2; }
+    :root:root main > .about.settings-stack[data-about-tab="search"] { grid-template-rows: auto 1fr; }
+    .about[data-about-tab="reading"] > #about-packages, .about[data-about-tab="search"] > #about-describe { grid-row: span 2; }
 }
 
 /* About page and site footer. */
@@ -133,3 +134,7 @@ main :is(.surface, .info-group, .settings-card, .activity-section) {
 :root:root :is(main.catalog-home, .card-preview) .library-card, :root:root main :is(.surface, .info-group, .settings-card, .news-teaser) {
     box-shadow: 0 1px 2px light-dark(rgb(15 17 23 / .08), rgb(0 0 0 / .45));
 }
+
+/* A fold in the middle of a text, named in words instead of code. */
+.about-pattern--words { margin-block: .9rem; border-bottom: 1px solid var(--border); }
+.about .about-pattern--words summary strong { font: inherit; font-weight: 650; }

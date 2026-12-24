@@ -24,7 +24,7 @@ from shelf.catalog.intent_search import rank_intent
 from shelf.catalog.understanding import NOTHING, known, understand
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.refresh.feature_tracking import tracking
-from shelf.web import summary
+from shelf.web import summary, usage
 from shelf.web.assessment import catalog_search_rows
 from shelf.web.compare_hints import feature_hint, hints
 from shelf.web.icons import language_color, language_icon
@@ -489,6 +489,10 @@ class CatalogController(Controller):
                 ask_ai = meaning is None and request.headers.get("x-shelf-typing") != "1"
             scores = rank_intent(q, scoped_rows, understood.words)
             visible = [row for row in scoped_rows if row["id"] in scores]
+            if (request.headers.get("x-shelf-typing") != "1" and request.headers.get("x-catalog-background") != "scan-poll"
+                    and not autocomplete and usage.counts(request)):
+                await usage.record_description(
+                    q, len(visible), understood.labels, again=request.headers.get("x-shelf-sorted") == "1")
         elif terms:
             scores = {
                 row["id"]: row["search_entry"].score(query, terms, compact)

@@ -1,0 +1,17 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}Settings people use · Admin · Shelf{% endblock %}
+{% block admin %}
+{{ parts.period_nav(filters, ranges) }}
+{% call parts.filter_fold(page ~ '/admin/choices') %}{{ parts.dates(filters, oldest) }}{% endcall %}
+<section class="settings-group">
+    <h2 class="settings-group__title">Settings people use</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Browsers', '{:,}'.format(data.browsers), 'each counted once a day') }}
+        {{ parts.stat('Settings somebody changed', '{:,}'.format(data.changed)) }}
+    </dl>
+</section>
+{% if data.sections %}<div class="admin-columns">{% for name, found in data.sections %}{{ parts.top_list(name, found, open=12) }}{% endfor %}</div>
+{% else %}<div class="settings-card"><p class="info-empty">Nothing was sent in this period.</p></div>{% endif %}
+<p class="settings-footnote">Only what differs from the default. The percentage is of all browsers. Colors of their own, how clear the glass is and the order of tabs only count as changed. Counted since 24 December 2026, in the new Shelf. You, bots and people who turned off view counting are left out.</p>
+{% endblock %}
