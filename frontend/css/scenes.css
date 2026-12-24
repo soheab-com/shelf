@@ -349,6 +349,8 @@
 .wn-offers { position: absolute; z-index: 1; inset: 11.4rem 1rem auto; opacity: 0; }
 .wn-offers > span { background: var(--card); }
 
+.wn-sorts { display: grid; --row: calc(100% + .6rem); gap: .6rem; }
+
 /* The clocks. A stage that is out of view or paused stands still where it was. */
 .wn-stage[data-moving] {
     --out: cubic-bezier(.2, .9, .25, 1);
@@ -381,6 +383,10 @@
     & .wn-write p > span + span { animation-name: wn-type-next; }
     & .wn-write .wn-go { animation: wn-press var(--loop) infinite; }
     & .wn-found { animation: wn-found var(--loop) var(--out) calc(var(--i) * .18s) infinite both; }
+
+    & .wn-meant { animation: wn-meant var(--loop) var(--out) infinite both; }
+    & .wn-sorts > * { animation: wn-sort-down var(--loop) cubic-bezier(.5, 0, .15, 1) infinite both; }
+    & .wn-sorts > :first-child { animation-name: wn-sort-up; }
 
     & .wn-old { visibility: visible; animation: wn-old var(--loop) var(--out) infinite; }
     & .wn-new { animation: wn-new var(--loop) var(--out) infinite; }
@@ -502,6 +508,9 @@
 @keyframes wn-pull { 0% { opacity: 0; transform: translateY(-90px) rotate(-7deg); } 7%, 38% { opacity: 1; transform: none; } 45%, 66% { transform: translateY(-22px) scale(1.06); } 73%, 88% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: translateY(70px) rotate(12deg); } }
 @keyframes wn-type { 0%, 3% { clip-path: inset(0 100% 0 0); } 20%, 95% { clip-path: inset(0 0 0 0); } 96%, 100% { clip-path: inset(0 100% 0 0); } }
 @keyframes wn-offers { 0%, 12% { opacity: 0; transform: translateY(8px); } 17%, 33% { opacity: 1; transform: none; } 38%, 100% { opacity: 0; transform: none; } }
+@keyframes wn-meant { 0%, 24% { opacity: 0; transform: translateY(8px); } 31%, 93% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: none; } }
+@keyframes wn-sort-up { 0%, 38% { transform: translateY(calc(2 * var(--row))); } 48%, 93% { transform: none; } 100% { transform: translateY(calc(2 * var(--row))); } }
+@keyframes wn-sort-down { 0%, 38% { transform: translateY(calc(-1 * var(--row))); } 48%, 93% { transform: none; } 100% { transform: translateY(calc(-1 * var(--row))); } }
 @keyframes wn-type-next { 0%, 20% { clip-path: inset(0 100% 0 0); } 34%, 95% { clip-path: inset(0 0 0 0); } 96%, 100% { clip-path: inset(0 100% 0 0); } }
 @keyframes wn-press { 0%, 36%, 42%, 100% { transform: none; } 39% { transform: scale(.9); } }
 @keyframes wn-press-late { 0%, 56%, 63%, 100% { transform: none; } 59% { transform: scale(.9); } }

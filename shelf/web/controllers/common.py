@@ -359,7 +359,7 @@ async def base_context(
         )
     reviews_enabled = await feedback.reviews_enabled(request)
     switches = await feedback.switches(request)
-    updates = feature_updates(reviews_enabled, switches["favorites_enabled"], bool(await maintainers.offered(request)))
+    updates = feature_updates(reviews_enabled, switches["favorites_enabled"], bool(await maintainers.offered(request)), understanding.available())
     latest = updates[0]
     admin_counts = {}
     if admin:

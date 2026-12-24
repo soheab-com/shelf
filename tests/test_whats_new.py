@@ -20,10 +20,11 @@ def test_every_change_has_a_picture_and_a_way_there():
     with TestClient(application) as client:
         page = client.get("/settings/features").text
         tour = client.get("/whats-new/tour").text
-    shown = [change for change in changes if change["mockup"] != "maintainers"]  # GitHub sign-in isn't set up here
+    # GitHub sign-in and AI aren't set up here.
+    shown = [change for change in changes if change["mockup"] not in ("maintainers", "search-meaning")]
     assert page.count("data-stage=") == len(shown)
     assert 'data-stage="maintainers"' not in page
-    assert tour.count("data-stage=") == sum(not change.get("more") for change in LATEST_RELEASE["slides"])
+    assert tour.count("data-stage=") == sum(not change.get("more") for change in LATEST_RELEASE["slides"] if change in shown)
     assert tour.count('class="wn-cta"') >= tour.count("data-stage=")
 
 
@@ -33,6 +34,8 @@ def test_maintainers_are_only_announced_when_they_can_sign_in():
 
     assert "maintainers" in mockups(feature_updates(True))
     assert "maintainers" not in mockups(feature_updates(True, maintainers_enabled=False))
+    assert "search-meaning" in mockups(feature_updates(True))
+    assert "search-meaning" not in mockups(feature_updates(True, ai_enabled=False))
 
 
 def test_the_redesign_comes_first_and_ends_as_the_new_page():

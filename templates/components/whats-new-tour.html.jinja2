@@ -493,6 +493,10 @@
         {% set href, label = route_url('catalog-home'), 'See today’s books' %}
     {% elif kind == 'intent-search' %}
         {% set href, label = route_url('catalog-home'), 'Describe a library' %}
+    {% elif kind == 'search-meaning' %}
+        {% set href, label = route_url('catalog-home', query={'intent': '1', 'q': 'Keep trolls out of my server'}), 'Try this one' %}
+    {% elif kind == 'search-explained' %}
+        {% set href, label = route_url('catalog-about-tab', tab='search'), 'Read how search works' %}
     {% elif kind == 'page-motion' %}
         {% set href, label = route_url('settings-look', fragment='settings-motion'), 'Choose what moves' %}
     {% elif kind == 'library-caution' %}

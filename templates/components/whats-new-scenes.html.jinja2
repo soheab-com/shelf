@@ -85,6 +85,13 @@
         {% endfor %}
     </div>
 
+{% elif kind == 'search-meaning' %}
+    <div class="wn-screen">
+        <div class="wn-field">{{ ic('search') }}<i>Keep trolls out of my server</i><span class="wn-go">Find</span></div>
+        <div class="wn-choices wn-meant"><span class="is-on">{{ ic('sparkles') }}Moderation</span></div>
+        <div class="wn-sorts">{% for icon, name, detail in [('shield', 'Raid protection', 'Automod and spam filters'), ('settings', 'Server settings', 'Backups and options'), ('users', 'Server members', 'Roles and lists')] %}{{ line(icon, name, detail) }}{% endfor %}</div>
+    </div>
+
 {% elif kind == 'page-motion' %}
     <div class="wn-screen wn-old"><h5>Overview</h5>{% for row in libraries[1:4] %}{{ lib(row) }}{% endfor %}</div>
     <div class="wn-screen wn-new">{{ banner(second) }}<div class="wn-lib"><span class="wn-art wn-art--gap"></span><span class="wn-lib__name"><b>{{ second.name if second }}</b><i>{{ second.repository if second }}</i></span></div>{{ texts(4) }}</div>
@@ -263,6 +270,9 @@
 
 {% elif kind == 'fast-pages' %}
     <div class="wn-note wn-loads"><u class="wn-progress"></u>{% for row in libraries[4:6] %}{{ lib(row, false) }}{% endfor %}</div>
+
+{% elif kind == 'search-explained' %}
+    <div class="wn-note">{% for text in ('Rare words count more', 'Related words help', 'Exact names come first') %}<span class="wn-check" style="--i:{{ loop.index0 }}">{{ ic('check') }}{{ text }}</span>{% endfor %}</div>
 
 {% elif kind == 'empty-pages' %}
     <div class="wn-gap">{% for n in range(2) %}<i class="wn-book"></i>{% endfor %}<span>{{ ic('search') }}</span>{% for n in range(2) %}<i class="wn-book"></i>{% endfor %}</div>

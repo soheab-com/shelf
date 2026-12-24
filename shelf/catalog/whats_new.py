@@ -7,7 +7,7 @@ from datetime import date, timedelta
 # Each slide's `skin` is the design its picture is drawn in. `wide` ones take a whole row, and `more` ones are only on the
 # page: the pop-up tour keeps to the changes most visitors notice first.
 LATEST_RELEASE: dict[str, object] = {
-    "date": "2026-12-22",
+    "date": "2026-12-24",
     "title": "Every page redesigned, four new designs and fairer Health scores",
     "film": True,
     "slides": [
@@ -53,7 +53,13 @@ LATEST_RELEASE: dict[str, object] = {
             "title": "Describe the library you need",
             "mockup": "intent-search",
             "skin": "material",
-            "description": "Open Describe what you’re looking for on Home and start with one word: Shelf finishes the sentence and marks the words it looks for. It then ranks repositories by how well their names, descriptions and topics match. AI reads the sentence too, so “keep trolls out” finds moderation, and libraries in the language you ask for come first. Under Display you can make this and the search box one, on Home or everywhere, and hide the search bar on other pages.",
+            "description": "Open Describe what you’re looking for on Home and start with one word: Shelf finishes the sentence and marks the words it looks for. It then ranks repositories by how well their names, descriptions and topics match. Under Display you can make this and the search box one, on Home or everywhere, and hide the search bar on other pages.",
+        },
+        {
+            "title": "Search understands what you mean",
+            "mockup": "search-meaning",
+            "skin": "discord",
+            "description": "“Keep trolls out” now finds moderation tools, even though it never says so. AI reads your description and Shelf sorts its results again, with libraries in the language you ask for higher up. It only gets your sentence, and you can turn it off under Display.",
         },
         {
             "title": "Pages move the way their design does",
@@ -178,6 +184,12 @@ LATEST_RELEASE: dict[str, object] = {
     ],
     # Smaller changes, with a small picture each.
     "minor": [
+        {
+            "title": "How search works, explained",
+            "mockup": "search-explained",
+            "skin": "default",
+            "description": "About has a Search tab. It shows how Shelf finds and ranks libraries, and which related words it looks for.",
+        },
         {
             "title": "Nine palettes and a tint",
             "mockup": "palettes",
@@ -695,13 +707,15 @@ FEATURES: list[dict[str, object]] = [
 
 
 def feature_updates(
-    reviews_enabled: bool, favorites_enabled: bool = True, maintainers_enabled: bool = True,
+    reviews_enabled: bool, favorites_enabled: bool = True, maintainers_enabled: bool = True, ai_enabled: bool = True,
 ) -> list[dict[str, object]]:
-    """FEATURES without what's turned off: library reviews, favorites (Admin → Tools) and listings run by maintainers."""
+    """FEATURES without what's turned off: library reviews, favorites (Admin → Tools), listings run by maintainers
+    and descriptions read by AI (Admin → AI)."""
     updates = FEATURES
-    if not maintainers_enabled:
+    switched_off = {mockup for mockup, on in (("maintainers", maintainers_enabled), ("search-meaning", ai_enabled)) if not on}
+    if switched_off:
         updates = [
-            {**entry, "slides": [s for s in entry["slides"] if s["mockup"] != "maintainers"]} if "slides" in entry else entry
+            {**entry, "slides": [s for s in entry["slides"] if s["mockup"] not in switched_off]} if "slides" in entry else entry
             for entry in updates
         ]
     if not reviews_enabled:
