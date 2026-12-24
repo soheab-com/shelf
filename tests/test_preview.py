@@ -100,9 +100,17 @@ async def test_feedback_refuses_what_it_does_not_know(monkeypatch, sent):
         assert await rows("SELECT * FROM preview_feedback") == []
 
 
-@pytest.mark.parametrize("mode", ["", "offer"])
-async def test_only_the_trial_takes_feedback(monkeypatch, mode):
-    monkeypatch.setenv("SHELF_PREVIEW", mode)
+async def test_the_live_version_takes_feedback_too(monkeypatch):
+    # The reason for leaving arrives after the cookie is gone, and anything does while the preview is down.
+    monkeypatch.setenv("SHELF_PREVIEW", "offer")
+    async with AsyncTestClient(application) as client:
+        sent = {"moment": "leaving", "answer": "slow"}
+        assert (await client.post("/preview/feedback", data=sent, headers=ORIGIN)).status_code == 204
+        assert await rows("SELECT moment, answer FROM preview_feedback") == [("leaving", "slow")]
+
+
+async def test_no_feedback_without_a_preview(monkeypatch):
+    monkeypatch.setenv("SHELF_PREVIEW", "")
     async with AsyncTestClient(application) as client:
         sent = {"moment": "design", "answer": "yes"}
         assert (await client.post("/preview/feedback", data=sent, headers=ORIGIN)).status_code == 404

@@ -35,8 +35,9 @@ def require_offer(_: ASGIConnection, __: BaseRouteHandler) -> None:
         raise NotFoundException()
 
 
-def require_trial(_: ASGIConnection, __: BaseRouteHandler) -> None:
-    if preview.mode() != "trial":
+def require_preview(_: ASGIConnection, __: BaseRouteHandler) -> None:
+    """On either side: a reason for leaving arrives when the cookie already chooses the live version."""
+    if not preview.mode():
         raise NotFoundException()
 
 
@@ -74,7 +75,7 @@ class PreviewController(Controller):
         await record(data.event)
         return Response(None, status_code=204, headers=HEADERS)
 
-    @post("/feedback", status_code=204, request_max_body_size=16_384, guards=[require_trial])
+    @post("/feedback", status_code=204, request_max_body_size=16_384, guards=[require_preview])
     async def feedback(
         self, request: Request, data: Annotated[Feedback, Body(media_type=RequestEncodingType.URL_ENCODED)],
     ) -> Response[None]:
