@@ -255,3 +255,5 @@
     .admin .setting-row:has(> input[type=number]):has(> button) > p { flex-basis: 100%; }
     .admin .setting-row:has(> input[type=number]):has(> button) > input { flex: 1; }
 }
+.admin-fold > .inbox-item { padding-block: .9rem; border-top: 1px solid var(--c-separator); }
+.admin-fold > .inbox-item:first-of-type { margin-block-start: .7rem; }

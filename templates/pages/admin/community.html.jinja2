@@ -14,6 +14,34 @@
     </dl>
     <div class="settings-card">{{ parts.chart(data.chart, shown[filters['show']][1], shown[filters['show']][0] ~ ' per ' ~ period.unit, before=data.before) }}</div>
 </section>
+{% if trial %}
+<section class="settings-group">
+    <h2 class="settings-group__title">New Shelf trial</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Offer shown', '{:,}'.format(trial.shown)) }}
+        {{ parts.stat('Joined', '{:,}'.format(trial.joined), ('%.0f' | format(100 * trial.joined / trial.shown) ~ '% of offers') if trial.shown else '') }}
+        {{ parts.stat('Not now', '{:,}'.format(trial.dismissed)) }}
+        {{ parts.stat('Don’t ask again', '{:,}'.format(trial.opted_out)) }}
+        {{ parts.stat('Left', '{:,}'.format(trial.left)) }}
+    </dl>
+</section>
+{% if trial.answers %}
+<div class="admin-columns admin-columns--three">
+    {% for question, given in trial.answers.items() %}{{ parts.top_list(question, given) }}{% endfor %}
+</div>
+{% endif %}
+{% if trial.messages %}
+<details class="settings-card admin-fold">
+    <summary>What they wrote <span class="tab-count">{{ trial.messages | length }}</span></summary>
+    {% for at, question, answer, text in trial.messages %}
+    <article class="inbox-item">
+        <header><div><h3>{{ question }}{% if answer %} {{ answer }}{% endif %}</h3><p>{{ parts.stamp(at) }}</p></div></header>
+        <p class="inbox-item__quote">{{ text | e }}</p>
+    </article>
+    {% endfor %}
+</details>
+{% endif %}
+{% endif %}
 <section class="settings-group">
     <h2 class="settings-group__title">Favorites</h2>
     <dl class="settings-card admin-stats">
