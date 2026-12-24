@@ -64,6 +64,8 @@ Settings come from environment variables:
 | `SHELF_ORIGIN` | The public HTTPS address, used in links and sign-in checks. |
 | `SHELF_HOST`, `SHELF_PORT` | Host name for visitor stats and events (default `shelf.soheab.com`), and the local port (default `8096`). |
 | `SHELF_DEV_MODE=1` | Turns off GitHub refreshes and discovery. |
+| `SHELF_BACKGROUND=0` | Leaves refreshes, visitor counts and summaries to another Shelf that shares the database. |
+| `SHELF_PREVIEW` | `offer` invites visitors to a preview version, `trial` marks the preview itself. Empty when there is none. |
 | `SHELF_REVIEWS=1` | Turns on reviews through the production sign-in bridge. |
 | `SHELF_GITHUB_TOKEN` | Read-only GitHub token for refreshes. |
 | `SHELF_GITHUB_WEBHOOK_SECRET` | Optional. Secret for GitHub webhooks that trigger refreshes. |

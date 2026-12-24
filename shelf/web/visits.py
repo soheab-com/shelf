@@ -590,6 +590,9 @@ async def _pass() -> None:
 @asynccontextmanager
 async def lifespan(_: Litestar) -> AsyncGenerator[None]:
     """Read Caddy's log and write the counts every minute, and once more on shutdown."""
+    if not config.background():
+        yield
+        return
     if saved := await database.load_discovery_state(POSITION_KEY):
         reader.restore(saved)
         state.saved_position = saved

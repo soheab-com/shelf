@@ -122,7 +122,7 @@ async def lifespan(_: Litestar) -> AsyncGenerator[None]:
     watcher = asyncio.create_task(watch_epochs())
     tasks.add(watcher)
     watcher.add_done_callback(tasks.discard)
-    if not feedback.enabled() or feedback.PRODUCTION:
+    if config.background() and (not feedback.enabled() or feedback.PRODUCTION):
         start_scheduler()
     try:
         yield

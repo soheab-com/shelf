@@ -18,6 +18,12 @@ def flag(name: str) -> bool:
     return get(name).strip().lower() in _TRUE
 
 
+def background() -> bool:
+    """Whether this process refreshes the catalog, counts visits and posts summaries. Of the processes that
+    share a database only one may: SHELF_BACKGROUND=0 turns it off in the others."""
+    return get("BACKGROUND", "1").strip().lower() not in {"0", "false", "no", "off"}
+
+
 def url_prefix() -> str:
     """Where Shelf's routes start: "" when it owns the host (shelf.soheab.com)."""
     return get("PATH").rstrip("/")
