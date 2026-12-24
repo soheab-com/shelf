@@ -41,7 +41,7 @@ def test_fuzzy_search_requires_all_terms_and_avoids_short_typos(library_search):
 def test_description_search_ranks_matching_language_and_use_case():
     from types import SimpleNamespace
 
-    from shelf.catalog.intent_search import rank_intent
+    from shelf.catalog.intent_search import NAMED, rank_intent
 
     def row(id, name, text):
         return {
@@ -59,5 +59,5 @@ def test_description_search_ranks_matching_language_and_use_case():
     scores = rank_intent("I want a Python library that can play music in voice channels", rows)
     assert max(scores, key=scores.get) == 1
     assert 3 not in scores
-    assert rank_intent("audio-tools", rows)[1] == 2
+    assert rank_intent("audio-tools", rows)[1] == NAMED
     assert rank_intent("show me a repository", rows) == {}

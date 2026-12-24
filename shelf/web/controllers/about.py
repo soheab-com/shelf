@@ -81,6 +81,7 @@ class AboutController(Controller):
                     "related": round(100 * intent_search.RELATED),
                     "weak": round(100 * intent_search.WEAK),
                     "meant": round(100 * intent_search.MEANT),
+                    "language": f"{intent_search.SAME_LANGUAGE:g}",
                     "sure": round(100 * understanding.SURE),
                     "most": understanding.MOST_TOPICS,
                     "topics": [(label, question) for label, question, _ in understanding.TOPICS.values()],

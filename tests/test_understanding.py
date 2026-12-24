@@ -137,3 +137,21 @@ def test_a_language_only_counts_when_one_is_named():
     assert understanding.read(answers).labels == ("C#",)
     answers["names_language"].noul = 0.4
     assert understanding.read(answers) == understanding.NOTHING
+
+
+def test_the_language_someone_asks_for_comes_first():
+    from shelf.catalog.intent_search import rank_intent
+    from shelf.catalog.search import SearchEntry
+
+    def row(id: int, name: str, language: str, description: str) -> dict:
+        found = {"id": id, "name": name, "repository": f"someone/{name}", "language": language, "description": description, "fork_parent": "",
+                 "fork_source": "", "topics": [], "features": [], "maintainers": [], "parents": [], "packages": []}
+        return {**found, "search_entry": SearchEntry.from_row(found)}
+
+    rows = [row(1, "raidmod", "TypeScript", "moderation automod spam"), row(2, "ferris", "Rust", "moderation and gateway and cache and voice")]
+    meant = ("moderation", "automod", "spam", "rust")
+    first = lambda scores: max(scores, key=scores.get)
+    assert first(rank_intent("punish spammers in rust", rows, meant)) == 1
+    assert first(rank_intent("punish spammers in rust", rows, meant, ("Rust",))) == 2
+    # A name that was typed exactly still wins.
+    assert first(rank_intent("raidmod", rows, meant, ("Rust",))) == 1

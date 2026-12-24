@@ -285,7 +285,8 @@ class AdminController(Controller):
                 problem = str(error)
             else:
                 _, rows = await assessed_catalog(request)
-                scores = [rank_intent(tried, rows), rank_intent(tried, rows, understanding.read(answers).words)]
+                found = understanding.read(answers)
+                scores = [rank_intent(tried, rows), rank_intent(tried, rows, found.words, found.languages)]
                 results = [
                     [Item(name=row["repository"], count=round(found[row["id"]] * 100), key=str(row["id"]))
                      for row in sorted((row for row in rows if row["id"] in found), key=lambda row: (-found[row["id"]], -row["stars"]))[:10]]

@@ -487,7 +487,7 @@ class CatalogController(Controller):
                 meaning = known(q)
                 understood = meaning or NOTHING
                 ask_ai = meaning is None and request.headers.get("x-shelf-typing") != "1"
-            scores = rank_intent(q, scoped_rows, understood.words)
+            scores = rank_intent(q, scoped_rows, understood.words, understood.languages)
             visible = [row for row in scoped_rows if row["id"] in scores]
             if (request.headers.get("x-shelf-typing") != "1" and request.headers.get("x-catalog-background") != "scan-poll"
                     and not autocomplete and usage.counts(request)):

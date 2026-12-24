@@ -97,7 +97,7 @@
         {% if ai_search %}<section class="settings-card" id="about-ai">
             <h2>What AI adds</h2>
             <p>Words alone miss some descriptions. “Keep trolls out” is about moderation, but doesn't say so. That's why Shelf shows its own results first, then asks <a href="https://typesafe.ai/" rel="noopener">Jev by TypeSafe</a> what your sentence means and sorts the list again. If you're already reading the results, you get a “Show better matches” button instead.</p>
-            <p>Jev only gets your sentence and a fixed set of questions: which programming language you want, and whether you're after any of the topics below. Shelf uses an answer when Jev is at least {{ describing.sure }}% sure, with {{ describing.most }} topics at most. Each one adds a few words to your search, which count for {{ describing.meant }}% of a word you typed. What it understood is shown above the results.</p>
+            <p>Jev only gets your sentence and a fixed set of questions: which programming language you want, and whether you're after any of the topics below. Shelf uses an answer when Jev is at least {{ describing.sure }}% sure, with {{ describing.most }} topics at most. Each one adds a few words to your search, which count for {{ describing.meant }}% of a word you typed. Libraries in the language you ask for score {{ describing.language }} times as high. What it understood is shown above the results.</p>
             <p>Jev doesn't see Shelf's libraries, pick results or write anything you read. If it's slow or doesn't answer, you keep the first list.</p>
             <details class="about-pattern about-pattern--words">
                 <summary><strong>Topics</strong><span>{{ describing.topics | length }} questions</span></summary>

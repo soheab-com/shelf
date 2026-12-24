@@ -91,10 +91,11 @@ class Reply(msgspec.Struct):
 
 
 class Understanding(msgspec.Struct, frozen=True):
-    """`labels` are for people, `words` for the ranking."""
+    """`labels` are for people, `words` and `languages` for the ranking."""
 
     labels: tuple[str, ...] = ()
     words: tuple[str, ...] = ()
+    languages: tuple[str, ...] = ()
 
 
 NOTHING = Understanding()
@@ -148,18 +149,20 @@ def asked_today() -> int:
 
 def read(answers: dict[str, Answer]) -> Understanding:
     """Keeps only what it is sure about."""
-    labels, words = [], []
+    labels, words, languages = [], [], ()
     language, named = answers.get("language"), answers.get("names_language")
     # A choice always picks one, also when none is named.
     if language and named and named.noul >= SURE and language.choice in LANGUAGES \
             and language.probabilities.get(language.choice, 0) >= SURE_LANGUAGE:
         labels.append(language.choice)
         words.append(language.choice.casefold())
+        # A library written in TypeScript works in JavaScript.
+        languages = ("JavaScript", "TypeScript") if language.choice == "JavaScript" else (language.choice,)
     sure = sorted((key for key in TOPICS if key in answers and answers[key].noul >= SURE), key=lambda key: -answers[key].noul)
     for key in sure[:MOST_TOPICS]:
         labels.append(TOPICS[key][0])
         words.extend(TOPICS[key][2].split())
-    return Understanding(tuple(labels), tuple(dict.fromkeys(words)))
+    return Understanding(tuple(labels), tuple(dict.fromkeys(words)), languages)
 
 
 def _may_ask() -> bool:
