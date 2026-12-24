@@ -57,3 +57,13 @@ async def test_the_owner_is_not_asked(monkeypatch):
     monkeypatch.setenv("SHELF_PREVIEW", "trial")
     html = await page("/", **{"X-Shelf-Owner": "1"})
     assert "data-preview-leave" not in html and "data-moment" not in html
+
+
+@pytest.mark.parametrize(("on", "text"), [(True, "Your settings and favorites stay."), (False, "Your settings stay.")])
+async def test_what_stays_only_names_what_visitors_have(monkeypatch, on, text):
+    monkeypatch.setenv("SHELF_PREVIEW", "trial")
+    await database.set_site_switch("favorites_enabled", on)
+    try:
+        assert (await page("/settings/navbar")).count(text) == 2
+    finally:
+        await database.set_site_switch("favorites_enabled", True)

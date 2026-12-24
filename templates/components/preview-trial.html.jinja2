@@ -34,7 +34,7 @@
 <dialog class="site-review feature-dialog question" data-moment="leaving" aria-labelledby="preview-leaving-title">
     <form>
         <h2 id="preview-leaving-title">{{ preview_moments['leaving'][0] }}</h2>
-        <p>You go back to the current Shelf. Your settings, favorites and reviews stay.</p>
+        <p>You go back to the current Shelf. Your settings{% if favorites_enabled %} and favorites{% endif %} stay.</p>
         {{ answers('leaving') }}
         {{ more('leaving') }}
         <p class="preview-error" role="alert" data-trial-error></p>
