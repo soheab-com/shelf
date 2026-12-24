@@ -16,6 +16,7 @@ const pieces = new Map<string, Element | undefined>();
 let shown = 'default';
 let logo: string | undefined;
 let defaultLogo: string | undefined;
+let held = false;
 
 function drawingOf(name: string): Element | undefined {
   const key = `${shown} ${name}`;
@@ -76,11 +77,14 @@ export function drawDesign(): void {
   if (window.shelfDrawings?.[wanted]) { show(wanted); return; }
   if (document.readyState === 'loading' && !document.body) {
     // Holds the page back until the set is here. It is small, and in the browser's cache after the first time.
+    // When it doesn't come, the page keeps the default icons: asking again here would never end.
+    if (held) return;
+    held = true;
     document.write(`<script src="${sets[wanted]}"></script><script>shelfDraw()</script>`);
     return;
   }
   const script = document.createElement('script');
   script.src = sets[wanted];
-  script.onload = drawDesign;
+  script.onload = () => { if (window.shelfDrawings?.[wanted]) drawDesign(); };
   document.head.append(script);
 }

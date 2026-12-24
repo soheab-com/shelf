@@ -8,6 +8,21 @@ export interface Words {
 const NEEDS = ['music bot', 'moderation bot', 'bot with a dashboard', 'economy bot', 'large bot', 'self-hosted bot', 'game bot', 'logging bot'];
 const PARTS = ['slash commands', 'voice playback', 'buttons and menus', 'good documentation', 'sharding', 'a command handler', 'webhooks',
   'TypeScript types', 'automod', 'OAuth2 login', 'embeds', 'plugins', 'dependency injection', 'audio filters', 'a REST client'];
+/** What an empty box suggests. Two lines on a phone, so at most 75 characters. */
+export const EXAMPLES = [
+  'A Python library for a music bot that can play audio in voice channels',
+  'A TypeScript framework with slash commands, buttons and menus',
+  'Moderation tools with automod for a large community',
+  'A Rust library with sharding for a bot in thousands of servers',
+  'Something with a web dashboard and OAuth2 login',
+  'A Go library to send messages through webhooks',
+  'An economy or leveling add-on for discord.js',
+  'A Java library to record and play audio in voice channels',
+  'A command handler for discord.js with TypeScript types',
+  'Pagination with buttons and embeds for discord.py',
+  'A C# library with slash commands and dependency injection',
+  'A Lavalink client in Python with audio filters',
+];
 const MOST = 4;
 const THINGS = /(?:library|libraries|framework|wrapper|bot|tool|handler|add-on)$/i;
 

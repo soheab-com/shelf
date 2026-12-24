@@ -1,7 +1,8 @@
 /** The box to describe a library in: it offers whole descriptions while you type, and lights up while Shelf looks. */
-import { complete, detect, type Words } from '../core/phrases.js';
+import { complete, detect, EXAMPLES, type Words } from '../core/phrases.js';
 import { reducedMotion } from '../core/motion.js';
 import { onPage } from '../core/page.js';
+import { another } from '../core/random.js';
 import { isOne } from '../pages/one-search.js';
 
 type Box = HTMLInputElement | HTMLTextAreaElement;
@@ -146,7 +147,11 @@ onPage(signal => {
     .filter(box => box.matches('textarea') || (box.form && isOne(box.form)));
   if (!boxes.length) return;
   words = readWords();
-  for (const box of boxes) mount(box, signal);
+  for (const box of boxes) {
+    // Another example on every visit. The box that also searches says what it does instead.
+    if (box instanceof HTMLTextAreaElement) box.placeholder = another(EXAMPLES, 'shelf-example') ?? box.placeholder;
+    mount(box, signal);
+  }
 });
 
 /** Lights around the box, for as long as something is looked for. */
