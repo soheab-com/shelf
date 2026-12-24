@@ -2,6 +2,7 @@
 import './core/pointer-focus.js';
 import './appearance/holographic.js';
 import './components/controls.js';
+import './components/describe-box.js';
 import './components/dialogs.js';
 import './components/favorites.js';
 import './components/health-history.js';

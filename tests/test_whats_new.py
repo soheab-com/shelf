@@ -45,5 +45,12 @@ def test_the_redesign_comes_first_and_ends_as_the_new_page():
     assert picture.count("wn-redo__old") == picture.count("wn-redo__new") >= 3
 
 
+def test_the_tour_says_that_tabs_remember_their_page():
+    entry = next(slide for slide in LATEST_RELEASE["slides"] if slide["mockup"] == "tab-places")
+    assert not entry.get("more") and "again" in entry["description"]
+    with TestClient(application) as client:
+        assert 'href="/settings/look#catalog-remember-tabs"' in client.get("/whats-new/tour").text
+
+
 def test_the_film_is_published():
     assert "/whats-new/film.mp4" in FILES

@@ -1147,7 +1147,6 @@ a.sign-in-provider:focus-visible { outline: 2px solid var(--c-accent); outline-o
 
 /* The reset under every settings page. */
 :root:root main.settings-workspace .settings-reset { margin-block-start: 1.4rem; }
-:root:root main.settings-workspace .preview-switch { margin-block: 0 1rem; }
 .settings-reset .settings-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1rem; }
 .settings-reset .settings-card > div { flex: 1 1 16rem; }
 .settings-reset p { margin: .2rem 0 0; color: var(--c-secondary); font-size: var(--size-meta); }
@@ -1162,3 +1161,34 @@ a.sign-in-provider:focus-visible { outline: 2px solid var(--c-accent); outline-o
 .performance__steps > span:first-child { flex-grow: .5; text-align: start; }
 .performance__steps > span:last-child { flex-grow: .5; text-align: end; }
 .performance__about { margin: .7rem 0 0; }
+
+/* Which version of Shelf this is: two shelves next to each other, and the books of the other one hop when you reach for them. */
+:root:root main .preview-switch { --around: clamp(1rem, var(--radius-card, 16px) * .6, 1.5rem); display: grid; gap: 0; margin-block-end: var(--space-4, 1rem); padding: var(--around); }
+.preview-switch h2 { margin: 0; font-size: var(--size-card, 1.05rem); }
+.preview-switch p { margin: .15rem 0 0; color: var(--c-secondary); font-size: var(--size-meta); text-wrap: pretty; }
+.version-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; max-width: 34rem; margin-block-start: .8rem; padding: .3rem; border-radius: calc(var(--around-option) + .3rem); background: var(--c-muted-tint); }
+.preview-switch { --around-option: clamp(.4rem, var(--radius-card, 16px) * .65, 1.15rem); }
+:root:root main .preview-switch .version-option { display: flex; align-items: center; justify-content: flex-start; gap: .7rem; box-sizing: border-box; width: 100%; min-height: 3.9rem; margin: 0; padding: .55rem .75rem; border: 1px solid transparent; border-radius: var(--around-option); background: none; box-shadow: none; color: var(--c-text); font: inherit; text-align: start; }
+:root:root main .preview-switch .version-option[aria-current] { border-color: color-mix(in srgb, var(--c-accent-text) 55%, transparent); background: var(--c-surface); box-shadow: 0 2px 8px #0000001f; }
+:root:root main .preview-switch button.version-option { cursor: pointer; }
+.version-option__name { display: grid; min-width: 0; line-height: 1.25; }
+.version-option__name b { font-weight: 680; }
+.version-option small { color: var(--c-secondary); font-size: var(--size-meta); }
+.version-option[aria-current] small, button.version-option small { color: var(--c-accent-text); font-weight: 600; }
+.version-books { position: relative; display: flex; flex: none; align-items: flex-end; gap: 2px; width: 2.6rem; height: 2.5rem; padding-block-end: 4px; }
+.version-books::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: var(--c-secondary); opacity: .55; }
+.version-books i { flex: 1; height: calc(var(--tall) * 1%); border-radius: 2px 2px 0 0; background: linear-gradient(90deg, #0004, #0000 35% 75%, #0003), var(--cloth); box-shadow: 0 0 0 .5px #0003; transform-origin: 100% 100%; transition: transform .5s linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.5%, 1.079 25.5%, 1.064 29.9%, 1.013 39.6%, .995 47.4%, 1) calc(var(--n) * 35ms); }
+.version-books i:nth-child(1) { --n: 0; --tall: 82; } .version-books i:nth-child(2) { --n: 1; --tall: 66; } .version-books i:nth-child(3) { --n: 2; --tall: 92; } .version-books i:nth-child(4) { --n: 3; --tall: 76; }
+.version-books--new i:nth-child(1) { --cloth: #6750a4; } .version-books--new i:nth-child(2) { --cloth: linear-gradient(#7fe3ff, #6f9bff 45%, #ff9fd6); } .version-books--new i:nth-child(3) { --cloth: #5865f2; } .version-books--new i:nth-child(4) { --cloth: linear-gradient(#0000 16%, #e4b45a 16% 22%, #0000 22% 74%, #e4b45a 74% 80%, #0000 80%), #6b1532; }
+/* The books of the logo. */
+.version-books--current i:nth-child(1) { --cloth: #f2f3f5; } .version-books--current i:nth-child(2) { --cloth: #bfc2cc; } .version-books--current i:nth-child(3) { --cloth: #5865f2; transform: rotate(9deg); } .version-books--current i:nth-child(4) { visibility: hidden; }
+button.version-option:active .version-books i { transform: translateY(-5px); }
+@media (hover: hover) {
+    :root:root main .preview-switch button.version-option:hover { background: var(--c-surface); }
+    button.version-option:hover .version-books i { transform: translateY(-5px); }
+}
+.preview-switch .preview-offer__error { margin-block-start: .6rem; color: var(--c-text); font-weight: 650; }
+.preview-switch .preview-offer__error:empty { display: none; }
+:root:root main .preview-switch .preview-switch__more { display: inline-flex; align-items: center; justify-self: start; gap: .4rem; min-height: 44px; margin: .3rem 0 -.6rem; padding: 0; border: 0; background: none; box-shadow: none; color: var(--c-accent-text); font: inherit; font-size: var(--size-meta); font-weight: 650; text-decoration: none; cursor: pointer; }
+.preview-switch__more [data-icon] { width: 1.1rem; }
+@media (max-width: 350px) { :root:root main .preview-switch .version-option { gap: .45rem; padding-inline: .5rem; } }

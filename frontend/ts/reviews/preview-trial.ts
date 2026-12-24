@@ -4,9 +4,10 @@ import { openDialog } from '../components/snap-sheet.js';
 import { openTour } from '../components/tour.js';
 import { base } from '../core/base.js';
 import { onPage } from '../core/page.js';
+import { signalOff } from '../core/signals.js';
 import { switchVersion } from '../navigation/switching.js';
 import { FIRST_LOOK, isBusy, read, remember } from './invitation.js';
-import { fresh, nextQuestion, seePage, type TrialState } from './trial-rules.js';
+import { asksWhy, fresh, nextQuestion, seePage, visit, type TrialState } from './trial-rules.js';
 
 const STATE = 'shelf-preview-trial';
 /** Set by the current version when someone joins. */
@@ -103,9 +104,14 @@ const post = async (path: string, body?: URLSearchParams): Promise<void> => {
 
 const dialogOf = (moment: string): HTMLDialogElement | null => document.querySelector(`dialog[data-moment="${moment}"]`);
 
-function goBack(left = (): void => {}): Promise<void> {
+/** Someone who turned off view counting doesn't have their pages passed on either. */
+const countsPages = (): boolean => !signalOff('views');
+
+function goBack(reason?: URLSearchParams, left = (): void => {}): Promise<void> {
+  const body = new URLSearchParams(reason);
+  if (countsPages()) body.set('visited', JSON.stringify(load().visited));
   return switchVersion('current', new URL(`${base}/`, location.href).href, async () => {
-    await post('leave');
+    await post('leave', body);
     // The popup doesn't have to offer the preview again: Settings does.
     remember(OFF, '1');
     left();
@@ -130,11 +136,11 @@ function mountDialog(moment: string, submit: (dialog: HTMLDialogElement) => Prom
   });
 }
 
-// Why they leave is asked once. After that, switching is one tap.
+// Why they leave is asked once a day. Otherwise switching is one tap.
 document.addEventListener('click', async event => {
   if (!(event.target instanceof Element) || !event.target.closest('[data-preview-leave]')) return;
   const dialog = dialogOf('leaving');
-  if (dialog && !load().asked.includes('leaving')) {
+  if (dialog && asksWhy(load(), Date.now())) {
     openDialog(dialog);
     return;
   }
@@ -146,8 +152,8 @@ onPage(() => {
   try { localStorage.removeItem(WELCOME); } catch { /* It was read, so it can be removed. */ }
   const { toured } = load();
   update(state => {
-    const { asked, stopped, lastAsked } = state;
-    Object.assign(state, fresh(Date.now()), { asked, stopped, lastAsked, toured: true });
+    const { asked, stopped, lastAsked, askedWhy } = state;
+    Object.assign(state, fresh(Date.now()), { asked, stopped, lastAsked, askedWhy, toured: true });
   });
   if (!toured) void Promise.resolve(window.shelfArrival).then(openTour);
 });
@@ -170,16 +176,17 @@ if (trial) {
     notify('Thanks, your feedback was sent.');
   });
   mountDialog('leaving', async dialog => {
-    await goBack(() => {
-      if (answerOf(dialog)) navigator.sendBeacon(`${base}/preview/feedback`, bodyOf(dialog));
-      update(state => { state.asked.push('leaving'); });
-    });
+    await goBack(bodyOf(dialog), () => update(state => { state.askedWhy = Date.now(); }));
   });
   document.addEventListener('shelf:style-chosen', () => update(state => { state.styleChosen = Date.now(); }));
 
   onPage(signal => {
     const page = { path: location.pathname.slice(base.length).replace(/(.)\/$/, '$1'), search: location.search };
-    update(state => seePage(state, page));
+    update(state => {
+      seePage(state, page);
+      if (countsPages()) visit(state, page.path);
+      else state.visited = [];
+    });
     let timer = 0;
     function show(): void {
       const key = nextQuestion(load(), page, Date.now());

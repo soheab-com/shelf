@@ -41,6 +41,12 @@ def require_preview(_: ASGIConnection, __: BaseRouteHandler) -> None:
         raise NotFoundException()
 
 
+async def keep(moment: str, answer: str, message: str) -> None:
+    async with database.suggestions_transaction() as conn:
+        await conn.execute(
+            "INSERT INTO preview_feedback (moment, answer, message) VALUES (?, ?, ?)", (moment, answer, message))
+
+
 async def record(event: str) -> None:
     async with database.suggestions_transaction() as conn:
         await conn.execute("INSERT INTO preview_events (event) VALUES (?)", (event,))
@@ -58,15 +64,29 @@ class PreviewController(Controller):
     @post("/join", status_code=204, request_max_body_size=1024, guards=[require_offer])
     async def join(self, request: Request) -> Response[None]:
         require_same_origin(request)
-        if not is_owner(request):
+        mine = is_owner(request)
+        if not mine:
             await record("joined")
+        events.log("Switched to the new Shelf" + " (you)" * mine, request=request, emoji="✨", colour=events.GREEN)
         return switched("1", preview.COOKIE_AGE)
 
-    @post("/leave", status_code=204, request_max_body_size=1024)
+    @post("/leave", status_code=204, request_max_body_size=32_768)
     async def leave(self, request: Request) -> Response[None]:
+        """Takes a reason and the pages they opened along, but nothing in those can keep someone here."""
         require_same_origin(request)
-        if not is_owner(request):
+        form = await request.form()
+        answer, message, sent = (str(form.get(name) or "").strip() for name in ("answer", "message", "visited"))
+        if not preview.accepts("leaving", answer, message):
+            answer = message = ""
+        mine = is_owner(request)
+        if not mine:
             await record("left")
+            if answer:
+                await keep("leaving", answer, message)
+        events.log(
+            "Switched back to the current Shelf" + " (you)" * mine, request=request, emoji="↩️", colour=events.YELLOW,
+            reason=preview.MOMENTS["leaving"][1].get(answer), pages=preview.describe(preview.visited(sent)), body=message,
+        )
         return switched("", 0)
 
     @post("/events", status_code=204, request_max_body_size=1024, guards=[require_offer])
@@ -74,7 +94,8 @@ class PreviewController(Controller):
         self, request: Request, data: Annotated[OfferEvent, Body(media_type=RequestEncodingType.URL_ENCODED)],
     ) -> Response[None]:
         require_same_origin(request)
-        await record(data.event)
+        if not is_owner(request):
+            await record(data.event)
         return Response(None, status_code=204, headers=HEADERS)
 
     @post("/feedback", status_code=204, request_max_body_size=16_384, guards=[require_preview])
@@ -85,14 +106,13 @@ class PreviewController(Controller):
         message = data.message.strip()
         if not preview.accepts(data.moment, data.answer, message):
             raise ValidationException("This feedback can’t be sent.")
-        async with database.suggestions_transaction() as conn:
-            await conn.execute(
-                "INSERT INTO preview_feedback (moment, answer, message) VALUES (?, ?, ?)",
-                (data.moment, data.answer, message),
-            )
+        # The owner gets everything visitors get, to try it, but stays out of the numbers.
+        mine = is_owner(request)
+        if not mine:
+            await keep(data.moment, data.answer, message)
         question, answers = preview.MOMENTS[data.moment]
         events.log(
-            "Preview feedback", request=request, emoji="🧪", question=question,
+            "Preview feedback (yours, not counted)" if mine else "Preview feedback", request=request, emoji="🧪", question=question,
             answer=answers.get(data.answer), body=message,
         )
         return Response(None, status_code=204, headers=HEADERS)

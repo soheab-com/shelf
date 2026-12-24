@@ -150,6 +150,7 @@
 .preview-answers .button[aria-pressed="true"] { background: var(--c-accent-fill); color: var(--c-on-accent); border-color: transparent; }
 .question .site-review-field { margin-block-start: .5rem; }
 .question .site-review-field[hidden] { display: none; }
+.question .preview-note { margin-block-start: .4rem; font-size: var(--size-meta); }
 .preview-error { font-weight: 650; }
 .preview-error:empty { display: none; }
 .site-review-dialog:not([open]) { display: none; }

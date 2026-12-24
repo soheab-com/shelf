@@ -18,6 +18,7 @@ const TINT = 45;
 export const FALLBACKS: Record<string, string> = {
   'discord-libraries-accent': '', 'catalog-material': PALETTES[0], 'catalog-custom': CUSTOM, 'catalog-glass': String(TINT),
   'catalog-navbar-position': '', 'catalog-start-tab': 'home', 'catalog-remember-scroll': 'on',
+  'catalog-remember-tabs': 'on',
   // Stays in the browser: another device can be faster.
   'catalog-motion-auto': 'on',
 };

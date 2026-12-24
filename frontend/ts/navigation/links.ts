@@ -1,10 +1,13 @@
 /** What starts a visit: links, filters, back and forward, and coming back to an old tab. */
+import { lookFor } from '../components/describe-box.js';
 import { plainClick } from '../core/base.js';
+import { chooseKind } from '../pages/one-search.js';
 import { drafts } from '../core/choices.js';
 import { fieldsOf } from '../core/forms.js';
 import { comparisonQuery } from '../core/comparison-query.js';
 import { selectNavbarItem } from './navbar.js';
 import { pressPage } from './pages.js';
+import { followsPlace } from './places.js';
 import { opensInPlace } from './routes.js';
 import { openPanelAt, positionOf, rememberPosition, restorePosition, revealAnchor } from './scroll.js';
 import { selectTab } from './section-tabs.js';
@@ -40,7 +43,7 @@ document.addEventListener('click', event => {
   // Answer the tap right away; the page follows when it arrives.
   selectTab(link!);
   selectNavbarItem(link!);
-  void visit(url);
+  void visit(url, { place: followsPlace(link!) });
 });
 
 // Ask for the page as the button goes down. A finger may still start to scroll, except on the fixed bar.
@@ -65,12 +68,19 @@ document.addEventListener('submit', event => {
   event.preventDefault();
   if (scan && (visiting() || document.body.hasAttribute('data-catalog-busy'))) return;
   const fields = fieldsOf(form, event.submitter);
+  chooseKind(form, fields);
   const url = new URL(form.getAttribute('action') || location.href, location.href);
   if (!scan) {
     url.search = form.hasAttribute('data-compare-form')
       ? comparisonQuery((fields.get('repos') ?? '').split(',').map(repo => repo.trim()).filter(Boolean))
       // Fields without a choice only make the address longer.
       : new URLSearchParams([...fields].filter(([, value]) => value)).toString() || fields.toString();
+  }
+  if (fields.get('intent') === '1' && form.matches('.shelf-home__search, .shelf-home__intent form')) {
+    if (form.hasAttribute('data-looking')) return;
+    pressPage(url);
+    void lookFor(form).then(() => visit(url));
+    return;
   }
   void visit(url, { body: scan ? fields : undefined, filters: form.id === 'catalog-query' });
 });

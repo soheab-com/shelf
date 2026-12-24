@@ -338,6 +338,17 @@
 .wn-entry b { width: max-content; }
 .wn-wide > span:nth-child(2) { opacity: 0; }
 
+/* A library, Settings, and back to the same library. */
+.wn-places > div:not(.wn-bar) { position: absolute; inset: 0; display: grid; align-content: start; gap: .9rem; padding: 1.1rem 1rem 0; }
+.wn-places__settings { visibility: hidden; }
+.wn-places .wn-bar { isolation: isolate; }
+.wn-places .wn-bar > u { position: absolute; z-index: -1; inset: .4rem auto .4rem .4rem; width: calc((100% - 1.4rem) / 3); border-radius: calc(var(--design-radius) - 8px); background: var(--soft); transform: translateX(calc(100% + .3rem)); }
+.wn-places .wn-bar .wn-art { width: 1.3rem; height: 1.3rem; border-radius: 6px; }
+
+/* Ways to finish the sentence. They make room for what is found. */
+.wn-offers { position: absolute; z-index: 1; inset: 11.4rem 1rem auto; opacity: 0; }
+.wn-offers > span { background: var(--card); }
+
 /* The clocks. A stage that is out of view or paused stands still where it was. */
 .wn-stage[data-moving] {
     --out: cubic-bezier(.2, .9, .25, 1);
@@ -365,6 +376,7 @@
     & .wn-book:nth-child(4) { animation-name: wn-pull; animation-delay: .3s; } & .wn-book:nth-child(5) { animation-delay: .4s; }
     & .wn-book:nth-child(6) { animation-delay: .5s; } & .wn-book:nth-child(7) { animation-delay: .6s; }
 
+    & .wn-offers { animation: wn-offers var(--loop) var(--out) infinite; }
     & .wn-write p > span { animation: wn-type var(--loop) steps(34) infinite; }
     & .wn-write p > span + span { animation-name: wn-type-next; }
     & .wn-write .wn-go { animation: wn-press var(--loop) infinite; }
@@ -439,6 +451,12 @@
     & .wn-options > u { animation: wn-choose var(--loop) cubic-bezier(.35, 1.15, .4, 1) infinite; }
     & .wn-scene--opening-tab .wn-tap { animation-name: wn-tap-options; left: 5.5rem; top: 5rem; }
 
+    & .wn-places__library { animation: wn-place-one var(--loop) steps(1) infinite; }
+    & .wn-places__settings { animation: wn-place-two var(--loop) steps(1) infinite; }
+    & .wn-places .wn-bar > u { animation: wn-place-pill var(--loop) cubic-bezier(.35, 1.2, .4, 1) infinite; }
+    & .wn-places > .wn-tap { animation-name: wn-tap; left: 82%; top: calc(100% - 2.6rem); }
+    & .wn-places > .wn-tap + .wn-tap { animation-name: wn-tap-late; left: 50%; }
+
     & .wn-bar em > [data-icon] { animation: wn-mark-off var(--loop) infinite; }
     & .wn-bar em > .wn-art { animation: wn-mark-on var(--loop) cubic-bezier(.3, 1.6, .5, 1) infinite; }
 
@@ -483,6 +501,7 @@
 @keyframes wn-stand { 0% { opacity: 0; transform: translateY(-90px) rotate(-7deg); } 7%, 88% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: translateY(70px) rotate(12deg); } }
 @keyframes wn-pull { 0% { opacity: 0; transform: translateY(-90px) rotate(-7deg); } 7%, 38% { opacity: 1; transform: none; } 45%, 66% { transform: translateY(-22px) scale(1.06); } 73%, 88% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: translateY(70px) rotate(12deg); } }
 @keyframes wn-type { 0%, 3% { clip-path: inset(0 100% 0 0); } 20%, 95% { clip-path: inset(0 0 0 0); } 96%, 100% { clip-path: inset(0 100% 0 0); } }
+@keyframes wn-offers { 0%, 12% { opacity: 0; transform: translateY(8px); } 17%, 33% { opacity: 1; transform: none; } 38%, 100% { opacity: 0; transform: none; } }
 @keyframes wn-type-next { 0%, 20% { clip-path: inset(0 100% 0 0); } 34%, 95% { clip-path: inset(0 0 0 0); } 96%, 100% { clip-path: inset(0 100% 0 0); } }
 @keyframes wn-press { 0%, 36%, 42%, 100% { transform: none; } 39% { transform: scale(.9); } }
 @keyframes wn-press-late { 0%, 56%, 63%, 100% { transform: none; } 59% { transform: scale(.9); } }
@@ -525,6 +544,9 @@
 @keyframes wn-size { 0%, 8% { transform: scale(.82); } 34%, 44% { transform: scale(1.27); } 62%, 86% { transform: scale(1.12); } 100% { transform: scale(.82); } }
 @keyframes wn-choose { 0%, 16% { transform: none; } 24%, 40% { transform: translate(calc(100% + .5rem), 0); } 48%, 88% { transform: translate(0, 4.1rem); } 97%, 100% { transform: none; } }
 @keyframes wn-tap-options { 0%, 4% { opacity: 0; transform: translate(150px, 150px); } 12% { opacity: 1; } 18% { transform: translate(145px, 0); } 21% { transform: translate(145px, 0) scale(.7); } 25%, 32% { transform: translate(145px, 0); } 43% { transform: translate(0, 66px); } 46% { transform: translate(0, 66px) scale(.7); } 50% { opacity: 1; transform: translate(0, 66px); } 57%, 100% { opacity: 0; transform: translate(0, 66px); } }
+@keyframes wn-place-one { 0%, 25%, 57%, 100% { visibility: visible; } 25.01%, 56.99% { visibility: hidden; } }
+@keyframes wn-place-two { 0%, 25%, 57%, 100% { visibility: hidden; } 25.01%, 56.99% { visibility: visible; } }
+@keyframes wn-place-pill { 0%, 22% { transform: translateX(calc(100% + .3rem)); } 28%, 54% { transform: translateX(calc(200% + .6rem)); } 60%, 100% { transform: translateX(calc(100% + .3rem)); } }
 @keyframes wn-mark-off { 0%, 24% { opacity: 1; transform: none; } 30%, 88% { opacity: 0; transform: scale(.4); } 95%, 100% { opacity: 1; transform: none; } }
 @keyframes wn-mark-on { 0%, 24% { opacity: 0; transform: scale(.3) rotate(-40deg); } 34%, 88% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: scale(.3); } }
 @keyframes wn-wave { from { scale: 1 .25; } to { scale: 1 1; } }

@@ -483,6 +483,8 @@
         {% set href, label = route_url('catalog-home', query={'browse': '1'}), 'Look around' %}
     {% elif kind == 'preview-styles' %}
         {% set href, label = route_url('settings-look', fragment='prefs-theme'), 'Choose your design' %}
+    {% elif kind == 'tab-places' %}
+        {% set href, label = route_url('settings-look', fragment='catalog-remember-tabs'), 'Find the switch' %}
     {% elif kind == 'holographic' %}
         {% set href, label = route_url('settings-look', fragment='prefs-theme'), 'Choose Liquid Glass' %}
     {% elif kind == 'performance' %}

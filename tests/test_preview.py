@@ -4,7 +4,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 
 from shelf.db.database import database
-from shelf.web import edge
+from shelf.web import edge, preview
 from shelf.web.app import application
 
 ORIGIN = {"Origin": "http://testserver.local"}
@@ -126,13 +126,22 @@ async def test_other_sites_cannot_post(monkeypatch, mode, path):
         assert response.status_code == 403
 
 
-async def test_the_owner_switches_without_being_counted(monkeypatch):
+async def test_the_owner_tries_everything_without_being_counted(monkeypatch):
     monkeypatch.setenv("SHELF_PREVIEW", "offer")
+    logged = []
+    monkeypatch.setattr("shelf.web.events.log", lambda title, **details: logged.append((title, details)))
+    owner = {**ORIGIN, "X-Shelf-Owner": "1"}
     async with AsyncTestClient(application) as client:
         for path in ("join", "leave"):
-            response = await client.post(f"/preview/{path}", headers={**ORIGIN, "X-Shelf-Owner": "1"})
+            response = await client.post(f"/preview/{path}", headers=owner)
             assert response.status_code == 204 and "shelf-preview=" in response.headers["set-cookie"]
-        assert await events() == []
+        assert (await client.post("/preview/events", data={"event": "shown"}, headers=owner)).status_code == 204
+        sent = {"moment": "leaving", "answer": "slow", "message": "Trying it"}
+        assert (await client.post("/preview/feedback", data=sent, headers=owner)).status_code == 204
+        assert await events() == [] and await rows("SELECT * FROM preview_feedback") == []
+        assert [title for title, _ in logged] == [
+            "Switched to the new Shelf (you)", "Switched back to the current Shelf (you)", "Preview feedback (yours, not counted)",
+        ]
 
 
 @pytest.mark.parametrize(("mode", "there"), [("offer", 1), ("trial", 1), ("", 0)])
@@ -141,3 +150,46 @@ async def test_the_books_for_switching_are_on_every_page(monkeypatch, mode, ther
     async with AsyncTestClient(application) as client:
         for path in ("/", "/about", "/settings/look"):
             assert (await client.get(path)).text.count("data-switching ") == there
+
+
+@pytest.fixture
+def discord(monkeypatch):
+    """What would be sent to the owner's Discord: (title, details)."""
+    sent = []
+    monkeypatch.setattr("shelf.web.events.log", lambda title, **details: sent.append((title, details)))
+    return sent
+
+
+async def test_switching_is_told_with_the_reason_and_the_pages(monkeypatch, discord):
+    monkeypatch.setenv("SHELF_PREVIEW", "offer")
+    async with AsyncTestClient(application) as client:
+        assert (await client.post("/preview/join", headers=ORIGIN)).status_code == 204
+        left = {"answer": "slow", "message": " Too much moves ", "visited": '[["/", 3], ["/library/a/b.js/health", 1]]'}
+        assert (await client.post("/preview/leave", data=left, headers=ORIGIN)).status_code == 204
+        assert await rows("SELECT moment, answer, message FROM preview_feedback") == [("leaving", "slow", "Too much moves")]
+        assert await events() == ["joined", "left"]
+    (joined, _), (title, details) = discord
+    assert joined == "Switched to the new Shelf" and title == "Switched back to the current Shelf"
+    assert details["reason"] == "Too slow" and details["body"] == "Too much moves"
+    assert details["pages"] == "4 views of 2 pages\n- `/` × 3\n- `/library/a/b.js/health`"
+
+
+@pytest.mark.parametrize("sent", [
+    {}, {"answer": "nonsense", "message": "x"}, {"visited": "not json"}, {"visited": '[["/", "many"]]'}, {"message": "a" * 5000},
+])
+async def test_nothing_they_send_keeps_them_from_leaving(monkeypatch, discord, sent):
+    monkeypatch.setenv("SHELF_PREVIEW", "trial")
+    async with AsyncTestClient(application) as client:
+        response = await client.post("/preview/leave", data=sent, headers=ORIGIN)
+        assert response.status_code == 204 and "Max-Age=0" in response.headers["set-cookie"]
+        assert await rows("SELECT * FROM preview_feedback") == []
+    assert discord[0][1]["reason"] is None and discord[0][1]["pages"] is None and discord[0][1]["body"] == ""
+
+
+def test_only_addresses_of_pages_are_passed_on():
+    odd = '[["/ok", 2], ["https://evil.example", 1], ["/a`@everyone`", 1], ["/search?q=secret", 1], ["/ok2", 0], ["/' + "x" * 300 + '", 1]]'
+    assert preview.visited(odd) == [("/ok", 2)]
+    many = "[" + ",".join(f'["/p{n}", 1]' for n in range(90)) + "]"
+    assert len(preview.visited(many)) == 60
+    listed = preview.describe(preview.visited(many))
+    assert listed.startswith("60 views of 60 pages\n- `/p0`") and listed.endswith("- and 35 more")

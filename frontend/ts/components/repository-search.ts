@@ -1,5 +1,7 @@
 /** Suggests repositories while you type. */
+import { describes } from '../core/describes.js';
 import { icon } from '../core/icons.js';
+import { isOne } from '../pages/one-search.js';
 
 /** What the server sends for `?autocomplete=1`. */
 export interface RepositoryMatch {
@@ -105,7 +107,8 @@ export function repositorySearch(input: HTMLInputElement, signal: AbortSignal, o
   function update(): void {
     cancel();
     const query = input.value.trim();
-    if (query.length < 2) close();
+    // Someone describing what they need isn't typing a name.
+    if (query.length < 2 || (form && isOne(form) && describes(query))) close();
     else timer = window.setTimeout(suggest, 160, query);
   }
 

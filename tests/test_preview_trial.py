@@ -53,12 +53,13 @@ async def test_without_a_trial_nothing_of_it_is_there(monkeypatch):
     assert "data-review-prompt" in html
 
 
-async def test_the_owner_can_switch_but_is_not_asked(monkeypatch):
+async def test_the_owner_gets_what_visitors_get(monkeypatch):
     monkeypatch.setenv("SHELF_PREVIEW", "trial")
     html = await page("/settings/navbar", **{"X-Shelf-Owner": "1"})
-    assert html.count("data-preview-leave") == 2 and "Switch to the current Shelf" in html
-    assert "data-preview-feedback" not in html and "data-moment" not in html
-    assert html.count("data-tour-source=") == 1
+    assert html.count("data-preview-leave") == 2 and html.count("data-preview-feedback") == 2
+    assert html.count("data-moment=") == len(preview.MOMENTS)
+    here = re.search(r'aria-label="Switch to the current Shelf".*?</button>\s*<span class="version-option" aria-current="true">.*?In use', html, re.S)
+    assert here and "<b>New</b>" in here[0]
 
 
 @pytest.mark.parametrize(("on", "text"), [(True, "Your settings and favorites stay."), (False, "Your settings stay.")])
@@ -75,3 +76,13 @@ async def test_what_stays_only_names_what_visitors_have(monkeypatch, on, text):
 async def test_whats_new_can_open_wherever_someone_joined(monkeypatch, path):
     monkeypatch.setenv("SHELF_PREVIEW", "trial")
     assert (await page(path)).count("data-tour-source=") == 1
+
+
+async def test_people_are_told_that_the_pages_go_along(monkeypatch):
+    monkeypatch.setenv("SHELF_PREVIEW", "trial")
+    html = await page("/about/privacy")
+    dialog = html[html.index('data-moment="leaving"'):]
+    assert "which pages you opened" in dialog[:dialog.index("</form>")]
+    assert "While you try the new Shelf" in html.split("<main", 1)[1].split("</main>", 1)[0]
+    monkeypatch.setenv("SHELF_PREVIEW", "")
+    assert "While you try the new Shelf" not in await page("/about/privacy")

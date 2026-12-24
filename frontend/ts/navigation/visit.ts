@@ -254,9 +254,11 @@ export interface VisitOptions {
   body?: URLSearchParams;
   /** Keep the focus on the filter that was changed. */
   filters?: boolean;
+  /** A tab of the bar that returns to its page: also to where that was scrolled to. */
+  place?: boolean;
 }
 
-export async function visit(url: URL, { back = false, body, filters = false }: VisitOptions = {}): Promise<void> {
+export async function visit(url: URL, { back = false, body, filters = false, place = false }: VisitOptions = {}): Promise<void> {
   const top = scrollY;
   rememberPosition(shown);
   pending?.abort();
@@ -286,7 +288,7 @@ export async function visit(url: URL, { back = false, body, filters = false }: V
     const target = new URL(page.url);
     if (!back) target.hash = url.hash;
     // Changing a filter, preset, sort or page of the list keeps your place instead of jumping to the top.
-    const keepTop = isListing(shown) && isListing(url) ? top : undefined;
+    const keepTop = isListing(shown) && isListing(url) ? top : place && !listingKey(url) ? positionOf(url)?.top : undefined;
     const swap = (): void => {
       if (signal.aborted) return;
       const refocus = followFocus(filters);

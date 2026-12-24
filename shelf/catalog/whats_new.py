@@ -25,6 +25,12 @@ LATEST_RELEASE: dict[str, object] = {
             "description": "Material 3 colors every surface from your palette, Liquid Glass lets the page shine through, Discord uses Discord’s own controls, and Burgundy is bound in satin cloth and gold foil. Each has its own icons and font.",
         },
         {
+            "title": "Tabs remember where you were",
+            "mockup": "tab-places",
+            "skin": "glass",
+            "description": "Open a library, go to Settings, and Libraries brings you straight back to it. Its icon stays on the tab so you can tell. Tap the tab again for the whole list. You can turn this off under Display.",
+        },
+        {
             "title": "Turn Liquid Glass holographic",
             "mockup": "holographic",
             "skin": "glass",
@@ -47,7 +53,7 @@ LATEST_RELEASE: dict[str, object] = {
             "title": "Describe the library you need",
             "mockup": "intent-search",
             "skin": "material",
-            "description": "On Home, open Describe what you’re looking for and write it in your own words. Shelf ranks repositories by how well their names, descriptions and topics match.",
+            "description": "Open Describe what you’re looking for on Home and start with one word: Shelf finishes the sentence and marks the words it looks for. It then ranks repositories by how well their names, descriptions and topics match. Under Display you can make this and the search box one, on Home or everywhere, and hide the search bar on other pages.",
         },
         {
             "title": "Pages move the way their design does",

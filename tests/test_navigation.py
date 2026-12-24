@@ -219,3 +219,34 @@ def test_a_feature_is_explained_without_its_code():
     assert explained("## Size\n\nA [thumbnail](https://x.test) can have a **size** now.\n```ts\ninterface A {}\n```") == "A thumbnail can have a size now."
     assert explained("```ts\ncode\n```") == ""
     assert explained("word " * 100).endswith("word…")
+
+
+async def test_returning_to_a_tabs_page_can_be_turned_off(monkeypatch):
+    from litestar.testing import AsyncTestClient
+
+    from shelf.web import preferences
+    from shelf.web.app import application
+
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
+    async with AsyncTestClient(application) as client:
+        html = (await client.get("/settings/look")).text
+    assert 'name="catalog-remember-tabs"' in html and "Return to where you were" in html
+    assert preferences.valid("catalog-remember-tabs", "off")
+
+
+async def test_search_settings(monkeypatch):
+    from litestar.testing import AsyncTestClient
+
+    from shelf.web import preferences
+    from shelf.web.app import application
+
+    monkeypatch.setenv("SHELF_DEV_MODE", "1")
+    async with AsyncTestClient(application) as client:
+        settings = (await client.get("/settings/look")).text
+        listing = (await client.get("/?browse=1")).text
+        results = (await client.get("/?q=music")).text
+    assert 'name="catalog-one-search"' in settings and 'name="catalog-search-bar"' in settings
+    assert all(preferences.valid("catalog-one-search", value) for value in ("off", "home", "everywhere"))
+    assert preferences.valid("catalog-search-bar", "off") and not preferences.valid("catalog-one-search", "maybe")
+    # A hidden search bar comes back on results, or nobody could change what they searched for.
+    assert "data-searching" not in listing and "data-searching" in results

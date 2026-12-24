@@ -1,4 +1,6 @@
 /** Results while you type. Only the list, its title and what the other forms search for change. */
+import { setLooking } from '../components/describe-box.js';
+import { chooseKind } from './one-search.js';
 import { fieldsOf } from '../core/forms.js';
 import { revealContent } from '../core/motion.js';
 import { onPage, prepareContent } from '../core/page.js';
@@ -48,6 +50,7 @@ onPage(signal => {
     if (query === shownQuery) return;
     const fields = fieldsOf(form!);
     fields.set('q', query);
+    chooseKind(form!, fields);
     const url = new URL(form!.action);
     url.search = new URLSearchParams([...fields].filter(([, value]) => value)).toString();
 
@@ -55,6 +58,7 @@ onPage(signal => {
     request = current;
     document.querySelector(LISTING)?.setAttribute('aria-busy', 'true');
     const finishProgress = startProgress();
+    setLooking(form!, fields.get('intent') === '1');
     try {
       const response = await fetch(url, { signal: current.signal });
       const html = await response.text();
@@ -68,6 +72,7 @@ onPage(signal => {
       // Enter still searches the regular way.
     } finally {
       finishProgress();
+      if (request === current) setLooking(form!, false);
       if (request === current) cancel();
     }
   }

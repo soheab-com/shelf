@@ -79,6 +79,7 @@
     <div class="wn-screen">
         <h5>Describe what you’re looking for</h5>
         <div class="wn-write"><p><span>A <mark>Python</mark> library for a <mark>music</mark> bot</span><span>that plays in <mark>voice</mark> channels</span></p><span class="wn-go">{{ ic('search') }}Find</span></div>
+        <div class="wn-choices wn-offers"><span>… <b>voice channels</b></span><span>… <b>slash commands</b></span></div>
         {% for name, words, icon in [('Voice playback for bots', ('python', 'music', 'voice'), 'volume-2'), ('Audio queue add-on', ('python', 'music'), 'blocks')] %}
         <div class="wn-lib wn-found" style="--i:{{ loop.index0 }}"><span class="wn-art">{{ ic(icon) }}</span><span class="wn-lib__name"><b>{{ name }}</b><span class="wn-words">{% for word in words %}<mark>{{ word }}</mark>{% endfor %}</span></span></div>
         {% endfor %}
@@ -213,6 +214,14 @@
     <div class="wn-screen">
         <h5>Opening tab</h5>
         <div class="wn-options">{% for label, icon in [('Home', 'house'), ('Overview', 'layout-grid'), ('Libraries', 'library'), ('Add-ons', 'blocks'), ('Forks', 'git-fork'), ('Languages', 'code')] %}<span>{{ ic(icon) }}{{ label }}</span>{% endfor %}<u></u></div>{{ tap() }}
+    </div>
+
+{% elif kind == 'tab-places' %}
+    <div class="wn-screen wn-screen--full wn-places">
+        <div class="wn-places__library">{{ banner(second) }}{% if second %}{{ lib(second) }}{% endif %}{{ texts(4) }}</div>
+        <div class="wn-places__settings"><h5>Settings</h5>{{ toggle('Decorative gradients') }}{{ toggle('Style animations') }}{{ toggle('Return to where you were') }}</div>
+        <div class="wn-bar"><u></u><span>{{ ic('house') }}Home</span><span>{{ art(second) }}Libraries</span><span>{{ ic('settings') }}Settings</span></div>
+        {{ tap() }}{{ tap() }}
     </div>
 
 {% elif kind == 'bar-mark' %}

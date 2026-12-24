@@ -37,6 +37,7 @@
         <p>You go back to the current Shelf. Your settings{% if favorites_enabled %} and favorites{% endif %} stay.</p>
         {{ answers('leaving') }}
         {{ more('leaving') }}
+        <p class="preview-note">Shelf’s owner also gets to see which pages you opened here, without your searches or your name. <a href="{{ route_url('catalog-about-tab', tab='privacy') }}">Privacy</a></p>
         <p class="preview-error" role="alert" data-trial-error></p>
         <div class="question__answers">
             <button class="button primary" type="submit">Go back</button>
