@@ -53,7 +53,7 @@ LATEST_RELEASE: dict[str, object] = {
             "title": "Describe the library you need",
             "mockup": "intent-search",
             "skin": "material",
-            "description": "Open Describe what you’re looking for on Home and start with one word: Shelf finishes the sentence and marks the words it looks for. It then ranks repositories by how well their names, descriptions and topics match. Under Display you can make this and the search box one, on Home or everywhere, and hide the search bar on other pages.",
+            "description": "Open Describe what you’re looking for on Home and start with one word: Shelf finishes the sentence and marks the words it looks for. It then ranks repositories by how well their names, descriptions and topics match. AI reads the sentence too, so “keep trolls out” finds moderation, and libraries in the language you ask for come first. Under Display you can make this and the search box one, on Home or everywhere, and hide the search bar on other pages.",
         },
         {
             "title": "Pages move the way their design does",
