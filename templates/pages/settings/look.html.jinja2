@@ -249,6 +249,12 @@
                         <label for="catalog-one-search"><strong>One box to search and describe</strong><span>Type a name to search, or a sentence to describe what you need. Shelf can tell which it is.</span></label>
                         <select name="catalog-one-search" id="catalog-one-search"><option value="off">Off</option><option value="home">On Home</option><option value="everywhere">Everywhere</option></select>
                     </div>
+                    {% if ai_search %}
+                    <div class="setting-row">
+                        <label for="catalog-health-ai"><strong>Let AI read descriptions</strong><span>Shelf first ranks by your words. It also sends your sentence to Jev by TypeSafe, which works out what you mean, and then sorts the list again. Nothing else goes along.</span></label>
+                        <input type="checkbox" class="switch" id="catalog-health-ai" role="switch" data-health-signal="ai" checked>
+                    </div>
+                    {% endif %}
                     <div class="setting-row">
                         <label for="catalog-search-bar"><strong>Search bar outside Home</strong><span>When this is off, lists only show it once you’ve searched.</span></label>
                         <input id="catalog-search-bar" name="catalog-search-bar" type="checkbox" class="switch" role="switch" checked>

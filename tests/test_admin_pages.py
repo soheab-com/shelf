@@ -24,7 +24,7 @@ PAGES = (
     "/admin/stats", "/admin/stats?range=today&caller=stars&bucket=core", "/admin/database", "/admin/database?sort=growth",
     "/admin/requests/handled?type=suggestions&outcome=no&q=repo", "/admin/reviews?rating=5&message=yes",
     "/admin/runs?kind=stars&result=failed", "/admin/repositories?language=Python&stars=100&sort=calls&state=hidden&p=0",
-    "/admin/stats/table/repositories", "/admin/tools", "/admin/runs?log=2020-01-01",
+    "/admin/stats/table/repositories", "/admin/ai", "/admin/tools", "/admin/runs?log=2020-01-01",
 )
 
 
@@ -55,7 +55,7 @@ async def send(client, path, **data):
 async def test_pages_open_for_the_owner_only(client, path):
     page = await client.get(path)
     assert page.status_code == 200
-    assert page.text.count('class="bar-tab"') == 5
+    assert page.text.count('class="bar-tab"') == 6
     assert (await client.get(path, headers={"X-Shelf-Owner": ""})).status_code == 403
 
 

@@ -13,14 +13,17 @@ from litestar.exceptions import NotFoundException, ValidationException
 from litestar.params import FromPath, Parameter
 from litestar.response import Redirect, Template
 
-from shelf.catalog import suggestions
+from shelf.catalog import suggestions, understanding
 from shelf.catalog.detection import display
+from shelf.catalog.intent_search import rank_intent
 from shelf.catalog.store import run_log, running_scan, snapshot
 from shelf.db.database import database
 from shelf.models import Catalog
 from shelf.refresh import user_requests
 from shelf.refresh.discovery import describe_state
+from shelf.refresh.http import HTTPError
 from shelf.web import admin_data, feedback, maintainers, oauth
+from shelf.web.assessment import assessed_catalog
 from shelf.web.controllers.common import (
     DISCOVER_INTERVALS,
     FIELD_NAMES,
@@ -35,7 +38,7 @@ from shelf.web.controllers.common import (
 )
 from shelf.web.controllers.manage import DONE, FAILED
 from shelf.web.insights import visitors
-from shelf.web.insights.base import Filters
+from shelf.web.insights.base import Filters, Item
 
 async def admin_page(request: Request, page: str, template: str = "", *, catalog: Catalog, **context: Any) -> Template:
     """One of the owner's pages, with the outcome of the form that led to it."""
@@ -267,6 +270,40 @@ class AdminController(Controller):
             requests_today=(await user_requests.counts_today("", datetime.now(UTC)))[1],
             hours=admin_data.HOUR_CHOICES,
             hours_name=admin_data.hours_name,
+        )
+
+    @get("/ai", name="admin-ai")
+    async def ai(self, request: Request) -> Template:
+        """The key for Jev, and a way to see what it makes of a description."""
+        tried = request.query_params.get("try", "").strip()[:300]
+        sure: list[Item] = []
+        results, problem = None, ""
+        if tried and understanding.available():
+            try:
+                answers = await understanding.ask(tried)
+            except HTTPError as error:
+                problem = str(error)
+            else:
+                _, rows = await assessed_catalog(request)
+                scores = [rank_intent(tried, rows), rank_intent(tried, rows, understanding.read(answers).words)]
+                results = [
+                    [Item(name=row["repository"], count=round(found[row["id"]] * 100), key=str(row["id"]))
+                     for row in sorted((row for row in rows if row["id"] in found), key=lambda row: (-found[row["id"]], -row["stars"]))[:10]]
+                    for found in scores
+                ]
+                language = answers.get("language")
+                sure = [Item(name=label, count=round(answers[key].noul * 100), shown=f"{answers[key].noul:.0%}")
+                        for key, (label, _, _) in understanding.TOPICS.items() if key in answers]
+                if language and "names_language" in answers:
+                    named = answers["names_language"].noul
+                    sure.append(Item(name="Names a language", count=round(named * 100), shown=f"{named:.0%}"))
+                    chance = language.probabilities.get(language.choice, 0)
+                    sure.append(Item(name=language.choice, count=round(chance * 100), shown=f"{chance:.0%}"))
+                sure = sorted((item for item in sure if item.count), key=lambda item: -item.count)
+        return await admin_page(
+            request, "ai", catalog=await snapshot(), tried=tried, problem=problem, sure=sure, results=results,
+            asked=understanding.asked_today(), per_day=understanding.PER_DAY, failure=understanding.last_failure,
+            from_environment=understanding.key_from_environment(), needed=round(understanding.SURE * 100),
         )
 
     @post("/tools/oauth/{provider:str}", name="admin-oauth-save", status_code=303,

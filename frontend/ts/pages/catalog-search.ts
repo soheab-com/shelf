@@ -11,7 +11,7 @@ import { announceResults, readPage, replaceAddress, sameBuild } from '../navigat
 const LISTING = '.catalog-listing';
 const TYPING_PAUSE = 160;
 
-function show(next: Document, query: string): boolean {
+export function show(next: Document, query: string): boolean {
   const listing = next.querySelector<HTMLElement>(LISTING);
   if (!listing || !sameBuild(next)) return false;
   prepareContent(listing);
@@ -60,7 +60,7 @@ onPage(signal => {
     const finishProgress = startProgress();
     setLooking(form!, fields.get('intent') === '1');
     try {
-      const response = await fetch(url, { signal: current.signal });
+      const response = await fetch(url, { signal: current.signal, headers: { 'X-Shelf-Typing': '1' } });
       const html = await response.text();
       if (!response.ok || current.signal.aborted || !show(readPage(html), query)) return;
       shownQuery = query;

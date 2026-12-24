@@ -62,7 +62,7 @@ def test_admin_tabs_keep_active_tab_and_request_count() -> None:
             nav_section="admin", admin=key, owner=True, admin_counts={"requests": 3},
             page="/discord/libraries", route_url=lambda _: "/discord/libraries/",
         )
-        assert html.count('data-catalog-destination="admin-') == 5
+        assert html.count('data-catalog-destination="admin-') == 6
         assert html.count('aria-current="page"') == 1
         active = html.split(f'data-catalog-destination="admin-{tab}"')[1].split(">")[0]
         assert 'aria-current="page"' in active and 'data-navbar-overflow="never"' in active

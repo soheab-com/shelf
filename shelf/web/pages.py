@@ -30,6 +30,7 @@ from litestar.middleware import ASGIMiddleware
 from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
 from shelf import config
+from shelf.catalog import understanding
 from shelf.db.database import database
 from markupsafe import escape
 
@@ -81,7 +82,7 @@ class Epochs:
     async def key(self) -> str:
         revision = await database.catalog_cache_key()
         hour = int(time.time() // 3600)
-        raw = f"{revision}|{feedback.reviews_revision()}|{hour}|{_BOOT}"
+        raw = f"{revision}|{feedback.reviews_revision()}|{hour}|{_BOOT}|{understanding.available()}"
         return hashlib.blake2b(raw.encode(), digest_size=8).hexdigest()
 
     async def ensure(self) -> Path:

@@ -61,6 +61,18 @@ function show(element: HTMLElement, nudge = false): void {
   placeBeside(bubble, element);
 }
 
+/** Points something out right after it happened. Says whether it could. */
+export function pointOut(element: HTMLElement, text: string): boolean {
+  if (document.hidden || document.documentElement.hasAttribute('data-hints') || !element.checkVisibility()
+    || document.querySelector('dialog[open], :popover-open')) return false;
+  const before = element.dataset.tip;
+  element.dataset.tip = text;
+  show(element, true);
+  if (before === undefined) delete element.dataset.tip;
+  else element.dataset.tip = before;
+  return owner === element;
+}
+
 const tippedAt = (target: EventTarget | null): HTMLElement | null =>
   target instanceof Element ? target.closest<HTMLElement>(TIPPED) : null;
 const nudging = (): boolean => Boolean(owner && bubble?.classList.contains('tip--nudge'));

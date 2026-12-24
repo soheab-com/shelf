@@ -26,6 +26,7 @@ from litestar.response import Redirect
 from shelf import config
 from shelf.web import feedback, maintainers, preview
 from shelf.catalog import health as health_checks
+from shelf.catalog import understanding
 from shelf.catalog.detection import (
     ACTIVITY_LIMIT,
     EDITABLE,
@@ -404,6 +405,7 @@ async def base_context(
         "now_iso": now(),
         "preview_tools": config.flag("PREVIEW_TOOLS"),
         "preview_mode": preview.mode(),
+        "ai_search": understanding.available(),
         "preview_moments": preview.MOMENTS,
         "feature_updates": updates,
         "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),

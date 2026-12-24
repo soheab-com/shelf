@@ -2,6 +2,7 @@
  * Each tab of the bar goes back to the page you last had open in it, like the tabs of an app: Libraries returns to the
  * library you were reading. The tab you are in always goes to its own first page. It lasts as long as this browser tab.
  */
+import { pointOut } from '../components/tips.js';
 import { choiceValue } from '../core/choices.js';
 import { onPageLeave } from '../core/page.js';
 import { isListing } from './routes.js';
@@ -48,6 +49,7 @@ function save(): void {
 /** The tab the shown page belongs to, and what the bar shows for it. */
 let tab: string | undefined;
 let shows: Omit<Place, 'href'> = {};
+let returned = false;
 
 function keepPlace(): void {
   if (!tab || !enabled()) return;
@@ -65,6 +67,7 @@ export function enterPage(nav: HTMLElement): void {
     picture: link?.querySelector<HTMLImageElement>('.navbar-library-avatar')?.getAttribute('src') ?? undefined,
     name: link?.getAttribute('aria-label')?.split(', current repository ')[1],
   };
+  returned = Boolean(tab && memory.returning === tab);
   // The page that was remembered is gone, or belongs to another tab by now.
   if (memory.returning && memory.returning !== tab) delete memory.places[memory.returning];
   delete memory.returning;
@@ -98,9 +101,28 @@ export function pointTabs(nav: HTMLElement): void {
   }
 }
 
+/** How often someone was told that a second tap starts over. They know it once they did it. */
+const HINTED = 'shelf-tab-hint';
+const TIMES = 3;
+const hinted = (): number => { try { return Number(localStorage.getItem(HINTED)); } catch { return TIMES; } };
+const setHinted = (times: number): void => { try { localStorage.setItem(HINTED, String(times)); } catch { /* It isn't said at all then. */ } };
+
+/** After a tab went back to its page: how to get to its first page instead. */
+export function hintReturn(bar: HTMLElement, signal: AbortSignal): void {
+  if (!returned || hinted() >= TIMES) return;
+  // The page is still being scrolled back to where it was.
+  const timer = setTimeout(() => {
+    const link = [...bar.querySelectorAll<HTMLElement>(`[data-catalog-destination="${CSS.escape(tab!)}"]`)].find(each => each.checkVisibility());
+    const label = link?.querySelector('[data-navbar-label]')?.firstChild?.textContent?.trim();
+    if (link && label && pointOut(link, `You’re back ${shows.name ? `at ${shows.name}` : 'where you were'}. Tap ${label} again to start over.`)) setHinted(hinted() + 1);
+  }, 700);
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+}
+
 /** Call for every link that opens a page. Says whether it is a tab that goes back to its page. */
 export function followsPlace(link: HTMLElement): boolean {
   const returns = link.hasAttribute('data-tab-place');
+  if (!returns && tab && link.closest('[data-navbar-section]') && keyOf(link) === tab) setHinted(TIMES);
   memory.returning = returns ? keyOf(link) : undefined;
   save();
   return returns;

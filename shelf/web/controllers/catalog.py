@@ -21,6 +21,7 @@ from shelf.catalog.store import first_catalog_days
 from shelf.catalog.detection import safe_url
 from shelf.catalog.search import normalize
 from shelf.catalog.intent_search import rank_intent
+from shelf.catalog.understanding import NOTHING, known, understand
 from shelf.web.controllers.favorites import favorite_ids
 from shelf.refresh.feature_tracking import tracking
 from shelf.web import summary
@@ -141,6 +142,10 @@ def comparison_ideas(rows: list[dict[str, Any]], excluded: set[int]) -> list[lis
     return sorted(contests, key=lambda libraries: libraries[1]["stars"] or 0, reverse=True)[:6]
 
 
+def reads_descriptions(request: Request) -> bool:
+    return request.cookies.get("catalog-health-ai") != "off"
+
+
 class CatalogController(Controller):
     path = "/"
 
@@ -148,6 +153,14 @@ class CatalogController(Controller):
     async def summary(self, request: Request) -> Response[bytes]:
         """A small public summary for soheab.com's home page spotlight."""
         return Response(await summary.encoded(request.app), media_type=MediaType.JSON, headers={"Cache-Control": "no-cache"})
+
+    @get("/understand", name="catalog-understand", cache=False)
+    async def understand(self, request: Request) -> Response[dict[str, list[str]]]:
+        """What the AI makes of a description. Only Shelf's own pages can ask, and not for who turned it off."""
+        found = NOTHING
+        if request.headers.get("x-shelf-ask") == "1" and reads_descriptions(request):
+            found = await understand(request.query_params.get("q", "")[:300].strip())
+        return Response({"understood": list(found.labels)}, headers={**HEADERS, "Cache-Control": "no-store"})
 
     @get("/whats-new/tour", name="catalog-whats-new-tour")
     async def whats_new_tour(self, request: Request) -> Template:
@@ -467,8 +480,14 @@ class CatalogController(Controller):
                 },
             )
         unfiltered_matches = 0
+        understood, ask_ai = NOTHING, False
         if terms and intent:
-            scores = rank_intent(q, scoped_rows)
+            # The words come first. The page asks for the rest itself (pages/understood.ts) and then gets this list again.
+            if reads_descriptions(request):
+                meaning = known(q)
+                understood = meaning or NOTHING
+                ask_ai = meaning is None and request.headers.get("x-shelf-typing") != "1"
+            scores = rank_intent(q, scoped_rows, understood.words)
             visible = [row for row in scoped_rows if row["id"] in scores]
         elif terms:
             scores = {
@@ -745,6 +764,8 @@ class CatalogController(Controller):
                 "licenses": licenses,
                 "features": features,
                 "filters": filters,
+                "understood": understood.labels,
+                "ask_ai": ask_ai,
                 "filter_choices": {
                     "status": status,
                     "health": health,

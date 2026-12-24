@@ -2021,3 +2021,13 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 .book-row[data-looking] .book:nth-child(12) { animation-delay: 660ms; }
 .book-row[data-looking] .book:nth-child(13) { animation-delay: 715ms; }
 .book-row[data-looking] .book:nth-child(14) { animation-delay: 770ms; }
+
+/* What a described search was understood as. */
+.understood { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .8rem; color: var(--c-secondary); font-size: var(--size-meta); }
+.understood b { padding: .2rem .65rem; border-radius: 99px; background: color-mix(in srgb, var(--c-accent-text) 16%, transparent); color: var(--c-accent-text); font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion-all="off"], [data-motion="off"]) .understood b { animation: understood-in .5s cubic-bezier(.3, 1.4, .5, 1) calc(.15s + var(--i) * 90ms) backwards; }
+  @keyframes understood-in { from { opacity: 0; transform: translateY(8px) scale(.85); } }
+}
+.understood a { color: var(--c-secondary); text-decoration: underline; text-underline-offset: .2em; }
+.better-matches { position: fixed; z-index: 45; inset-block-end: calc(var(--catalog-navbar-bottom, 0px) + var(--section-dock-space, 0px) + 1rem + env(safe-area-inset-bottom)); inset-inline: 0; width: max-content; min-height: 44px; margin-inline: auto; box-shadow: 0 8px 28px #0005; }

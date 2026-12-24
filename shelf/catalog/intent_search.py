@@ -1,6 +1,7 @@
 """Rank free-text requests against the catalog using local TF-IDF vectors."""
 
 from collections import Counter
+from collections.abc import Iterable
 from math import log, sqrt
 import re
 from typing import Any
@@ -26,13 +27,17 @@ CONCEPTS = (
     ("dashboard frontend web", "oauth oauth2"),
 )
 
+# Less than a word they used themselves, more than one that is only related to it.
+MEANT = 0.6
+
 
 def tokens(text: str) -> set[str]:
     return set(WORDS.findall(text.casefold())) - STOP_WORDS
 
 
-def rank_intent(query: str, rows: list[dict[str, Any]]) -> dict[int, float]:
-    """Fit term weights to candidate metadata and score by cosine similarity."""
+def rank_intent(query: str, rows: list[dict[str, Any]], meant: Iterable[str] = ()) -> dict[int, float]:
+    """Fit term weights to candidate metadata and score by cosine similarity. `meant` are words for what the
+    description means without using them (see understanding.py)."""
     terms = tokens(query)
     weights = dict.fromkeys(terms, 1.0)
     for aliases, related in CONCEPTS:
@@ -40,6 +45,9 @@ def rank_intent(query: str, rows: list[dict[str, Any]]) -> dict[int, float]:
         if terms.intersection(aliases):
             for word in (*aliases, *related.split()):
                 weights.setdefault(word, 0.32)
+
+    for word in meant:
+        weights[word] = max(weights.get(word, 0), MEANT)
 
     documents = [(row, tokens(row["search_entry"].text)) for row in rows]
     frequency = Counter(word for _, words in documents for word in words)

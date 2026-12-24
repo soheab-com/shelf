@@ -1,0 +1,46 @@
+{% extends "pages/admin/page.html.jinja2" %}
+{% import "components/admin-page.html.jinja2" as parts %}
+{% block title %}AI search · Admin · Shelf{% endblock %}
+{% block admin %}
+<section class="settings-group" id="ai-status">
+    <h2 class="settings-group__title">Jev by TypeSafe</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Descriptions', 'Read by AI' if ai_search else 'Ranked by their words', '' if ai_search else 'Add a key to turn it on') }}
+        {{ parts.stat('Asked today', '{:,}'.format(asked), 'of at most ' ~ '{:,}'.format(per_day) ~ ', since Shelf last started') }}
+        {{ parts.stat('Last failure', failure[1] if failure else 'None', failure[0][:16] | replace('T', ' ') ~ ' UTC' if failure else 'since Shelf last started') }}
+    </dl>
+</section>
+<section class="settings-group" id="ai-key">
+    <h2 class="settings-group__title">API key</h2>
+    <div class="settings-card">
+        {% if from_environment %}<p class="settings-note">The key comes from the server’s environment, so it can’t be changed here.</p>
+        {% else %}
+        <form method="post" action="{{ page }}/manage/ai-key" class="credentials" autocomplete="off">
+            <label>{{ 'Replace the saved key' if ai_search else 'TypeSafe API key' }}<input name="key" type="password" required maxlength="500" autocapitalize="off" spellcheck="false" autocomplete="new-password"></label>
+            <button class="primary" type="submit">Check and save</button>
+        </form>
+        {% if ai_search %}<form method="post" action="{{ page }}/manage/ai-key"><button name="remove" value="1">Remove the key</button></form>{% endif %}
+        <p class="settings-note">Make one in the <a href="https://console.typesafe.ai" rel="noopener">TypeSafe console</a>. Shelf tries it with one question before saving. It is kept in a private file on the server and never shown again.</p>
+        {% endif %}
+    </div>
+</section>
+{% if ai_search %}
+<section class="settings-group" id="ai-try">
+    <h2 class="settings-group__title">Try a description</h2>
+    <div class="settings-card">
+        <form method="get" action="{{ page }}/admin/ai" class="credentials" data-catalog-quick-filter>
+            <label>What someone is looking for<input name="try" value="{{ tried }}" maxlength="300" required placeholder="something to keep trolls out" autocomplete="off"></label>
+            <button class="primary">Ask Jev</button>
+        </form>
+        {% if problem %}<p role="alert">Jev didn’t answer: {{ problem }}</p>{% endif %}
+    </div>
+</section>
+{% if results is not none %}
+<div class="admin-columns admin-columns--three">
+    {{ parts.top_list('How sure Jev is', sure, note='From ' ~ needed ~ '% it counts') }}
+    {{ parts.top_list('Found by the words', results[0], link=library_url, open=10) }}
+    {{ parts.top_list('Found with Jev', results[1], link=library_url, open=10) }}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

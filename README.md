@@ -68,6 +68,7 @@ Settings come from environment variables:
 | `SHELF_PREVIEW` | `offer` invites visitors to a preview version, `trial` marks the preview itself. Empty when there is none. |
 | `SHELF_REVIEWS=1` | Turns on reviews through the production sign-in bridge. |
 | `SHELF_GITHUB_TOKEN` | Read-only GitHub token for refreshes. |
+| `SHELF_TYPESAFE_API_KEY` | Optional. Lets Jev by TypeSafe work out what a described search means. Without it, only the words count. |
 | `SHELF_GITHUB_WEBHOOK_SECRET` | Optional. Secret for GitHub webhooks that trigger refreshes. |
 | `SHELF_DISCORD_BOT_TOKEN` | Optional. Used for support server details. |
 | `SHELF_DISCORD_WEBHOOK_URL` | Optional. Discord webhook for reviews, suggestions, refresh requests and error alerts. |

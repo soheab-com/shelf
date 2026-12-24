@@ -45,7 +45,7 @@
                 {% endfor %}
             </div>
             {% endif %}
-            <form class="shelf-home__search" role="search" method="get" action="{{ route_url('catalog-home') }}" data-catalog-quick-filter>
+            <form{% if ai_search %} data-ai{% endif %} class="shelf-home__search" role="search" method="get" action="{{ route_url('catalog-home') }}" data-catalog-quick-filter>
                 <div class="shelf-home__search-field">
                     <div class="shelf-home__input">
                         <span data-icon="search" aria-hidden="true"></span>
@@ -58,7 +58,7 @@
             </form>
             <details class="shelf-home__intent">
                 <summary><span data-icon="sparkles" aria-hidden="true"></span> Describe what you’re looking for <span data-icon="chevron-down" aria-hidden="true"></span></summary>
-                <form role="search" aria-label="Natural-language repository search" action="{{ search }}" method="get" data-catalog-quick-filter>
+                <form{% if ai_search %} data-ai{% endif %} role="search" aria-label="Natural-language repository search" action="{{ search }}" method="get" data-catalog-quick-filter>
                     <input type="hidden" name="intent" value="1">
                     <label class="sr-only" for="shelf-intent-query">Describe the repository you want</label>
                     <textarea id="shelf-intent-query" name="q" rows="2" maxlength="300" required placeholder="A Python library for a music bot that can play audio in voice channels"></textarea>

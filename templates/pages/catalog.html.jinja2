@@ -68,7 +68,9 @@
         {% endfor %}
     </nav>
     {% endif %}
-    <div class="results" id="results">
+    <div class="results" id="results"{% if ask_ai %} data-ask-ai{% endif %}>
+        {% if understood %}<div class="understood"><span>Shelf understood</span>{% for label in understood %}<b style="--i:{{ loop.index0 }}">{{ label }}</b>{% endfor %}<a href="{{ route_url('settings-look') }}#catalog-health-ai">Read by AI, turn off</a></div>{% endif %}
+
         <p>{% if mixed_sections %}{{ matches }}{% elif matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent, by_repository, library_url) }}{% endif %}</p>
         {% if group %}
         <div class="links">

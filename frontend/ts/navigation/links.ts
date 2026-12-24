@@ -2,6 +2,7 @@
 import { lookFor } from '../components/describe-box.js';
 import { plainClick } from '../core/base.js';
 import { chooseKind } from '../pages/one-search.js';
+import { askMeaning } from '../pages/understood.js';
 import { drafts } from '../core/choices.js';
 import { fieldsOf } from '../core/forms.js';
 import { comparisonQuery } from '../core/comparison-query.js';
@@ -79,6 +80,7 @@ document.addEventListener('submit', event => {
   if (fields.get('intent') === '1' && form.matches('.shelf-home__search, .shelf-home__intent form')) {
     if (form.hasAttribute('data-looking')) return;
     pressPage(url);
+    if (form.hasAttribute('data-ai')) void askMeaning(fields.get('q') ?? '');
     void lookFor(form).then(() => visit(url));
     return;
   }

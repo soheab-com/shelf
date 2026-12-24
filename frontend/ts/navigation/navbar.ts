@@ -2,7 +2,7 @@
 import { applyNavbarPosition, tintOf } from '../appearance/apply.js';
 import { applyChoices, choice, choiceValue, onChoicesChanged } from '../core/choices.js';
 import { onPageLayout } from '../core/page.js';
-import { CHOICE as REMEMBER_TABS, enterPage, forgetPlaces, pointTabs } from './places.js';
+import { CHOICE as REMEMBER_TABS, enterPage, forgetPlaces, hintReturn, pointTabs } from './places.js';
 import { mountShelfNavbar, onSide, type Navbar } from './shelf-navbar.js';
 
 const host = document.querySelector<HTMLElement>('.catalog-floating-navigation')!;
@@ -90,11 +90,13 @@ function setItems(next: HTMLElement): void {
 export function queueNavbar(page: Document): void {
   incoming = page.querySelector('.catalog-floating-navigation [data-catalog-navbar]');
 }
-onPageLayout(() => {
+onPageLayout(signal => {
+  const entered = !look || incoming;
   if (!look || incoming) enterPage(incoming ?? currentNav());
   if (!look) mount(currentNav());
   else if (incoming) setItems(incoming);
   incoming = null;
+  if (entered) hintReturn(host, signal);
 });
 
 /** The visitor changed the order or visibility of the items in the section `key`. */

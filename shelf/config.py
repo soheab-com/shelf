@@ -35,4 +35,4 @@ def github_token() -> str:
 
 
 # Every name under which an API token may sit in an environment; stripped from Git's.
-TOKEN_VARIABLES = ("SHELF_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN")
+TOKEN_VARIABLES = ("SHELF_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "SHELF_TYPESAFE_API_KEY")

@@ -14,7 +14,7 @@ from litestar.params import Body
 from litestar.response import Redirect
 
 from shelf import config
-from shelf.catalog import suggestions
+from shelf.catalog import suggestions, understanding
 from shelf.catalog.detection import display
 from shelf.catalog.priority import KINDS
 from shelf.catalog.store import acquire, load, now, save, save_settings
@@ -22,6 +22,7 @@ from shelf.db.database import database
 from shelf.models import Catalog
 from shelf.ops.shrink import shrink as shrink_database
 from shelf.refresh import refresher, user_requests
+from shelf.refresh.http import HTTPError, HTTPStatusError
 from shelf.refresh.scan import is_dev_mode, run_scan
 from shelf.web import assessment, maintainers
 from shelf.web.controllers.common import (
@@ -40,6 +41,8 @@ from shelf.web.controllers.common import (
 # The address carries one of these keys, never a text.
 DONE = {
     "saved": "Saved.",
+    "ai-key": "The key works and is saved. Descriptions are read by AI from now on.",
+    "ai-off": "The key is removed. Descriptions are ranked by their words again.",
     "paused": "Scheduled runs are paused.",
     "resumed": "Scheduled runs are on again.",
     "restarted": "Every wait starts again from now.",
@@ -57,6 +60,9 @@ DONE = {
     "credentials": "Sign-in details saved.",
 }
 FAILED = {
+    "ai-shape": "That doesn’t look like a key. Copy it again, without spaces.",
+    "ai-refused": "TypeSafe refused this key, so it isn’t saved.",
+    "ai-unreachable": "TypeSafe didn’t answer, so the key couldn’t be checked and isn’t saved. Try again in a minute.",
     "busy": "Shelf is updating from GitHub, so nothing was changed. Try again when it’s done.",
     "dev": "This copy of Shelf runs in dev mode and doesn’t start GitHub runs.",
 }
@@ -173,6 +179,25 @@ class ManageController(Controller):
         else:
             raise ValidationException("Unknown switch.")
         return answer(request.app, "", "admin-tools", done="saved")
+
+    @post("/ai-key", name="manage-ai-key", status_code=303, request_max_body_size=4096)
+    async def ai_key(self, request: Request) -> Redirect:
+        """Saves the key for Jev once it has worked. It is never logged or sent back."""
+        form = await request.form()
+        if form.get("remove"):
+            understanding.save_key("")
+            return answer(request.app, "", "admin-ai", done="ai-off")
+        key = str(form.get("key") or "").strip()
+        if not understanding.KEY_SHAPE.fullmatch(key):
+            return answer(request.app, "", "admin-ai", failed="ai-shape")
+        try:
+            await understanding.ask("a Python library for a music bot", key)
+        except HTTPStatusError as error:
+            return answer(request.app, "", "admin-ai", failed="ai-refused" if error.status in (401, 403) else "ai-unreachable")
+        except HTTPError:
+            return answer(request.app, "", "admin-ai", failed="ai-unreachable")
+        understanding.save_key(key)
+        return answer(request.app, "", "admin-ai", done="ai-key")
 
     @post("/refresh-settings", name="manage-refresh-settings", status_code=303)
     async def schedule(self, request: Request, data: Annotated[ScheduleForm, Form]) -> Redirect:

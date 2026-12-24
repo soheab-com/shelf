@@ -292,6 +292,8 @@
             {% if preview_mode == 'trial' %}<p>While you try the new Shelf, your browser remembers which pages you open in it and how often. If you switch back, that list goes to Shelf’s owner in a message, with your reason if you give one and your country, browser and device type. It has no searches, name or account in it, and Shelf doesn’t store it. It isn’t sent if you turned off view counting.</p>{% endif %}
 
             <p>When you sign in with Discord to post a review, send a suggestion or request a refresh, your Discord username, display name and avatar are kept with it so the owner can see who sent it. Only the owner sees this.</p>
+            {% if ai_search %}<p>When you describe what you’re looking for, Shelf sends that sentence to <a href="https://typesafe.ai/legal/privacy-policy" rel="noopener">TypeSafe</a>, whose AI works out what you mean. Your IP address, name and account don’t go along, so leave personal details out of the sentence too. TypeSafe says it doesn’t train on it. Shelf remembers the answer until it restarts. You can turn this off in <a href="{{ page }}/settings/look#catalog-health-ai">Settings, Display</a>. Regular searches never leave Shelf.</p>{% endif %}
+
             <p>A search term only appears in the owner's stats once at least two different people have searched for it.</p>
         </section>
         {% elif tab == 'patterns' %}
