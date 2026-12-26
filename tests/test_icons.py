@@ -1,11 +1,15 @@
 """Icons are drawn while a template is compiled, so a wrong name in one is found here and not on the page."""
 
+import pytest
+
 import json
 
 from jinja2 import Environment, FileSystemLoader
 
 from shelf.paths import STATIC, TEMPLATES
 from shelf.web import assets, icons
+
+pytestmark = pytest.mark.no_database
 
 
 def test_every_template_compiles_with_its_icons() -> None:

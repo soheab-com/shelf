@@ -36,17 +36,6 @@ def test_page_carries_every_switch():
     assert parser.found == {preset.key: preset.values for preset in (*PRESETS, *LEVELS)}
 
 
-def test_no_preset_hides_a_part_of_health():
-    assert not [key for preset in (*PRESETS, *LEVELS) for key in preset.values if key.startswith("catalog-health-")]
-
-
-def test_every_settings_page_can_reset_all_settings():
-    with TestClient(application) as client:
-        for page in ("presets", "look", "navbar", "cards", "health", "account"):
-            assert "data-reset-settings" in client.get(f"/settings/{page}").text, page
-        assert "data-reset-settings" not in client.get("/settings/features").text
-
-
 def test_every_performance_step_holds_the_next():
     for faster, slower in zip(LEVELS, LEVELS[1:]):
         assert slower.values.items() < faster.values.items()

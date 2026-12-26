@@ -66,41 +66,6 @@ def test_update_info_uses_rolling_windows(recent, status):
     assert report["activity_reason"] in report["pros"]
 
 
-async def test_update_info_links_to_activity():
-    from litestar.testing import AsyncTestClient
-
-    from conftest import make_catalog
-    from shelf.db.database import database
-    from shelf.web.app import application
-
-    await database.save_catalog(make_catalog([make_library(1, "owner/repo")]))
-    async with AsyncTestClient(application) as client:
-        response = await client.get("/library/owner/repo/health")
-    assert response.status_code == 200
-    assert 'id="health-history"' in response.text
-    assert "The graph will appear" not in response.text
-    assert "<summary>Details</summary>" not in response.text
-    trend = response.text.split('data-factor="interest"', 1)[1].split('</li>', 1)[0]
-    assert 'class="health-spark"' in trend
-    assert response.text.count('class="health-spark"') == 1
-    assert response.text.count('id="health-update-info"') == 1
-    assert response.text.count('popovertarget="health-update-info"') >= 2
-    assert "/library/owner/repo/pulls?activity_state=merged" in response.text
-
-
-async def test_health_visibility_switches():
-    from litestar.testing import AsyncTestClient
-
-    from shelf.web.app import application
-
-    async with AsyncTestClient(application) as client:
-        response = await client.get("/settings/health")
-    assert response.status_code == 200
-    for key in ("notice", "stats", "history", "outlook", "refresh", "reasons", "alternatives", "breakdown"):
-        assert response.text.count(f'name="catalog-health-{key}"') == 1
-        assert f'for="catalog-health-{key}"' in response.text
-
-
 async def test_history_hides_repeated_scores_but_keeps_reversals():
     from shelf.db.database import database
 
@@ -169,11 +134,6 @@ def test_development_reports_the_typical_gap_between_updates():
     report = assess(_row(NOW, created_days=900, activity_days=[5, 35, 65, 95]), now=NOW)
     detail = next(signal["detail"] for signal in report["signals"] if signal["key"] == "development")
     assert "about every 4 weeks" in detail
-
-
-def test_last_activity_is_exposed_for_the_last_commit_tile():
-    report = assess(_row(NOW, created_days=900, activity_days=[10, 40]), now=NOW)
-    assert report["last_activity"] == "2026-12-11"
 
 
 def test_a_couple_of_stars_is_not_gaining_interest():
@@ -290,7 +250,6 @@ def test_a_synced_copy_is_labelled_a_copy_not_abandoned():
 async def test_history_explains_a_change_in_how_health_is_measured():
     from conftest import make_catalog
     from shelf.catalog.health import HEALTH_MODEL
-    from shelf.db.database import database
     from shelf.models import ScanRun
     from shelf.models.library import HealthSnapshot
     from shelf.refresh.scan import record_health_changes

@@ -1,6 +1,10 @@
+import pytest
+
 from shelf.catalog import priority
 from shelf.models.catalog import DEFAULT_INTERVALS, DEFAULT_WEIGHTS
 from conftest import make_library
+
+pytestmark = pytest.mark.no_database
 
 TOP = priority.Signals(views=5000, position=0, total=10, stars=100000, health=100, reviews=20,
                        pushed_days=0, released_days=0, changes=10, open_items=1)

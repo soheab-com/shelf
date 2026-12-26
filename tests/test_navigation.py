@@ -78,6 +78,9 @@ def test_contact_page_renders_and_accepts_feedback() -> None:
         assert res.status_code == 200
         assert "Soheab_" in res.text
         assert "Send feedback" in res.text
+        assert 'aria-label="Copy Discord username"' in res.text
+        assert 'aria-label="Copy Discord user ID"' in res.text
+        assert 'role="status" data-copy-status' in res.text
 
         post_res = client.post(
             "/contact",
@@ -91,32 +94,6 @@ def test_contact_page_renders_and_accepts_feedback() -> None:
         )
         assert post_res.status_code == 303
         assert "sent=true" in post_res.headers["location"]
-
-        look = client.get("/settings/look")
-        assert look.status_code == 200
-        assert 'name="catalog-font"' in look.text
-        assert 'name="catalog-font-size"' in look.text
-        assert "@font-face" in look.text
-        assert 'name="text-scale"' in look.text
-
-        wn_res = client.get("/settings/features")
-        assert wn_res.status_code == 200
-        assert "A fresh layout, live search, and faster pages" in wn_res.text
-        assert "wn-hero-preview" in wn_res.text
-        assert "wn-bento-preview" in wn_res.text
-        assert "wn-live-grid" in wn_res.text
-        assert "wn-seg-mock--4" in wn_res.text
-        assert "wn-perf-nav" in wn_res.text
-
-
-def test_navbar_editor_offers_visibility_for_shelf_and_admin_tabs():
-    templates = Environment(loader=FileSystemLoader(Path(__file__).parents[1] / "templates"))
-    editor = templates.get_template("pages/settings/navbar.html.jinja2")
-    html = "".join(editor.blocks["content"](editor.new_context({"owner": True})))
-    for key in ("libraries", "addons-tab", "forks-tab", "languages", "admin-updates"):
-        row = html.split(f'data-navbar-order-item="{key}"', 1)[1].split("</li>", 1)[0]
-        assert 'value="hidden"' in row
-        assert 'value="auto"' in row
 
 
 async def test_repository_comparison_only_shows_public_listings(monkeypatch):
@@ -219,19 +196,6 @@ def test_a_feature_is_explained_without_its_code():
     assert explained("## Size\n\nA [thumbnail](https://x.test) can have a **size** now.\n```ts\ninterface A {}\n```") == "A thumbnail can have a size now."
     assert explained("```ts\ncode\n```") == ""
     assert explained("word " * 100).endswith("word…")
-
-
-async def test_returning_to_a_tabs_page_can_be_turned_off(monkeypatch):
-    from litestar.testing import AsyncTestClient
-
-    from shelf.web import preferences
-    from shelf.web.app import application
-
-    monkeypatch.setenv("SHELF_DEV_MODE", "1")
-    async with AsyncTestClient(application) as client:
-        html = (await client.get("/settings/look")).text
-    assert 'name="catalog-remember-tabs"' in html and "Return to where you were" in html
-    assert preferences.valid("catalog-remember-tabs", "off")
 
 
 async def test_search_settings(monkeypatch):

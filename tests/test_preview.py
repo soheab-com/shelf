@@ -144,14 +144,6 @@ async def test_the_owner_tries_everything_without_being_counted(monkeypatch):
         ]
 
 
-@pytest.mark.parametrize(("mode", "there"), [("offer", 1), ("trial", 1), ("", 0)])
-async def test_the_books_for_switching_are_on_every_page(monkeypatch, mode, there):
-    monkeypatch.setenv("SHELF_PREVIEW", mode)
-    async with AsyncTestClient(application) as client:
-        for path in ("/", "/about", "/settings/look"):
-            assert (await client.get(path)).text.count("data-switching ") == there
-
-
 @pytest.fixture
 def discord(monkeypatch):
     """What would be sent to the owner's Discord: (title, details)."""

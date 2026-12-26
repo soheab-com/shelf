@@ -2,6 +2,8 @@ import pytest
 
 from shelf.catalog.search import SearchEntry, normalize
 
+pytestmark = pytest.mark.no_database
+
 
 @pytest.fixture
 def library_search() -> SearchEntry:

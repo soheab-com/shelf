@@ -8,6 +8,8 @@ import pytest
 
 from shelf.refresh.http import HTTPClient, HTTPError, PyqwestTransport
 
+pytestmark = pytest.mark.no_database
+
 BODY = b'{"name": "shelf"}'
 
 

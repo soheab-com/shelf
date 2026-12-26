@@ -1,6 +1,10 @@
+import pytest
+
 from types import SimpleNamespace
 
 from shelf.web.controllers.common import is_owner
+
+pytestmark = pytest.mark.no_database
 
 
 def connection(headers: dict[str, str], host: str) -> SimpleNamespace:

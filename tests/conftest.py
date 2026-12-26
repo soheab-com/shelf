@@ -17,6 +17,7 @@ for _name in ("SHELF_REVIEWS", "SHELF_GITHUB_TOKEN", "SHELF_PATH"):
 
 from typing import Any  # noqa: E402
 
+import asqlite  # noqa: E402
 import msgspec  # noqa: E402
 import pytest  # noqa: E402
 
@@ -42,8 +43,43 @@ def make_catalog(libraries: list[Library]) -> Catalog:
     return Catalog(libraries={lib.id: lib for lib in libraries})
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "no_database: the test never reads or writes, so it gets no database")
+
+
+_pools: list[asqlite.Pool] = []
+_create_pool = asqlite.create_pool
+
+
+async def _remembered_pool(*args: Any, **kwargs: Any) -> asqlite.Pool:
+    pool = await _create_pool(*args, **kwargs)
+    _pools.append(pool)
+    return pool
+
+
+asqlite.create_pool = _remembered_pool
+
+
+async def close_pools() -> None:
+    """Close what a test opened: a pool holds a thread and open files for each connection."""
+    await database.close()
+    loop = asyncio.get_running_loop()
+    while _pools:
+        pool = _pools.pop()
+        if pool._closed:
+            continue
+        # The test client ran the app on a loop that is gone, so its connections answer to this one.
+        for worker in pool._workers:
+            worker._loop = loop
+        await pool.terminate()
+
+
 @pytest.fixture(autouse=True)
-async def empty_tables():
+async def empty_tables(request: pytest.FixtureRequest):
+    if request.node.get_closest_marker("no_database"):
+        yield
+        return
+
     from shelf.catalog import store
     from shelf.refresh import refresher
     from shelf.web import assessment, edge
@@ -66,6 +102,7 @@ async def empty_tables():
         for table in ("edits", "exclusions", "refresh_state", "api_calls", "rate_limits", "repositories", "scan_state", "star_counts", "health_history", "refresh_requests", "theme_applications", "visits_daily", "visitor_days", "visit_terms", "visit_term_hashes", "comparisons_daily", "comparison_hashes", "descriptions_daily", "settings_daily", "visit_groups"):
             await conn.execute(f"DELETE FROM {table}")
     yield
+    await close_pools()
 
 
 class FakeResponse:

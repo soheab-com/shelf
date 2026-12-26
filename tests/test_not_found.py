@@ -46,3 +46,6 @@ async def test_an_empty_search_says_when_filters_are_the_reason(client) -> None:
     unknown = (await client.get("/?q=zzzqqq")).text
     assert "No results for “zzzqqq”" in unknown
     assert "Search without filters" not in unknown
+    assert 'id="catalog-result-view"' not in unknown
+    assert 'Browse all repositories' in unknown
+    assert 'id="catalog-result-view"' in (await client.get("/?q=rocket")).text
