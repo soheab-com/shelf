@@ -88,7 +88,7 @@
 {% elif kind == 'search-meaning' %}
     <div class="wn-screen">
         <div class="wn-field">{{ ic('search') }}<i>Keep trolls out of my server</i><span class="wn-go">Find</span></div>
-        <div class="wn-choices wn-meant"><span class="is-on">{{ ic('sparkles') }}Moderation</span></div>
+        <div class="wn-choices wn-meant"><span class="is-on">{{ ic('search') }}Moderation</span></div>
         <div class="wn-sorts">{% for icon, name, detail in [('shield', 'Raid protection', 'Automod and spam filters'), ('settings', 'Server settings', 'Backups and options'), ('users', 'Server members', 'Roles and lists')] %}{{ line(icon, name, detail) }}{% endfor %}</div>
     </div>
 
@@ -175,6 +175,28 @@
             <span>Language</span>{% for row in pair %}<b>{{ row.language }}</b>{% endfor %}
         </div>
         <div class="wn-bubble"><b>Health</b><p>A score from 0 to 100, based on recent activity, releases, issues and more.</p>{% if pair | length > 1 %}<i>{% if pair[0].health.score == pair[1].health.score %}Both have the same score.{% else %}{{ (pair | sort(attribute='health.score') | last).name }} has the highest score.{% endif %}</i>{% endif %}</div>{{ tap() }}
+    </div>
+
+{% elif kind == 'compare-history' %}
+    <div class="wn-screen">
+        <h5>Recent comparisons</h5>
+        {% for left, right in [(0, 1), (2, 3), (4, 5)] if libraries | length > right %}
+        <div class="wn-versus">{{ art(libraries[left]) }}<b>{{ libraries[left].name }}</b><i>vs</i>{{ art(libraries[right]) }}<b>{{ libraries[right].name }}</b></div>
+        {% endfor %}
+        <div class="wn-panel wn-rise"><div class="wn-table">
+            <span></span>{% for row in libraries[:2] %}<span class="wn-table__head">{{ art(row) }}<b>{{ row.name }}</b></span>{% endfor %}
+            <span>Stars</span>{% for row in libraries[:2] %}<b>{{ "{:,}".format(row.stars) }}</b>{% endfor %}
+            <span>Health</span>{% for row in libraries[:2] %}<b>{{ row.health.score }}</b>{% endfor %}
+        </div></div>{{ tap() }}
+    </div>
+
+{% elif kind == 'compare-viewed' %}
+    <div class="wn-screen">
+        <h5>Compare repositories</h5>
+        <div class="wn-slots">{% for row in libraries[:2] %}<div><span class="wn-lib">{{ art(row) }}<b>{{ row.name }}</b></span></div>{% endfor %}</div>
+        <b>Recently viewed</b>
+        <div class="wn-choices">{% for row in libraries[1:5] %}<span>{{ art(row) }}{{ row.name }}</span>{% endfor %}</div>
+        <span class="wn-wide">Compare</span>{{ tap() }}
     </div>
 
 {% elif kind == 'mobile-sheets' %}

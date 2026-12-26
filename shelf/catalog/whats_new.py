@@ -7,7 +7,7 @@ from datetime import date, timedelta
 # Each slide's `skin` is the design its picture is drawn in. `wide` ones take a whole row, and `more` ones are only on the
 # page: the pop-up tour keeps to the changes most visitors notice first.
 LATEST_RELEASE: dict[str, object] = {
-    "date": "2026-12-24",
+    "date": "2026-12-26",
     "title": "Every page redesigned, four new designs and fairer Health scores",
     "film": True,
     "slides": [
@@ -121,6 +121,19 @@ LATEST_RELEASE: dict[str, object] = {
             "description": "Point at a row’s name, or tap it on a phone, to read what it means and which library comes out ahead.",
         },
         {
+            "title": "Go back to a comparison you made",
+            "mockup": "compare-history",
+            "skin": "glass",
+            "description": "Compare lists your last 12 comparisons with the icons of each repository. Tap one to open it again, or remove the ones you’re done with. The list stays in this browser.",
+        },
+        {
+            "title": "Compare what you just looked at",
+            "mockup": "compare-viewed",
+            "skin": "burgundy",
+            "more": True,
+            "description": "The libraries you opened last are listed under Recently viewed on Compare. Tap one to add it, so you don’t have to look up its name. This list stays in your browser too, and Clear empties it.",
+        },
+        {
             "title": "Menus open from the bottom on phones",
             "mockup": "mobile-sheets",
             "skin": "material",
@@ -224,7 +237,7 @@ LATEST_RELEASE: dict[str, object] = {
             "title": "Pages open faster",
             "mockup": "fast-pages",
             "skin": "discord",
-            "description": "Only the part that changes is replaced. A line shows progress on slower searches, and the old results stay readable.",
+            "description": "A tap gets an answer right away and only the part that changes is replaced. Liquid Glass gained the most. A line shows progress on slower searches, and the old results stay readable.",
         },
         {
             "title": "Empty pages that help",
@@ -438,7 +451,7 @@ FEATURES: list[dict[str, object]] = [
         "date": "2026-12-09",
         "title": "Review Shelf",
         "items": [
-            "Choose Review the site on Shelf to leave a rating and tell us what would make Shelf better for you.",
+            "Choose Review Shelf to leave a rating and tell us what would make Shelf better for you.",
         ],
     },
     {

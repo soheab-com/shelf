@@ -238,9 +238,9 @@
     </div>
     {% elif kind == 'discord-features' %}
     <div class="wn-feature-preview">
-        <div class="wn-feature-preview__header"><strong><span data-icon="sparkles"></span> Discord features</strong></div>
-        {{ tour_row('sparkles', 'Components V2', '34 of 42 libraries released') }}
-        {{ tour_row('sparkles', 'File Type Filtering', '18 of 42 libraries released') }}
+        <div class="wn-feature-preview__header"><strong><span data-icon="discord"></span> Discord features</strong></div>
+        {{ tour_row('discord', 'Components V2', '34 of 42 libraries released') }}
+        {{ tour_row('discord', 'File Type Filtering', '18 of 42 libraries released') }}
     </div>
     {% elif kind == 'shelf-brand' %}
     <picture>
@@ -515,6 +515,10 @@
     {% elif kind == 'compare-hints' %}
         {% set pair = (scene_libraries or [])[:2] %}
         {% set href, label = (comparison_url(pair[0].repository, pair[1].repository), 'Compare ' ~ pair[0].name ~ ' and ' ~ pair[1].name) if pair | length > 1 else (route_url('catalog-compare'), 'Open Compare') %}
+    {% elif kind == 'compare-history' %}
+        {% set href, label = route_url('catalog-compare'), 'Open Compare' %}
+    {% elif kind == 'compare-viewed' %}
+        {% set href, label = route_url('catalog-compare'), 'Pick two to compare' %}
     {% elif kind == 'mobile-sheets' %}
         {% set href, label = route_url('catalog-home', query={'browse': '1'}), 'Try the filters' %}
     {% elif kind == 'bottom-sections' %}
@@ -622,7 +626,7 @@
     <section class="wn-tour__sheet sheet-surface">
         <div class="sheet-grip" role="slider" tabindex="0" aria-label="What’s new sheet height" aria-orientation="vertical"></div>
         <header class="wn-tour__head">
-            <h2 id="wn-tour-title"><span data-icon="sparkles" aria-hidden="true"></span>What's new</h2>
+            <h2 id="wn-tour-title"><span data-icon="newspaper" aria-hidden="true"></span>What's new</h2>
             <button type="button" class="wn-tour__x" data-tour-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
         </header>
         <div class="wn-tour__slides" data-tour-slides tabindex="0" aria-label="New features, swipe for more">
