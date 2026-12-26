@@ -3,8 +3,8 @@
  * card into its page and back, and the tabs glide to where they are next. The view transition does the moving;
  * this only says which elements are the same thing.
  */
-import { base } from '../core/base.js';
 import { reducedMotion } from '../core/motion.js';
+import { libraryPath } from './routes.js';
 
 const NAMES = ['avatar', 'name', 'banner'] as const;
 type Part = typeof NAMES[number];
@@ -38,18 +38,17 @@ function partsOf(path: string): Parts {
   return {};
 }
 
-/** `/library/owner/name`, whichever of its tabs `url` is. */
-const libraryPath = (url: URL): string | undefined =>
-  new RegExp(`^${base}/library/[^/]+/[^/]+`).exec(url.pathname)?.[0];
-
 /** The tabs under a page's title, when they're on the screen. */
 function tabs(): HTMLElement | undefined {
   const nav = document.querySelector<HTMLElement>('main .section-tabs:not(.section-tabs--activity, [hidden])');
   return nav && inView(nav) ? nav : undefined;
 }
 
-/** Names the shared parts around a page change. Call `before`, change the page, call `after`, and `clear` at the end. */
-export function sharedParts(from: URL, to: URL): { before(): void; after(): void; clear(): void } {
+/**
+ * Names the shared parts around a page change. Call `before`, change the page, call `after`, and `clear` at the end.
+ * `before` returns whether something of the library is on the screen to travel.
+ */
+export function sharedParts(from: URL, to: URL): { before(): boolean; after(): void; clear(): void } {
   // The library that is opened or left. Between the tabs of one library, that is the same one.
   const opened = libraryPath(to), left = libraryPath(from);
   const path = reducedMotion('shared') || (opened && left && opened !== left) ? undefined : opened ?? left;
@@ -72,6 +71,7 @@ export function sharedParts(from: URL, to: URL): { before(): void; after(): void
       const nav = tabs();
       name(nav, 'section-tabs');
       tabsLabel = nav?.getAttribute('aria-label');
+      return Object.keys(shown).length > 0;
     },
     after() {
       clear();

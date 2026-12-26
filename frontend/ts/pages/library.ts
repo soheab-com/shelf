@@ -1,6 +1,7 @@
 /** A library's own pages: its Discord server, and the activity tab you use most. */
 import { choiceValue, saveChoice } from '../core/choices.js';
-import { onContent, prepareContent } from '../core/page.js';
+import { plainClick } from '../core/base.js';
+import { onContent, onPage, prepareContent } from '../core/page.js';
 
 /** The card with the library's Discord server needs an answer from Discord, so it comes after the page. */
 onContent(root => {
@@ -48,4 +49,13 @@ document.addEventListener('click', event => {
   frame.replaceChildren(widget);
   frame.hidden = false;
   button.remove();
+});
+
+// Leave native links, modifier clicks and text selections alone.
+onPage(signal => {
+  document.querySelector('.activity-section .activity-list')?.addEventListener('click', event => {
+    if (!(event instanceof MouseEvent) || !plainClick(event) || event.defaultPrevented) return;
+    if (!(event.target instanceof Element) || event.target.closest('a, button') || window.getSelection()?.isCollapsed === false) return;
+    event.target.closest('.activity-row')?.querySelector<HTMLAnchorElement>('.activity-text a')?.click();
+  }, { signal });
 });

@@ -37,8 +37,11 @@ export function preparePageStyles(next: Document): { loaded: Promise<unknown>; a
   // The order decides which rule wins, so new ones go where a full page load has them.
   let before = sharedStyles();
   const links = [...wanted].reverse().map(href => {
+    const kept = present.get(href);
+    // One that was kept from an earlier page can stand on the wrong side of the others.
+    const inPlace = kept && (!before || kept.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING);
     // Browsers fetch stylesheets that don't match last, unless they are told otherwise.
-    const link = present.get(href) ?? addStylesheet(href, before, { media: WAITING, fetchpriority: 'high', 'data-page-style': '' });
+    const link = inPlace ? kept : addStylesheet(href, before, { media: WAITING, fetchpriority: 'high', 'data-page-style': '' });
     before = link;
     return link;
   });
@@ -46,9 +49,22 @@ export function preparePageStyles(next: Document): { loaded: Promise<unknown>; a
     loaded: Promise.all(links.map(link => loading.get(link))),
     apply() {
       for (const link of document.head.querySelectorAll<HTMLLinkElement>(PAGE_STYLES)) {
-        if (!wanted.includes(hrefOf(link))) link.remove();
-        else if (link.media === WAITING) link.media = 'all';
+        // The others stay for the next time: fetching and reading them again takes longer than the page itself.
+        const media = links.includes(link) ? 'all' : WAITING;
+        if ((link.media || 'all') !== media) link.media = media;
       }
     },
   };
+}
+
+/** Gets the stylesheets of the pages that most people open next, once this page has nothing left to do. */
+export function fetchStylesAhead(): void {
+  const { nextStyles, saveData } = document.documentElement.dataset;
+  if (!nextStyles || saveData !== undefined) return;
+  const present = new Set([...document.head.querySelectorAll(PAGE_STYLES)].map(hrefOf));
+  for (const href of nextStyles.split(' ')) {
+    if (present.has(href)) continue;
+    loading.get(addStylesheet(href, sharedStyles(), { media: WAITING, fetchpriority: 'low', 'data-page-style': '' }))!
+      .catch(() => { /* The page that needs it asks again. */ });
+  }
 }

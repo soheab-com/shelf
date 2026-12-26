@@ -7,7 +7,7 @@
         {% include "components/admin-tabs.html.jinja2" %}
         {% elif selected %}
         <div role="group" data-navbar-section data-navbar-pin-current="false" data-navbar-key="library-bar" aria-label="Library">
-            {% set lib_tabs = [('overview', 'Overview', 'Overview', 'book-open'), ('health', 'Health', 'Health', 'heart-pulse')] + ([('features', 'Discord features', 'Features', 'sparkles')] if has_feature_tracking else []) + [('community', 'Support server', 'Discord', 'discord')] + [('issues', 'Activity', 'Activity', 'activity')] + ([('reviews', 'Reviews', 'Reviews', 'star')] if feedback_preview else []) + [('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
+            {% set lib_tabs = [('overview', 'Overview', 'Overview', 'book-open'), ('health', 'Health', 'Health', 'heart-pulse')] + ([('features', 'Discord features', 'Features', 'discord')] if has_feature_tracking else []) + [('community', 'Support server', 'Discord', 'discord')] + [('issues', 'Activity', 'Activity', 'activity')] + ([('reviews', 'Reviews', 'Reviews', 'star')] if feedback_preview else []) + [('packages', 'Packages', 'Packages', 'package'), ('addons', 'Add-ons', 'Add-ons', 'blocks'), ('forks', 'Forks', 'Forks', 'git-fork')] %}
             {% for key, title, short, icon in lib_tabs %}
             {% set active = detail_tab == key or (key == 'issues' and detail_tab in ('pulls', 'commits', 'stars', 'changes')) %}
             <a href="{{ library_url(selected.id, '' if key == 'overview' else key) }}" aria-label="{{ short }}{% if title != short %}, {{ title }}{% endif %}"{% if key == "reviews" %} data-catalog-reviews{% endif %} data-catalog-destination="{{ 'issues-and-pulls' if key == 'issues' else key }}" data-navbar-overflow="auto" data-navbar-priority="{{ 'low' if key in ('packages', 'addons', 'forks') else 'medium' if key in ('features', 'community', 'reviews') else 'high' }}" class="bar-tab"{% if active %} aria-current="{{ 'location' if key == 'issues' and detail_tab != 'issues' else 'page' }}"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ short }}</span></a>
@@ -15,7 +15,7 @@
         </div>
         {% elif nav_section == 'news' %}
         <div role="group" data-navbar-section data-navbar-pin-current="false" data-navbar-key="news-tabs" aria-label="Library news tabs">
-            {% for key, label, icon in [('releases', 'Releases', 'tag'), ('activity', 'Activity', 'activity'), ('catalog', 'New', 'sparkles')] %}
+            {% for key, label, icon in [('releases', 'Releases', 'tag'), ('activity', 'Activity', 'activity'), ('catalog', 'New', 'plus')] %}
             <a href="{{ page }}/news{% if key != 'releases' %}?section={{ key }}{% endif %}" aria-label="{{ 'New and removed' if key == 'catalog' else label }}" data-catalog-destination="news-{{ key }}" data-navbar-overflow="{{ 'never' if news_section == key else 'auto' }}" class="bar-tab"{% if news_section == key %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="{{ icon }}"></span><span data-navbar-label>{{ label }}</span></a>
             {% endfor %}
         </div>

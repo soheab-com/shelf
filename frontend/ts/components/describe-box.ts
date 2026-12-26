@@ -6,8 +6,6 @@ import { another } from '../core/random.js';
 import { isOne } from '../pages/one-search.js';
 
 type Box = HTMLInputElement | HTMLTextAreaElement;
-/** How long the lights are worth looking at. The results are fetched in the meantime. */
-const SHOW_FOR = 1150;
 
 let words: Words = { languages: [], names: [] };
 
@@ -160,11 +158,10 @@ export function setLooking(form: HTMLElement, looking: boolean): void {
 }
 
 /** Before the results open: the words Shelf looks for light up one by one, and the books are gone through. */
-export async function lookFor(form: HTMLFormElement): Promise<void> {
+export function lookFor(form: HTMLFormElement): void {
   if (reducedMotion()) return;
   setLooking(form, true);
   document.querySelector('.book-row')?.setAttribute('data-looking', '');
   const row = form.querySelector<HTMLElement>('.phrases') ?? form.nextElementSibling;
   if (row instanceof HTMLElement && row.matches('.phrases')) row.style.visibility = 'hidden';
-  await new Promise(resolve => setTimeout(resolve, SHOW_FOR));
 }

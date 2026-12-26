@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/macros.html.jinja2" import release_text %}
+{% from "components/macros.html.jinja2" import release_avatar, release_text %}
 
 {% block styles %}
     {% from "components/start-tabs.html.jinja2" import start_tabs %}
@@ -35,7 +35,7 @@
                 <img data-logo class="shelf-home__logo" src="{{ static_url('/favicon.svg') }}" width="64" height="64" alt="">
                 <span>Shelf</span>
             </h1>
-            <p class="shelf-home__tagline" data-home-tagline>Find a Discord library for your next bot.</p>
+            <p class="shelf-home__tagline">Find a Discord library, add-on or fork.</p>
             {% if home_repositories %}
             {# Active libraries, standing on the search box: other ones on every visit (home-shelf.ts).
                A longer name makes a taller book, more stars a thicker one. Browsing has the same libraries for keyboards and screen readers. #}
@@ -57,7 +57,7 @@
                 <button type="submit" class="button primary" aria-label="Search"><span>Search</span><span data-icon="arrow-right" aria-hidden="true"></span></button>
             </form>
             <details class="shelf-home__intent">
-                <summary><span data-icon="sparkles" aria-hidden="true"></span> Describe what you’re looking for <span data-icon="chevron-down" aria-hidden="true"></span></summary>
+                <summary>Search by description <span data-icon="chevron-down" aria-hidden="true"></span></summary>
                 <form{% if ai_search %} data-ai{% endif %} role="search" aria-label="Natural-language repository search" action="{{ search }}" method="get" data-catalog-quick-filter>
                     <input type="hidden" name="intent" value="1">
                     <label class="sr-only" for="shelf-intent-query">Describe the repository you want</label>
@@ -79,33 +79,33 @@
 
         <template data-home-repository>
             {% for path, icon, label in [('', 'book-open', ''), ('/commits', 'git-commit', 'Commits'), ('/health', 'heart-pulse', 'Health'), ('/issues', 'activity', 'Issues'), ('/packages', 'package', 'Packages')] %}
-            <a class="shelf-home__pill" href="{{ path }}"><span data-icon="{{ icon }}" aria-hidden="true"></span><span><span data-home-name></span>{% if label %} · {{ label }}{% endif %}</span></a>
+            <a class="shelf-home__pill" href="{{ path }}"><span data-icon="{{ icon }}" aria-hidden="true"></span><span><span data-home-name></span>{% if label %} ({{ label }}){% endif %}</span></a>
             {% endfor %}
         </template>
-        <template data-home-topic="Find a Discord library for your next bot.">
+        <template data-home-topic="docs">
             {{ pill(search ~ '?kind=wrapper&resources=documentation', 'book-open', 'Libraries with docs') }}
             {{ pill(compare, 'layers', 'Compare repositories', comparison=true) }}
         </template>
-        <template data-home-topic="Build your next Discord bot in JavaScript or TypeScript.">
+        <template data-home-topic="typescript">
             {{ pill(search ~ '?kind=wrapper&language=TypeScript', 'code', 'TypeScript libraries') }}
             {{ pill(search ~ '?q=discord.js', 'search', 'Search discord.js') }}
         </template>
-        <template data-home-topic="Explore Java and Kotlin tools for Discord.">
+        <template data-home-topic="jvm">
             {{ pill(search ~ '?kind=wrapper&language=Java', 'code', 'Java libraries') }}
             {{ pill(search ~ '?kind=wrapper&language=Kotlin', 'code', 'Kotlin libraries') }}
         </template>
-        <template data-home-topic="See how two Discord repositories stack up.">
+        <template data-home-topic="compare">
             {{ pill(compare, 'layers', 'Compare repositories', comparison=true) }}
         </template>
-        <template data-home-topic="See what’s new across Discord libraries.">
+        <template data-home-topic="releases">
             {{ pill(page ~ '/news', 'newspaper', 'Recent releases') }}
-            {{ pill(page ~ '/features', 'sparkles', 'Discord feature coverage') }}
+            {{ pill(page ~ '/features', 'discord', 'Discord feature coverage') }}
         </template>
-        <template data-home-topic="See what’s happening inside a Discord repository.">
-            {{ pill(page ~ '/news?section=activity', 'activity', 'Recent repository activity') }}
+        <template data-home-topic="activity">
+            {{ pill(page ~ '/news?section=activity', 'activity', 'Recent activity') }}
         </template>
-        <template data-home-topic="Explore the add-&#8288;ons and forks behind your favorite libraries.">
-            {{ pill(search ~ '?kind=addon', 'blocks', 'Explore add-ons') }}
+        <template data-home-topic="extensions">
+            {{ pill(search ~ '?kind=addon', 'blocks', 'Browse add-ons') }}
             {{ pill(search ~ '?fork=fork', 'git-fork', 'Browse forks') }}
             {{ pill(search ~ '?q=voice', 'search', 'Search voice tools') }}
         </template>
@@ -122,12 +122,11 @@
             {% endfor %}
         </nav>
         <nav class="shelf-home__utilities" aria-label="More from Shelf">
-            <a class="shelf-home__utility" href="{{ search }}?browse=1"><span data-icon="layout-grid" aria-hidden="true"></span>Overview</a>
             <a class="shelf-home__utility" href="{{ route_url('settings-account') }}"><span data-icon="user" aria-hidden="true"></span>Account</a>
             <a class="shelf-home__utility" href="{{ compare }}"><span data-icon="layers" aria-hidden="true"></span>Compare</a>
             {% if not preview_tools %}
-            <button type="button" class="shelf-home__utility shelf-home__updates" data-tour-open data-needs-script><span data-icon="sparkles" aria-hidden="true"></span>What's new</button>
-            <noscript><a class="shelf-home__utility" href="{{ page }}/settings/features"><span data-icon="sparkles" aria-hidden="true"></span>What's new</a></noscript>
+            <button type="button" class="shelf-home__utility shelf-home__updates" data-tour-open data-needs-script><span data-icon="newspaper" aria-hidden="true"></span>What's new</button>
+            <noscript><a class="shelf-home__utility" href="{{ page }}/settings/features"><span data-icon="newspaper" aria-hidden="true"></span>What's new</a></noscript>
             {% endif %}
         </nav>
         {% if recent_releases.rows %}
@@ -146,7 +145,7 @@
             <ul class="news-teaser__list">
                 {% for row in recent_releases.rows %}
                 <li><a class="news-teaser__item" href="{{ library_url(row.id) }}">
-                    <span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-icon="code"></span>{% endif %}</span>
+                    {{ release_avatar(row) }}
                     <span class="news-teaser__name">{{ row.name }}</span>
                     <span class="news-teaser__meta"><span class="news-teaser__version">{{ release_text(row.release) }}</span> · <time datetime="{{ row.released }}" data-relative-time>{{ row.released[:10] }}</time></span>
                 </a></li>

@@ -277,6 +277,16 @@
 .wn-bubble { position: absolute; left: 1.2rem; right: 1.2rem; top: 9.1rem; display: grid; gap: .3rem; padding: .85rem 1rem; border-radius: var(--design-radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--lift); transform-origin: 12% 0; }
 .wn-bubble i { color: var(--chosen); font-weight: 600; }
 
+/* Earlier comparisons, and the one that opens again. */
+.wn-versus { display: flex; align-items: center; gap: .4rem; min-width: 0; padding: .45rem .55rem; border-radius: var(--design-inner); background: var(--well); }
+.wn-versus .wn-art, .wn-scene--compare-viewed .wn-art { width: 1.5rem; height: 1.5rem; border-radius: 6px; font-size: .8rem; }
+.wn-versus b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wn-versus i { flex: none; }
+.wn-scene--compare-history .wn-rise { position: absolute; inset: auto 0 0; border-width: 1px 0 0; border-radius: var(--design-radius) var(--design-radius) 0 0; background: var(--surface); box-shadow: var(--lift); padding: .8rem 1rem; }
+/* Two places in a comparison. The second is filled from the list below it. */
+.wn-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.wn-slots > div { min-width: 0; height: 2.4rem; padding: .4rem; border: 1px dashed var(--border); border-radius: var(--design-inner); }
+
 .wn-shade { position: absolute; inset: 0; background: #0006; }
 .wn-sheet { position: absolute; inset: auto 0 0; display: grid; gap: .8rem; padding: .6rem 1.1rem 1.1rem; background: var(--surface); border-radius: calc(var(--design-radius) + 2px) calc(var(--design-radius) + 2px) 0 0; box-shadow: var(--lift); }
 .wn-sheet > em { justify-self: center; width: 2.4rem; height: .28rem; border-radius: 9px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
@@ -432,6 +442,12 @@
     & .wn-bubble { animation: wn-bubble var(--loop) cubic-bezier(.3, 1.35, .45, 1) infinite; }
     & .wn-asked { animation: wn-asked var(--loop) infinite; }
     & .wn-scene--compare-hints .wn-tap { animation-name: wn-tap; left: 4.6rem; top: 6.9rem; }
+
+    & .wn-scene--compare-history .wn-rise { animation-name: wn-sheet; }
+    & .wn-scene--compare-history .wn-tap { animation-name: wn-tap; left: 50%; top: 4.2rem; }
+    & .wn-slots > div:last-child .wn-lib { animation: wn-bubble var(--loop) cubic-bezier(.3, 1.35, .45, 1) infinite; }
+    & .wn-scene--compare-viewed .wn-choices > :first-child { animation: wn-asked var(--loop) infinite; }
+    & .wn-scene--compare-viewed .wn-tap { animation-name: wn-tap; left: 4.4rem; top: 9.1rem; }
 
     & .wn-sheet { animation: wn-drag var(--loop) cubic-bezier(.35, .9, .3, 1) infinite; }
     & .wn-shade { animation: wn-shade var(--loop) infinite; }

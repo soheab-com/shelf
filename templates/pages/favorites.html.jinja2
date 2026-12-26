@@ -10,7 +10,6 @@
     <header class="site-header">
         <div>
             <h1 class="site-header__title">Favorites</h1>
-            <p class="site-header__sub">Libraries, add-ons, and forks you’ve starred on Shelf.</p>
         </div>
     </header>
 {% endblock %}
@@ -18,10 +17,9 @@
     <div data-detail-content="favorites">
         <section class="empty-state" data-favorites-off-note>
             {{ empty_shelf('star') }}
-            <h2>Favorites are turned off</h2>
-            <p>Favorites are currently hidden on this device.</p>
+            <h2>Favorites are off on this device</h2>
             <div class="empty-state__actions">
-                <a class="button primary" href="{{ route_url('settings-account') }}#favorites-setting">Turn them back on</a>
+                <a class="button primary" href="{{ route_url('settings-account') }}#favorites-setting">Open account settings</a>
             </div>
         </section>
     {% if favorites_sign_in_unavailable %}
@@ -36,8 +34,8 @@
     {% elif not favorites_signed_in %}
         <section class="empty-state">
             {{ empty_shelf('star') }}
-            <h2>Save your go-to libraries</h2>
-            <p>Sign in with Discord to star repositories and sync your favorites across all your devices.</p>
+            <h2>Save your favorites</h2>
+            <p>Star repositories to keep them in sync across devices.</p>
             <div class="empty-state__actions">
                 <a class="button primary" href="{{ sign_in_url(route_url('catalog-favorites')) }}">Sign in with Discord</a>
             </div>
@@ -46,9 +44,9 @@
         <section class="empty-state" data-favorites-empty{% if favorites_rows %} hidden{% endif %}>
             {{ empty_shelf('star') }}
             <h2>No favorites yet</h2>
-            <p>Star any library, add-on, or fork while browsing to keep it here for quick access.</p>
+            <p>Star a repository to save it here.</p>
             <div class="empty-state__actions">
-                <a class="button primary" href="{{ route_url('catalog-home') }}">Browse Shelf</a>
+                <a class="button primary" href="{{ route_url('catalog-home') }}?browse=1">Browse repositories</a>
             </div>
         </section>
         {% if favorite_releases %}

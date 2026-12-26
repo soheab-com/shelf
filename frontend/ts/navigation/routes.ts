@@ -15,6 +15,10 @@ export const isPersonal = (url: URL): boolean => /^\/(settings|admin|auth)(\/|$)
 
 export const isListing = (url: URL): boolean => trimmed(url) === (base || '/');
 
+/** `/library/owner/name`, whichever of its tabs `url` is. */
+export const libraryPath = (url: URL): string | undefined =>
+  new RegExp(`^${base}/library/[^/]+/[^/]+`).exec(url.pathname)?.[0];
+
 const LISTING_PARAMETERS = new Set([
   'q', 'language', 'sort', 'direction', 'kind', 'fork', 'status', 'license', 'feature', 'resources', 'activity',
   'custom_activity', 'min_stars', 'parent', 'dependency', 'upstream', 'health', 'min_health', 'view', 'group',

@@ -23,8 +23,8 @@ interface Memory {
 const STORAGE_KEY = 'shelf-tab-places';
 export const CHOICE = 'catalog-remember-tabs';
 const CURRENT = '[aria-current="page"], [aria-current="location"], [data-navbar-active="true"]';
-/** Home is one page, and Compare already keeps what is in it. */
-const WITHOUT = new Set(['all', 'catalog', 'compare']);
+/** Home is one page. */
+const WITHOUT = new Set(['all', 'catalog']);
 /** What an address says about something that just happened. Coming back later, it isn't true any more. */
 const PASSING = ['refresh', 'refresh_error', 'submitted', 'suggestion_error', 'sent', 'done', 'failed', 'surprise', 'feedback_result'];
 
@@ -57,6 +57,17 @@ function keepPlace(): void {
   for (const name of PASSING) url.searchParams.delete(name);
   memory.places[tab] = { href: url.pathname + url.search, ...shows };
   save();
+}
+
+/** For when something else was chosen for `key` than what its tab goes back to: from now on it opens its first page. */
+export function forgetPlace(key: string): void {
+  if (key === tab || !memory.places[key]) return;
+  delete memory.places[key];
+  save();
+  for (const link of document.querySelectorAll<HTMLAnchorElement>(`a[data-catalog-destination="${CSS.escape(key)}"][data-tab-place]`)) {
+    link.search = '';
+    link.removeAttribute('data-tab-place');
+  }
 }
 
 /** Call with the server's bar of a page that is shown. */
@@ -94,8 +105,8 @@ export function pointTabs(nav: HTMLElement): void {
     picture.alt = '';
     picture.referrerPolicy = 'no-referrer';
     picture.src = place.picture;
-    // In More, nobody would see where it leads.
-    link.dataset.navbarOverflow = 'never';
+    // In More, nobody would see where it leads. But with several of these, there isn't always room for all.
+    link.dataset.navbarOverflow = 'last';
     icon.removeAttribute('data-icon');
     icon.replaceChildren(picture);
   }

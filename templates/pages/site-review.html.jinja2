@@ -1,12 +1,12 @@
 {% extends "base.html.jinja2" %}
 {% import "components/site-review-form.html.jinja2" as review %}
-{% block title %}{{ "Review sent" if review_sent else "Review the site" }} · Shelf{% endblock %}
+{% block title %}{{ "Review sent" if review_sent else "Review Shelf" }}{% endblock %}
 {% block header %}
     <header class="site-header">
         <div>
-            <h1 class="site-header__title">{{ "Thanks for your review!" if review_sent else ("You’ve already reviewed the site" if already_reviewed else "How’s the site working for you?") }}</h1>
-            {% if already_reviewed %}<p class="site-header__sub">Thanks for sending it. Each visitor can send one review.</p>
-            {% elif not review_sent %}<p class="site-header__sub">Your feedback helps improve how people find and compare Discord libraries.</p>{% endif %}
+            <h1 class="site-header__title">{{ "Thanks for your review!" if review_sent else ("You’ve already reviewed Shelf" if already_reviewed else "Review Shelf") }}</h1>
+            {% if already_reviewed %}<p class="site-header__sub">Each visitor can send one review.</p>
+            {% endif %}
         </div>
         {% if preview_tools %}
         <div class="site-review-page-nav">
@@ -26,19 +26,13 @@
                 {% if reviewer %}<p class="site-review-as"><img src="{{ reviewer[3] }}" alt="" width="24" height="24"> Reviewing as <strong>{{ reviewer[2] or reviewer[1] }}</strong></p>{% endif %}
                 {{ review.form("catalog-review-page", page) }}
             {% else %}
-                <p class="site-review-done">Thanks for taking the time to share your thoughts. Every review is read by the Shelf owner.</p>
+                <p class="site-review-done">The Shelf owner reads every review.</p>
             {% endif %}
         </div>
         <aside class="site-review-intro" aria-label="About site reviews">
-            <h2>What helps most</h2>
-            <ul class="site-review-points">
-                <li>How easy it is to search, filter, and compare libraries.</li>
-                <li>Anything that feels confusing, slow, or broken on your device.</li>
-                <li>Ideas for filters, stats, or features you wish Shelf had.</li>
-            </ul>
             {{ review.embed_tip(page) }}
             <p class="site-review-links">
-                <a class="site-review-preview-link" href="{{ page }}/repository-reviews">Looking to review a specific library?</a>
+                <a class="site-review-preview-link" href="{{ page }}/repository-reviews">Review a library</a>
                 {% if preview_tools %}<a class="site-review-preview-link" href="{{ route_url('catalog-home') }}?review-preview={{ review_design }}">Show this popup on the library list</a>{% endif %}
             </p>
         </aside>

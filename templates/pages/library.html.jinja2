@@ -1,7 +1,7 @@
 {% extends "base.html.jinja2" %}
 {% from "components/macros.html.jinja2" import banner_cors, favorite_button, release_text %}
 
-{% block title %}{% if selected_feature %}{{ selected_feature.title }} · {% endif %}{{ selected.name }} · Shelf{% endblock %}
+{% block title %}{% if selected_feature %}{{ selected_feature.title }} · {% elif detail_tab != 'overview' and detail_tab in detail_tabs %}{{ detail_tabs[detail_tab][0] }} · {% endif %}{{ selected.name }} · Shelf{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/library.css') }}" data-page-style>

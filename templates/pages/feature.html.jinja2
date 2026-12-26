@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/macros.html.jinja2" import release_text, feature_progress_ring %}
+{% from "components/macros.html.jinja2" import release_text %}
 
 {% block title %}{{ item.title }} · Discord features · Shelf{% endblock %}
 {% block styles %}
@@ -39,10 +39,9 @@
         <div class="gf-col">
             {% if adoption and adoption.total_libraries %}
             <section class="gf-card gf-summary" aria-label="Adoption">
-                {{ feature_progress_ring(adoption.released_percent, adoption.released_percent | round | int, 'feature-adoption-ring') }}
                 <div class="gf-summary__text">
                     <strong>{{ adoption.released_count }} of {{ adoption.total_libraries }} libraries</strong>
-                    <span>have released this feature</span>
+                    <span>{{ "has" if adoption.released_count == 1 else "have" }} released this feature</span>
                 </div>
                 <div class="feature-bar gf-summary__bar" role="img" aria-label="Status of {{ adoption.total_libraries }} libraries">
                     {% for bucket in adoption.status_buckets if bucket.count %}<span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%"></span>{% endfor %}

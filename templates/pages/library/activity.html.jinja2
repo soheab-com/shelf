@@ -9,7 +9,7 @@
     {% endif %}
     {% set commits = selected.recent_commits if selected.recent_commits is not none else ([selected.latest_commit] if selected.latest_commit else []) %}
     <div class="activity-heading">
-        <h2 class="info-title"><span data-icon="git-commit"></span>Commits{% if selected.default_branch %} <span class="badge">{{ selected.default_branch }}</span>{% endif %}</h2>
+        {% if selected.default_branch %}<span>Branch <code>{{ selected.default_branch }}</code></span>{% endif %}
         <a class="text-button" href="{{ history_url }}" rel="noopener">See all on GitHub</a>
     </div>
     {% if commits %}
@@ -18,7 +18,7 @@
         <li class="activity-row commit-activity-row">
             {% if commit.avatar %}<img class="activity-avatar" src="{{ commit.avatar }}" alt="" width="32" height="32" referrerpolicy="no-referrer" loading="lazy">{% else %}<span class="activity-icon" data-icon="git-commit"></span>{% endif %}
             <span class="activity-copy">
-                <strong class="activity-text"><a href="{{ commit.url or history_url }}" rel="noopener">{{ commit.message or 'No message' }}</a></strong>
+                <strong class="activity-text"><a href="{{ commit.url or history_url }}" rel="noopener">{{ commit.message or 'No message' }} <span data-icon="arrow-up-right" aria-hidden="true"></span></a></strong>
                 <span class="activity-meta">
                     <code class="commit-sha-pill">{{ commit.sha[:7] }}</code>
                     {% if commit.login %}<a href="https://github.com/{{ commit.login | urlencode }}" rel="noopener">{{ commit.login }}</a>{% else %}<span>{{ commit.author or 'Unknown author' }}</span>{% endif %}
@@ -41,14 +41,13 @@
     {% endif %}
     {% elif activity_available %}
     <div class="activity-heading">
-        <h2 class="info-title"><span data-icon="{{ 'circle-dot' if detail_tab == 'issues' else 'git-pull-request' }}"></span>{{ 'Issues' if detail_tab == 'issues' else 'Pull requests' }}</h2>
+        <nav class="activity-filters" aria-label="Activity status">
+            {% for status, title in activity_states.items() %}
+            <a class="button" href="{{ library_url(selected.id, detail_tab, activity_state='' if status == 'open' else status) }}"{% if status == activity_state %} aria-current="true"{% endif %}>{{ title }}</a>
+            {% endfor %}
+        </nav>
         <a class="text-button" href="https://github.com/{{ selected.repository }}/{{ detail_tab }}" rel="noopener">See all on GitHub</a>
     </div>
-    <nav class="activity-filters" aria-label="Activity status">
-        {% for status, title in activity_states.items() %}
-        <a class="button" href="{{ library_url(selected.id, detail_tab, activity_state='' if status == 'open' else status) }}"{% if status == activity_state %} aria-current="true"{% endif %}>{{ title }}</a>
-        {% endfor %}
-    </nav>
     <p class="activity-scope">Showing the {{ activity_counts['all'] }} most recently updated {{ 'issues' if detail_tab == 'issues' else 'pull requests' }}.</p>
     {% if activity_rows %}
     <ul class="activity-list">
@@ -57,14 +56,14 @@
         <li class="activity-row">
             <span class="activity-icon" data-state="{{ item.state }}" data-icon="{{ icon }}"></span>
             <span class="activity-copy">
-                <strong class="activity-text"><a href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}">{{ item.title }}</a></strong>
+                <strong class="activity-text"><a href="https://github.com/{{ selected.repository }}/{{ 'issues' if detail_tab == 'issues' else 'pull' }}/{{ item.number }}">{{ item.title }} <span data-icon="arrow-up-right" aria-hidden="true"></span></a></strong>
                 <span class="activity-meta">
                     <span class="activity-number">#{{ item.number }}</span>
                     <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
                     {% if item.author %}<a href="https://github.com/{{ item.author | urlencode }}">{{ item.author }}</a>{% endif %}
                     {% if item.updated %}<span>updated <time datetime="{{ item.updated }}" data-relative-time>{{ item.updated[:10] }}</time></span>{% endif %}
                 </span>
-                {% if item.labels %}<span class="activity-labels">{{ item.labels[:3] | join(' · ') }}</span>{% endif %}
+                {% if item.labels %}<span class="activity-labels">{{ item.labels[:3] | join(', ') }}</span>{% endif %}
             </span>
         </li>
         {% endfor %}
@@ -73,6 +72,6 @@
     <p>No {{ activity_state ~ ' ' if activity_state != 'all' else '' }}{{ detail_tabs[detail_tab][0] | lower }} in the recent activity.</p>
     {% endif %}
     {% else %}
-    <p>GitHub activity is unavailable on Shelf. View the full list on GitHub.</p>
+    <p>Activity is unavailable. <a href="https://github.com/{{ selected.repository }}/{{ detail_tab }}">View on GitHub</a>.</p>
     {% endif %}
 </section>

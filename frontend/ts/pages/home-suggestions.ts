@@ -1,4 +1,4 @@
-/** A fresh tagline, three places to start and other books on the shelf, on every visit to Home. */
+/** Three places to start and other books on the shelf, on every visit to Home. */
 import { comparisonQuery } from '../core/comparison-query.js';
 import { another, random, shuffled } from '../core/random.js';
 import { stockShelf, type ShelfBook } from './home-shelf.js';
@@ -18,19 +18,17 @@ function repositoryLink({ repo, href, packages }: Repository): HTMLAnchorElement
 }
 
 export function suggest(): void {
-  const tagline = document.querySelector<HTMLElement>('[data-home-tagline]');
   const pills = document.querySelector('[data-home-pills]');
-  if (!tagline || !pills || tagline.hasAttribute('data-chosen')) return;
+  if (!pills || pills.hasAttribute('data-chosen')) return;
   const topics = [...document.querySelectorAll<HTMLTemplateElement>('template[data-home-topic]')];
   const topic = another(topics, 'shelf-home-topic', ({ dataset }) => dataset.homeTopic!);
   if (!topic) return;
-  tagline.textContent = topic.dataset.homeTopic!;
-  tagline.setAttribute('data-chosen', '');
+  pills.setAttribute('data-chosen', '');
 
   const repositories: Repository[] = JSON.parse(document.querySelector('[data-home-repositories]')?.textContent || '[]');
   stockShelf(repositories);
   const repository = another(repositories, 'shelf-home-repository', ({ repo }) => repo);
-  // One that goes with the tagline, one repository, and the rest from the other topics.
+  // One from the chosen topic, one repository, and the rest from the other topics.
   const links = [random(linksIn(topic)), repository && repositoryLink(repository)].filter(link => link !== undefined);
   for (const link of shuffled(topics.filter(other => other !== topic).flatMap(linksIn))) {
     if (links.length > 2) break;

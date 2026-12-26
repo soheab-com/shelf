@@ -13,7 +13,7 @@
     {% set editing = not comparing or compare_missing %}
     <header class="site-header">
         <h1 class="site-header__title">Compare repositories</h1>
-        {% if editing %}<p class="site-header__sub">Choose up to four repositories to compare their maintenance, releases, and documentation.</p>{% endif %}
+        {% if editing %}<p class="site-header__sub">Compare maintenance, releases and documentation for 2–4 repositories.</p>{% endif %}
     </header>
     <div class="repository-compare__toolbar">
         {% if comparing %}
@@ -28,10 +28,17 @@
                 </div>
                 <ul class="repository-compare__selected" data-compare-selected hidden aria-label="Selected repositories"></ul>
                 {{ repository_picker('compare-search', 'Add a repository', route_url('catalog-home')) }}
+                <div class="compare-viewed" data-compare-viewed hidden>
+                    <header>
+                        <span id="compare-viewed-title">Recently viewed</span>
+                        <button type="button" class="compare-history__clear" aria-label="Clear recently viewed" data-compare-viewed-clear>Clear</button>
+                    </header>
+                    <ul class="repository-compare__selected" aria-labelledby="compare-viewed-title"></ul>
+                </div>
                 <div class="repository-compare__actions">
                     <button class="button primary" type="submit" data-compare-submit>Compare</button>
                     <a class="button" href="{{ route_url('catalog-compare') }}" data-compare-clear{% if not compare_repositories %} hidden{% endif %}>Clear comparison</a>
-                    <span data-compare-hint></span>
+                    <span id="compare-hint" data-compare-hint></span>
                 </div>
             </form>
         {% if comparing %}
@@ -175,6 +182,19 @@
     {% elif compare_rows %}
     <p>Choose another repository to start the comparison.</p>
     {% endif %}
+    <section class="compare-ideas compare-history" aria-labelledby="compare-history-title" data-compare-history="{{ route_url('catalog-compare') }}" hidden>
+        <header>
+            <h2 id="compare-history-title">Recent comparisons</h2>
+            <button type="button" class="compare-history__clear" data-compare-history-clear>Clear</button>
+        </header>
+        <ul></ul>
+        <template>
+            <li>
+                <a><span class="compare-ideas__names"></span><time data-relative-time></time></a>
+                <button type="button"><span data-icon="x" aria-hidden="true"></span></button>
+            </li>
+        </template>
+    </section>
     {% if compare_ideas %}
     <section class="compare-ideas" aria-labelledby="compare-ideas-title">
         <h2 id="compare-ideas-title">Popular comparisons</h2>
@@ -182,7 +202,7 @@
             {% for libraries in compare_ideas %}
             <li><a href="{{ route_url('catalog-compare') }}?repos={{ libraries | map(attribute='repository') | join(',') }}"{{ libraries[0].language | language_style }}>
                 <span class="compare-ideas__language"><span data-language-icon="{{ libraries[0].language }}" aria-hidden="true"></span>{{ libraries[0].language }}</span>
-                <span class="compare-ideas__names">{% for row in libraries %}<strong>{{ row.name }}</strong>{% if not loop.last %} <i>vs</i> {% endif %}{% endfor %}</span>
+                <span class="compare-ideas__names">{% for row in libraries %}<strong>{% if row.avatar %}<img src="{{ row.avatar | card_avatar }}" alt="" width="24" height="24" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}{{ row.name }}</strong>{% if not loop.last %} <i>vs</i> {% endif %}{% endfor %}</span>
             </a></li>
             {% endfor %}
         </ul>

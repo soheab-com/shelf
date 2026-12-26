@@ -10,7 +10,7 @@
     <header class="site-header settings-header">
         <div>
             <h1 class="site-header__title">Suggest a library</h1>
-            <p class="site-header__sub">Send a public GitHub repository for a Discord library, add-on, or fork to be reviewed and added to Shelf.</p>
+            <p class="site-header__sub">Submit a public GitHub repository for review.</p>
         </div>
     </header>
 {% endblock %}
@@ -27,7 +27,7 @@
         <section class="settings-card suggest-done" role="status">
             <span class="suggest-done__icon" data-icon="message-square-plus"></span>
             <h2>Suggestion sent</h2>
-            <p>It goes into the review queue. Once approved it shows up on Shelf, usually after the next update.</p>
+            <p>If approved, your suggestion usually appears after the next update.</p>
             <div class="suggest-actions">
                 <a class="button primary" href="{{ page }}/suggest">Suggest another</a>
                 <a class="text-button" href="{{ route_url('catalog-home') }}">Back to Shelf</a>
@@ -39,8 +39,8 @@
             <form method="post" action="{{ page }}/suggest" class="editor-form suggest-form">
                 <input type="hidden" name="kind" value="addition">
                 <label>GitHub repository<input id="suggest-library-repository" name="repository" placeholder="owner/repository" maxlength="200" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-                <label>Works with <span class="optional">Optional. For add-ons: the library it extends, as owner/repository</span><input name="parents" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-                <label>Note for the reviewer <span class="optional">Optional</span><textarea name="note" maxlength="1000" rows="4" placeholder="Anything helpful to know (e.g. which library it extends, or why it was missed)."></textarea></label>
+                <label><span>Parent library <span class="optional">(optional)</span></span><span class="optional" id="parents-help">For add-ons, enter the library you extend.</span><input name="parents" aria-describedby="parents-help" placeholder="owner/repository" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+                <label><span>Note for the reviewer <span class="optional">(optional)</span></span><textarea name="note" maxlength="1000" rows="4"></textarea></label>
                 <div class="suggest-actions"><button class="primary">Send suggestion</button></div>
             </form>
         </section>
@@ -49,10 +49,10 @@
             <h2 id="suggest-guide-title">What belongs on Shelf</h2>
             <ul class="suggest-guide__list">
                 <li><strong>Discord API libraries:</strong> wrappers and SDKs for building Discord bots or apps in any language.</li>
-                <li><strong>Add-ons and extensions:</strong> command frameworks, cogs, plugins, music players, or helpers built for a Discord library.</li>
+                <li><strong>Add-ons:</strong> command frameworks, cogs, plugins, music players, or helpers built for a Discord library.</li>
                 <li><strong>Active forks:</strong> maintained forks of existing Discord libraries or add-ons.</li>
             </ul>
-            <p class="settings-note">Repositories need to be public on GitHub. Bots, templates, and standalone apps aren’t listed. If you want to fix details on an existing entry, open its page and choose <strong>Suggest an edit</strong>.</p>
+            <p class="settings-note">Bots, templates, and standalone apps aren’t listed. If you want to fix details on an existing entry, open its page and choose <strong>Suggest an edit</strong>.</p>
             <p class="settings-note"><a href="{{ page }}/about/finding">See how Shelf finds libraries</a></p>
         </aside>
     </div>

@@ -1,8 +1,10 @@
 /** The Compare page: picking repositories, and ways to look at the table. */
 import { repositorySearch } from '../components/repository-search.js';
+import { replaceAddress } from '../navigation/visit.js';
 import { plainClick } from '../core/base.js';
 import { onPage, onPageLayout } from '../core/page.js';
 import { announce, cleanSelection, LIMIT, sameRepository, saveSelection, selected } from './compare-selection.js';
+import { forgetViewed, viewed, type Viewed } from './viewed.js';
 
 function removeButton(repo: string): HTMLLIElement {
   const button = document.createElement('button');
@@ -21,6 +23,40 @@ function removeButton(repo: string): HTMLLIElement {
   return item;
 }
 
+function suggestion({ repo, avatar }: Viewed): HTMLLIElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'compare-remove';
+  button.dataset.compareAdd = repo;
+  button.setAttribute('aria-label', `Add ${repo} to comparison`);
+  if (avatar) {
+    const image = new Image(24, 24);
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.addEventListener('error', () => image.remove(), { once: true });
+    image.src = avatar;
+    button.append(image);
+  }
+  const label = document.createElement('span');
+  label.textContent = repo.split('/')[1];
+  const mark = document.createElement('span');
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = '+';
+  button.append(label, mark);
+  const item = document.createElement('li');
+  item.append(button);
+  return item;
+}
+
+/** What was looked at last and isn't picked yet. Once something is, libraries for the same language come first. */
+function suggestions(picked: string[]): Viewed[] {
+  const all = viewed();
+  const isPicked = ({ repo }: Viewed): boolean => picked.some(other => sameRepository(other, repo));
+  const languages = new Set(all.filter(isPicked).map(({ language }) => language));
+  const fits = ({ language }: Viewed): number => Number(language !== undefined && languages.has(language));
+  return all.filter(entry => !isPicked(entry)).sort((a, b) => fits(b) - fits(a)).slice(0, 6);
+}
+
 onPage(signal => {
   const form = document.querySelector<HTMLFormElement>('[data-compare-form]');
   if (!form) return;
@@ -29,6 +65,8 @@ onPage(signal => {
   const picker = find('picker'), list = find('selected'), hint = find('hint');
   const submit = find<HTMLButtonElement>('submit'), clear = find<HTMLAnchorElement>('clear');
   const input = picker.querySelector('input')!;
+  const recent = find('viewed'), recentList = recent.querySelector('ul')!;
+  input.setAttribute('aria-describedby', hint.id);
 
   // A shared comparison shows its own repositories, whatever this browser had selected.
   const submitted = Boolean(value.defaultValue);
@@ -41,9 +79,13 @@ onPage(signal => {
     list.hidden = !repositories.length;
     submit.disabled = repositories.length < 2;
     clear.hidden = !repositories.length && !submitted;
-    hint.textContent = repositories.length < 2
-      ? 'Select at least two repositories to compare.' : `${repositories.length} of ${LIMIT} selected`;
+    hint.textContent = repositories.length === 1
+      ? 'Add one more repository to compare.' : `${repositories.length} of ${LIMIT} selected`;
+    hint.hidden = !repositories.length;
     list.replaceChildren(...repositories.map(removeButton));
+    const next = picker.hidden ? [] : suggestions(repositories);
+    recent.hidden = !next.length;
+    recentList.replaceChildren(...next.map(suggestion));
   }
   function change(next: string[], message: string): void {
     repositories = cleanSelection(next);
@@ -53,15 +95,30 @@ onPage(signal => {
   }
   show();
 
+  function add(repo: string): void {
+    change([...repositories, repo], `Selected ${repo}.`);
+    if (picker.hidden) submit.focus();
+  }
   repositorySearch(input, signal, ({ repo }) => {
     input.value = '';
     if (repositories.some(other => sameRepository(other, repo))) {
       announce(`${repo} is already selected.`);
       return;
     }
-    change([...repositories, repo], `Selected ${repo}.`);
-    if (picker.hidden) submit.focus();
+    add(repo);
   });
+  recentList.addEventListener('click', event => {
+    const repo = (event.target as Element).closest<HTMLElement>('[data-compare-add]')?.dataset.compareAdd;
+    if (!repo) return;
+    add(repo);
+    if (!picker.hidden) (recentList.querySelector('button') ?? submit).focus();
+  }, { signal });
+  find('viewed-clear').addEventListener('click', () => {
+    forgetViewed();
+    show();
+    announce('Recently viewed cleared.');
+    input.focus();
+  }, { signal });
   clear.addEventListener('click', event => {
     if (!plainClick(event)) return;
     input.value = '';
@@ -78,6 +135,18 @@ onPage(signal => {
   }, { signal });
 });
 
+// Keep a shared table independent of the recipient's session preference.
+function saveView(): void {
+  const url = new URL(location.href);
+  for (const key of ['sort', 'view'] as const) {
+    const field = document.querySelector<HTMLSelectElement>(`[data-compare-${key}]`)!;
+    if (field.selectedIndex > 0) url.searchParams.set(key, field.value);
+    else url.searchParams.delete(key);
+  }
+  url.searchParams.set('differences', document.querySelector<HTMLInputElement>('[data-compare-differences]')!.checked ? 'on' : 'off');
+  replaceAddress(url);
+}
+
 const DIFFERENCES_KEY = 'shelf-compare-differences';
 
 onPage(signal => {
@@ -92,10 +161,15 @@ onPage(signal => {
     }
     document.querySelector<HTMLElement>('[data-compare-identical]')!.hidden = [...groups].some(group => !group.hidden);
   };
-  try { toggle.checked = sessionStorage.getItem(DIFFERENCES_KEY) === 'on'; } catch { /* Everything shows. */ }
+  const explicit = new URL(location.href).searchParams.get('differences');
+  if (explicit === 'on' || explicit === 'off') toggle.checked = explicit === 'on';
+  else {
+    try { toggle.checked = sessionStorage.getItem(DIFFERENCES_KEY) === 'on'; } catch { /* Everything shows. */ }
+  }
   update();
   toggle.addEventListener('change', () => {
     update();
+    saveView();
     announce(toggle.checked ? 'Showing differences only.' : 'Showing all comparison fields.');
     try { sessionStorage.setItem(DIFFERENCES_KEY, toggle.checked ? 'on' : 'off'); } catch { /* Idem. */ }
   }, { signal });
@@ -119,15 +193,27 @@ onPage(signal => {
   const toStart = (): void => table.parentElement!.scrollTo({ left: 0 });
   const chosen = (select: HTMLSelectElement): string => select.selectedOptions[0].textContent!;
 
-  sort.addEventListener('change', () => {
+  const params = new URL(location.href).searchParams;
+  for (const [field, key] of [[sort, 'sort'], [view, 'view']] as const) {
+    const requested = params.get(key);
+    field.selectedIndex = Math.max(0, [...field.options].findIndex(option => option.value === requested));
+  }
+  const arrange = (): void => {
     const order = ORDERS[sort.value];
     const sorted = order ? [...columns].sort((a, b) => order(a.data, b.data)) : columns;
     rows.forEach((row, index) => row.append(...sorted.map(column => column.cells[index])));
+  };
+  if (sort.selectedIndex) arrange();
+  table.dataset.view = view.value;
+  sort.addEventListener('change', () => {
+    arrange();
+    saveView();
     toStart();
     announce(`Repositories sorted by ${chosen(sort)}.`);
   }, { signal });
   view.addEventListener('change', () => {
     table.dataset.view = view.value;
+    saveView();
     toStart();
     announce(`${chosen(view)} view.`);
   }, { signal });

@@ -1,12 +1,7 @@
 {% extends "base.html.jinja2" %}
-{% from "components/macros.html.jinja2" import day, release_text %}
+{% from "components/macros.html.jinja2" import day, release_avatar, release_text %}
 {% from "components/paginator.html.jinja2" import pagination %}
-{% set headings = {
-    'releases': ('Releases', 'The newest version of each library. Open one to see what else happened that day.'),
-    'activity': ('Activity', 'What happened in each library over the past week.'),
-    'catalog': ('New on Shelf', 'Libraries that were added lately.'),
-} %}
-{% set heading, intro = headings[news_section] %}
+{% set heading = {'releases': 'Releases', 'activity': 'Activity in the past 7 days', 'catalog': 'New repositories'}[news_section] %}
 
 {% block title %}{{ heading }} · Shelf{% endblock %}
 
@@ -18,20 +13,18 @@
     <header class="site-header settings-header">
         <div>
             <h1 class="site-header__title">{{ heading }}</h1>
-            <p class="site-header__sub">{{ intro }}</p>
         </div>
     </header>
 {% endblock %}
 
 {% macro calendar_url(row, stamp) %}{{ library_url(row.id, 'stars', month=stamp[:7]) }}#activity-{{ stamp[:10] }}{% endmacro %}
-{% macro avatar(row) %}<span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="language-fallback" data-language-icon="{{ row.language }}"></span>{% endif %}</span>{% endmacro %}
 {% macro language_of(row) %}{% if row.language %}<span class="news-row__fact"><span data-language-icon="{{ row.language }}" aria-hidden="true"></span>{{ row.language }}</span>{% endif %}{% endmacro %}
 {% macro relation(row) %}{% if row.fork and row.fork_parent %}<span class="news-row__fact">Fork of {{ row.fork_parent.split('/')[-1] }}</span>{% elif row.parents %}<span class="news-row__fact">Add-on for {{ row.parents[0].split('/')[-1] }}</span>{% endif %}{% endmacro %}
 {% macro count(icon, number, one, many) %}<span class="news-row__fact"><span data-icon="{{ icon }}" aria-hidden="true"></span>{{ '{:,}'.format(number) }} {{ one if number == 1 else many }}</span>{% endmacro %}
 
 {% macro release_row(row) %}
 <li><a class="news-row" href="{{ calendar_url(row, row.released) }}">
-    {{ avatar(row) }}
+    {{ release_avatar(row) }}
     <span class="news-row__body">
         <span class="news-row__head"><strong class="news-row__name">{{ row.name }}</strong><span class="news-version">{{ release_text(row.release) }}</span></span>
         <time datetime="{{ row.released }}" data-relative-time>{{ day(row.released, now_iso) }}</time>
@@ -39,7 +32,7 @@
         <span class="news-row__facts">
             {% if is_major(row.release) %}<span class="status-badge status-badge--new">Major version</span>{% endif %}
             {% if row.release_breaking %}<span class="status-badge status-badge--warning">Breaking changes</span>{% endif %}
-            {% if features_in[row.id] %}{{ count('sparkles', features_in[row.id] | length, 'Discord feature', 'Discord features') }}{% endif %}
+            {% if features_in[row.id] %}{{ count('discord', features_in[row.id] | length, 'Discord feature', 'Discord features') }}{% endif %}
             {{ language_of(row) }}{{ relation(row) }}
         </span>
     </span>
@@ -49,7 +42,7 @@
 {% macro activity_row(item, stamp) %}
 {% set row = item.row %}
 <li><a class="news-row" href="{{ calendar_url(row, stamp) }}">
-    {{ avatar(row) }}
+    {{ release_avatar(row) }}
     <span class="news-row__body">
         <span class="news-row__head"><strong class="news-row__name">{{ row.name }}</strong>{% if item.release %}<span class="news-version">{{ release_text(item.release) }}</span>{% endif %}</span>
         {% if item.features %}{% set feature = item.features[0] %}<span class="news-row__line">{{ feature.name }}: {{ feature.status | lower }}{% if item.features | length > 1 %}, and {{ item.features | length - 1 }} more{% endif %}</span>
@@ -57,7 +50,7 @@
         <span class="news-row__facts">
             {% if item.commits %}{{ count('git-commit', item.commits, 'commit', 'commits') }}{% endif %}
             {% if item.pulls %}{{ count('git-pull-request', item.pulls, 'pull request', 'pull requests') }}{% endif %}
-            {% if item.features %}{{ count('sparkles', item.features | length, 'Discord feature', 'Discord features') }}{% endif %}
+            {% if item.features %}{{ count('discord', item.features | length, 'Discord feature', 'Discord features') }}{% endif %}
             {{ language_of(row) }}
         </span>
     </span>
@@ -66,7 +59,7 @@
 
 {% macro new_row(row) %}
 <li><a class="news-row" href="{{ library_url(row.id) }}">
-    {{ avatar(row) }}
+    {{ release_avatar(row) }}
     <span class="news-row__body">
         <span class="news-row__head"><strong class="news-row__name">{{ row.name }}</strong></span>
         {% if row.description %}<span class="news-row__line">{{ row.description }}</span>{% endif %}
@@ -83,6 +76,9 @@
             {% for name, total in news_languages %}
             <a class="subfilter" href="{{ news_url(language=name) }}"{% if name == news_language %} aria-current="true"{% endif %}{{ name | language_style }}><span data-language-icon="{{ name }}"></span>{{ name }}<span class="subfilter__count">{{ total }}</span></a>
             {% endfor %}
+            {% if news_languages | length > 9 %}
+            <button type="button" class="subfilter" data-more-filters data-needs-script aria-expanded="false">Show more</button>
+            {% endif %}
         </nav>
         {% endif %}
         {% if news_section == 'releases' %}
@@ -100,7 +96,7 @@
         {% else %}
         {% for stamp, items in days %}
         <section class="settings-group">
-            <h2 class="settings-group__title"><time datetime="{{ stamp }}" data-relative-day>{{ day(stamp, now_iso, show_year=news_section == 'catalog') }}</time><span class="news-count">{{ items | length }} {{ 'library' if items | length == 1 else 'libraries' }}</span></h2>
+            <h2 class="settings-group__title"><time datetime="{{ stamp }}" data-relative-day>{{ day(stamp, now_iso, show_year=news_section == 'catalog') }}</time></h2>
             <ul class="settings-card news-list">
                 {% for item in items[:day_rows] %}{{ activity_row(item, stamp) if news_section == 'activity' else new_row(item) }}{% endfor %}
                 {% if items | length > day_rows %}
@@ -112,7 +108,7 @@
                 {% endif %}
             </ul>
         </section>
-        {% else %}<p class="settings-card">{{ 'Nothing happened in the past week.' if news_section == 'activity' else 'No libraries were added lately.' }}</p>{% endfor %}
+        {% else %}<p class="settings-card">{{ 'No activity in the past seven days.' if news_section == 'activity' else 'No recent additions.' }}</p>{% endfor %}
         {% if removals %}
         <section class="settings-group">
             <h2 class="settings-group__title">Removed</h2>

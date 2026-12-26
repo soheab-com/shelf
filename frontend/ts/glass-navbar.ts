@@ -69,13 +69,20 @@ export function mountGlassNavbar(element: HTMLElement): Navbar {
     }
     total = items.length;
     pinned = bar.querySelectorAll('[data-navbar-overflow="never"]').length;
+    // Tabs that lead back to a library stay as well, as far as there is room beside those and More. Also after turning the phone.
+    const slots = slotsIn(Math.min(innerWidth, screen.width) - 20);
+    for (const item of bar.querySelectorAll<HTMLElement>('[data-navbar-overflow="last"]')) {
+      const stays = pinned < slots - Number(total > slots);
+      item.dataset.navbarOverflow = stays ? 'never' : 'auto';
+      pinned += Number(stays);
+    }
     bar.replaceChildren(...items);
   }
   flatten(element);
   /** How many items the bar shows besides the pinned ones. */
   const maxVisible = (width: number): number => {
     const slots = slotsIn(width - 20);
-    return Math.max(1, slots - pinned - Number(total > slots));
+    return Math.max(0, slots - pinned - Number(total > slots));
   };
   // Without sources Safari has nothing to bend, but it would look for them in every frame of scrolling.
   const navbar = mountLiquidGlassNavbar(element, { ...LOOK, transparency: transparency(), refractionSources: false, overflow: { maxVisible } });

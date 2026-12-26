@@ -7,13 +7,13 @@
 {% endif %}
 {% endmacro %}
 <section class="settings-card preview-switch" aria-labelledby="preview-switch-title" data-needs-script>
-    <h2 id="preview-switch-title">Version of Shelf</h2>
-    <p>{% if not on_new %}Every page has a new look, with four new designs. {% endif %}Switch whenever you like. Your settings{% if favorites_enabled %} and favorites{% endif %} stay.</p>
+    <h2 id="preview-switch-title">Shelf version</h2>
+    <p>{% if not on_new %}Every page has a new look, with four new designs. {% endif %}Your settings{% if favorites_enabled %} and favorites{% endif %} stay.</p>
     <div class="version-options">
         {{ option('current', 'Current', not on_new) }}
         {{ option('new', 'New', on_new) }}
     </div>
     <p class="preview-offer__error" role="alert" data-preview-error></p>
-    {% if on_new %}<button type="button" class="preview-switch__more" data-preview-feedback><span data-icon="message-square-plus" aria-hidden="true"></span>Tell us what you think</button>
+    {% if on_new %}<button type="button" class="preview-switch__more" data-preview-feedback><span data-icon="message-square-plus" aria-hidden="true"></span>Give feedback</button>
     {% elif owner %}<a class="preview-switch__more" href="{{ route_url('catalog-home') }}?preview-offer=show">See the popup visitors get</a>{% endif %}
 </section>

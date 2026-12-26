@@ -12,7 +12,7 @@ import { followsPlace } from './places.js';
 import { opensInPlace } from './routes.js';
 import { openPanelAt, positionOf, rememberPosition, restorePosition, revealAnchor } from './scroll.js';
 import { selectTab } from './section-tabs.js';
-import { setShownUrl, shownUrl, visit, visiting } from './visit.js';
+import { setShownUrl, shownUrl, visit, stayHere, visiting } from './visit.js';
 
 const linkOf = (event: Event): HTMLAnchorElement | null =>
   event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
@@ -40,11 +40,14 @@ document.addEventListener('click', event => {
     return;
   }
   event.preventDefault();
-  if (url.href === location.href) return;
+  // Tapping the page that is still here calls off the one that is on its way.
+  const stays = url.href === location.href;
+  if (stays && !visiting()) return;
   // Answer the tap right away; the page follows when it arrives.
   selectTab(link!);
   selectNavbarItem(link!);
-  void visit(url, { place: followsPlace(link!) });
+  if (stays) stayHere();
+  else void visit(url, { place: followsPlace(link!) });
 });
 
 // Ask for the page as the button goes down. A finger may still start to scroll, except on the fixed bar.
@@ -78,10 +81,10 @@ document.addEventListener('submit', event => {
       : new URLSearchParams([...fields].filter(([, value]) => value)).toString() || fields.toString();
   }
   if (fields.get('intent') === '1' && form.matches('.shelf-home__search, .shelf-home__intent form')) {
-    if (form.hasAttribute('data-looking')) return;
-    pressPage(url);
+    if (visiting()) return;
+    lookFor(form);
     if (form.hasAttribute('data-ai')) void askMeaning(fields.get('q') ?? '');
-    void lookFor(form).then(() => visit(url));
+    void visit(url);
     return;
   }
   void visit(url, { body: scan ? fields : undefined, filters: form.id === 'catalog-query' });

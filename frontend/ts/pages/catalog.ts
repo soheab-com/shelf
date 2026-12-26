@@ -107,11 +107,11 @@ onPage(signal => {
 onPage(signal => {
   const sort = document.querySelector<HTMLDetailsElement>('#catalog-sort');
   const form = sort?.querySelector('form');
-  const look = document.querySelector<HTMLElement>('.catalog-view-controls');
   if (!sort || !form) return;
   sort.querySelector('summary')!.addEventListener('click', event => {
     if (!sheets.matches) return;
     event.preventDefault();
+    const look = document.querySelector<HTMLElement>('.catalog-view-controls');
     const places = [form, look].filter(part => part !== null).map(part => ({ part, place: document.createComment('in a sheet') }));
     for (const { part, place } of places) part.before(place);
     const panel = document.createElement('div');
@@ -124,5 +124,19 @@ onPage(signal => {
       form.reset();
     }, { initial: 'full' });
     form.addEventListener('submit', close, { once: true, signal });
+  }, { signal });
+});
+
+// The list can be replaced by live search without a page change.
+onPage(signal => {
+  document.querySelector<HTMLElement>('main')?.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-more-filters]');
+    if (!button) return;
+    const expand = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(expand));
+    button.textContent = expand ? 'Show fewer' : 'Show more';
+    if (expand && event.detail === 0) {
+      button.parentElement?.querySelector<HTMLElement>('a:nth-of-type(n+10):not([aria-current])')?.focus();
+    }
   }, { signal });
 });

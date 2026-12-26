@@ -12,6 +12,7 @@
 
 .results { color: var(--muted); scroll-margin-top: 1rem; }
 
+main.catalog-home:not(:has(.catalog-view-controls)) .catalog-sort__view { display: none; }
 .results strong { color: var(--text); }
 
 .card-grid { display: grid; }
@@ -1436,12 +1437,12 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 }
 .shelf-home__pill [data-icon], .shelf-home__utility [data-icon] { flex: none; color: var(--c-accent-text); }
 .shelf-home__utilities {
-    margin: clamp(2rem, 6svh, 4rem) auto .8rem;
+    margin: var(--space-4) auto .8rem;
     gap: .8rem;
 }
 :root main .shelf-home__utility:not([hidden]) {
     flex: 1 1 0;
-    min-height: 4.3rem;
+    min-height: 3rem;
     padding: .65rem;
     border-radius: var(--radius-card);
     cursor: pointer;
@@ -1489,7 +1490,7 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 
 @media (max-width: 700px) {
     .shelf-home__intro { padding-block-start: clamp(1.6rem, 7svh, 4rem); }
-    .shelf-home__tagline { min-height: 3em; margin: .75rem auto 1rem; }
+    .shelf-home__tagline { margin: .75rem auto 1rem; }
     .shelf-home__search { padding: .35rem; gap: .25rem; }
     .shelf-home__input { gap: .5rem; padding-inline-start: .4rem; }
     :root:root main .shelf-home__input input { font-size: 1rem; }
@@ -1497,7 +1498,7 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
     .shelf-home__search button span:first-child { display: none; }
     .shelf-home__pills { gap: .45rem; margin-top: .9rem; }
     :root main .shelf-home__pill { font-size: var(--size-compact); padding: .4rem .65rem; }
-    .shelf-home__utilities { gap: .55rem; margin-block: 1.6rem .55rem; }
+    .shelf-home__utilities { gap: .55rem; margin-block: var(--space-4) .55rem; }
     :root main .shelf-home__utility:not([hidden]) {
         flex-basis: calc(50% - .55rem);
         min-height: 3.25rem;
@@ -1507,7 +1508,6 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
     .shelf-home__release-faces img:nth-child(n+3) { display: none; }
 }
 
-:root:root main.repository-compare { max-width: 76rem; margin-inline: auto; }
 .compare-ideas { margin-top: var(--space-4); }
 .compare-ideas h2 { margin-bottom: var(--space-2); font-size: var(--size-card); }
 .compare-ideas ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -1525,9 +1525,27 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 .compare-ideas a:hover { border-color: var(--c-accent); }
 .compare-ideas__language { display: inline-flex; align-items: center; gap: .4rem; color: var(--c-secondary); font-size: var(--size-caption); font-weight: 620; }
 .compare-ideas__language svg { width: .95rem; height: .95rem; }
-.compare-ideas__names { overflow-wrap: anywhere; line-height: 1.4; }
-.compare-ideas__names strong { font-weight: 650; }
+.compare-ideas__names { overflow-wrap: anywhere; line-height: 1.9; }
+.compare-ideas__names strong { display: inline-block; max-width: 100%; font-weight: 650; }
+.compare-ideas__names img { width: 1.5rem; height: 1.5rem; margin-right: .4rem; border-radius: 50%; object-fit: cover; vertical-align: -.4rem; }
 .compare-ideas__names i { color: var(--c-secondary); font-size: var(--size-caption); font-style: normal; }
+
+/* The visitor's own comparisons. The cross lies on the link, not in it. */
+.compare-viewed header { display: flex; align-items: center; justify-content: space-between; color: var(--c-secondary); font-size: var(--size-caption); font-weight: 620; }
+:root main .compare-viewed .compare-remove { gap: .4rem; }
+.compare-viewed img { width: 1.4rem; height: 1.4rem; border-radius: 50%; object-fit: cover; }
+.compare-history header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+.compare-history h2 { margin: 0; }
+.compare-history__clear { min-height: 44px; padding: 0 .25rem; border: 0; background: none; color: var(--c-link); font: inherit; font-weight: 600; cursor: pointer; }
+.compare-history li { position: relative; }
+.compare-history a { padding-right: 3.25rem; }
+.compare-history time { color: var(--c-secondary); font-size: var(--size-caption); }
+.compare-history li > button {
+    position: absolute; top: .25rem; right: .25rem; display: grid; place-items: center; width: 44px; height: 44px;
+    padding: 0; border: 0; border-radius: 50%; background: none; color: var(--c-secondary); cursor: pointer;
+}
+.compare-history li > button:hover { color: var(--c-text); }
+.compare-history li > button svg { width: 1rem; height: 1rem; }
 
 .repository-compare__form, .repository-compare__scroll {
     padding: 1rem;
@@ -1835,10 +1853,7 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
     flex-wrap: wrap;
     align-items: end;
     gap: .65rem;
-    padding: .8rem;
-    border: 1px solid var(--c-separator);
-    border-radius: var(--radius-card);
-    background: color-mix(in srgb, var(--accent) 8%, var(--c-surface));
+    justify-content: flex-end;
 }
 
 .repository-compare__options > label:not(.repository-compare__toggle) {
@@ -1849,6 +1864,11 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 }
 
 .repository-compare__options select { min-height: 2.75rem; }
+@media (max-width: 720px) {
+    .repository-compare__options:not([hidden]) { justify-content: flex-start; }
+    .repository-compare__options > label:not(.repository-compare__toggle) { flex: 1 1 auto; min-width: 0; }
+    .repository-compare__options select { width: 100%; }
+}
 .repository-compare__scroll:focus-visible,
 .repository-compare :is(select, summary, a):focus-visible {
     outline: 2px solid var(--c-accent-text);
@@ -1952,7 +1972,6 @@ body:has(> main.shelf-home) .catalog-floating-navigation > .catalog-nav-brand { 
 }
 .shelf-home__intent summary::-webkit-details-marker { display: none; }
 .shelf-home__intent summary [data-icon] { flex: none; width: 1rem; height: 1rem; }
-.shelf-home__intent summary [data-icon="sparkles"] { color: var(--c-accent-text); }
 .shelf-home__intent[open] summary [data-icon="chevron-down"] { transform: rotate(180deg); }
 .shelf-home__intent form {
     display: grid;

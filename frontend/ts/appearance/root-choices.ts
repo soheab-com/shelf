@@ -42,5 +42,6 @@ export const ROOT_CHOICES = new Map<string, RootChoice>([
   ...switches('', 'health-icon health-score health-notice health-card health-tab health-stats health-history health-outlook '
     + 'health-refresh health-reasons health-alternatives health-breakdown health-sorting', 'on'),
   ...switches('catalog-', 'glass-holographic glass-soft-blur glass-flat-panels material-neutral-surfaces material-compact-header '
-    + 'section-navbar-bottom touch-zoom', 'off'),
+    + 'section-navbar-bottom', 'off'),
+  ...switches('catalog-', 'touch-zoom', 'on'),
 ]);

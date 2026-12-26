@@ -5,7 +5,7 @@
     <aside class="site-review-invite" aria-labelledby="{{ review_kind }}-review-invite-title" hidden>
         <span class="site-review-mark" aria-hidden="true">★</span>
         <div>
-            <h2 id="{{ review_kind }}-review-invite-title">{{ ("Used " ~ selected.name ~ "?" if selected else "Used one of these libraries?") if repository else "How’s the site working for you?" }}</h2>
+            <h2 id="{{ review_kind }}-review-invite-title">{{ ("Used " ~ selected.name ~ "?" if selected else "Used one of these libraries?") if repository else "Review Shelf" }}</h2>
             <a href="{{ (library_url(selected.id, 'reviews') ~ '#feedback-reviews' if selected and feedback_preview else page ~ '/repository-reviews') if repository else page ~ '/review' }}" data-review-open{% if not repository %} aria-haspopup="dialog"{% endif %}>{{ "Explore repository reviews" if repository else "Leave a review" }}</a>
         </div>
         <button class="site-review-close" type="button" data-review-dismiss aria-label="Dismiss invitation"><span data-icon="x" aria-hidden="true"></span></button>
@@ -17,7 +17,7 @@
         <button class="site-review-close" type="button" data-dialog-close aria-label="Close review"><span data-icon="x" aria-hidden="true"></span></button>
         <header class="site-review-intro">
             <span class="site-review-mark" aria-hidden="true">★</span>
-            <h2 tabindex="-1" autofocus id="catalog-review-dialog-title">How’s the site working for you?</h2>
+            <h2 tabindex="-1" autofocus id="catalog-review-dialog-title">Review Shelf</h2>
         </header>
         <div class="site-review-body">
             {{ review.form("catalog-review-popup", page, "popup") }}

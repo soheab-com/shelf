@@ -78,7 +78,7 @@ a:hover { text-decoration-thickness: 2px; }
 
 .surface { background: var(--surface); border: 1px solid var(--border); border-radius: 1.15rem; box-shadow: var(--shadow); }
 
-.status { border-left: .23rem solid var(--mint); border-radius: .55rem; padding: .8rem 1rem; margin-bottom: 1.2rem; }
+.status { border-radius: .55rem; padding: .8rem 1rem; margin-bottom: 1.2rem; }
 
 button, .button, input, select, textarea {
     font: inherit; color: inherit; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface);
@@ -392,7 +392,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 
 .pagination .current { background: var(--accent); border-color: var(--accent); }
 
-.status { border-left-color: var(--accent); background: color-mix(in srgb, var(--surface) 88%, var(--accent)); }
+.status { background: color-mix(in srgb, var(--surface) 88%, var(--accent)); }
 
 /* Kind badges on cards: forks get a strong, coloured pill with an icon. */
 
@@ -659,8 +659,9 @@ main .site-header:not(.surface) + * { margin-top: 0; }
     --style-shadow: light-dark(color-mix(in srgb, var(--link) 17%, transparent), #00000055);
 }
 
-:root:root[data-style-gradient]:not([data-palette]) {
-    background: var(--style-backdrop, linear-gradient(155deg, color-mix(in srgb, var(--link) 18%, transparent), transparent 65%)) fixed, var(--background);
+:root:root[data-style-gradient]:not([data-palette], [data-catalog-glass-holographic]) body::before {
+    content: ""; position: fixed; z-index: -1; inset: 0; height: 100lvh; pointer-events: none;
+    background: var(--style-backdrop, linear-gradient(155deg, color-mix(in srgb, var(--link) 18%, transparent), transparent 65%));
 }
 
 :root[data-style]:not([data-palette]) main :is(.library-card, .settings-card, .info-group, .activity-section, .surface, .news-teaser) {
@@ -1699,25 +1700,24 @@ a.language-pill:hover, a.info-language:hover { filter: brightness(.95) saturate(
 }
 
 /* Keep scrolling in both directions. Browser keyboard zoom stays available. */
-:root:not([data-catalog-touch-zoom]),
-:root:not([data-catalog-touch-zoom]) :where(dialog, [data-tour-slides]) {
+:root[data-catalog-touch-zoom="off"],
+:root[data-catalog-touch-zoom="off"] :where(dialog, [data-tour-slides]) {
     touch-action: pan-x pan-y;
 }
 
-/* In-app page changes: only the changing content cross-fades and rises a little. The rest of the
-   page swaps underneath in one frame, which is invisible because it looks the same. */
-html.page-swap::view-transition-old(root) { display: none; }
-html.page-swap::view-transition-new(root) { animation: none; }
-::view-transition-group(page-content) { animation: none; transform-style: preserve-3d; }
-::view-transition-image-pair(page-content) { isolation: auto; transform-style: preserve-3d; }
-/* How a page leaves and arrives is up to the design (see "How each design moves" in designs.css). */
-::view-transition-old(page-content) { animation: var(--page-leave, page-out .09s ease-in both); mix-blend-mode: normal; }
-::view-transition-new(page-content) { animation: var(--page-arrive, page-in .26s cubic-bezier(.2, 0, 0, 1) .05s both); mix-blend-mode: normal; }
-html.page-return::view-transition-old(page-content) { animation: var(--page-leave-back, var(--page-leave, page-out .09s ease-in both)); }
-html.page-return::view-transition-new(page-content) { animation: var(--page-arrive-back, var(--page-arrive, page-in .26s cubic-bezier(.2, 0, 0, 1) .05s both)); }
+/* In-app page changes: only the part that changes moves, in the page itself (see navigation/page-motion.ts).
+   How a page leaves and arrives is up to the design (see "How each design moves" in designs.css). */
+.page-arriving { animation: var(--page-arrive, page-in .26s cubic-bezier(.2, 0, 0, 1) both); }
+.page-arriving.page-back { animation: var(--page-arrive-back, var(--page-arrive, page-in .26s cubic-bezier(.2, 0, 0, 1) both)); }
+.page-leaving { animation: var(--page-leave, page-out .14s ease-out both); }
+.page-leaving.page-back { animation: var(--page-leave-back, var(--page-leave, page-out .14s ease-out both)); }
+@media (prefers-reduced-motion: reduce) { .page-leaving { animation: none; opacity: .5; } }
+:root:is([data-motion="off"], [data-motion-all="off"], [data-motion-pages="off"]) .page-leaving { animation: none; opacity: .5; }
+
+/* A picture is only taken of what travels. */
+html.page-swap, html.page-swap .falling-books { view-transition-name: none; }
 /* A library's avatar, name and banner travel between its card and its page, and tabs stay (see shared-parts.ts). */
-/* Depth is seen from the middle of the screen, however long the page is. */
-::view-transition { pointer-events: none; perspective: 1400px; }
+::view-transition { pointer-events: none; }
 ::view-transition-group(library-avatar), ::view-transition-group(library-name),
 ::view-transition-group(library-banner), ::view-transition-group(section-tabs) {
     animation-duration: var(--travel, .4s);
@@ -1725,7 +1725,7 @@ html.page-return::view-transition-new(page-content) { animation: var(--page-arri
 }
 /* Both ends show the same thing, so only the new one is needed. Without a new one, the old one leaves with its page. */
 ::view-transition-old(library-avatar), ::view-transition-old(library-name),
-::view-transition-old(library-banner), ::view-transition-old(section-tabs) { animation: page-out .09s ease-in both; mix-blend-mode: normal; }
+::view-transition-old(library-banner), ::view-transition-old(section-tabs) { animation: catalog-out .09s ease-in both; mix-blend-mode: normal; }
 ::view-transition-old(library-avatar):not(:only-child), ::view-transition-old(library-name):not(:only-child),
 ::view-transition-old(library-banner):not(:only-child), ::view-transition-old(section-tabs):not(:only-child) { display: none; }
 ::view-transition-new(library-avatar), ::view-transition-new(library-name),
@@ -1737,7 +1737,8 @@ html.page-return::view-transition-new(page-content) { animation: var(--page-arri
     mix-blend-mode: normal;
 }
 ::view-transition-new(section-tabs) { height: auto; }
-@keyframes page-out { to { opacity: 0; } }
+/* A page that leaves can still be read, because the next one may take a while. */
+@keyframes page-out { to { opacity: .35; } }
 @keyframes page-in { from { opacity: 0; translate: 0 10px; } }
 
 /* Sub-filters: inline, horizontally scrollable chips in the content */
@@ -1904,3 +1905,10 @@ span.peek { color: var(--c-text); font-size: var(--size-meta); font-weight: 400;
 .tip.tip--nudge { padding: .85rem 1rem; pointer-events: auto; }
 .tip.tip--nudge:popover-open { justify-items: end; }
 :root:root:root .tip--nudge button { min-height: 36px; padding: .3rem 1rem; border: 0; border-radius: var(--radius-capsule); background: var(--c-accent-fill, var(--c-accent)); color: var(--c-on-accent, #fff); font: inherit; font-weight: 650; cursor: pointer; }
+
+/* Keep the current filter visible even when it comes late in a long list. */
+:root:root main .subfilters button[data-more-filters] { display: none; }
+@media (min-width: 900px) and (hover: hover) and (scripting: enabled) {
+    :root:root main .subfilters:has([data-more-filters][aria-expanded="false"]) a.subfilter:nth-of-type(n+10):not([aria-current]) { display: none; }
+    :root:root main .subfilters button[data-more-filters] { display: inline-flex; min-height: 0; cursor: pointer; color: var(--c-accent-text); }
+}

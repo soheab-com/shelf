@@ -80,17 +80,10 @@
   color: var(--c-accent-text, var(--c-accent));
 }
 
-.site-footer__tagline {
-  margin: 0;
-  color: var(--c-secondary);
-  line-height: 1.45;
-}
-
 .site-footer__updated {
   margin: 0.15rem 0 0;
   font-size: var(--size-caption);
   color: var(--c-secondary);
-  opacity: 0.85;
 }
 
 .site-footer__group {
@@ -103,8 +96,6 @@
   margin: 0;
   font-size: var(--size-compact);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--c-accent-text, var(--c-accent));
 }
 
@@ -1179,7 +1170,6 @@
   outline: 2px solid #452b07;
   outline-offset: 2px;
 }
-.appearance-preview__selection { margin: 0 0 .4rem; color: var(--c-secondary); font-size: var(--size-caption); }
 :root:root main .appearance-preview .library-card {
   transition: none;
   border-top-width: 1px;

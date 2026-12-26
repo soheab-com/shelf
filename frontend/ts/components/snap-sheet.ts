@@ -22,6 +22,20 @@ function createGrip(): HTMLElement {
   return grip;
 }
 
+/**
+ * Darkens what is behind `dialog`: 0 is clear, 1 is all the way. It moves an animation that stands still, because a
+ * variable on the dialog would restyle everything in it on every frame.
+ */
+function backdropOf(dialog: HTMLDialogElement): { shade(amount: number): void; clear(): void } {
+  const fade = dialog.animate({ opacity: [0, .42] }, { duration: 1000, fill: 'both', pseudoElement: '::backdrop' });
+  fade.pause();
+  return {
+    // Just short of the end: there it would be finished.
+    shade(amount) { fade.currentTime = Math.max(0, Math.min(.999, amount)) * 1000; },
+    clear() { fade.cancel(); },
+  };
+}
+
 /** Move the whole surface on the compositor. Its scroll viewport never reflows during a drag. */
 export function animateSheet(
   dialog: HTMLDialogElement, grip: HTMLElement, scroll: HTMLElement, signal: AbortSignal,
@@ -38,24 +52,23 @@ export function animateSheet(
   let stop: 'full' | 'medium' | 'closed' = 'full';
   let drag: { x: number; y: number; base: number; held: boolean } | undefined;
   dialog.classList.add('snap-sheet');
+  let room = 0;
+  // Reads first: after a change, the browser would lay the sheet out again to answer.
   function measure() {
     height = surface.offsetHeight;
-    const offset = height - innerHeight * .6;
+    room = innerHeight;
+    const offset = height - room * .6;
     medium = offset > 72 ? offset : 0;
     surface.style.setProperty('--sheet-offset', medium + 'px');
-    grip.setAttribute('aria-valuemin', String(Math.round((height - medium) / innerHeight * 100)));
-    grip.setAttribute('aria-valuemax', String(Math.round(height / innerHeight * 100)));
+    grip.setAttribute('aria-valuemin', String(Math.round((height - medium) / room * 100)));
+    grip.setAttribute('aria-valuemax', String(Math.round(height / room * 100)));
   }
   measure();
-  let lastShade = '';
+  const backdrop = backdropOf(dialog);
   const position = createSpring(height, y => {
     if (stop === 'closed' && y >= height && dialog.open) dialog.close();
     surface.style.transform = `translate3d(0,${y}px,0)`;
-    const shade = Math.max(0, Math.min(1, (height - y) / (height - medium))).toFixed(3);
-    if (shade !== lastShade) {
-      dialog.style.setProperty('--shade', shade);
-      lastShade = shade;
-    }
+    backdrop.shade((height - y) / (height - medium));
   }, { response: .39, dampingRatio: .96, precision: .4, kind: 'sheets', onRest() {
     if (stop === 'closed') dialog.close();
   } });
@@ -65,7 +78,7 @@ export function animateSheet(
     const y = stop === 'closed' ? height + 12 : stop === 'medium' ? medium : 0;
     dialog.dataset.detent = stop;
     if (stop !== 'closed') {
-      grip.setAttribute('aria-valuenow', String(Math.round((height - y) / innerHeight * 100)));
+      grip.setAttribute('aria-valuenow', String(Math.round((height - y) / room * 100)));
       grip.setAttribute('aria-valuetext', stop === 'full' ? 'Expanded' : 'Half open');
     }
     position.to(y, speed);
@@ -87,7 +100,7 @@ export function animateSheet(
     dialog.classList.remove('snap-sheet');
     surface.style.removeProperty('transform');
     surface.style.removeProperty('--sheet-offset');
-    dialog.style.removeProperty('--shade');
+    backdrop.clear();
     delete dialog.dataset.detent;
     if (dialog.open) dialog.close();
   }
@@ -171,9 +184,10 @@ export function animatePanel(dialog: HTMLDialogElement, surface: HTMLElement, si
   let closing = false;
   dialog.classList.add('side-panel');
   const width = surface.offsetWidth;
+  const backdrop = backdropOf(dialog);
   const position = createSpring(width, x => {
     surface.style.transform = x ? `translate3d(${x}px,0,0)` : '';
-    dialog.style.setProperty('--shade', Math.max(0, 1 - x / width).toFixed(3));
+    backdrop.shade(1 - x / width);
     if (closing && x >= width) dialog.close();
   }, { response: .36, precision: .4, kind: 'sheets', onRest() { if (closing) dialog.close(); } });
   const dismiss = () => {
@@ -187,7 +201,7 @@ export function animatePanel(dialog: HTMLDialogElement, surface: HTMLElement, si
     signal.removeEventListener('abort', clean);
     dialog.classList.remove('side-panel');
     surface.style.removeProperty('transform');
-    dialog.style.removeProperty('--shade');
+    backdrop.clear();
     if (dialog.open) dialog.close();
   }
   position.set(width);
@@ -208,7 +222,8 @@ export function presentSheet(
   } = {},
 ) {
   const host = document.createElement('dialog');
-  host.className = 'control-sheet';
+  // With the look of a sheet from the start, or opening it lays everything out a second time.
+  host.className = 'control-sheet snap-sheet';
   host.setAttribute('aria-label', title);
   host.innerHTML = '<div class="sheet-surface"><header><strong></strong><button type="button" aria-label="Close" data-sheet-close>×</button></header></div>';
   host.querySelector('strong')!.textContent = title;
@@ -248,6 +263,7 @@ export function openDialog(dialog: HTMLDialogElement): void {
   const grip = createGrip();
   surface.prepend(grip);
   surface.classList.add('sheet-surface');
+  dialog.classList.add('snap-sheet');
   dialog.addEventListener('close', () => {
     grip.remove();
     surface.classList.remove('sheet-surface');

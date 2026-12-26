@@ -61,7 +61,7 @@
             </article>
             {% endfor %}
             {% if item.features %}
-            {% call group('sparkles', 'Discord features', item.features | length) %}
+            {% call group('discord', 'Discord features', item.features | length) %}
             {% for change in item.features %}{% set feature = feature_keys.get(change.name) %}{{ line(change.name, change.status ~ (' in ' ~ change.version if change.version else ''), feature_url(selected.id, feature) if feature else '') }}{% endfor %}
             {% endcall %}
             {% endif %}

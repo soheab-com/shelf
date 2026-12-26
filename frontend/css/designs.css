@@ -257,7 +257,7 @@
     & main :is(.settings-card, .info-group, .activity-section, .news-teaser,
         .library-hero, .gf-card, .gf-toolbar, .gf-tile, .feature-source,
         .feature-summary, .site-review-panel, .repository-compare__form,
-        .repository-compare__scroll, .repository-compare__options, .compare-ideas a, .appearance-preview),
+        .repository-compare__scroll, .compare-ideas a, .appearance-preview),
     & main .catalog-listing .library-card, & main .card-preview .library-card {
         background: var(--panel);
         border-color: var(--outline);
@@ -397,7 +397,7 @@
     & main .catalog-totals a + a { border-inline-start: 1px solid var(--border); }
     & main .catalog-totals [data-icon] { color: var(--c-accent-text); background: transparent; }
     & main .library-card .language-tile { border-radius: 4px; }
-    & main :is(.card-meta, .repo, .news-version) { font-family: ui-monospace, monospace; }
+    & main :is(.repo, .news-version) { font-family: ui-monospace, monospace; }
 }
 :root:root[data-style=discord] {
     --design-font: "gg sans", "Figtree", var(--font-system);
@@ -486,7 +486,6 @@
         & :is(.health-status--good, .health-verdict--good) { background: #008545; color: #fff; }
     }
     &:root main .health-change { color: var(--strong); }
-    & main .news-version { background: var(--wash); color: var(--strong); }
 
     /* A library is shown like a server in Discover: its banner, its icon over the edge, then name and numbers. */
     & main :is(.news-row,.library-card) .language-tile { border-radius: 28%; }
@@ -546,9 +545,7 @@
     & main .shelf-home__intro h1, & main .shelf-home__pills { justify-content: start; }
     & main .shelf-home__intro h1::before { content: ">_"; color: var(--c-accent-text); font: 660 .68em/1 ui-monospace, monospace; }
     & main .shelf-home__logo { display: none; }
-    & main :is(.catalog-totals strong, .repo, .card-meta, .news-version, .tab-count) { font-family: ui-monospace, monospace; }
-    & main .catalog-totals a:nth-child(2) { box-shadow: inset 3px 0 var(--amber); }
-    & main .catalog-totals a:nth-child(3) { box-shadow: inset 3px 0 var(--violet); }
+    & main :is(.repo, .news-version) { font-family: ui-monospace, monospace; }
     & main .catalog-totals a:nth-child(2) [data-icon] { color: var(--c-warning); background: var(--c-warning-tint); }
     & main .catalog-totals a:nth-child(3) [data-icon] { color: var(--violet); background: var(--c-muted-tint); }
     & .shelf-nav__indicator { box-shadow: inset 0 -2px var(--accent); }
@@ -695,7 +692,7 @@
     & main .shelf-home__pill { background: var(--surface); }
     & main .shelf-home__utility:not([hidden]) { background: var(--material-tone); border-radius: 8px; }
     & main .shelf-home__utility:first-child { border-radius: 30px 8px 8px 30px; }
-    & main .shelf-home__utility:nth-child(4) { border-radius: 8px 30px 30px 8px; }
+    & main .shelf-home__utility:nth-child(3) { border-radius: 8px 30px 30px 8px; }
     & .catalog-totals a { background: var(--material-pop); }
     & .catalog-totals a:nth-child(2) { background: var(--accent); color: var(--primary-ink); }
     & .catalog-totals a:nth-child(3) { background: var(--material-tone); }
@@ -751,10 +748,12 @@
     --control-shadow: var(--style-card-shadow);
     --primary: linear-gradient(170deg, color-mix(in srgb, white 9%, var(--accent)), var(--accent) 60%);
     --title-tracking: -.045em;
-    background: var(--aurora), var(--background);
-    background-attachment: fixed;
-
-    &[data-style-gradient] { background-image: var(--style-backdrop); }
+    background: var(--background);
+    /* A layer of its own. With `background-attachment: fixed` the page above it was painted again with every step of a scroll. */
+    &:not([data-catalog-glass-holographic]) body::before {
+        content: ""; position: fixed; z-index: -1; inset: 0; height: 100lvh; pointer-events: none; background: var(--aurora);
+    }
+    &[data-style-gradient]:not([data-catalog-glass-holographic]) body::before { background: var(--style-backdrop); }
     & :is(.shelf-nav,.shelf-nav__menu,.repository-suggestions,.catalog-sort__menu,.peek,.feature-sheet__frame) {
         -webkit-backdrop-filter: blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(165%);
         backdrop-filter: blur(calc(20px * var(--glass-backdrop-scale,1))) saturate(165%);
@@ -882,7 +881,6 @@
 .appearance-layout, .appearance-options, .appearance-options [role=tabpanel]:not([hidden]) {
     display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr); min-width: 0; align-items: start;
 }
-:root:root main.settings-workspace .appearance-preview__selection { margin-block: .4rem; }
 :root:root main.settings-workspace .appearance-preview__chrome { width: 100%; }
 :root:root main.settings-workspace .appearance-preview .library-card { max-width: 100%; min-width: 0; }
 :root:root main.settings-workspace .appearance-styles { grid-template-columns: repeat(auto-fit,minmax(min(6.6rem,30%),1fr)); gap: .5rem; }
@@ -894,7 +892,7 @@
 :root:root main.settings-workspace .font-picker__options { grid-template-columns: repeat(auto-fit,minmax(min(10rem,46%),1fr)); gap: .5rem; }
 :root:root main.settings-workspace .font-picker__option { min-height: 0; padding: .65rem; }
 :root:root main.settings-workspace .font-picker__glyphs { font-size: 1.15rem; }
-:root:root main.settings-workspace .preference-link, .order-group summary {
+:root:root main.settings-workspace :is(.preference-link, .order-group summary) {
     display: flex; align-items: center; justify-content: space-between; padding: .85rem;
     background: var(--panel,var(--surface)); border-radius: var(--radius-inner); text-decoration: none; cursor: pointer;
 }
@@ -926,7 +924,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     color: var(--text); box-shadow: none; overflow: clip; overscroll-behavior: contain;
     animation: none; transition: none;
 }
-:root dialog:is(.snap-sheet, .side-panel)::backdrop { background: #070b21; opacity: calc(.42 * var(--shade,0)); transition: none; backdrop-filter: none; }
+:root dialog:is(.snap-sheet, .side-panel)::backdrop { background: #070b21; opacity: 0; transition: none; backdrop-filter: none; }
 :root dialog.snap-sheet[open] > :is(.sheet-surface,.feature-sheet__frame) {
     position: absolute; inset: auto 0 0; width: min(100%,42rem); max-height: 94dvh;
     margin: 0 auto; border-radius: var(--sheet-radius,24px) var(--sheet-radius,24px) 0 0;
@@ -1048,50 +1046,48 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 @media (prefers-reduced-motion: no-preference) {
     /* A new page grows into its place. */
     :root[data-style=material]:not([data-motion-design=off]) {
-        --page-arrive: page-grow .34s cubic-bezier(.05,.7,.1,1) .06s both;
+        --page-arrive: page-grow .34s cubic-bezier(.05,.7,.1,1) both;
         --travel: .46s;
         --press: .95;
     }
     /* The old page sinks away and the new one settles from just in front of the glass. */
     :root[data-style=glass]:not([data-motion-design=off]) {
-        --page-leave: page-sink .16s ease-in both;
-        --page-arrive: page-settle .42s cubic-bezier(.2,.85,.25,1) .04s both;
-        --page-leave-back: page-out .12s ease-in both;
-        --page-arrive-back: page-grow .4s cubic-bezier(.2,.85,.25,1) .04s both;
+        --page-leave: page-sink .2s ease-out both;
+        --page-arrive: page-settle .42s cubic-bezier(.2,.85,.25,1) both;
+        --page-leave-back: page-out .14s ease-out both;
+        --page-arrive-back: page-grow .4s cubic-bezier(.2,.85,.25,1) both;
         --travel: .5s;
     }
     /* Pages are pushed in from the side, and back again. */
     :root[data-style=discord]:not([data-motion-design=off]) {
-        --page-leave: page-push-out .12s ease-in both;
-        --page-arrive: page-push-in .2s cubic-bezier(.1,.8,.2,1) .03s both;
-        --page-leave-back: page-pull-out .12s ease-in both;
-        --page-arrive-back: page-push-back .2s cubic-bezier(.1,.8,.2,1) .03s both;
+        --page-leave: page-push-out .14s ease-out both;
+        --page-arrive: page-push-in .2s cubic-bezier(.1,.8,.2,1) both;
+        --page-leave-back: page-pull-out .14s ease-out both;
+        --page-arrive-back: page-push-back .2s cubic-bezier(.1,.8,.2,1) both;
         --travel: .26s;
         --press: 1;
     }
-    /* Pages turn like those of a book. */
+    /* Pages turn like those of a book: the old one is lifted, and going back turns it down again. */
     :root[data-style=burgundy]:not([data-motion-design=off]) {
-        --page-leave: page-turn .46s cubic-bezier(.4,.1,.6,.95) both;
-        --page-arrive: none;
-        --page-leave-back: page-out .01s .44s both;
+        --page-leave: page-lift .22s cubic-bezier(.3,0,.5,1) both;
+        --page-arrive: page-under .3s cubic-bezier(.2,.6,.2,1) both;
+        --page-leave-back: page-out .14s ease-out both;
         --page-arrive-back: page-turn-back .46s cubic-bezier(.2,.5,.2,1) both;
         --travel: .52s;
         --press: .985;
-        /* Paper is not see-through, and a wide page is looked at from further away. */
-        &::view-transition { perspective: max(1400px, 260vw); }
-        &:not(.page-return)::view-transition-old(page-content), &.page-return::view-transition-new(page-content) { background: var(--background); }
     }
 }
-::view-transition-old(page-content), ::view-transition-new(page-content) { transform-origin: 0 0; }
-@keyframes page-grow { from { opacity: 0; translate: 0 0 -110px; } }
-@keyframes page-settle { from { opacity: 0; translate: 0 0 70px; } }
-@keyframes page-sink { to { opacity: 0; translate: 0 0 -70px; } }
+@keyframes page-grow { from { opacity: 0; scale: .927; } }
+@keyframes page-settle { from { opacity: 0; scale: 1.053; } }
+@keyframes page-sink { to { opacity: .35; scale: .97; } }
 @keyframes page-push-in { from { opacity: 0; translate: 36px 0; } }
 @keyframes page-push-back { from { opacity: 0; translate: -36px 0; } }
-@keyframes page-push-out { to { opacity: 0; translate: -18px 0; } }
-@keyframes page-pull-out { to { opacity: 0; translate: 18px 0; } }
-@keyframes page-turn { from { translate: 0 0 1px; } 75% { opacity: 1; } to { opacity: 0; translate: 0 0 1px; rotate: y -88deg; } }
-@keyframes page-turn-back { from { opacity: 0; rotate: y -88deg; } 15% { opacity: 1; } }
+@keyframes page-push-out { to { opacity: .35; translate: -18px 0; } }
+@keyframes page-pull-out { to { opacity: .35; translate: 18px 0; } }
+/* Turned on its left edge. A wide page is looked at from further away. */
+@keyframes page-lift { to { opacity: .35; transform: perspective(max(1400px, 260vw)) rotateY(-26deg); } }
+@keyframes page-under { from { opacity: 0; } }
+@keyframes page-turn-back { from { opacity: 0; transform: perspective(max(1400px, 260vw)) rotateY(-88deg); } 15% { opacity: 1; } to { transform: perspective(max(1400px, 260vw)) rotateY(0); } }
 /* A book is drawn a little way out of the shelf. */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     :root:root[data-style=burgundy]:not([data-catalog-result-view], [data-motion=off], [data-motion-all=off], [data-motion-press=off], [data-motion-design=off]) main.catalog-home .library-card {
@@ -1223,8 +1219,11 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 :root:root[data-style=glass] {
     --rim:light-dark(#ffffff94,#ffffff23);
     --shine:light-dark(#ffffffed,#ffffff48);
-    --bevel:inset 0 1px 1px var(--shine),inset 1px 0 1px var(--rim),inset -1px -1px 1px var(--rim);
-    --style-card-shadow:var(--bevel),0 1px 3px #14223c0c,0 6px 24px light-dark(#12204018,#0005);
+    /* Many small things have this edge, and a browser draws each blurred shadow by itself. So the edge is sharp, and only what
+       lies on the page has the wide shadow: on an avatar or a button in a card nobody sees it, and it made this the slowest design. */
+    --bevel:inset 0 1px var(--shine),inset 1px 0 var(--rim),inset -1px -1px var(--rim);
+    --style-card-shadow:var(--bevel),0 6px 24px light-dark(#1220401c,#0005);
+    --control-shadow:var(--bevel),0 2px 5px light-dark(#12204014,#0003);
     --glint:linear-gradient(132deg,light-dark(#ffffff42,#ffffff10),transparent 28%,transparent 72%,light-dark(#ffffff1c,#ffffff06));
     --chrome:color-mix(in srgb,var(--surface) calc(50% + .45 * var(--tint,45%)),transparent);
     --nav-chip:999px;
@@ -1253,7 +1252,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     & .shelf-nav [data-navbar-section]::before, & .shelf-nav__more-wrap::before { opacity:0; }
     & main .catalog-listing .library-card .card-meta { background:var(--glint),var(--pane); border:0; box-shadow:var(--bevel); border-radius:999px; padding:.45rem .75rem; }
     & main .catalog-search.glass--field, & main .shelf-home__search, & main .preferences-tabs { background:var(--glint),var(--chrome); box-shadow:var(--style-card-shadow); border:0; }
-    & main .library-card .language-tile { border-radius:50%; box-shadow:var(--style-card-shadow); }
+    & main .library-card .language-tile { border-radius:50%; box-shadow:var(--control-shadow); }
     & dialog.snap-sheet[open] > :is(.sheet-surface,.feature-sheet__frame) { background:var(--glint),color-mix(in srgb,var(--surface) 92%,var(--chrome)); backdrop-filter:none; box-shadow:var(--style-card-shadow); }
     & .control-sheet .sheet-surface .shelf-nav__menu-item { background:var(--panel); box-shadow:var(--bevel); }
 }
@@ -1268,9 +1267,9 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 @media (prefers-reduced-transparency:reduce) {
     :root:root[data-style=glass] { --chrome:var(--surface); --pane:var(--surface); }
 }
-/* A name cuts the bar's glass off from the page behind it. It has one only while a page changes. */
+/* A name cuts the bar's glass off from the page behind it. It has one only while a library's parts travel under it. */
 :root[data-style=glass] .catalog-floating-navigation { view-transition-name:none; }
-:root[data-style=glass].page-swap .site-navbar { view-transition-name:catalog-navigation; }
+:root[data-style=glass].page-travel .site-navbar { view-transition-name:catalog-navigation; }
 :root:root[data-style=glass] .shelf-nav__more [data-icon=ellipsis] {
     display:grid; place-items:center;
 }
@@ -1294,10 +1293,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     --lg-nav-font:var(--catalog-font, var(--font-system));
 }
 @media (prefers-reduced-transparency:reduce) {
-    :root:root[data-style=glass] .catalog-floating-navigation {
-        --lg-nav-background:var(--surface);
-        & > .lg-navbar--enabled::before { backdrop-filter:none; }
-    }
+    :root:root[data-style=glass] .catalog-floating-navigation { --lg-nav-background:var(--surface); }
 }
 :root[data-style=glass] { --lg-popover-background:var(--surface); --lg-popover-color:var(--text); }
 .lg-popover { --lg-nav-accent:var(--accent-ink); box-shadow:0 12px 32px #0000004d, 0 0 0 1px color-mix(in srgb,var(--lg-popover-color) 12%,transparent); }
@@ -1329,16 +1325,28 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     & [data-navbar-icon], & [data-navbar-icon] svg { width:22px; height:22px; }
     & .tab-count { display:none; }
 }
-/* Soften scrolling text before the rim bends the backdrop. */
-@media (prefers-reduced-transparency: no-preference) {
-    :root[data-style=glass] .catalog-floating-navigation > nav.lg-navbar--enabled::before {
-        backdrop-filter:blur(calc(14px * var(--lg-nav-tint, .45) * var(--glass-backdrop-scale,1))) var(--lg-nav-refraction-filter, blur(0px)) saturate(135%);
+/* Soften scrolling text before the rim bends the backdrop. Not within `no-preference`: Safari doesn't know that query and skips what is in it. */
+:root[data-style=glass] .catalog-floating-navigation > nav.lg-navbar--enabled::before {
+    backdrop-filter:blur(calc(14px * var(--lg-nav-tint, .45) * var(--glass-backdrop-scale,1))) var(--lg-nav-refraction-filter, blur(0px)) saturate(135%);
+}
+:root[data-style=glass] .section-tabs[data-glass] > .lg-navbar--enabled::before {
+    backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
+}
+/* A blur over a moving page is worked out again for every frame. So while a page changes the bars turn solid, and only then
+   lose their blur, unseen. They get it back when the page has arrived, and turn to glass again. */
+:root[data-style=glass] {
+    & :is(.section-tabs[data-glass], .catalog-floating-navigation) > .lg-navbar--enabled::before, & .section-tabs:not(.section-tabs--activity, [data-glass]) {
+        transition:background-color .25s ease-out .2s, backdrop-filter 0s .2s allow-discrete;
     }
-    :root[data-style=glass] .section-tabs[data-glass] > .lg-navbar--enabled::before {
-        backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
+    &.page-moving :is(.section-tabs[data-glass], .catalog-floating-navigation) > .lg-navbar--enabled::before, &.page-moving .section-tabs:not(.section-tabs--activity, [data-glass]) {
+        background-color:var(--surface); backdrop-filter:none;
+        transition:background-color .12s ease-out, backdrop-filter 0s .12s allow-discrete;
     }
-    /* While a page changes the bars are plain: a blur would leave them out of the picture, and one over the moving pages drops frames on phones. */
-    :root[data-style=glass].page-swap :is(.section-tabs[data-glass], .catalog-floating-navigation) > .lg-navbar--enabled::before { backdrop-filter:none; background:var(--chrome); }
+    /* A blur would leave the bar out of the picture that is taken now. */
+    &.page-travel :is(.section-tabs[data-glass], .catalog-floating-navigation) > .lg-navbar--enabled::before, &.page-travel .section-tabs:not(.section-tabs--activity, [data-glass]) { transition:none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    :root:root[data-style=glass] :is(.section-tabs[data-glass], .catalog-floating-navigation) > .lg-navbar--enabled::before { backdrop-filter:none; }
 }
 
 /* Material's selection belongs to the icon, leaving its label on the bar. */
@@ -1720,11 +1728,12 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
     --section-tab-radius:24px;
     background:var(--panel);
 }
-/* What scrolls under the tabs would show through their labels. In the picture of a changing page, a blur would leave the bar out. */
-@media (prefers-reduced-transparency: no-preference) {
-    :root[data-style=glass]:not(.page-swap) .section-tabs:not(.section-tabs--activity, [data-glass]) {
-        backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
-    }
+/* What scrolls under the tabs would show through their labels. */
+:root[data-style=glass]:not(.page-moving) .section-tabs:not(.section-tabs--activity, [data-glass]) {
+    backdrop-filter:blur(calc(14px * var(--glass-backdrop-scale,1))) saturate(135%);
+}
+@media (prefers-reduced-transparency: reduce) {
+    :root:root[data-style=glass] .section-tabs:not(.section-tabs--activity, [data-glass]) { backdrop-filter:none; }
 }
 @media (max-width:480px) {
     .section-tabs [data-navbar-key=settings-tabs] > a {padding-inline:.5rem;}

@@ -58,7 +58,7 @@
 <li>
     <{{ 'a' if person.url else 'button type="button"' | safe }} class="face"{% if person.url %} href="{{ person.url }}" rel="noopener"{% endif %} aria-haspopup="dialog" data-person='{{ person | tojson }}'>
         <span class="face__avatar">
-            {% if person.avatar %}<img src="{{ person.avatar }}" alt="" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span aria-hidden="true">{{ person.name[:1] | upper }}</span>{% endif %}
+            {% if person.avatar %}<img data-initial="{{ person.name[:1] | upper }}" src="{{ person.avatar }}" alt="" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span aria-hidden="true">{{ person.name[:1] | upper }}</span>{% endif %}
             {% if person.status %}<span class="support-dot support-dot--{{ person.status }}"></span>{% endif %}
         </span>
         <span class="face__name">{{ person.name }}</span>
@@ -130,7 +130,7 @@
         {% if s.verified or s.partnered or s.shared_hub %}
         <span class="badges">
             {% if s.verified %}<span class="badge badge-mint"><span data-icon="badge-check" aria-hidden="true"></span>Verified</span>{% endif %}
-            {% if s.partnered %}<span class="badge"><span data-icon="sparkles" aria-hidden="true"></span>Partnered</span>{% endif %}
+            {% if s.partnered %}<span class="badge"><span data-icon="issue-closed" aria-hidden="true"></span>Partnered</span>{% endif %}
             {% if s.shared_hub %}<span class="badge">Shared community hub</span>{% endif %}
         </span>
         {% endif %}

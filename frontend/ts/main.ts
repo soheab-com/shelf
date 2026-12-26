@@ -27,6 +27,9 @@ import './pages/admin.js';
 import './pages/catalog.js';
 import './pages/catalog-search.js';
 import './pages/compare.js';
+import './pages/compare-history.js';
+import './pages/viewed.js';
+import './pages/contact.js';
 import './pages/design.js';
 import './pages/features.js';
 import './pages/health.js';
@@ -47,6 +50,7 @@ import './reviews/write.js';
 import { onContent, onPage, showPage } from './core/page.js';
 import { configureSync } from './core/preferences.js';
 import { renderRelativeTimes } from './core/time.js';
+import { fetchStylesAhead } from './navigation/page-styles.js';
 import { rememberFirstPage } from './navigation/pages.js';
 import { restoreAfterReload } from './navigation/scroll.js';
 import { watchScan } from './navigation/visit.js';
@@ -56,12 +60,19 @@ import './navigation/links.js';
 onContent(renderRelativeTimes);
 onPage(configureSync);
 
-// Safari ignores the viewport's zoom limits. Visitors can allow pinching in Settings.
+// Respect an explicit opt-out on Safari.
 document.addEventListener('gesturestart', event => {
-  if (!document.documentElement.hasAttribute('data-catalog-touch-zoom')) event.preventDefault();
+  if (document.documentElement.dataset.catalogTouchZoom === 'off') event.preventDefault();
 });
+
+// Safari on a phone only shows a button as pressed (:active) on a page that listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 if (!document.body.hasAttribute('data-catalog-busy')) rememberFirstPage();
 showPage();
 watchScan();
 restoreAfterReload();
+
+const whenIdle = window.requestIdleCallback ?? ((work: () => void) => setTimeout(work, 300));
+if (document.readyState === 'complete') whenIdle(fetchStylesAhead);
+else addEventListener('load', () => whenIdle(fetchStylesAhead), { once: true });

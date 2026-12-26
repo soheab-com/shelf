@@ -1,6 +1,6 @@
 {% extends "base.html.jinja2" %}
 
-{% block title %}About · Shelf{% endblock %}
+{% block title %}{% if tab != 'overview' %}{{ about_tabs[tab][0] }} · {% endif %}About · Shelf{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/about.css') }}" data-page-style>
@@ -32,10 +32,10 @@
         {% if tab == 'overview' %}
         <section class="settings-card" id="about-what">
             <h2>What's in it</h2>
-            <p>Open-source projects for building on Discord: API wrappers (the libraries you write a bot or app with), extensions and add-ons for them, and forks of both.</p>
+            <p>Open-source projects for building on Discord: API wrappers (the libraries you write a bot or app with), add-ons for them, and forks of both.</p>
             <dl class="about-stats">
                 <div><dd>{{ "{:,}".format(wrapper_count) }}</dd><dt>libraries</dt></div>
-                <div><dd>{{ "{:,}".format(addon_count) }}</dd><dt>extensions</dt></div>
+                <div><dd>{{ "{:,}".format(addon_count) }}</dd><dt>add-ons</dt></div>
                 <div><dd>{{ "{:,}".format(fork_count) }}</dd><dt>forks</dt></div>
                 <div><dd>{{ zip_languages | length }}</dd><dt>languages</dt></div>
                 <div><dd>{{ "{:,}".format(a.archived) }}</dd><dt>archived</dt></div>
@@ -131,7 +131,7 @@
             <p>The rule that let a library in is kept and shown on its page as “Found through …”. The counts above under “How each was found” come from that. “Known repository” means one of the 20 well-known libraries Shelf was seeded with when it was empty.</p>
         </section>
         <section class="settings-card" id="about-addons">
-            <h2>Add-ons and extensions</h2>
+            <h2>Add-ons</h2>
             <p>An add-on needs two things on the same line of its description (or one of the first 8 README lines):</p>
             <ol>
                 <li>An add-on word, matched by <code>ADDON</code>: add-on, extension, plugin, cog, command handler, framework (including bot and command framework), sharding manager, music player, Lavalink client, helper, utilities, adapter, middleware.</li>
@@ -319,7 +319,7 @@
             <h2>What Shelf keeps about you</h2>
             <p>Shelf counts visits and stores the totals for each day: which pages were viewed, where people came from, their country, browser and device type, what they searched for and which libraries they compared. These totals don’t contain your IP address. Unique visitors are counted with a code made from your connection that changes every day and is thrown away at midnight, so a visit today can't be linked to one tomorrow. A small cookie remembers the day of your first visit, which is how returning visitors are told apart from new ones. The web server that Shelf runs on also logs each request with its IP address and full page address, searches included, and deletes that log after 30 days at most.</p>
             <p>Your settings are saved in this browser only, unless you turn on sync in <a href="{{ page }}/settings/account">Account settings</a>. Sync saves appearance, catalog display, Health display and navigation preferences with your account. You can download them with your Shelf data. Turning sync off deletes the account copy. Visit counting, review controls and Health scoring inputs always stay local.</p>
-            <p>You can separately save your current comparison and your ten most recently viewed public repositories. Both are off by default. In Account settings you can clear either list or turn it off to delete it. Your data download includes both saved lists.</p>
+            <p>You can separately save your current comparison and your ten most recently viewed public repositories. Both are off by default. The Compare page also shows your recent comparisons and the libraries you viewed last. Those two lists stay in this browser until you clear them there, and are never saved to your account. In Account settings you can clear either list or turn it off to delete it. Your data download includes both saved lists.</p>
             <p>When you apply a different visual style, Shelf adds one to the daily total for that theme. These totals contain no account or visitor identifiers.</p>
             <p>When you open a person on a library's page, your browser asks GitHub for their recent commits, so GitHub can see that request.</p>
             <p>If you turn off view counting in <a href="{{ page }}/settings/health">Settings → Health</a>, Shelf leaves this browser out of all of these counts.</p>

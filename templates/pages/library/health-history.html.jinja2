@@ -16,9 +16,7 @@
             <span class="history-net">{% if net %}{{ 'Up' if net > 0 else 'Down' }} {{ net | abs }} since {{ oldest.day.strftime('%-d %b') }}{% else %}Same as on {{ oldest.day.strftime('%-d %b') }}{% endif %}</span>
             {% endif %}
         </p>
-        {% if events | length > 1 %}
         <svg class="score-line" aria-hidden="true"></svg>
-        {% endif %}
         {% if events | length == 1 %}<p class="card-text">Shelf has kept this score since {{ oldest.day.strftime('%-d %B %Y') }}, and it hasn’t changed yet.</p>{% endif %}
         <details class="card-fold"{% if events | length == 1 %} hidden{% endif %}>
         <summary><span>All changes</span><span class="count">{{ events | length }}</span><span data-icon="chevron-down" aria-hidden="true"></span></summary>

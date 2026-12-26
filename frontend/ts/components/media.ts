@@ -20,6 +20,30 @@ function hideBroken(image: HTMLImageElement): void {
   if (image.matches('.repo-avatar, .account-profile__avatar, .navbar-library-avatar')) {
     image.hidden = true;
     image.parentElement?.classList.remove('has-avatar');
+    if (image.matches('.navbar-library-avatar')) image.nextElementSibling?.removeAttribute('hidden');
+  } else if (image.matches('.face__avatar img[data-initial]')) {
+    const initial = document.createElement('span');
+    initial.setAttribute('aria-hidden', 'true');
+    initial.textContent = image.dataset.initial!;
+    image.replaceWith(initial);
+  } else if (image.matches('.server-identity__icon img[data-media-view]')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    Object.assign(button.dataset, image.dataset);
+    button.setAttribute('aria-label', image.alt);
+    button.textContent = image.alt.slice(0, 1).toUpperCase();
+    image.replaceWith(button);
+  } else if (image.matches('.server-card__art img')) {
+    // The full-size link can still work when the thumbnail fails.
+    const button = image.closest('button')!;
+    button.textContent = button.getAttribute('aria-label');
+  } else if (image.matches('.activity-avatar')) {
+    // The text beside it keeps its place.
+    const blank = document.createElement('span');
+    blank.className = 'activity-avatar';
+    image.replaceWith(blank);
+  } else if (image.matches('.book img, .compare-ideas__names img, .shelf-home__release-faces img, .repository-compare__avatar')) {
+    image.remove();
   } else if (image.matches('.card-banner, .cover-banner img, .gallery--banner')) {
     (image.closest('.banner-frame, .cover-banner') ?? image).remove();
   }

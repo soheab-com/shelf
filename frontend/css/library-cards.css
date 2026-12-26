@@ -259,3 +259,4 @@
 
 .refresh-pin { display: flex; gap: .5rem; margin-top: .6rem; }
 .refresh-pin select { flex: 1; min-width: 0; }
+:root main .server-card__art:not(:has(img)) { min-height: 44px; color: var(--c-accent-text); }

@@ -1,12 +1,12 @@
 {% set on_trial = preview_mode == 'trial' -%}
 <!doctype html>
-<html lang="en" data-build="{{ build_id() }}" data-glass-navbar="{{ static_url('/js/glass-navbar.js') }}"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
+<html lang="en" data-build="{{ build_id() }}" data-glass-navbar="{{ static_url('/js/glass-navbar.js') }}" data-next-styles="{{ static_url('/css/library.css') }} {{ static_url('/css/library-cards.css') }} {{ static_url('/css/catalog.css') }}"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="text-scale" content="scale">
     <link rel="icon" type="image/svg+xml" href="{{ static_url('/favicon.svg') }}">
-    <title>{% block title %}Shelf · Discord libraries, tracked properly{% endblock %}</title>
+    <title>{% block title %}Shelf · Discord libraries{% endblock %}</title>
     <style>{% include "components/catalog-fonts.css.jinja2" %}</style>
     <script>window.shelfPreferences = {{ (preferences or none) | tojson }};window.shelfIconSets = {{ icon_sets() | tojson }};{{ inline_script('first-paint') }}</script>
     <link rel="stylesheet" href="{{ static_url('/css/base.css') }}">
@@ -100,7 +100,6 @@
             <img data-logo src="{{ static_url('/favicon.svg') }}" alt="" width="24" height="24">
             <strong>Shelf</strong>
         </a>
-        <p class="site-footer__tagline">Discord libraries, tracked properly.</p>
         {% if catalog_updated %}<p class="site-footer__updated">Updated <time datetime="{{ catalog_updated }}" data-relative-time>{{ catalog_updated[:10] }}</time> from GitHub</p>{% endif %}
     </div>
     <nav class="site-footer__group" aria-label="Browse Shelf">
@@ -120,7 +119,7 @@
         <ul>
             <li><a href="{{ page }}/about"{% if nav_section == 'about' %} aria-current="page"{% endif %}>About</a></li>
             <li><a href="{{ page }}/suggest"{% if nav_section == 'suggest' %} aria-current="page"{% endif %}>Suggest a library</a></li>
-            {% if site_reviews_enabled %}<li><a href="{{ page }}/review"{% if nav_section == 'review' %} aria-current="page"{% endif %}>Review the site</a></li>{% endif %}
+            {% if site_reviews_enabled %}<li><a href="{{ page }}/review"{% if nav_section == 'review' %} aria-current="page"{% endif %}>Review Shelf</a></li>{% endif %}
             <li><a href="{{ page }}/contact"{% if nav_section == 'contact' %} aria-current="page"{% endif %}>Contact &amp; feedback</a></li>
             <li><a href="{{ page }}/settings/features"{% if nav_section == 'settings' and settings == 'features' %} aria-current="page"{% endif %}>What's new</a></li>
             <li><a href="{{ page }}/settings/look"{% if nav_section == 'settings' and settings != 'features' %} aria-current="page"{% endif %}>Settings</a></li>
@@ -161,6 +160,6 @@
         </div>
     </div>
 </dialog>
-{% if preview_tools %}<button type="button" class="wn-preview-button" data-tour-open><span data-icon="sparkles" aria-hidden="true"></span>What's new</button>{% endif %}
+{% if preview_tools %}<button type="button" class="wn-preview-button" data-tour-open><span data-icon="newspaper" aria-hidden="true"></span>What's new</button>{% endif %}
 </body>
 </html>

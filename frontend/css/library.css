@@ -16,7 +16,6 @@ details.detail > summary {
 
 .activity-heading { justify-content: space-between; gap: .5rem; margin-bottom: .85rem; }
 
-.activity-heading h2 { line-height: 1.2; }
 
 .activity-filters { gap: .35rem; margin-bottom: .7rem; }
 
@@ -195,7 +194,6 @@ main :is(button, .button, .fork-row):active:not(:disabled) {
 /* Library pages: the library is the page header on every tab */
 :root main .site-header.library-title { display: flex; align-items: center; flex-wrap: nowrap; justify-content: flex-start; gap: .85rem; }
 
-.library-subpage-title { margin: 0 0 var(--stack-gap); padding-inline: var(--card-pad); font-size: var(--size-section); }
 
 /* Overview multi-column cards on desktop */
 @media (min-width: 960px) {
@@ -1115,8 +1113,10 @@ code.dep-chip__name { font-size: var(--size-meta); background: none; padding: 0;
 :root:root main .activity-section .activity-row.commit-activity-row {
     grid-template-columns: 2rem minmax(0, 1fr);
 }
-:root:root main .activity-section .activity-row:hover {
-    background: color-mix(in srgb, var(--c-surface) 92%, var(--c-bg));
+:root:root main .activity-section .activity-row { cursor: pointer; }
+.activity-text > a [data-icon] { width: var(--icon-sm); color: var(--c-accent-text); }
+@media (hover: hover) {
+    :root:root main .activity-section .activity-row:hover { background: var(--c-muted-tint); }
 }
 :root:root main .activity-section .activity-avatar {
     width: 2rem;
@@ -1488,7 +1488,6 @@ code.dep-chip__name { font-size: var(--size-meta); background: none; padding: 0;
 .feature-progress-ring__track { stroke: var(--c-muted-tint); }
 .feature-progress-ring__value { stroke: var(--ring-color); }
 .feature-progress-ring strong { font-size: var(--size-meta); font-variant-numeric: tabular-nums; }
-.feature-adoption-ring { --ring-size: 3.8rem; --ring-color: var(--c-accent-text); }
 
 @media (max-width: 600px) {
     .feature-sheet .feature-detail { gap: .7rem; }
@@ -2067,15 +2066,13 @@ shelf-health-history { display: block; container: history / inline-size; }
 .history-net { margin-inline-start: auto; color: var(--c-text); font-weight: 600; }
 
 .score-line { display: block; width: 100%; height: 168px; color: var(--history-ink); cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.score-line:has([data-point]:only-of-type) { cursor: default; height: 110px; }
 .score-line text { font-size: 11px; fill: var(--c-secondary); font-variant-numeric: tabular-nums; user-select: none; }
 .score-line .grid-rule { stroke: var(--c-separator); }
-.score-line .area { fill: currentColor; opacity: .08; }
 .score-line .trace { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .score-line .guide { stroke: currentColor; stroke-width: 1; stroke-dasharray: 2 3; opacity: .55; }
 .score-line .dot { fill: var(--c-surface); stroke: currentColor; stroke-width: 2.25; }
-.score-line .halo { fill: currentColor; opacity: 0; }
 .score-line .value { display: none; fill: var(--c-text); font-size: 12px; font-weight: 700; }
-.score-line [data-selected] .halo { opacity: .16; }
 .score-line [data-selected] .dot { fill: currentColor; }
 .score-line [data-selected] .value { display: inline; }
 

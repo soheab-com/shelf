@@ -10,6 +10,7 @@ const NARROW = 560;
 class HealthHistory extends HTMLElement {
   private observer = new ResizeObserver(() => this.draw());
   private index = 0;
+  private drawn = false;
   private rows: HTMLButtonElement[] = [];
   private details: HTMLElement[] = [];
   private sheet?: { close: () => void; abort: AbortController };
@@ -75,7 +76,8 @@ class HealthHistory extends HTMLElement {
     if (newer) newer.disabled = this.index === 0;
     const title = this.querySelector('dialog.control-sheet header strong');
     if (title) title.textContent = this.sheetTitle();
-    this.querySelector('.history-detail')?.scrollTo({ top: 0 });
+    // The first time it is there already, and scrolling would lay out the page while it is being put together.
+    if (this.drawn) this.querySelector('.history-detail')?.scrollTo({ top: 0 });
     this.mark();
   }
 
@@ -97,6 +99,7 @@ class HealthHistory extends HTMLElement {
   private draw(): void {
     const svg = this.querySelector<SVGSVGElement>('svg.score-line');
     if (!svg || !svg.clientWidth) return;
+    this.drawn = true;
     const width = svg.clientWidth, height = svg.clientHeight;
     const points = this.rows.map(row => ({
       date: Date.parse(row.dataset.healthAt!), score: Number(row.dataset.healthScoreValue),
@@ -109,9 +112,9 @@ class HealthHistory extends HTMLElement {
     let low = Math.floor((Math.min(...scores) - 2) / 5) * 5;
     let high = Math.ceil((Math.max(...scores) + 2) / 5) * 5;
     if (high - low < 10) { const pad = (10 - (high - low)) / 2; low -= Math.ceil(pad); high += Math.floor(pad); }
-    low = Math.max(0, low); high = Math.min(100, Math.max(high, low + 10));
+    low = Math.min(90, Math.max(0, low)); high = Math.min(100, Math.max(high, low + 10));
     const step = high - low > 30 ? 10 : 5;
-    const left = 30, right = 10, top = 14, bottom = 24;
+    const left = 30, right = 10, top = 24, bottom = 24;
     const x = (date: number) => left + (width - left - right) * (date - first) / duration;
     const y = (score: number) => top + (height - top - bottom) * (high - score) / (high - low);
     const add = (tag: string, attrs: Record<string, string | number>, parent: Element = svg, text = '') => {
@@ -131,19 +134,23 @@ class HealthHistory extends HTMLElement {
     for (const p of points.slice(1)) path += `H${x(p.date)}V${y(p.score)}`;
     path += `H${x(last)}`;
     const base = height - bottom;
-    add('path', { d: `${path}V${base}H${x(first)}Z`, class: 'area' });
     add('line', { x1: 0, x2: 0, y1: top - 6, y2: base, class: 'guide' });
     add('path', { d: path, class: 'trace' });
     const day = (date: number) => new Date(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     add('text', { x: x(first), y: height - 6, 'text-anchor': 'start' }, svg, day(first));
-    add('text', { x: x(last), y: height - 6, 'text-anchor': 'end' }, svg, last - points.at(-1)!.date < DAY ? day(last) : 'Today');
+    if (last - first >= DAY) add('text', { x: x(last), y: height - 6, 'text-anchor': 'end' }, svg, last - points.at(-1)!.date < DAY ? day(last) : 'Today');
     points.forEach(({ date, score }, i) => {
       const cx = x(date), cy = y(score);
       const group = add('g', { 'data-point': i, 'data-x': cx });
-      add('circle', { cx, cy, r: 11, class: 'halo' }, group);
-      add('circle', { cx, cy, r: points.length > 24 ? 3 : 4.5, class: 'dot' }, group);
+      const size = points.length > 24 ? 5 : 8;
+      add('rect', { x: cx - size / 2, y: cy - size / 2, width: size, height: size, class: 'dot' }, group);
       add('text', { x: Math.min(Math.max(cx, left + 10), width - right - 10), y: cy - 12, 'text-anchor': 'middle', class: 'value' }, group, String(score));
     });
+    if (points.length === 1) {
+      svg.onclick = null;
+      this.mark();
+      return;
+    }
     svg.onclick = event => {
       const pos = event.clientX - svg.getBoundingClientRect().left;
       const nearest = points.reduce((best, p, i) =>

@@ -81,7 +81,6 @@ const ICONS = {
   shield: 'regular/shield',
   'shield-check': 'regular/shield-check',
   'sliders-horizontal': 'regular/faders-horizontal',
-  sparkles: 'regular/sparkle',
   sliders: 'regular/sliders-horizontal',
   star: 'regular/star',
   'star-fill': 'fill/star-fill',
@@ -149,7 +148,7 @@ const MARKS = new Set(['arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'a
   'chevron-right', 'code', 'ellipsis', 'external-link', 'grip', 'history', 'minus', 'plus', 'refresh-cw', 'rotate-ccw', 'sliders-horizontal', 'x']);
 // Material fills the icon of the page you're on.
 const PAGES = new Set(['home', 'house', 'layout-grid', 'library', 'blocks', 'git-fork', 'code', 'newspaper', 'layers', 'star', 'settings', 'shield', 'tag',
-  'heart-pulse', 'book-open', 'package', 'palette', 'users', 'sparkles']);
+  'heart-pulse', 'book-open', 'package', 'palette', 'users']);
 
 const DESIGNS = {
   default: (name, file) => phosphor(file),

@@ -394,6 +394,9 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
 
 .detection-check__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 
+.settings-back { display: inline-flex; align-items: center; justify-self: start; gap: .35rem; min-height: 44px; color: var(--c-accent-text); font-size: var(--size-meta); text-decoration: none; }
+.settings-back [data-icon] { width: 1rem; height: 1rem; }
+
 .navbar-order-list { display: grid; gap: var(--space-1); padding: 0; margin: 0; list-style: none; }
 
 .navbar-order-list li {
@@ -639,10 +642,7 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
     font-size: var(--size-section);
 }
 
-.contact-feedback .suggest-form {
-    max-width: none;
-    margin-top: 0.25rem;
-}
+[data-copy-status]:empty { display: none; }
 
 .contact-card {
     display: grid;
@@ -711,47 +711,18 @@ main :is(button, .button, input, select, textarea):not(.switch):not([type="check
     border-radius: 999px;
 }
 
-.contact-shortcuts {
-    display: grid;
-    gap: 0.75rem;
-}
-
-.contact-shortcuts h2 {
-    margin: 0;
-    font-size: var(--size-section);
-}
-
-.contact-shortcuts__list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.45rem;
-}
-
-.contact-shortcuts__list a {
-    display: grid;
-    gap: 0.12rem;
-    padding: 0.65rem 0.8rem;
-    border-radius: var(--radius-inner);
-    background: color-mix(in srgb, var(--c-bg) 70%, var(--c-surface));
-    color: var(--c-text);
+:root main .contact-shortcuts { display: grid; gap: 0; padding-block: var(--space-2); }
+.contact-shortcuts a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    color: var(--c-accent-text);
     text-decoration: none;
-    transition: background-color 140ms ease;
 }
-
-.contact-shortcuts__list a:hover {
-    background: var(--c-accent-soft);
-}
-
-.contact-shortcuts__list strong {
-    font-size: var(--size-summary);
-}
-
-.contact-shortcuts__list span {
-    font-size: var(--size-meta);
-    color: var(--c-secondary);
-}
+.contact-shortcuts a + a { border-top: 1px solid var(--c-separator); }
+.contact-shortcuts [data-icon] { width: var(--icon-sm); }
+@media (hover: hover) { .contact-shortcuts a:hover { text-decoration: underline; } }
 
 @media (max-width: 480px) {
     .contact-card .info-list .info-row {
@@ -1164,11 +1135,23 @@ a.sign-in-provider:focus-visible { outline: 2px solid var(--c-accent); outline-o
 
 /* Which version of Shelf this is: two shelves next to each other, and the books of the other one hop when you reach for them. */
 :root:root main .preview-switch { --around: clamp(1rem, var(--radius-card, 16px) * .6, 1.5rem); display: grid; gap: 0; margin-block-end: var(--space-4, 1rem); padding: var(--around); }
+@media (min-width: 900px) {
+    :root:root main .preview-switch {
+        grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem) auto;
+        align-items: center;
+        column-gap: var(--space-4);
+    }
+    .preview-switch h2 { align-self: end; }
+    .preview-switch > p:not([role]) { grid-column: 1; align-self: start; }
+    .preview-switch .version-options { grid-area: 1 / 2 / 3 / 3; margin: 0; }
+    :root:root main .settings-page .preview-switch .preview-switch__more { grid-area: 1 / 3 / 3 / 4; margin: 0; }
+    .preview-switch [role="alert"] { grid-column: 1 / -1; }
+}
 .preview-switch h2 { margin: 0; font-size: var(--size-card, 1.05rem); }
 .preview-switch p { margin: .15rem 0 0; color: var(--c-secondary); font-size: var(--size-meta); text-wrap: pretty; }
 .version-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; max-width: 34rem; margin-block-start: .8rem; padding: .3rem; border-radius: calc(var(--around-option) + .3rem); background: var(--c-muted-tint); }
 .preview-switch { --around-option: clamp(.4rem, var(--radius-card, 16px) * .65, 1.15rem); }
-:root:root main .preview-switch .version-option { display: flex; align-items: center; justify-content: flex-start; gap: .7rem; box-sizing: border-box; width: 100%; min-height: 3.9rem; margin: 0; padding: .55rem .75rem; border: 1px solid transparent; border-radius: var(--around-option); background: none; box-shadow: none; color: var(--c-text); font: inherit; text-align: start; }
+:root:root main .preview-switch .version-option { display: flex; align-items: center; justify-content: flex-start; gap: .7rem; box-sizing: border-box; width: 100%; min-height: 3rem; margin: 0; padding: .35rem .75rem; border: 1px solid transparent; border-radius: var(--around-option); background: none; box-shadow: none; color: var(--c-text); font: inherit; text-align: start; }
 :root:root main .preview-switch .version-option[aria-current] { border-color: color-mix(in srgb, var(--c-accent-text) 55%, transparent); background: var(--c-surface); box-shadow: 0 2px 8px #0000001f; }
 :root:root main .preview-switch button.version-option { cursor: pointer; }
 .version-option__name { display: grid; min-width: 0; line-height: 1.25; }

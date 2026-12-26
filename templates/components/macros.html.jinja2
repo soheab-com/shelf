@@ -9,6 +9,8 @@
     <!--email_off-->{{ text | bare_version }}<!--/email_off-->
 {%- endmacro %}
 
+{% macro release_avatar(row) %}<span class="language-tile news-avatar{% if row.avatar %} has-avatar{% endif %}">{% if row.avatar %}<img class="repo-avatar artwork" src="{{ row.avatar | card_avatar }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}<span class="language-fallback" aria-hidden="true" data-language-icon="{{ row.language }}"></span></span>{% endmacro %}
+
 {% macro day(stamp, now_iso, show_year=false) -%}
     {% set months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] -%}
     {{ stamp[8:10] | int }} {{ months[(stamp[5:7] | int) - 1] }}{% if show_year or stamp[:4] != now_iso[:4] %} {{ stamp[:4] }}{% endif %}

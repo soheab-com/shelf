@@ -10,7 +10,7 @@
 {%- endmacro %}
 {% macro catalog_preset_icon(destination, icon) -%}
     {% if repository_tab == destination and selected.avatar %}
-    <span data-navbar-icon aria-hidden="true"><img class="navbar-library-avatar" src="{{ selected.avatar | card_avatar }}" alt="" referrerpolicy="no-referrer"></span>
+    <span data-navbar-icon aria-hidden="true"><img class="navbar-library-avatar" src="{{ selected.avatar | card_avatar }}" alt="" referrerpolicy="no-referrer"><span data-icon="{{ icon }}" hidden></span></span>
     {% else %}
     <span data-navbar-icon data-icon="{{ icon }}" aria-hidden="true"></span>
     {% endif %}

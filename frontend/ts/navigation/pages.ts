@@ -67,10 +67,14 @@ export function pressPage(url: URL): () => void {
   };
 }
 
+/** Going back, or returning to a list, shows it as it was. */
+const recalled = (url: URL, back: boolean): Recall | undefined =>
+  back || (isListing(url) && !isListing(new URL(location.href))) ? known(url) : undefined;
+export const isAtHand = (url: URL, back: boolean): boolean => recalled(url, back) !== undefined;
+
 export async function loadPage(url: URL, signal: AbortSignal, { back = false, body }: { back?: boolean; body?: URLSearchParams } = {}): Promise<LoadedPage> {
   if (body) return request(url, signal, body);
-  // Going back, or returning to a list, shows it as it was.
-  const recall = back || (isListing(url) && !isListing(new URL(location.href))) ? known(url) : undefined;
+  const recall = recalled(url, back);
   if (recall) return recall(signal);
   const press = pressed?.href === url.href ? pressed : undefined;
   if (!press) return request(url, signal);

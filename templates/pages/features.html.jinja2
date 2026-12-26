@@ -1,5 +1,5 @@
 {% extends "base.html.jinja2" %}
-{% from "components/macros.html.jinja2" import feature_progress_ring, empty_shelf %}
+{% from "components/macros.html.jinja2" import empty_shelf %}
 
 {% block title %}Discord features · Shelf{% endblock %}
 {% block styles %}
@@ -10,7 +10,6 @@
     <header class="site-header gf-page-header">
         <div>
             <h1 class="site-header__title">Discord features</h1>
-            <p class="site-header__sub">New Discord API features and how many libraries support each one. Open any feature to see library-by-library status.</p>
         </div>
     </header>
 {% endblock %}
@@ -36,22 +35,19 @@
         {% set href = route_url('catalog-feature', feature_key=item.key) %}
         <li class="gf-card gf-fcard">
             <a class="gf-fcard__main" href="{{ href }}">
-                <span class="gf-fcard__top">
-                    <span class="gf-fcard__title">{{ item.title }}</span>
-                    {% if adoption and adoption.total_libraries %}{{ feature_progress_ring(adoption.released_percent, adoption.released_percent | round | int, 'feature-adoption-ring gf-fcard__ring') }}{% endif %}
-                </span>
+                <span class="gf-fcard__title">{{ item.title }}</span>
                 {% if item.discord_release_date or item.category %}
                 {% set release_date = item.discord_release_date | as_datetime if item.discord_release_date else none %}
                 <span class="gf-fcard__meta">
-                    {% if item.category %}<span class="gf-fcard__cat">{{ item.category }}</span>{% endif %}
+                    {% if item.category %}<span>{{ item.category }}</span>{% endif %}
                     {% if release_date %}<span>On Discord since <time datetime="{{ item.discord_release_date }}">{{ release_date.strftime('%b') }} {{ release_date.day }}, {{ release_date.year }}</time></span>{% endif %}
                 </span>
                 {% endif %}
                 {% if adoption and adoption.total_libraries %}
-                <span class="feature-bar gf-fcard__bar" role="img" aria-label="{{ adoption.released_count }} of {{ adoption.total_libraries }} libraries released {{ item.title }}">
+                <span class="feature-bar gf-fcard__bar" role="img" aria-label="{% for bucket in adoption.status_buckets if bucket.count %}{{ bucket.status.label }}: {{ bucket.count }}{% if not loop.last %}, {% endif %}{% endfor %}">
                     {% for bucket in adoption.status_buckets if bucket.count %}<span class="feature-bar__seg feature-bar__seg--{{ bucket.status.tone }}" style="--pct: {{ bucket.percent }}%"></span>{% endfor %}
                 </span>
-                <span class="gf-fcard__count"><strong>{{ adoption.released_count }}</strong> of {{ adoption.total_libraries }} released{% if adoption.active_count > adoption.released_count %} · {{ adoption.active_count - adoption.released_count }} in progress{% endif %}</span>
+                <span class="gf-fcard__count"><span>{{ adoption.released_count }} of {{ adoption.total_libraries }} released</span>{% if adoption.active_count > adoption.released_count %}<span>{{ adoption.active_count - adoption.released_count }} in progress</span>{% endif %}</span>
                 {% endif %}
             </a>
             <div class="gf-fcard__foot">
@@ -69,9 +65,9 @@
 
 {% else %}
 <section class="empty-state">
-    {{ empty_shelf('sparkles') }}
+    {{ empty_shelf('discord') }}
     <h2>No feature data yet</h2>
-    <p>{% if tracking_initialized %}The tracker hasn't listed any features.{% else %}Features show up here after the first tracker refresh.{% endif %}</p>
+    <p>Check back when Discord feature tracking is available.</p>
 </section>
 {% endif %}
 </div>

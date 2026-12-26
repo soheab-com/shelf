@@ -8,7 +8,7 @@
 {% endif %}
 {% if related %}
 <section class="surface detail addons" id="library-addons">
-    {% if selected.parents %}<h2>Add-ons and extensions ({{ related_count }})</h2>{% endif %}
+    {% if selected.parents %}<h2>Add-ons ({{ related_count }})</h2>{% endif %}
     <ul class="fork-list">
         {% for addon in related %}
         <li><a class="fork-row" href="{{ library_url(addon.id) }}">
@@ -24,7 +24,7 @@
 <section class="empty-state" aria-labelledby="addons-empty-title">
     {{ empty_shelf('blocks') }}
     <h2 id="addons-empty-title">No add-ons yet</h2>
-    <p>Shelf doesn't know of any add-ons or extensions for {{ selected.name }}. If you do, suggest one.</p>
+    <p>Shelf doesn't know of any add-ons for {{ selected.name }}. If you do, suggest one.</p>
     <div class="empty-state__actions"><a class="button" href="{{ page }}/suggest">Suggest an add-on</a></div>
 </section>
 {% endif %}

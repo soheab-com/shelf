@@ -2,6 +2,9 @@
 {% from "components/paginator.html.jinja2" import pagination %}
 {% from "components/macros.html.jinja2" import card, day, empty_shelf, parent_link, release_text %}
 
+{% set heading = 'Description search' if filters.intent else 'Search results' if filters.q else 'Libraries' if filters.kind == 'wrapper' else 'Add-ons' if filters.kind == 'addon' else 'Forks' if filters.fork == 'fork' else 'Languages' if view == 'language' else 'Overview' %}
+{% block title %}{{ heading }} · Shelf{% endblock %}
+
 {% block styles %}
     <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
 {% endblock %}
@@ -11,7 +14,7 @@
 {% block header %}
     {% include "components/tour-source.html.jinja2" %}
     <header class="site-header catalog-title">
-        <h1 class="site-header__title">{{ 'Natural-language results' if filters.intent else 'Search results' if filters.q else 'Libraries' if filters.kind == 'wrapper' else 'Add-ons' if filters.kind == 'addon' else 'Forks' if filters.fork == 'fork' else 'Languages' if view == 'language' else 'Overview' }}</h1>
+        <h1 class="site-header__title">{{ heading }}</h1>
     </header>
 {% endblock %}
 
@@ -34,7 +37,7 @@
             <div class="catalog-controls__actions">
                 <a class="glass glass--button catalog-filter-btn" id="open-catalog-filters" href="#catalog-filters" aria-controls="catalog-filters" data-needs-script{% if active_filters %} data-has-filters aria-label="Filters, {{ active_filters }} active"{% endif %}><span data-icon="sliders-horizontal" aria-hidden="true"></span><span class="glass__label">Filters</span>{% if active_filters %}<span class="filter-count" aria-hidden="true">{{ active_filters }}</span>{% endif %}</a>
                 <details class="catalog-sort" id="catalog-sort">
-                    <summary class="glass glass--button catalog-sort-btn"><span data-icon="list-filter" aria-hidden="true"></span><span>Sort<span class="catalog-sort__view"> and view</span><span class="catalog-sort__current"> · {{ sort_label }}</span></span></summary>
+                    <summary class="glass glass--button catalog-sort-btn"><span data-icon="list-filter" aria-hidden="true"></span><span>Sort<span class="catalog-sort__view"> and view</span><span class="catalog-sort__current"> by {{ sort_label }}</span></span></summary>
                     <form class="surface catalog-sort__menu" action="{{ route_url('catalog-home') }}" method="get" data-catalog-quick-filter>
                         <input type="hidden" name="q" value="{{ filters.q }}"{% if not filters.q %} disabled{% endif %}>
                         {% for key, value in sort_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
@@ -66,17 +69,21 @@
         {% set known = by_repository.get(value | lower) if strip_kind != 'language' else none %}
         <a class="subfilter" href="{{ strip_url(value) }}" title="{{ value }}"{% if strip_current and strip_current | lower == value | lower %} aria-current="true"{% endif %}{% if strip_kind == 'language' %}{{ value | language_style }}{% endif %}>{% if strip_kind == 'language' %}<span data-language-icon="{{ value }}"></span>{% endif %}{{ known.name if known else value.split('/')[-1] }}<span class="subfilter__count">{{ count }}</span></a>
         {% endfor %}
+        {% if strip_options | length > 9 %}
+        <button type="button" class="subfilter" data-more-filters data-needs-script aria-expanded="false">Show more</button>
+        {% endif %}
     </nav>
     {% endif %}
     <div class="results" id="results"{% if ask_ai %} data-ask-ai{% endif %}>
-        {% if understood %}<div class="understood"><span>Shelf understood</span>{% for label in understood %}<b style="--i:{{ loop.index0 }}">{{ label }}</b>{% endfor %}<a href="{{ route_url('settings-look') }}#catalog-health-ai">Read by AI, turn off</a></div>{% endif %}
+        {% if understood %}<div class="understood"><span>Shelf understood</span>{% for label in understood %}<b style="--i:{{ loop.index0 }}">{{ label }}</b>{% endfor %}<a href="{{ route_url('settings-look') }}#catalog-health-ai">AI search settings</a></div>{% endif %}
 
-        <p>{% if mixed_sections %}{{ matches }}{% elif matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} results{% if filters.parent %} for {{ parent_link(filters.parent, by_repository, library_url) }}{% endif %}</p>
+        <p{% if not matches and not mixed_sections and not filters.parent %} class="sr-only"{% endif %}>{% if mixed_sections or matches == 1 %}{{ matches }}{% elif matches %}<strong>{{ result_start }}–{{ result_end }}</strong> of {{ matches }}{% else %}0{% endif %} {{ 'result' if matches == 1 else 'results' }}{% if filters.parent %} for {{ parent_link(filters.parent, by_repository, library_url) }}{% endif %}</p>
         {% if group %}
         <div class="links">
             <a class="text-button" href="{{ url(group='', p=0) }}">Show all groups</a>
         </div>
         {% endif %}
+        {% if matches %}
         <div class="catalog-view-controls" data-needs-script>
             <label for="catalog-result-view">View
                 <select id="catalog-result-view" name="catalog-result-view">
@@ -96,6 +103,7 @@
                 </select>
             </label>
         </div>
+        {% endif %}
     </div>
     {% for label, entries in grouped.items() %}
     <section class="listing-group" aria-label="{{ group_label(label) }}">
@@ -159,18 +167,19 @@
         <p>Libraries appear here as soon as the first refresh is done.</p>
         {% else %}
         <h2 id="no-results-title">Shelf is empty</h2>
-        <p>Run discovery to fill it.</p>
+        {% if owner %}<p>Run discovery to find libraries.</p>{% else %}<p>No libraries are listed yet.</p>{% endif %}
         {% endif %}
         {% if total %}
         <div class="empty-state__actions">
             {% if unfiltered_matches %}<a class="button primary" href="{{ route_url('catalog-home') }}?{{ {'browse': 1, 'q': filters.q, 'health': 'any', 'status': 'any', 'activity': 0} | urlencode }}">Search without filters</a>
-            {% else %}<a class="button" href="{{ filter_clear_url }}">Show everything</a>{% endif %}
+            {% else %}<a class="button primary" href="{{ filter_clear_url }}">Browse all repositories</a>{% endif %}
+            <a class="button" href="{{ page }}/suggest">Suggest a library</a>
         </div>
         {% endif %}
     </section>
     {% endif %}
     {% if not mixed_sections %}{{ pagination('p', page_number, page_count, 'results', 'Result pages', pagination_url) }}{% endif %}
-    <p class="catalog-suggest-link" id="results-end">Can't find a library? <a class="text-button" href="{{ page }}/suggest">Suggest one</a>{% if site_reviews_enabled %} · <a class="text-button" href="{{ page }}/review">Review the site</a>{% endif %}</p>
+    {% if matches or mixed_sections or not total %}<p class="catalog-suggest-link" id="results-end"><a class="text-button" href="{{ page }}/suggest">Suggest a missing library</a></p>{% endif %}
     </div>
     </div>
 {% endblock %}

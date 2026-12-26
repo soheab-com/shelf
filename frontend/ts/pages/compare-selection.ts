@@ -3,6 +3,7 @@ import { setComparisonSource, updateList } from '../account/activity.js';
 import { plainClick } from '../core/base.js';
 import { comparisonQuery } from '../core/comparison-query.js';
 import { onContent } from '../core/page.js';
+import { forgetPlace } from '../navigation/places.js';
 
 const STORAGE_KEY = 'shelf-comparison-repositories';
 export const LIMIT = 4;
@@ -51,6 +52,8 @@ onContent(showSelection);
 
 export function saveSelection(repositories: string[]): void {
   selection = cleanSelection(repositories);
+  // Compare opens with these, not with the last comparison.
+  forgetPlace('compare');
   if (account) {
     account.items = selection;
     updateList('comparison', selection);

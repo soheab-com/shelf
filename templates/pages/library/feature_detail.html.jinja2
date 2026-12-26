@@ -1,4 +1,4 @@
-{% from "components/macros.html.jinja2" import release_text, feature_progress_ring %}
+{% from "components/macros.html.jinja2" import release_text %}
 {% set adoption = item.adoption %}
 {% set feature_description_html = render_feature_markdown(item.description_markdown) %}
 <section class="feature-detail">
@@ -62,7 +62,6 @@
                 <h3>Overall adoption</h3>
                 <p class="feature-chart__sub">{{ adoption.released_count }} of {{ adoption.total_libraries }} tracked libraries released</p>
             </div>
-            {{ feature_progress_ring(adoption.released_percent, adoption.released_percent | round | int, 'feature-adoption-ring') }}
         </div>
 
         <div class="feature-bar feature-bar--lg" role="img" aria-label="{{ adoption.released_count }} of {{ adoption.total_libraries }} tracked libraries have released {{ item.title }}">

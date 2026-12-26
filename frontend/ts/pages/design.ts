@@ -8,17 +8,7 @@ import { rememberedTab, rememberTab } from '../core/remembered-tab.js';
 import { recordTheme } from '../core/signals.js';
 import { shownUrl } from '../navigation/visit.js';
 
-const checkedLabel = (name: string): string =>
-  document.querySelector(`input[name="${name}"]:checked`)?.closest('label')?.textContent?.trim() ?? '';
-
 function syncDrafts(): void {
-  const selection = document.querySelector('[data-appearance-selection]');
-  if (selection) {
-    selection.textContent = [
-      checkedLabel('catalog-style'), checkedLabel('catalog-corners'), checkedLabel('catalog-borders'),
-      document.querySelector<HTMLSelectElement>('#catalog-shadow')?.selectedOptions[0]?.textContent?.trim(),
-    ].filter(Boolean).join(' · ');
-  }
   const bar = document.querySelector<HTMLElement>('[data-appearance-save-bar]');
   if (bar) bar.hidden = !drafts.size;
 }

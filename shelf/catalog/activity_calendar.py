@@ -17,7 +17,7 @@ KINDS = (
     ("commits", "git-commit", "commit", "commits"),
     ("pulls", "git-pull-request", "PR", "PRs"),
     ("issues", "issue-open", "issue", "issues"),
-    ("features", "sparkles", "Discord feature", "Discord features"),
+    ("features", "discord", "Discord feature", "Discord features"),
     ("changes", "history", "other change", "other changes"),
     ("forks", "git-fork", "fork", "forks"),
     ("stars", "star", "star", "stars"),

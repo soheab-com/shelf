@@ -18,8 +18,6 @@ interface Item {
   section: HTMLElement;
   /** Keeps the item's place in the bar while it is in More. */
   slot: Comment;
-  /** Spill order: low leaves first, then medium, then high. */
-  rank: number;
 }
 
 /** Everything the overflow needs to know, read in one go. */
@@ -30,7 +28,9 @@ interface Measurements {
   widths: Map<Item, number>;
 }
 
+/** Spill order: low leaves first, then medium, then high, and at last a tab that leads back to a library. */
 const RANKS: Record<string, number> = { low: 0, medium: 1, high: 2 };
+const rankOf = ({ el }: Item): number => el.dataset.navbarOverflow === 'last' ? 3 : RANKS[el.dataset.navbarPriority ?? ''] ?? 2;
 const CURRENT = '[aria-current="page"], [aria-current="location"], [data-navbar-active="true"]';
 
 export const onSide = (): boolean => ['left', 'right'].includes(document.documentElement.dataset.navbarPosition ?? '');
@@ -100,7 +100,7 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
     const settings = nav.querySelector(':scope > [data-navbar-key="site-settings"]');
     if (settings) nav.insertBefore(moreWrap, settings);
     items = sectionsOf(nav).flatMap(section => itemsOf(section).map(el => ({
-      el, section, slot: document.createComment('nav-slot'), rank: RANKS[el.dataset.navbarPriority ?? ''] ?? 2,
+      el, section, slot: document.createComment('nav-slot'),
     })));
   }
 
@@ -148,7 +148,7 @@ export function mountShelfNavbar(nav: HTMLElement): Navbar {
   }
 
   function spillOrder(): Item[] {
-    return items.filter(item => !pinned(item)).reverse().sort((a, b) => a.rank - b.rank);
+    return items.filter(item => !pinned(item)).reverse().sort((a, b) => rankOf(a) - rankOf(b));
   }
 
   /** What the wrapper leaves next to the brand, which Home doesn't show. */

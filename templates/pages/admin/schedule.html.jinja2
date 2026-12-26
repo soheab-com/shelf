@@ -7,8 +7,8 @@
 </div>
 {% endmacro %}
 {% macro slider(name, value, label, unit='%', top=100, note='') %}
-<label class="slider"><span><strong>{{ label }}</strong>{% if note %}<small>{{ note }}</small>{% endif %}</span><output>{{ value }}{{ unit }}</output>
-    <input type="range" name="{{ name }}" min="0" max="{{ top }}" step="1" value="{{ value }}" style="--v:{{ 100 * value / top }}%" data-unit="{{ unit }}" autocomplete="off"></label>
+<label class="slider" for="schedule-{{ name }}"><span><strong>{{ label }}</strong>{% if note %}<small>{{ note }}</small>{% endif %}</span><output>{{ value }}{{ unit }}</output>
+    <input type="range" id="schedule-{{ name }}" name="{{ name }}" min="0" max="{{ top }}" step="1" value="{{ value }}" style="--v:{{ 100 * value / top }}%" data-unit="{{ unit }}" autocomplete="off"></label>
 {% endmacro %}
 {% block admin %}
 <form method="post" action="{{ page }}/manage/refresh-settings" class="admin" data-keep-changes>
@@ -48,8 +48,8 @@
                 {% for name, label in signal_labels.items() %}
                 {% set value = catalog.weights.get(name, 0) %}
                 {% set top = [50, value | round(0, 'ceil') | int] | max %}
-                <label class="slider"><strong>{{ label }}</strong><output>{{ (100 * value / total) | round | int }}%</output>
-                    <input type="range" name="weight_{{ name }}" min="0" max="{{ top }}" step="any" value="{{ value }}" style="--v:{{ 100 * value / top }}%" autocomplete="off"></label>
+                <label class="slider" for="schedule-weight-{{ name }}"><strong>{{ label }}</strong><output>{{ (100 * value / total) | round | int }}%</output>
+                    <input type="range" id="schedule-weight-{{ name }}" name="weight_{{ name }}" min="0" max="{{ top }}" step="any" value="{{ value }}" style="--v:{{ 100 * value / top }}%" autocomplete="off"></label>
                 {% endfor %}
                 <p class="settings-note">Shares of the score. Something that waited longer than its longest interval always goes first.</p>
             </div>

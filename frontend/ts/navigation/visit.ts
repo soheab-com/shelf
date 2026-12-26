@@ -7,9 +7,10 @@ import { startProgress } from '../core/progress.js';
 import { skipTransition, smoothly, viewTransitions } from '../core/transitions.js';
 import { holdBackCards } from './later-cards.js';
 import { queueNavbar } from './navbar.js';
-import { forgetPages, loadPage, rememberPage } from './pages.js';
+import { forgetPages, isAtHand, loadPage, rememberPage } from './pages.js';
+import { arrive, hasBar, startLeaving, stopLeaving } from './page-motion.js';
 import { preparePageStyles } from './page-styles.js';
-import { isListing, listingKey } from './routes.js';
+import { isListing, libraryPath, listingKey } from './routes.js';
 import { keepTabs } from './section-tabs.js';
 import { sharedParts } from './shared-parts.js';
 import { positionOf, rememberPosition, restorePosition, revealAnchor } from './scroll.js';
@@ -20,6 +21,7 @@ let pending: AbortController | undefined;
 let shown = new URL(location.href);
 
 export const visiting = (): boolean => Boolean(pending);
+export const stayHere = (): void => pending?.abort();
 /** The address of the page that is showing. During back and forward, `location` is already ahead of it. */
 export const shownUrl = (): URL => shown;
 export function setShownUrl(url: URL): void { shown = url; }
@@ -210,42 +212,51 @@ function fadeIn(bar?: HTMLElement): void {
   parts.forEach(part => revealContent(part));
 }
 
-let named: HTMLElement | null = null;
-let swaps = 0;
-function nameForTransition(element: HTMLElement | null): void {
-  named?.style.removeProperty('view-transition-name');
-  element?.style.setProperty('view-transition-name', 'page-content');
-  named = element;
+/** The part that a visit to `url` will probably change, before its page is there to compare with. */
+function partOf(url: URL): string {
+  const library = libraryPath(url);
+  const part = library && library === libraryPath(shown) ? PARTS[0] : isListing(shown) && isListing(url) && url.search ? PARTS[1] : 'main';
+  return document.querySelector(part) ? part : 'main';
 }
 
-/** Cross-fades only the part that changes; the bars, header and search stay as they are. */
-async function swapWithTransition(swap: () => void, part: string, returning: boolean, shared?: ReturnType<typeof sharedParts>): Promise<void> {
+let swaps = 0;
+/** Until the page that came last is in its place. */
+let arrival: Promise<void> | undefined;
+
+/** Changes the page and lets the part that is new come in; the bars, header and search stay as they are. */
+async function swapPage(swap: () => void, part: string, returning: boolean, shared?: ReturnType<typeof sharedParts>): Promise<void> {
   const { classList } = document.documentElement;
   const id = ++swaps;
-  const topOf = (): number => document.querySelector(part)?.getBoundingClientRect().top ?? 0;
-  nameForTransition(document.querySelector<HTMLElement>(part));
-  shared?.before();
-  classList.add('page-swap');
-  classList.toggle('page-return', returning);
-  const oldTop = topOf();
-  let moved = 0;
-  await smoothly(() => {
+  const hadBar = hasBar(part);
+  const travels = shared?.before();
+  classList.toggle('page-travel', travels === true);
+  let arrived: Promise<unknown> | undefined;
+  const change = (): void => {
     swap();
-    nameForTransition(document.querySelector<HTMLElement>(part));
+    stopLeaving();
     shared?.after();
-    moved = oldTop - topOf();
-  }, () => {
-    shared?.clear();
-    if (id !== swaps) return;
-    classList.remove('page-swap', 'page-return');
-    nameForTransition(null);
-  }, () => {
-    watchFrames();
-    // Both pictures hang from the new page's top. The old one leaves from where it was scrolled to.
-    if (moved) document.documentElement.animate({ transform: [`translateY(${moved}px)`, `translateY(${moved}px)`] },
-      { duration: 1, fill: 'both', pseudoElement: '::view-transition-old(page-content)' });
+    arrived = arrive(part, returning, !hadBar);
+  };
+  classList.add('page-swap');
+  const travelled = Promise.withResolvers<void>();
+  if (travels) await smoothly(change, () => {
+    shared!.clear();
+    travelled.resolve();
   });
+  else {
+    shared?.clear();
+    change();
+    travelled.resolve();
+  }
+  watchFrames();
+  arrival = Promise.all([arrived, travelled.promise]).then(() => { if (id === swaps) classList.remove('page-swap', 'page-travel'); });
 }
+
+/** Once the browser has drawn what is on the page now. It doesn't draw in the background, so this doesn't wait for long. */
+const painted = (): Promise<unknown> => Promise.race([
+  new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve))),
+  new Promise(resolve => setTimeout(resolve, 100)),
+]);
 
 export interface VisitOptions {
   /** The address is in the history already: back, forward, or a refresh of this page. */
@@ -269,6 +280,12 @@ export async function visit(url: URL, { back = false, body, filters = false, pla
   const finishProgress = startProgress();
   const main = document.querySelector('main');
   main?.setAttribute('aria-busy', 'true');
+  document.documentElement.classList.add('page-moving');
+  // A page that is in memory is there before this would show. A library's tabs answer with their highlight.
+  const leaving = partOf(url), atHand = isAtHand(url, back);
+  if (!body && url.href !== shown.href && leaving !== PARTS[0] && !atHand) startLeaving(leaving, back);
+  // A page can be here already at the click. Its layout would hold up the answer to that, which Back doesn't have.
+  const answered = back ? undefined : painted();
   try {
     const page = await loadPage(url, signal, { back, body });
     if (signal.aborted) return;
@@ -283,6 +300,7 @@ export async function visit(url: URL, { back = false, body, filters = false, pla
     else if (!next.body.hasAttribute('data-catalog-busy')) rememberPage(page);
     const styles = preparePageStyles(next);
     await styles.loaded;
+    await answered;
     if (signal.aborted) return;
 
     const target = new URL(page.url);
@@ -293,10 +311,11 @@ export async function visit(url: URL, { back = false, body, filters = false, pla
       if (signal.aborted) return;
       const refocus = followFocus(filters);
       if (!back && target.href !== location.href) history.pushState(null, '', target);
-      releaseFocus();
-      styles.apply();
-      const atTop = !back && !target.hash && !(keepTop ?? (listingKey(target) ? positionOf(target)?.top : 0));
+      const atTop = !target.hash && !(keepTop ?? (back || listingKey(target) ? positionOf(target)?.top : 0));
       const fillIn = atTop ? holdBackCards(next) : undefined;
+      releaseFocus();
+      // From here on, asking for a size or a position lays out the old page with the new page's styles.
+      styles.apply();
       const partial = replacePage(next);
       fillIn?.();
       shown = new URL(location.href);
@@ -317,7 +336,7 @@ export async function visit(url: URL, { back = false, body, filters = false, pla
     } else {
       const part = changingPart(next);
       const arrive = part === 'main' ? beforeLeaving(target) : undefined;
-      if (viewTransitions()) await swapWithTransition(swap, part, back && target.href !== shown.href, part === 'main' ? sharedParts(shown, target) : undefined);
+      if (viewTransitions()) await swapPage(swap, part, back && target.href !== shown.href, part === 'main' ? sharedParts(shown, target) : undefined);
       else {
         swap();
         fadeIn();
@@ -341,6 +360,8 @@ export async function visit(url: URL, { back = false, body, filters = false, pla
     finishProgress();
     if (pending === controller) {
       pending = undefined;
+      stopLeaving();
+      void Promise.resolve(arrival).then(() => { if (!pending) document.documentElement.classList.remove('page-moving'); });
       main?.removeAttribute('aria-busy');
       watchScan();
     }

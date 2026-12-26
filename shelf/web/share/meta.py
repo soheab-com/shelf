@@ -80,7 +80,7 @@ def page(path: str, summary: dict[str, Any]) -> tuple[dict[str, str], dict[str, 
     """Preview fields and embed for a page that isn't a library, by its path below the site root."""
     banner = origin() + BANNER_PATH
     if path in ("", "/"):
-        description = _live("", "", summary) or "Browse libraries and extensions for building Discord bots and apps."
+        description = _live("", "", summary) or "Browse libraries and add-ons for building Discord bots and apps."
         url = origin()
         payload = {"component": {"type": 17, "components": [
             text(f"## {HOME_TITLE}\n{description}"),

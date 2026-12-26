@@ -10,11 +10,14 @@ const SIZE = 24;
 /** Answers for this visit, so a banner that comes back is right from the start. Empty for solid pictures. */
 const known = new Map<string, Art | ''>();
 
-function inspect(image: HTMLImageElement): Art | '' {
+/** The file, which the browser still has, is read and made small beside the page's own work. The picture on the page would hold that up. */
+async function inspect(image: HTMLImageElement): Promise<Art | ''> {
+  const small = await fetch(image.src, { cache: 'force-cache', referrerPolicy: image.referrerPolicy as ReferrerPolicy }).then(response => response.blob())
+    .then(file => createImageBitmap(file, { resizeWidth: SIZE, resizeHeight: SIZE })).catch(() => image);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
-  context.drawImage(image, 0, 0, SIZE, SIZE);
+  context.drawImage(small, 0, 0, SIZE, SIZE);
   const { data } = context.getImageData(0, 0, SIZE, SIZE);
   let filled = 0, atEdge = 0, light = 0, dark = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -33,21 +36,19 @@ function inspect(image: HTMLImageElement): Art | '' {
 
 const BANNERS = '.cover-banner__art[crossorigin], .card-banner[crossorigin]';
 
-function show(image: HTMLImageElement): void {
-  let art = known.get(image.src);
-  if (art === undefined) {
-    try { art = inspect(image); } catch { art = ''; }
-    known.set(image.src, art);
-  }
-  if (art) image.parentElement!.dataset.art = art;
+async function show(image: HTMLImageElement): Promise<void> {
+  const { src } = image;
+  if (!known.has(src)) known.set(src, await inspect(image).catch(() => ''));
+  const art = known.get(src);
+  if (art && image.parentElement) image.parentElement.dataset.art = art;
 }
 
 onContent(root => {
   for (const image of root.querySelectorAll<HTMLImageElement>(BANNERS)) {
-    if (known.has(image.src) || (image.complete && image.naturalWidth)) show(image);
+    if (known.has(image.src) || (image.complete && image.naturalWidth)) void show(image);
   }
 });
 // Loading doesn't bubble, but the document can still catch it on the way down.
 document.addEventListener('load', event => {
-  if (event.target instanceof HTMLImageElement && event.target.matches(BANNERS)) show(event.target);
+  if (event.target instanceof HTMLImageElement && event.target.matches(BANNERS)) void show(event.target);
 }, { capture: true });

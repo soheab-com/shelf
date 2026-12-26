@@ -15,7 +15,7 @@
                 <h3>{{ released_count }} of {{ total_feats }} tracked features released{{ hint('statuses', 'Statuses', ['How far this library is with something new in Discord.', 'Released: in a version you can install.', 'Ready: finished and merged, but no version has it yet.', 'In review: the pull request is waiting for approval.', 'In progress: someone is still working on it.', 'Not started: Shelf found no pull request or release for it.'], route_url('catalog-features'), 'All Discord features') }}</h3>
                 <span class="feature-summary__label">Open any feature to compare adoption across libraries.</span>
             </div>
-            <a class="button feature-summary__all" href="{{ route_url('catalog-features') }}"><span data-icon="sparkles" aria-hidden="true"></span>All Discord features</a>
+            <a class="button feature-summary__all" href="{{ route_url('catalog-features') }}"><span data-icon="discord" aria-hidden="true"></span>All Discord features</a>
         </div>
         <div class="feature-summary__bar-wrap">
             <div class="feature-bar feature-bar--overview" role="img" aria-label="{{ selected.name }} supports {{ released_count }} of {{ total_feats }} tracked Discord features">
@@ -87,13 +87,13 @@
     </template>
     {% endif %}
 
-    {{ swipe_sheet('feature', 'sparkles', 'feature', 'features', back=library_url(selected.id, 'features'), browse=total_feats > 1) }}
+    {{ swipe_sheet('feature', 'discord', 'feature', 'features', back=library_url(selected.id, 'features'), browse=total_feats > 1) }}
 
 </section>
 {% include "pages/features-source.html.jinja2" %}
 {% else %}
 <section class="empty-state" aria-labelledby="features-empty-title">
-    {{ empty_shelf('sparkles') }}
+    {{ empty_shelf('discord') }}
     <h2 id="features-empty-title">No feature tracking data available</h2>
     {% if tracking_initialized %}
     <p>This library isn't currently listed in <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a> by {{ tracking_source.credit }}.</p>

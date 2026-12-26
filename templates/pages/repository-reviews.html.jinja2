@@ -4,7 +4,6 @@
     <header class="site-header">
         <div>
             <h1 class="site-header__title">Repository reviews</h1>
-            <p class="site-header__sub">{% if feedback_preview %}Share what worked well and what was tricky with a library, add-on, or fork.{% else %}Community reviews are currently turned off.{% endif %}</p>
         </div>
     </header>
 {% endblock %}
@@ -14,19 +13,20 @@
         <div class="site-review-body">
             {% if feedback_preview %}
             <h2>How to leave a review</h2>
-            <p>Find any active repository on Shelf, open its <strong>Reviews</strong> tab, and sign in with Discord to post. Other visitors can read and vote on repository reviews.</p>
+            <p>Open an active repository’s <strong>Reviews</strong> tab and sign in with Discord. Other visitors can read and vote on reviews.</p>
             <div class="row-actions">
                 <a class="button primary" href="{{ route_url('catalog-home') }}">Find a repository</a>
-                {% if site_reviews_enabled %}<a class="button" href="{{ page }}/review">Leave feedback about the site</a>{% endif %}
+                {% if site_reviews_enabled %}<a class="button" href="{{ page }}/review">Review Shelf</a>{% endif %}
             </div>
             {% else %}
             <h2>Reviews are paused</h2>
             <p>When community reviews are enabled, you’ll find a Reviews tab on each repository’s page.</p>
             <div class="row-actions">
-                {% if site_reviews_enabled %}<a class="button primary" href="{{ page }}/review">Leave feedback about the site</a>{% endif %}
+                {% if site_reviews_enabled %}<a class="button primary" href="{{ page }}/review">Review Shelf</a>{% endif %}
             </div>
             {% endif %}
         </div>
+        {% if feedback_preview or preview_tools %}
         <aside class="site-review-intro" aria-label="Review tips">
             <h2>What makes a good review</h2>
             <ul class="site-review-points">
@@ -36,6 +36,7 @@
             </ul>
             {% if preview_tools %}<p class="site-review-links"><a class="site-review-preview-link" href="{{ route_url('catalog-home') }}?review-preview=repository">Show the repository prompt</a></p>{% endif %}
         </aside>
+        {% endif %}
     </section>
 </div>
 {% endblock %}

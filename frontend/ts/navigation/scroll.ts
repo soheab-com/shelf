@@ -13,12 +13,19 @@ const keyOf = (url: URL): string => listingKey(url) ?? url.href;
 const titleOf = (card: Element): HTMLAnchorElement | null => card.querySelector('.card-title');
 const jump = (top: number): void => scrollTo({ top, behavior: 'instant' });
 
+/** How far below the top of the window it stands, or will stand when the page change that moves it is over. */
+function topOf(element: HTMLElement): number {
+  let top = -scrollY;
+  for (let each: Element | null = element; each instanceof HTMLElement; each = each.offsetParent) top += each.offsetTop;
+  return top;
+}
+
 export function rememberPosition(url: URL): void {
   const position: Position = { top: scrollY };
   if (scrollY > 0 && listingKey(url)) {
-    for (const card of document.querySelectorAll('.library-card')) {
-      const { top, bottom } = card.getBoundingClientRect();
-      if (bottom <= 0) continue;
+    for (const card of document.querySelectorAll<HTMLElement>('.library-card')) {
+      const top = topOf(card);
+      if (top + card.offsetHeight <= 0) continue;
       const title = titleOf(card);
       if (title && top < innerHeight) position.card = { href: title.href, offset: top };
       break;
@@ -30,13 +37,13 @@ export function rememberPosition(url: URL): void {
 export const positionOf = (url: URL): Position | undefined => positions.get(keyOf(url));
 
 export function restorePosition({ top, card }: Position): void {
-  const target = card && [...document.querySelectorAll('.library-card')].find(each => titleOf(each)?.href === card.href);
+  const target = card && [...document.querySelectorAll<HTMLElement>('.library-card')].find(each => titleOf(each)?.href === card.href);
   if (!card || !target) {
     jump(top);
     return;
   }
   const align = (): void => {
-    const delta = target.getBoundingClientRect().top - card.offset;
+    const delta = topOf(target) - card.offset;
     if (Math.abs(delta) >= 1) jump(scrollY + delta);
   };
   align();

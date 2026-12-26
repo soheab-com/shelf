@@ -104,7 +104,7 @@ DETAIL_TABS = {
     "reviews": ("Reviews", "star"),
     "overview": ("Overview", "book-open"),
     "health": ("Health", "heart-pulse"),
-    "features": ("Discord features", "sparkles"),
+    "features": ("Discord features", "discord"),
     "community": ("Support server", "discord"),
     "packages": ("Packages", "package"),
     "addons": ("Add-ons", "blocks"),

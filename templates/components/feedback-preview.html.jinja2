@@ -99,7 +99,7 @@
         <input type="hidden" name="library" value="{{ selected.id }}">
         <input type="hidden" name="kind" value="review">
         {% if feedback.has_samples %}<input type="hidden" name="action" value="clear-samples"><input type="hidden" name="confirm" value=""><button type="submit" class="text-button" disabled>Remove sample reviews</button>
-        {% else %}<button class="text-button" name="action" value="samples"><span data-icon="sparkles" aria-hidden="true"></span> Generate sample reviews</button>{% endif %}
+        {% else %}<button class="text-button" name="action" value="samples"><span data-icon="star" aria-hidden="true"></span> Generate sample reviews</button>{% endif %}
     </form>
     {% endif %}
     {% if feedback.posts %}
