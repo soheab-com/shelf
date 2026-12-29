@@ -158,6 +158,12 @@ function fit(row: Row): void {
   details.hidden = false;
   for (const { link } of tabs) link.hidden = false;
 
+  // Under each other, as channels in the Server design, there is room for all of them.
+  if (getComputedStyle(group).flexDirection === 'column') {
+    for (const { copy } of tabs) copy.hidden = true;
+    details.hidden = !own.length;
+    return;
+  }
   const gap = px(getComputedStyle(group).columnGap);
   const { paddingLeft, paddingRight } = getComputedStyle(scroll);
   const room = (): number => scroll.clientWidth - px(paddingLeft) - px(paddingRight) + gap;

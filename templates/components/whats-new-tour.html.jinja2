@@ -609,7 +609,7 @@
         {% set href, label = library_url(repo.id), 'Open library overview' %}
     {% elif kind in ('customize', 'compact', 'score', 'artwork', 'banners') %}
         {% set href, label = route_url('settings-cards'), 'Open Cards settings' %}
-    {% elif kind in ('styles', 'style-refresh') %}
+    {% elif kind in ('styles', 'style-refresh', 'discord-server') %}
         {% set href, label = route_url('settings-look'), 'Open Design settings' %}
     {% elif kind == 'embeds' %}
         {% set href, label = route_url('settings-embeds'), 'Open Embeds settings' %}

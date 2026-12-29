@@ -16,7 +16,8 @@
 
 {% block content %}
     <div class="settings-stack contact-page" data-detail-content="contact">
-        <section class="settings-card contact-feedback" aria-labelledby="contact-feedback-title">
+        {% if not sent %}<button type="button" class="button primary server-open" data-server-open>Send feedback</button>{% endif %}
+        <section class="settings-card contact-feedback" aria-labelledby="contact-feedback-title"{% if not sent %} data-server-form="Send feedback"{% endif %}>
             {% if sent %}
             <div class="suggest-done" role="status">
                 <span class="suggest-done__icon" data-icon="check"></span>

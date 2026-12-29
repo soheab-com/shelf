@@ -112,6 +112,7 @@
             {% if row.pushed %}<span class="meta-item" title="Last activity" data-card-part="activity"><span data-icon="history"></span><time datetime="{{ row.pushed }}" data-relative-time>{{ row.pushed[:10] }}</time></span>{% endif %}
             {% if favorites_url %}{{ favorite_button(row, favorites_url, row.id in favorite_ids, return_to, true) }}{% endif %}
         </div>
+        <p class="card-actions"><a class="button primary" href="{{ library_url(row.id) }}" tabindex="-1" aria-hidden="true">Open</a><button type="button" class="button" data-card-menu data-repository="{{ row.repository }}" aria-haspopup="menu" aria-label="More for {{ row.name }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg></button></p>
     </article>
 {% endmacro %}
 

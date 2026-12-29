@@ -20,7 +20,7 @@ drawDesign();
 
 // Without this the font is only fetched once every stylesheet is in, and the text is drawn twice.
 // A name that isn't one of Shelf's own fonts, like "system", loads nothing.
-const font = dataset.catalogFont?.replaceAll('-', ' ') ?? { material: 'Roboto Flex', classic: 'Inter', glass: 'system', discord: 'Figtree', burgundy: 'Cabin' }[dataset.style ?? ''] ?? 'DM Sans';
+const font = dataset.catalogFont?.replaceAll('-', ' ') ?? { material: 'Roboto Flex', classic: 'Inter', glass: 'system', discord: 'Figtree', server: 'Figtree', burgundy: 'Cabin' }[dataset.style ?? ''] ?? 'DM Sans';
 void document.fonts?.load(`1rem "${font}"`);
 if (dataset.style === 'burgundy' && !dataset.catalogFont) void document.fonts?.load('1rem "Young Serif"');
 

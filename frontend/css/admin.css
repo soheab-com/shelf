@@ -262,3 +262,6 @@
 }
 .admin-fold > .inbox-item { padding-block: .9rem; border-top: 1px solid var(--c-separator); }
 .admin-fold > .inbox-item:first-of-type { margin-block-start: .7rem; }
+
+.feedback-pictures { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 0; }
+.feedback-pictures img { display: block; height: 9rem; max-width: 100%; border: 1px solid var(--c-separator); border-radius: .5rem; object-fit: contain; }

@@ -1,6 +1,7 @@
 /** Controls that change a setting, on any page. A control's name is the key of its setting. */
 import { accentOf, customColorOf, navbarPositionOf, paletteOf, tintOf } from '../appearance/apply.js';
 import { ROOT_CHOICES } from '../appearance/root-choices.js';
+import { stylesOf } from '../appearance/server-styles.js';
 import { moveThumbs } from '../components/controls.js';
 import {
   applyChoices, choiceValue, fallbackOf, isChoice, keepChoice, onChoicesChanged, onDesignPage,
@@ -17,7 +18,8 @@ const isControl = (target: EventTarget | null): target is Control =>
 /** What the page shows for a setting, which can differ from what is saved: old values are ignored. */
 function shown(key: string): string {
   const attribute = ROOT_CHOICES.get(key)?.[0];
-  if (attribute) return document.documentElement.getAttribute(`data-${attribute}`) ?? fallbackOf(key);
+  // A Discord theme can stand in for the color mode, and a message for the layout of a list.
+  if (attribute && !/mode$|result-view|grid-columns|banner-placement|section-navbar-bottom/.test(key)) return document.documentElement.getAttribute(`data-${attribute}`) ?? fallbackOf(key);
   switch (key) {
     case 'catalog-navbar-position': return navbarPositionOf(choiceValue);
     case 'discord-libraries-accent': return accentOf(choiceValue);
@@ -72,7 +74,7 @@ export function syncControls(root: ParentNode = document): void {
   root.querySelector('[data-card-preview-toggle]')?.setAttribute('aria-expanded', String(shown('catalog-card-preview') === 'open'));
 }
 
-function choose(key: string, value: string): void {
+async function choose(key: string, value: string): Promise<void> {
   const keys = [key];
   if (key === 'catalog-custom') {
     keepChoice('catalog-material', 'custom');
@@ -80,6 +82,7 @@ function choose(key: string, value: string): void {
   }
   if (key === 'catalog-style' && !onDesignPage() && value !== shown(key)) recordTheme(value);
   keepChoice(key, value);
+  if (key === 'catalog-style') await stylesOf(value);
   if (key === 'catalog-style' || key === 'discord-libraries-mode') void smoothly(() => applyChoices(keys));
   else applyChoices(keys);
 }
@@ -87,15 +90,15 @@ function choose(key: string, value: string): void {
 document.addEventListener('input', event => {
   const control = event.target;
   if (!isControl(control)) return;
-  if (control.type === 'checkbox') choose(control.name, (control as HTMLInputElement).checked ? 'on' : 'off');
+  if (control.type === 'checkbox') void choose(control.name, (control as HTMLInputElement).checked ? 'on' : 'off');
   else if (control.type === 'range' && control.name === 'catalog-font-size') {
-    choose(control.name, textSizes(control).sizes[Number(control.value)] ?? 'default');
-  } else choose(control.name, control.value);
+    void choose(control.name, textSizes(control).sizes[Number(control.value)] ?? 'default');
+  } else void choose(control.name, control.value);
 });
 
 document.addEventListener('click', event => {
   if (!(event.target instanceof Element) || !event.target.closest('[data-card-preview-toggle]')) return;
-  choose('catalog-card-preview', shown('catalog-card-preview') === 'open' ? 'collapsed' : 'open');
+  void choose('catalog-card-preview', shown('catalog-card-preview') === 'open' ? 'collapsed' : 'open');
 });
 
 onContent(syncControls);

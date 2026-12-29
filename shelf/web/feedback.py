@@ -55,11 +55,15 @@ SIGN_IN_ORIGIN = "https://soheab.com"
 LEGACY_PREFIX = "/discord/libraries" if not PAGE else ""
 log = logging.getLogger(__name__)
 PRODUCTION = config.flag("REVIEWS")
+# A preview borrows soheab.com's sign-in, which can only be asked on soheab.com itself.
+BRIDGE_ORIGIN = MAIN_ORIGIN if PRODUCTION else SIGN_IN_ORIGIN
 BRIDGE = ROOT + "/connect" if PRODUCTION else "/discord/oauth2/catalog-preview"
 STATE_AGE = 600
 STATE_PATTERN = r"[A-Za-z0-9_-]{43}"
 SESSION_AGE = 7 * 86400
 KINDS = {"review": "reviews"}
+# A preview's sign-in that isn't for a review.
+ACCOUNT = "account"
 SAMPLE_REVIEWS = (
     ("Alex", 4.5, "The examples got me through my first bot without much guesswork.", 8),
     ("Robin", 3.0, "Easy to get started. I had to read the source for some advanced options.", 3),
@@ -133,6 +137,12 @@ async def require_site_reviews(connection: ASGIConnection, _: BaseRouteHandler) 
 async def require_reviews(connection: ASGIConnection, _: BaseRouteHandler) -> None:
     if not await reviews_enabled(connection):
         raise NotFoundException()
+
+
+async def require_sign_in(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
+    """A preview signs people in this way also while reviews are off."""
+    if PRODUCTION or not enabled():
+        await require_reviews(connection, handler)
 
 
 def preview_origin() -> str:
@@ -351,7 +361,7 @@ def destination(library: int, kind: str, result: str = "") -> str:
     query: dict[str, str] = {}
     if result:
         query["feedback_result"] = result
-    path = library_path(PAGE, library, KINDS[kind])
+    path = oauth.account_path() if kind == ACCOUNT else library_path(PAGE, library, KINDS[kind])
     return f"{path}?{urlencode(query)}" if query else path
 
 
@@ -484,6 +494,11 @@ async def discord_identity(request: Request) -> tuple[str, str, str, str] | None
         if identity.provider == "discord":
             return identity.subject, identity.username, identity.name, identity.avatar
         return None
+    if not PRODUCTION and enabled():
+        # A preview has an address of its own, so its visitors come back from soheab.com with a session here.
+        async with reviews_connection() as db:
+            user = await session_user(db, request)
+        return (user["author_id"], user["username"], user["global_name"] or "", user["avatar"]) if user else None
     return await main_site_identity(request.cookies.get("session_id", ""))
 
 
@@ -556,10 +571,12 @@ def content_hash(source: str) -> str:
 
 
 def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_code: int = 200, library: int | None = None) -> Response[str]:
-    theme = assets.inline_script("first-paint")
+    theme = str(assets.inline_script("first-paint"))  # as text: Markup would escape the page around it
+    # On soheab.com a preview only has this page, so its style comes from its own address.
+    host = "" if PRODUCTION else preview_origin()
     return Response(
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<title>Sign in to Reviews</title><link rel="stylesheet" href="{assets.url("/css/base.css")}">'
+        f'<title>Sign in to Reviews</title><link rel="stylesheet" href="{host}{assets.url("/css/base.css")}">'
         '<script>' + theme + '</script><style>' + BRIDGE_CSS + '</style></head>'
         '<body class="catalog-auth"><main class="surface"><span class="brand">Shelf</span>'  + content + '</main></body></html>',
         status_code=status_code, media_type="text/html", cookies=cookies,
@@ -568,9 +585,10 @@ def bridge_page(content: str, cookies: list[Cookie] | None = None, *, status_cod
             "Referrer-Policy": "same-origin",
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": (
-                f"default-src 'none'; style-src 'self' {content_hash(BRIDGE_CSS)}; "
+                f"default-src 'none'; style-src 'self' {host} {content_hash(BRIDGE_CSS)}; "
                 f"script-src {content_hash(theme)}; "
-                "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+                # The form's answer goes on to the preview, and browsers hold that redirect to form-action too.
+                f"form-action 'self' {host}; frame-ancestors 'none'; base-uri 'none'"
             ),
         },
     )
@@ -584,7 +602,7 @@ def expired_bridge() -> Response[str]:
     )
 
 
-@get(ROOT + "/login", guards=[require_reviews])
+@get(ROOT + "/login", guards=[require_sign_in])
 async def login(request: Request, library: FromQuery[int], kind: FromQuery[str]) -> Redirect:
     return await start_login(request, library, kind)
 
@@ -597,7 +615,7 @@ async def login_form(request: Request, library: FromQuery[int], kind: FromQuery[
 
 
 async def start_login(request: Request, library: int, kind: str) -> Redirect:
-    if not await checked_library(library, kind):
+    if kind != ACCOUNT and not await checked_library(library, kind):
         return Redirect(destination(library, kind, "closed"), status_code=303, headers=HEADERS)
     if not preview_origin() or request.url.scheme != "https":
         raise PermissionDeniedException()
@@ -607,10 +625,10 @@ async def start_login(request: Request, library: int, kind: str) -> Redirect:
         await db.execute("DELETE FROM handoffs WHERE expires <= ?", (now,))
         await db.execute("INSERT INTO handoffs (state, library, kind, expires) VALUES (?, ?, ?, ?)", (state, library, kind, now + STATE_AGE))
     cookie = Cookie(STATE_COOKIE, value=state, path=ROOT, secure=True, httponly=True, max_age=STATE_AGE)
-    return Redirect(MAIN_ORIGIN + BRIDGE + "?" + urlencode({"state": state}), status_code=303, headers=HEADERS, cookies=[cookie])
+    return Redirect(BRIDGE_ORIGIN + BRIDGE + "?" + urlencode({"state": state}), status_code=303, headers=HEADERS, cookies=[cookie])
 
 
-@get(BRIDGE, guards=[require_reviews])
+@get(BRIDGE, guards=[require_sign_in])
 async def bridge(request: Request) -> Response[str]:
     origin = bridge_request(request)
     state = request.query_params.get("state", "")
@@ -623,14 +641,10 @@ async def bridge(request: Request) -> Response[str]:
     if not pending:
         return expired_bridge()
     identity = await main_site_identity(request.cookies.get("session_id", ""))
-    if identity is None and PRODUCTION:
-        next_path = BRIDGE + "?" + urlencode({"state": state})
-        return Redirect(
-            legacy_sign_in_url(next_path),
-            status_code=303,
-                        headers=HEADERS)
     if identity is None:
-        return bridge_page('<h1>Sign in to Reviews</h1><p>Sign in on <a href="https://soheab.com/">soheab.com</a> first, then return to the preview and try again.</p>')
+        next_path = BRIDGE + "?" + urlencode({"state": state})
+        url = legacy_sign_in_url(next_path) if PRODUCTION else SIGN_IN_ORIGIN + "/discord/oauth2/login?" + urlencode({"next": next_path})
+        return Redirect(url, status_code=303, headers=HEADERS)
     author_id, username, name, _ = identity
     cancel_label = secrets.choice((
         "No thanks",
@@ -652,20 +666,22 @@ async def bridge(request: Request) -> Response[str]:
     ))
     nonce = secrets.token_urlsafe(32)
     cookie = Cookie(BRIDGE_COOKIE, value=f"{state}.{nonce}", path=BRIDGE, secure=True, httponly=True, samesite="strict", max_age=STATE_AGE)
+    account = pending["kind"] == ACCOUNT
     return bridge_page(
         f'<h1>Connect your Discord account</h1><p>Continue as <strong>{escape(name or username)}</strong> (@{escape(username)}).</p>'
-        '<p>Your Discord display name, username, ID, and avatar will appear with any review you post.</p>'
+        + ('<p>Shelf shows your Discord name and avatar to you on this preview.</p>' if account else
+           '<p>Your Discord display name, username, ID, and avatar will appear with any review you post.</p>') +
         f'<form method="post" action="{BRIDGE}"><input type="hidden" name="state" value="{state}">'
         f'<input type="hidden" name="nonce" value="{nonce}"><input type="hidden" name="account" value="{author_id}">'
-        '<button type="submit" class="button primary">Continue to Reviews</button></form>'
+        f'<button type="submit" class="button primary">Continue to {"Shelf" if account else "Reviews"}</button></form>'
         f'<a class="cancel" href="{escape(origin + destination(pending["library"], pending["kind"]), quote=True)}">{cancel_label}</a>', [cookie], library=pending["library"],
     )
 
 
-@post(BRIDGE, request_max_body_size=4096, guards=[require_reviews])
+@post(BRIDGE, request_max_body_size=4096, guards=[require_sign_in])
 async def authorize_bridge(request: Request) -> Redirect:
     origin = bridge_request(request)
-    if request.headers.get("origin") != MAIN_ORIGIN:
+    if request.headers.get("origin") != BRIDGE_ORIGIN:
         raise PermissionDeniedException()
     form = await request.form()
     state, nonce = str(form.get("state", "")), str(form.get("nonce", ""))
@@ -687,7 +703,7 @@ async def authorize_bridge(request: Request) -> Redirect:
                     headers=HEADERS, cookies=[cookie])
 
 
-@get(ROOT + "/callback", guards=[require_reviews])
+@get(ROOT + "/callback", guards=[require_sign_in])
 async def callback(request: Request) -> Response[Any]:
     if not enabled() or not preview_origin() or request.url.scheme != "https":
         raise NotFoundException()
@@ -707,7 +723,7 @@ async def callback(request: Request) -> Response[Any]:
                    (token, secrets.token_urlsafe(32), now + SESSION_AGE, *tuple(grant)[2:]))
     cookies = [
         Cookie(STATE_COOKIE, value="", path=ROOT, secure=True, httponly=True, max_age=0),
-        Cookie(SESSION_COOKIE, value=token, path=PAGE, secure=True, httponly=True, max_age=SESSION_AGE),
+        Cookie(SESSION_COOKIE, value=token, path=PAGE or "/", secure=True, httponly=True, max_age=SESSION_AGE),
     ]
     return Redirect(destination(grant["library"], grant["kind"]), status_code=303,
                     headers=HEADERS, cookies=cookies)

@@ -21,7 +21,7 @@
                 <strong class="activity-text"><a href="{{ commit.url or history_url }}" rel="noopener">{{ commit.message or 'No message' }} <span data-icon="arrow-up-right" aria-hidden="true"></span></a></strong>
                 <span class="activity-meta">
                     <code class="commit-sha-pill">{{ commit.sha[:7] }}</code>
-                    {% if commit.login %}<a href="https://github.com/{{ commit.login | urlencode }}" rel="noopener">{{ commit.login }}</a>{% else %}<span>{{ commit.author or 'Unknown author' }}</span>{% endif %}
+                    {% if commit.login %}<a href="https://github.com/{{ commit.login | urlencode }}" rel="noopener" data-user="{{ commit.login }}">{{ commit.login }}</a>{% else %}<span>{{ commit.author or 'Unknown author' }}</span>{% endif %}
                     {% if commit.date %}<time datetime="{{ commit.date }}" data-relative-time>{{ commit.date[:10] }}</time>{% endif %}
                     {% if commit.additions is not none or commit.deletions is not none %}
                     <span class="commit-line-counts">
@@ -60,7 +60,7 @@
                 <span class="activity-meta">
                     <span class="activity-number">#{{ item.number }}</span>
                     <span class="activity-state" data-state="{{ item.state }}">{{ item.state | capitalize }}</span>
-                    {% if item.author %}<a href="https://github.com/{{ item.author | urlencode }}">{{ item.author }}</a>{% endif %}
+                    {% if item.author %}<a href="https://github.com/{{ item.author | urlencode }}" data-user="{{ item.author }}">{{ item.author }}</a>{% endif %}
                     {% if item.updated %}<span>updated <time datetime="{{ item.updated }}" data-relative-time>{{ item.updated[:10] }}</time></span>{% endif %}
                 </span>
                 {% if item.labels %}<span class="activity-labels">{{ item.labels[:3] | join(', ') }}</span>{% endif %}

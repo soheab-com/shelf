@@ -2,6 +2,25 @@
 {% import "components/admin-page.html.jinja2" as parts %}
 {% block title %}Community · Admin · Shelf{% endblock %}
 {% block admin %}
+{% macro feedback(asked) %}
+{% if asked.answers %}
+<div class="admin-columns admin-columns--three">
+    {% for question, given in asked.answers.items() %}{{ parts.top_list(question, given) }}{% endfor %}
+</div>
+{% endif %}
+{% if asked.messages %}
+<details class="settings-card admin-fold">
+    <summary>What they wrote <span class="tab-count">{{ asked.messages | length }}</span></summary>
+    {% for message in asked.messages %}{% set at, question, answer, text = message[:4] %}{% set sent = message[4:] %}
+    <article class="inbox-item">
+        <header><div><h3>{{ question }}{% if answer %} {{ answer }}{% endif %}</h3><p>{{ parts.stamp(at) }}</p></div></header>
+        {% if text %}<p class="inbox-item__quote">{{ text | e }}</p>{% endif %}
+        {% if sent and sent[0] %}<p class="feedback-pictures">{% for id in sent[0] %}<a href="{{ page }}/experiment/pictures/{{ id }}" target="_blank"><img src="{{ page }}/experiment/pictures/{{ id }}" alt="Picture {{ loop.index }}" loading="lazy" decoding="async"></a>{% endfor %}</p>{% endif %}
+    </article>
+    {% endfor %}
+</details>
+{% endif %}
+{% endmacro %}
 {{ parts.period_nav(filters, ranges) }}
 {% call parts.filter_fold(page ~ '/admin/community') %}
     {{ parts.dates(filters, oldest) }}
@@ -37,23 +56,19 @@
     <p class="settings-footnote">Each visitor counts once a day, under the version they got on their first visit, also after switching. {% if trial.groups | map(attribute='visitors') | min < 350 or trial.groups | length < 2 %}Below about 350 visitors in each half, a difference can easily be chance.{% endif %}</p>
 </section>
 {% endif %}
-{% if trial.answers %}
-<div class="admin-columns admin-columns--three">
-    {% for question, given in trial.answers.items() %}{{ parts.top_list(question, given) }}{% endfor %}
-</div>
+{{ feedback(trial) }}
 {% endif %}
-{% if trial.messages %}
-<details class="settings-card admin-fold">
-    <summary>What they wrote <span class="tab-count">{{ trial.messages | length }}</span></summary>
-    {% for at, question, answer, text in trial.messages %}
-    <article class="inbox-item">
-        <header><div><h3>{{ question }}{% if answer %} {{ answer }}{% endif %}</h3><p>{{ parts.stamp(at) }}</p></div></header>
-        <p class="inbox-item__quote">{{ text | e }}</p>
-    </article>
-    {% endfor %}
-</details>
-{% endif %}
-{% endif %}
+<section class="settings-group">
+    <h2 class="settings-group__title">Discord server design</h2>
+    <dl class="settings-card admin-stats">
+        {{ parts.stat('Invitation shown', '{:,}'.format(experiment.shown)) }}
+        {{ parts.stat('Started using it', '{:,}'.format(experiment.joined)) }}
+        {{ parts.stat('Used it another day', '{:,}'.format(experiment.returned), 'once a day each') }}
+        {{ parts.stat('No thanks', '{:,}'.format(experiment.declined)) }}
+        {{ parts.stat('Stopped', '{:,}'.format(experiment.left)) }}
+    </dl>
+</section>
+{{ feedback(experiment) }}
 <section class="settings-group">
     <h2 class="settings-group__title">Favorites</h2>
     <dl class="settings-card admin-stats">

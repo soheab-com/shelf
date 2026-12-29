@@ -121,6 +121,9 @@
         {% call line('copy', 'Copy', 'No changes of its own') %}{{ score(25, 'bad') }}{% endcall %}
     </div>
 
+{% elif kind == 'discord-server' %}
+    <img class="wn-photo" src="{{ static_url('/experiment/server-wide.webp') }}" width="1280" height="800" alt="" loading="lazy" decoding="async">
+
 {% elif kind == 'health-history' %}
     <div class="wn-screen">
         <h5>Health history</h5>

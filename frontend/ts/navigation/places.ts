@@ -92,6 +92,8 @@ export function pointTabs(nav: HTMLElement): void {
   for (const link of nav.querySelectorAll<HTMLAnchorElement>('a[data-catalog-destination]')) {
     const place = memory.places[keyOf(link) ?? ''];
     if (!place || link.matches(CURRENT)) continue;
+    // As a Discord server, a library is in the server list already and has no bar to tap a second time on.
+    if (place.name && document.documentElement.dataset.style === 'server') continue;
     const there = new URL(place.href, location.href);
     // From one list to another, the filters come along instead.
     if (there.href === link.href || (isListing(there) && isListing(new URL(location.href)))) continue;

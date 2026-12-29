@@ -6,6 +6,7 @@ import { base } from '../core/base.js';
 import { onPage } from '../core/page.js';
 import { signalOff } from '../core/signals.js';
 import { switchVersion } from '../navigation/switching.js';
+import { answerOf, bodyOf, choose, messageOf } from './answers.js';
 import { FIRST_LOOK, isBusy, read, remember } from './invitation.js';
 import { asksWhy, fresh, nextQuestion, seePage, visit, type TrialState } from './trial-rules.js';
 
@@ -37,20 +38,6 @@ function update(change: (state: TrialState) => void): TrialState {
   unsaved = state;
   remember(STATE, JSON.stringify(state));
   return state;
-}
-
-const messageOf = (form: HTMLFormElement): string => new FormData(form).get('message')?.toString().trim() ?? '';
-const answerOf = (part: Element): string =>
-  part.querySelector<HTMLElement>('[data-answer][aria-pressed="true"]')?.dataset.answer ?? '';
-const bodyOf = (part: HTMLElement): URLSearchParams => new URLSearchParams({
-  moment: part.dataset.moment!, answer: answerOf(part), message: messageOf(part.querySelector('form')!),
-});
-
-/** Marks the answer, and makes room to say more. Another tap on it takes it back. */
-function choose(part: Element, chosen: HTMLElement): void {
-  const pressed = chosen.getAttribute('aria-pressed') !== 'true';
-  for (const button of part.querySelectorAll('[data-answer]')) button.setAttribute('aria-pressed', String(pressed && button === chosen));
-  for (const extra of part.querySelectorAll<HTMLElement>('[data-trial-more], [data-trial-send], [data-trial-skip]')) extra.hidden = !pressed;
 }
 
 /** The question that is on the page now. It stays when the page changes, until it is answered or closed. */

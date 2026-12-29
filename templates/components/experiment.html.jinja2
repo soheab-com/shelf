@@ -1,0 +1,82 @@
+{# The Discord server design as an experiment (reviews/experiment.ts). In the design itself a card is a message that only you can see. #}
+{% macro more(required=false) %}
+<label class="experiment-field"{% if not required %} data-trial-more hidden{% endif %}>
+    <span>{% if required %}Your message{% else %}Want to say more? <small>Optional</small>{% endif %}</span>
+    <textarea name="message" rows="3" maxlength="1000"{% if required %} required{% endif %}></textarea>
+</label>
+{% endmacro %}
+{% macro card(name, title, tag='div') %}
+<aside class="experiment-card" data-card="{{ name }}" data-moment="{{ name }}" aria-labelledby="experiment-{{ name }}" hidden>
+    <img class="experiment-card__face" data-logo src="{{ static_url('/favicon.svg') }}" alt="" width="40" height="40">
+    <p class="experiment-card__by" aria-hidden="true">Shelf<span class="server-tag">App</span></p>
+    <button type="button" class="experiment-card__close" data-experiment-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
+    <{{ tag }} class="experiment-card__body">
+        <h2 id="experiment-{{ name }}">{{ title }}</h2>
+        {{ caller() }}
+    </{{ tag }}>
+    <p class="experiment-card__only"><span data-icon="eye" aria-hidden="true"></span>Only you can see this • <button type="button" data-experiment-close>Dismiss message</button></p>
+</aside>
+{% endmacro %}
+<div class="experiment" data-experiment data-needs-script>
+    <span class="sr-only" role="status" data-experiment-announcement></span>
+    {% call card('welcome', 'Welcome to the server') %}
+    <p>Libraries are in the list on the left, and their pages are channels. Tap a name to see a profile. This design is an experiment, so now and then I’ll ask what you think.</p>
+    <p>Feedback and the way back are in the menu under the server’s name.</p>
+    <div class="experiment-card__buttons">
+        <button type="button" class="button primary" data-experiment-close>Got it</button>
+        <button type="button" class="button" data-experiment-leave>Switch back</button>
+    </div>
+    {% endcall %}
+    {% for key, (question, answers) in experiment_moments.items() if key not in ('anytime', 'mismatch') %}
+    {% call card(key, question, 'form') %}
+    {% if answers %}
+    <div class="experiment-card__buttons" role="group" aria-labelledby="experiment-{{ key }}">
+        {% for value, label in answers.items() %}<button type="button" class="button" data-answer="{{ value }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+    </div>
+    {{ more() }}
+    {% else %}{{ more(true) }}{% endif %}
+    <div class="experiment-card__buttons">
+        <button type="submit" class="button primary"{% if answers %} data-trial-send hidden{% endif %}>Send</button>
+        {% if key == 'look' %}<button type="button" class="experiment-card__quiet" data-experiment-report="mismatch">Doesn’t match Discord?</button>{% endif %}
+        {% if key != 'leaving' %}<button type="button" class="experiment-card__quiet" data-experiment-stop>Stop asking</button>{% endif %}
+    </div>
+    {% endcall %}
+    {% endfor %}
+</div>
+<dialog class="feature-dialog question experiment-invitation" data-experiment-invitation aria-labelledby="experiment-invitation-title">
+    <div>
+        <div class="experiment-film">
+            <video muted loop playsinline preload="none" width="1280" height="800" aria-label="Shelf as a Discord server: libraries in the server list, their pages as channels, member profiles and Discord’s themes"
+                poster="{{ static_url('/experiment/server-wide.webp') }}" data-src="{{ static_url('/experiment/server-wide.mp4') }}"
+                data-phone-poster="{{ static_url('/experiment/server-phone.webp') }}" data-phone-src="{{ static_url('/experiment/server-phone.mp4') }}"></video>
+            <button type="button" data-film-pause aria-pressed="false" aria-label="Pause the film"><span aria-hidden="true"></span></button>
+        </div>
+        <h2 id="experiment-invitation-title" tabindex="-1" autofocus>Try Shelf as a Discord server <small class="experiment-tag">Experiment</small></h2>
+        <p>Libraries are servers and their pages are channels, with a member list, profiles and Discord’s own themes. You can switch back at any time.</p>
+        <div class="question__answers">
+            <button type="button" class="button primary" data-experiment-accept>Try it</button>
+            <button type="button" class="button" data-experiment-decline>No thanks</button>
+        </div>
+    </div>
+</dialog>
+{% for key, title, hint in [
+    ('anytime', experiment_moments['anytime'][0], 'What works, what doesn’t, what you miss.'),
+    ('mismatch', experiment_moments['mismatch'][0], 'Tell what looks or works differently. A screenshot helps, of Shelf or of how Discord does it.'),
+] %}
+<dialog class="feature-dialog question" data-moment="{{ key }}" data-experiment-dialog aria-labelledby="experiment-{{ key }}">
+    <form>
+        <h2 id="experiment-{{ key }}">{{ title }}</h2>
+        <p>{{ hint }}</p>
+        <label class="experiment-field"><span>Your message</span><textarea name="message" rows="4" maxlength="1000"></textarea></label>
+        <ul class="experiment-pictures" data-picture-list aria-label="Pictures"></ul>
+        <label class="button experiment-adder"><span data-icon="image" aria-hidden="true"></span>Add a picture<input type="file" accept="image/*" multiple class="sr-only"></label>
+        <p class="experiment-note" role="status" data-picture-note></p>
+        <p class="experiment-note">Up to 3 pictures, which you can also paste. Leave out anything private. <a href="{{ route_url('catalog-about-tab', tab='privacy') }}">Privacy</a></p>
+        <p class="experiment-error" role="alert" data-experiment-error></p>
+        <div class="question__answers">
+            <button class="button primary" type="submit">Send</button>
+            <button class="button" type="button" data-dialog-close>Cancel</button>
+        </div>
+    </form>
+</dialog>
+{% endfor %}

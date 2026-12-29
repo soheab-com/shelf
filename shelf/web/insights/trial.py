@@ -40,10 +40,11 @@ class TrialReport(msgspec.Struct):
     """(when, question, answer, text), newest first."""
 
 
+# Names that start with "server-" are of the experiment in shelf/web/experiment.py.
 async def report(period: Period) -> TrialReport | None:
     """None when no preview was ever offered."""
     async with database.suggestions_connection() as conn:
-        if await conn.fetchone("SELECT 1 FROM preview_events LIMIT 1") is None:
+        if await conn.fetchone("SELECT 1 FROM preview_events WHERE event NOT LIKE 'server-%' LIMIT 1") is None:
             return None
         events = dict(await conn.fetchall(
             "SELECT event, count(*) FROM preview_events WHERE created_at >= ? AND created_at < ? GROUP BY 1", period.stamps))
@@ -52,7 +53,7 @@ async def report(period: Period) -> TrialReport | None:
             " WHERE answer != '' AND created_at >= ? AND created_at < ? GROUP BY 1, 2", period.stamps)
         messages = await conn.fetchall(
             "SELECT created_at, moment, answer, message FROM preview_feedback"
-            " WHERE message != '' AND created_at >= ? AND created_at < ? ORDER BY created_at DESC, id DESC LIMIT ?",
+            " WHERE message != '' AND moment NOT LIKE 'server-%' AND created_at >= ? AND created_at < ? ORDER BY created_at DESC, id DESC LIMIT ?",
             (*period.stamps, MESSAGE_LIMIT))
     async with database.catalog_connection() as conn:
         totals = {row[0]: row[1:] for row in await conn.fetchall(

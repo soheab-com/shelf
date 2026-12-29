@@ -15,7 +15,7 @@ interface Person {
   status?: string;
   facts: [string, string][];
 }
-interface Commit { title: string; url: string; date: string; sha: string }
+export interface Commit { title: string; url: string; date: string; sha: string }
 interface GitHubCommit { sha: string; html_url: string; commit: { message: string; committer: { date: string } | null } }
 
 /** How many commits the sheet lists. GitHub has the rest. */
@@ -30,7 +30,7 @@ const element = <K extends keyof HTMLElementTagNameMap>(name: K, className = '',
   return made;
 };
 
-function commitsOf(login: string, { repository, branch, since, until }: DOMStringMap): Promise<Commit[]> {
+export function commitsOf(login: string, { repository, branch, since, until }: DOMStringMap): Promise<Commit[]> {
   const address = new URL(`https://api.github.com/repos/${repository}/commits`);
   for (const [name, value] of Object.entries({ author: login, sha: branch, since, until, per_page: String(LISTED) })) {
     if (value) address.searchParams.set(name, value);
@@ -51,7 +51,7 @@ function commitsOf(login: string, { repository, branch, since, until }: DOMStrin
   return answer;
 }
 
-function row({ title, url, date, sha }: Commit): HTMLLIElement {
+export function commitRow({ title, url, date, sha }: Commit): HTMLLIElement {
   const item = element('li');
   const link = element('a');
   const details = element('span');
@@ -82,7 +82,7 @@ function listCommits(dialog: HTMLDialogElement, person: Person): void {
   list.setAttribute('aria-busy', 'true');
   commitsOf(person.login!, dialog.dataset).then(commits => {
     if (shown !== person) return;
-    list.replaceChildren(...commits.map(row));
+    list.replaceChildren(...commits.map(commitRow));
     renderRelativeTimes(list);
     note.textContent = commits.length === LISTED ? `These are the newest ${LISTED}.`
       : commits.length ? '' : 'No commits found on GitHub for this period.';
@@ -135,6 +135,8 @@ document.addEventListener('click', event => {
   const dialog = document.getElementById('person-sheet');
   // A new tab is still a click away.
   if (!face || !(dialog instanceof HTMLDialogElement) || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  // The Discord server design has a profile of its own.
+  if (event.defaultPrevented) return;
   event.preventDefault();
   const person = JSON.parse(face.dataset.person!) as Person;
   shown = person;

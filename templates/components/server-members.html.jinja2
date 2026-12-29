@@ -1,0 +1,27 @@
+{# Who is in this server, by role. A name opens that person's profile; `navigation/server-members.ts` fills it in. #}
+{% macro member(person, tone='') %}
+<li><button type="button" class="server-member" data-member='{{ person | tojson }}' data-login="{{ (person.login or '') | lower }}">
+    <span class="server-you__face" aria-hidden="true"{% if person.icon %} data-tone="{{ person.roles[-1][1] }}"{% endif %}>{% if person.icon %}<span data-icon="{{ person.icon }}"></span>{% elif person.avatar %}<img{% if person.shelf %} data-logo{% endif %} src="{{ person.avatar }}" alt="" width="32" height="32" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}{{ person.name[:1] | upper }}{% endif %}</span>
+    <span class="server-member__name"{% if tone %} data-tone="{{ tone }}"{% endif %}>{{ person.name }}</span>{% if person.app %}<span class="server-tag">App</span>{% endif %}
+</button></li>
+{% endmacro %}
+{% macro group(title, people, tone='') %}
+{% if people %}<section><h2>{{ title }} — {{ people | length }}</h2><ul>{% for person in people %}{{ member(person, tone) }}{% endfor %}</ul></section>{% endif %}
+{% endmacro %}
+{# Shelf's own bots: each posts the pages it is about. #}
+{% set shelf_bots = {} %}
+{% for key, name, icon, tone, role, commands, about in [
+    ('shelf', 'Shelf', '', 'blurple', '', '/shelf, /libraries, /library', 'Finds a Discord library, add-on or fork.'),
+    ('releases', 'Shelf Releases', 'tag', 'orange', 'Releases', '/releases', 'Posts new versions of every library, and what changed in them.'),
+    ('health', 'Shelf Health', 'heart-pulse', 'green', 'Health', '/health', 'Scores how well a library is looked after.'),
+    ('activity', 'Shelf Activity', 'git-commit', 'gold', 'Activity', '/activity', 'Follows commits, issues and pull requests.'),
+    ('packages', 'Shelf Packages', 'package', 'red', 'Packages', '/packages, /addons, /forks', 'Knows what a library installs, and what is built on it.'),
+    ('features', 'Shelf Features', 'blocks', 'purple', 'Features', '/features, /discord', 'Checks which Discord features a library supports.'),
+    ('compare', 'Shelf Compare', 'layers', 'blue', 'Compare', '/compare', 'Puts libraries next to each other.'),
+    ('support', 'Shelf Support', 'inbox', 'pink', 'Support', '/suggest, /contact, /review', 'Takes suggestions, questions and reviews to the owner.'),
+] %}
+{% set _ = shelf_bots.update({key: {
+    'name': name, 'handle': name | lower | replace(' ', '-'), 'login': '', 'app': true, 'shelf': true, 'icon': icon, 'avatar': '' if icon else static_url('/favicon.svg'),
+    'about': about, 'url': 'https://github.com/soheab-com/shelf', 'roles': [['Shelf', 'blurple']] + ([[role, tone]] if role else []), 'facts': [['Commands', commands]],
+}}) %}
+{% endfor %}

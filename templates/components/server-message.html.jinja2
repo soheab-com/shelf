@@ -1,0 +1,19 @@
+{# Who posted what is on this page: Shelf's app, after your command. Only the Discord server design shows it. #}
+{% from "components/server-members.html.jinja2" import shelf_bots with context %}
+{% if selected %}
+{% set sender = selected | library_bot(detail_tab) %}{% set command = sender.facts[0][1][1:] %}
+{% else %}
+{% set bot, command = {
+    'home': ('shelf', 'shelf'), 'news': ('releases', 'releases'), 'compare': ('compare', 'compare'), 'features': ('features', 'features'), 'suggest': ('support', 'suggest'), 'contact': ('support', 'contact'), 'review': ('support', 'review'),
+    'catalog': ('shelf', 'search' if filters and filters.q else 'libraries'),
+}.get(nav_section, ('shelf', nav_section)) %}
+{% set sender = shelf_bots[bot] %}
+{% endif %}
+<div class="server-msg">
+    {% if catalog_updated %}<p class="server-day"><time datetime="{{ catalog_updated }}" data-message-day>{{ catalog_updated[:10] }}</time></p>{% endif %}
+    <div class="server-msg__post">
+    {% if viewer and command %}<p class="server-msg__used">{% if viewer.avatar %}<img src="{{ viewer.avatar }}" alt="" width="16" height="16" loading="lazy" referrerpolicy="no-referrer">{% endif %}<button type="button" data-member='{{ viewer | as_member | tojson }}'>{{ viewer.name or viewer.username }}</button> used <b>/{{ command }}</b></p>{% endif %}
+    <span class="server-msg__face server-you__face" data-member='{{ sender | tojson }}' data-tone="{{ sender.roles[-1][1] }}" aria-hidden="true">{% if sender.icon %}<span data-icon="{{ sender.icon }}"></span>{% elif sender.avatar %}<img{% if sender.shelf %} data-logo{% endif %} src="{{ sender.avatar if sender.shelf else sender.avatar | card_avatar }}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">{% else %}{{ sender.name[:1] | upper }}{% endif %}</span>
+    <p class="server-msg__by"><button type="button" data-member='{{ sender | tojson }}'>{{ sender.name }}</button><span class="server-tag">App</span>{% if catalog_updated %}<time datetime="{{ catalog_updated }}" data-message-time>{{ catalog_updated[:10] }}</time>{% endif %}</p>
+</div>
+</div>

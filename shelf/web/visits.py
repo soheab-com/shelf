@@ -30,7 +30,7 @@ from litestar import Litestar
 from shelf import config
 from shelf.catalog.store import versioned_snapshot
 from shelf.db.database import database
-from shelf.web import events
+from shelf.web import events, pictures
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +49,7 @@ THEMES = {
     "material": "Material 3",
     "glass": "Liquid Glass",
     "discord": "Discord",
+    "server": "Discord server",
     "burgundy": "Burgundy",
 }
 
@@ -75,7 +76,7 @@ BOT = re.compile(
 # Paths that are never page views.
 SKIP = re.compile(
     r"^/(?:admin|manage|assets|banner|feedback|scan|request-refresh|share-image|whats-new/tour)(?:/|$)"
-    r"|/community-card$"
+    r"|/(?:community-card|members)$"
 )
 
 
@@ -712,6 +713,12 @@ async def _pass() -> None:
         await post_summary()
     except Exception:
         log.exception("Could not post visitor stats to Discord")
+    # Now and then is enough: they stay for months.
+    if datetime.now(UTC).minute == 0:
+        try:
+            await pictures.delete_old()
+        except Exception:
+            log.exception("Could not delete old pictures")
 
 
 @asynccontextmanager

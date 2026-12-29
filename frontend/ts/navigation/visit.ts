@@ -12,6 +12,7 @@ import { arrive, hasBar, startLeaving, stopLeaving } from './page-motion.js';
 import { preparePageStyles } from './page-styles.js';
 import { isListing, libraryPath, listingKey } from './routes.js';
 import { keepTabs } from './section-tabs.js';
+import { updateServerFrame } from './server-frame.js';
 import { sharedParts } from './shared-parts.js';
 import { positionOf, rememberPosition, restorePosition, revealAnchor } from './scroll.js';
 
@@ -132,6 +133,7 @@ export function replacePage(next: Document): boolean {
   if (footer) document.querySelector('.site-footer')?.replaceWith(footer);
   document.title = next.title;
   document.body.toggleAttribute('data-catalog-busy', next.body.hasAttribute('data-catalog-busy'));
+  updateServerFrame(next);
   queueNavbar(next);
   showPage();
   return sameDetail || sameLibrary;

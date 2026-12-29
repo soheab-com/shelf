@@ -672,3 +672,5 @@
 .wn-slide .wn-screen { height: 15.4rem; }
 .wn-slide .wn-scene--home-books .wn-screen { height: 6rem; }
 .wn-slide .wn-shelf { bottom: 6rem; }
+
+.wn-photo { display: block; align-self: center; width: calc(100% - 2.4rem); height: auto; border-radius: 12px; box-shadow: var(--lift); }

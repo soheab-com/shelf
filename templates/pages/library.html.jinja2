@@ -122,7 +122,7 @@
         {# Someone who hid their own listing can only open its Manage page. #}
         {% set closed = is_excluded and not owner %}
         {% set home_url = 'https://github.com/' ~ selected.repository if closed else library_url(selected.id) %}
-        <header class="site-header library-title library-subpage-header" data-library-header>
+        <header class="site-header library-title library-subpage-header" data-library-header{% if detail_tab not in ('edit', 'manage') %} data-sender-says{% endif %}>
             <a class="language-tile{% if selected.avatar %} has-avatar{% endif %}" href="{{ home_url }}" aria-label="{{ selected.name }} {{ 'on GitHub' if closed else 'overview' }}">
                 {% if selected.avatar %}<img class="repo-avatar artwork" src="{{ selected.avatar | card_avatar }}" decoding="async" alt="" referrerpolicy="no-referrer">{% endif %}
                 <span class="language-fallback" data-language-icon="{{ selected.language }}"></span>

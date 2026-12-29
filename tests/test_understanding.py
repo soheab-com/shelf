@@ -75,6 +75,11 @@ async def test_there_is_a_limit_per_day_and_none_without_a_key(monkeypatch):
     assert len(jev.asked) == 2
 
 
+def results(page: str) -> str:
+    """The page without its server list, which names popular libraries on every page."""
+    return page.partition("<main")[2]
+
+
 async def test_the_words_come_first_and_the_meaning_sorts_again(monkeypatch):
     jev = use(monkeypatch, Jev(**MODERATION))
     await database.save_catalog(make_catalog([
@@ -89,10 +94,10 @@ async def test_the_words_come_first_and_the_meaning_sorts_again(monkeypatch):
         assert (await client.get(f"/understand?{query}", headers={**ask, **no})).json() == {"understood": []}
         assert (await client.get(f"/understand?{query}")).json() == {"understood": []}  # another site can't send the header
         first = (await client.get(f"/?intent=1&{query}")).text
-        assert "data-ask-ai" in first and "x/guard" not in first and not jev.asked
+        assert "data-ask-ai" in first and "x/guard" not in results(first) and not jev.asked
         assert (await client.get(f"/understand?{query}", headers=ask)).json() == {"understood": ["Moderation"]}
         html = (await client.get(f"/?intent=1&{query}")).text
-        assert "Shelf understood" in html and "x/guard" in html and "x/tunes" not in html and "data-ask-ai" not in html
+        assert "Shelf understood" in html and "x/guard" in results(html) and "x/tunes" not in results(html) and "data-ask-ai" not in html
         assert "Shelf understood" not in (await client.get(f"/?intent=1&{query}", headers=no)).text and len(jev.asked) == 1
         assert "catalog-health-ai" in (await client.get("/settings/look")).text
         assert "TypeSafe" in (await client.get("/about/privacy")).text

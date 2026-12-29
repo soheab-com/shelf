@@ -38,6 +38,13 @@ LATEST_RELEASE: dict[str, object] = {
             "description": "Foil shimmers behind the glass, on its edges and on buttons. With a mouse, cards lean as you move over them and catch the light. The switch sits under Theme when Liquid Glass is on, next to Glass tint.",
         },
         {
+            "title": "An experiment: Shelf as a Discord server",
+            "mockup": "discord-server",
+            "skin": "server",
+            "more": True,
+            "description": "Libraries are servers, their pages are channels, and every library has a member list with profiles. Choose Discord server under Theme, with Discord’s own themes. Tell what doesn’t match Discord yet in the menu under the server’s name, with screenshots if you like.",
+        },
+        {
             "title": "One slider for speed, presets for the rest",
             "mockup": "performance",
             "skin": "default",

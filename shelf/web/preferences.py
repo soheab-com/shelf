@@ -16,8 +16,11 @@ from shelf.web import feedback, oauth
 CHOICES = {
     "discord-libraries-mode": "light dark device",
     "discord-libraries-accent": "#5865f2 #3ba55d #eb459e #ed4245 #00a8fc #9b84ff",
-    "catalog-style": "default material glass discord classic matte nord solarized rose-pine midnight burgundy",
+    "catalog-style": "default material glass discord server classic matte nord solarized rose-pine midnight burgundy",
     "catalog-material": "iris lagoon berry citrus ocean forest crimson amber slate custom",
+    "catalog-discord-theme": "default ash onyx mint-apple citrus-sherbert retro-raincloud hanami sunrise cotton-candy lofi-vibes desert-khaki sunset chroma-glow forest crimson-moon midnight-blurple mars dusk under-the-sea retro-storm neon-nights strawberry-lemonade aurora sepia blurple-twilight",
+    "catalog-server-recent": "on off",
+    "catalog-server-members": "on off",
     "catalog-style-gradient": "on off",
     "catalog-font": "dm-sans inter manrope nunito plus-jakarta-sans atkinson-hyperlegible-next saira system serif",
     "catalog-font-size": "tiny extra-small small large extra-large",

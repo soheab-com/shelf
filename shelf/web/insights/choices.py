@@ -14,7 +14,7 @@ from shelf.web.usage import AI, EVERYONE
 from shelf.web.visits import THEMES
 
 NAMES = {
-    "discord-libraries-mode": "Color mode", "discord-libraries-accent": "Accent color", "catalog-style": "Design", "catalog-material": "Material palette",
+    "discord-libraries-mode": "Color mode", "discord-libraries-accent": "Accent color", "catalog-style": "Design", "catalog-material": "Material palette", "catalog-discord-theme": "Discord theme", "catalog-server-recent": "Recent libraries in the server list", "catalog-server-members": "Member list",
     "catalog-custom": "Own Material color", "catalog-glass": "Glass tint", "catalog-font": "Font", "catalog-font-size": "Text size", "catalog-start-tab": "Opening tab",
     "catalog-remember-tabs": "Return to where you were", "catalog-remember-scroll": "Remember scroll position", "catalog-one-search": "One box to search and describe",
     "catalog-search-bar": "Search bar outside Home", "catalog-section-navbar-bottom": "Section tabs at the bottom", "catalog-home-books": "Books on Home",

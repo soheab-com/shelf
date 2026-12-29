@@ -63,10 +63,56 @@
                     <label class="style-option">
                         <input type="radio" name="catalog-style" value="{{ style }}">
                         {{ style_preview(style) }}
-                        <span class="style-option__name">{{ name }}</span>
+                        <span class="style-option__name">{{ name }}{% if style == 'server' %} <small class="experiment-tag">Experiment</small>{% endif %}</span>
                     </label>
                     {% endfor %}
                 </div>
+                <div class="discord-themes" role="radiogroup" aria-label="Discord theme">
+                    <strong>Discord theme</strong>
+                    <div class="discord-themes__row">
+                        <label data-discord-theme="default" data-tip="Default"><input type="radio" name="catalog-discord-theme" value="default" aria-label="Default"></label>
+                        <label data-discord-theme="ash" data-tip="Ash"><input type="radio" name="catalog-discord-theme" value="ash" aria-label="Ash"></label>
+                        <label data-discord-theme="onyx" data-tip="Onyx"><input type="radio" name="catalog-discord-theme" value="onyx" aria-label="Onyx"></label>
+                    </div>
+                    <div class="discord-themes__row">
+                        <label data-discord-theme="mint-apple" data-tip="Mint Apple"><input type="radio" name="catalog-discord-theme" value="mint-apple" aria-label="Mint Apple"></label>
+                        <label data-discord-theme="citrus-sherbert" data-tip="Citrus Sherbert"><input type="radio" name="catalog-discord-theme" value="citrus-sherbert" aria-label="Citrus Sherbert"></label>
+                        <label data-discord-theme="retro-raincloud" data-tip="Retro Raincloud"><input type="radio" name="catalog-discord-theme" value="retro-raincloud" aria-label="Retro Raincloud"></label>
+                        <label data-discord-theme="hanami" data-tip="Hanami"><input type="radio" name="catalog-discord-theme" value="hanami" aria-label="Hanami"></label>
+                        <label data-discord-theme="sunrise" data-tip="Sunrise"><input type="radio" name="catalog-discord-theme" value="sunrise" aria-label="Sunrise"></label>
+                        <label data-discord-theme="cotton-candy" data-tip="Cotton Candy"><input type="radio" name="catalog-discord-theme" value="cotton-candy" aria-label="Cotton Candy"></label>
+                        <label data-discord-theme="lofi-vibes" data-tip="LoFi Vibes"><input type="radio" name="catalog-discord-theme" value="lofi-vibes" aria-label="LoFi Vibes"></label>
+                        <label data-discord-theme="desert-khaki" data-tip="Desert Khaki"><input type="radio" name="catalog-discord-theme" value="desert-khaki" aria-label="Desert Khaki"></label>
+                        <label data-discord-theme="sunset" data-tip="Sunset"><input type="radio" name="catalog-discord-theme" value="sunset" aria-label="Sunset"></label>
+                        <label data-discord-theme="chroma-glow" data-tip="Chroma Glow"><input type="radio" name="catalog-discord-theme" value="chroma-glow" aria-label="Chroma Glow"></label>
+                        <label data-discord-theme="forest" data-tip="Forest"><input type="radio" name="catalog-discord-theme" value="forest" aria-label="Forest"></label>
+                        <label data-discord-theme="crimson-moon" data-tip="Crimson Moon"><input type="radio" name="catalog-discord-theme" value="crimson-moon" aria-label="Crimson Moon"></label>
+                        <label data-discord-theme="midnight-blurple" data-tip="Midnight Blurple"><input type="radio" name="catalog-discord-theme" value="midnight-blurple" aria-label="Midnight Blurple"></label>
+                        <label data-discord-theme="mars" data-tip="Mars"><input type="radio" name="catalog-discord-theme" value="mars" aria-label="Mars"></label>
+                        <label data-discord-theme="dusk" data-tip="Dusk"><input type="radio" name="catalog-discord-theme" value="dusk" aria-label="Dusk"></label>
+                        <label data-discord-theme="under-the-sea" data-tip="Under the Sea"><input type="radio" name="catalog-discord-theme" value="under-the-sea" aria-label="Under the Sea"></label>
+                        <label data-discord-theme="retro-storm" data-tip="Retro Storm"><input type="radio" name="catalog-discord-theme" value="retro-storm" aria-label="Retro Storm"></label>
+                        <label data-discord-theme="neon-nights" data-tip="Neon Nights"><input type="radio" name="catalog-discord-theme" value="neon-nights" aria-label="Neon Nights"></label>
+                        <label data-discord-theme="strawberry-lemonade" data-tip="Strawberry Lemonade"><input type="radio" name="catalog-discord-theme" value="strawberry-lemonade" aria-label="Strawberry Lemonade"></label>
+                        <label data-discord-theme="aurora" data-tip="Aurora"><input type="radio" name="catalog-discord-theme" value="aurora" aria-label="Aurora"></label>
+                        <label data-discord-theme="sepia" data-tip="Sepia"><input type="radio" name="catalog-discord-theme" value="sepia" aria-label="Sepia"></label>
+                        <label data-discord-theme="blurple-twilight" data-tip="Blurple Twilight"><input type="radio" name="catalog-discord-theme" value="blurple-twilight" aria-label="Blurple Twilight"></label>
+                    </div>
+                </div>
+                <div class="setting-row" data-theme-option="server">
+                    <label for="catalog-server-recent"><strong>Recently opened libraries in the server list</strong><span>Popular ones fill the rest. Off, the list only has popular libraries.</span></label>
+                    <input type="checkbox" class="switch" name="catalog-server-recent" id="catalog-server-recent" checked>
+                </div>
+                <div class="setting-row" data-theme-option="server">
+                    <label for="catalog-server-members"><strong>Member list</strong><span>The people and bots of a library, beside the channel on a wide screen.</span></label>
+                    <input type="checkbox" class="switch" name="catalog-server-members" id="catalog-server-members" checked>
+                </div>
+                {% if preview_mode != 'trial' %}
+                <div class="setting-row" data-theme-option="server">
+                    <div><strong>This design is an experiment</strong><span>What you think decides what happens to it.</span></div>
+                    <span class="experiment-card__buttons"><button type="button" class="button" data-experiment-report="anytime">Give feedback</button><button type="button" class="button" data-experiment-report="mismatch">Doesn’t match Discord?</button></span>
+                </div>
+                {% endif %}
                 <div class="material-options">
                     <strong>Material palette</strong>
                     <div class="palette-options" role="radiogroup" aria-label="Material palette">

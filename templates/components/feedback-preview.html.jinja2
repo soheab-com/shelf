@@ -12,7 +12,7 @@
 {% if author.sample %}
 <div class="feedback-person"><span class="review-sample-avatar" aria-hidden="true">{{ author.global_name[0] }}</span><div><strong>{{ author.global_name }}</strong><span>Sample reviewer</span></div></div>
 {% else %}
-<div class="feedback-person">
+<div class="feedback-person" data-member='{{ {'name': author.global_name or author.username, 'handle': author.username, 'avatar': author.avatar, 'roles': [], 'facts': [], 'since': author.author_id | discord_joined if (author.author_id | string).isdecimal() else ''} | tojson }}'>
     <img src="{{ author.avatar }}" width="40" height="40" alt="" loading="lazy" referrerpolicy="no-referrer">
     <div>
         <strong>{{ author.global_name or author.username }}</strong>

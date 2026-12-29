@@ -1,0 +1,9 @@
+{% from "components/server-members.html.jinja2" import group with context %}
+<div data-repository="{{ repository }}" data-branch="{{ branch or '' }}"{% if window %} data-since="{{ window[0].strftime('%Y-%m-%dT%H:%M:%SZ') }}" data-until="{{ window[1].strftime('%Y-%m-%dT%H:%M:%SZ') }}"{% endif %}>
+    {{ group('Maintainers', groups['Maintainers'], 'gold') }}
+    {{ group('Apps', apps, 'blurple') }}
+    {{ group('GitHub Bots', bots, 'gray') }}
+    {{ group('Contributors', groups['Contributors'], 'green') }}
+    {{ group('Credited', groups['Credited'], 'blue') }}
+    {{ group('Organization', groups['Organization'], 'purple') }}
+</div>

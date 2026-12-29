@@ -24,7 +24,7 @@ from shelf.db.database import database
 from shelf.web import browse, visits
 from shelf.web.controllers.admin import admin_page
 from shelf.web.controllers.common import FIELD_NAMES, HEADERS, require_owner
-from shelf.web.insights import choices, community, comparisons, github, libraries, searches, storage, trial, visitors
+from shelf.web.insights import choices, community, comparisons, experiment, github, libraries, searches, storage, trial, visitors
 from shelf.web.insights.base import OLDEST, RANGES, Filters
 
 DOWNLOAD_LOCK = asyncio.Lock()
@@ -122,7 +122,7 @@ class InsightsController(Controller):
         filters = Filters(request.query_params, community.FIELDS, {"show": "saved"}, {"show": community.SHOWN})
         return await insights_page(
             request, "community", filters, data=await community.report(filters, FIELD_NAMES), shown=community.SHOWN,
-            trial=await trial.report(filters.period))
+            trial=await trial.report(filters.period), experiment=await experiment.report(filters.period))
 
     @get("/searches", name="admin-searches")
     async def searches(self, request: Request) -> Template:

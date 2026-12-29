@@ -48,6 +48,7 @@ const FEELS: Record<string, { pace: number; damping: number }> = {
   material: { pace: 1.05, damping: .74 },
   glass: { pace: 1.2, damping: .84 },
   discord: { pace: .7, damping: 1 },
+  server: { pace: .8, damping: .86 },
   burgundy: { pace: 1.25, damping: 1 },
 };
 function feel(): { pace: number; damping?: number } {

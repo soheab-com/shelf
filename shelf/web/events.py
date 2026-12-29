@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
@@ -32,12 +33,16 @@ IS_COMPONENTS_V2 = 1 << 15
 # Discord's per-message limits for Components V2.
 MAX_COMPONENTS = 40
 MAX_TEXT = 4000
+# A message with more than this in files is refused.
+MAX_FILES = 8_000_000
 
 BLURPLE, GREEN, YELLOW, RED, GREY = 0x5865F2, 0x57F287, 0xFEE75C, 0xED4245, 0x99AAB5
 
 Component = dict[str, Any]
 
 _queue: list[Component] = []
+# Pictures of queued events, by the name their gallery asks for.
+_files: dict[str, bytes] = {}
 _dropped = 0
 _flush: asyncio.TimerHandle | None = None
 
@@ -143,6 +148,34 @@ def _webhook() -> str:
     return url + ("&" if "?" in url else "?") + "with_components=true"
 
 
+def _pictures_in(containers: list[Component]) -> list[str]:
+    return [
+        item["media"]["url"].removeprefix("attachment://")
+        for each in containers for part in each.get("components", ()) if part["type"] == 12 for item in part["items"]
+    ]
+
+
+def _multipart(payload: bytes, files: Mapping[str, bytes]) -> tuple[str, bytes]:
+    """The content type and body of a message with files."""
+    line = secrets.token_hex(16)
+    parts = [b'Content-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n' + payload]
+    parts += [
+        f'Content-Disposition: form-data; name="files[{index}]"; filename="{name}"\r\nContent-Type: image/webp\r\n\r\n'.encode() + data
+        for index, (name, data) in enumerate(files.items())
+    ]
+    body = b"".join(b"--" + line.encode() + b"\r\n" + part + b"\r\n" for part in parts) + b"--" + line.encode() + b"--\r\n"
+    return f"multipart/form-data; boundary={line}", body
+
+
+def _without_pictures(each: Component) -> Component:
+    return {**each, "components": [part for part in each["components"] if part["type"] != 12]} if "components" in each else each
+
+
+async def _post(url: str, payload: Mapping[str, object], files: Mapping[str, bytes]) -> int:
+    kind, body = _multipart(encode(payload), files) if files else ("application/json", encode(payload))
+    return (await transport().send("POST", url, headers={"Content-Type": kind}, content=body, timeout=30 if files else 10)).status
+
+
 async def send(
     containers: list[Component], *, mention: str = "", username: str = "Shelf",
 ) -> None:
@@ -160,12 +193,15 @@ async def send(
         if mention and index == 0:
             components.insert(0, text(f"<@{mention}>"))
         payload["components"] = components
+        files = {name: _files.pop(name) for name in _pictures_in(chunk) if name in _files}
         try:
-            response = await transport().send(
-                "POST", url, headers={"Content-Type": "application/json"}, content=encode(payload), timeout=10,
-            )
-            if response.status >= 400:
-                log_.warning("Discord webhook answered %s", response.status)
+            status = await _post(url, payload, files)
+            if files and status >= 400:
+                # The words matter more than the pictures, which are in Admin too.
+                payload["components"] = [_without_pictures(each) for each in components]
+                status = await _post(url, payload, {})
+            if status >= 400:
+                log_.warning("Discord webhook answered %s", status)
         except HTTPError as exc:
             log_.warning("Could not send to Discord: %s", exc)
 
@@ -178,12 +214,13 @@ def log(
     emoji: str = "📌",
     body: str = "",
     links: Iterable[tuple[str, str]] = (),
+    pictures: Sequence[bytes] = (),
     **details: object,
 ) -> None:
     """Queue one event. Safe to call from request handlers; never waits for Discord.
 
     `details` become labelled lines, `body` is quoted free text (a message someone wrote),
-    and `links` are (label, path-or-URL) buttons.
+    `links` are (label, path-or-URL) buttons, and `pictures` are WebP files.
     """
     global _dropped, _flush
     if not config.get("DISCORD_WEBHOOK_URL"):
@@ -199,11 +236,16 @@ def log(
         for key, value in details.items() if value not in (None, "")
     ]
     quoted = "\n".join("> " + line for line in body.strip()[:1500].splitlines()) if body.strip() else ""
+    # One batch is often one message. What doesn't fit any more is still in Admin.
+    fits = sum(map(len, _files.values())) + sum(map(len, pictures)) <= MAX_FILES
+    shown = {f"{secrets.token_hex(6)}.webp": data for data in pictures} if fits else {}
+    _files.update(shown)
     _queue.append(container(
         colour,
         text(head),
         text("\n".join(lines)) if lines else None,
         text(quoted) if quoted else None,
+        {"type": 12, "items": [{"media": {"url": f"attachment://{name}"}} for name in shown]} if shown else None,
         buttons((label, site_url(url)) for label, url in links),
     ))
     if _flush is None:

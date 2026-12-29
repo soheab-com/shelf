@@ -16,6 +16,7 @@ export function viewed(): Viewed[] {
 
 export function forgetViewed(): void {
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* Then there was no list either. */ }
+  document.dispatchEvent(new Event('shelf:viewed'));
 }
 
 onPage(() => {

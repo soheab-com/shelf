@@ -180,7 +180,7 @@ async def test_releases_are_listed_newest_first_and_lead_to_their_day(client) ->
     newest, older = rows_of(page)
     assert "newest" in newest and "Add <b>polls</b>." in newest and "Major version" in newest and "Breaking changes" in newest and "1 Discord feature" in newest
     assert "older" in older and "Major" not in older and "feature" not in older
-    assert "<b>polls" not in page and "silent" not in page
+    assert "<b>polls" not in page and "silent" not in page.partition("<main")[2]  # the server list names every popular library
     assert page.index("Past 7 days") < page.index("Past 30 days")
     address = unescape(re.search(r'<a class="news-row" href="([^"]+)"', page)[1])
     calendar, _, day = address.partition("#activity-")

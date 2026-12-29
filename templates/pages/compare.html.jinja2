@@ -8,19 +8,25 @@
     <link rel="stylesheet" href="{{ static_url('/css/catalog.css') }}" data-page-style>
 {% endblock %}
 
-{% block content %}
+{% block header %}
     {% set comparing = compare_rows | length > 1 %}
     {% set editing = not comparing or compare_missing %}
     <header class="site-header">
         <h1 class="site-header__title">Compare repositories</h1>
         {% if editing %}<p class="site-header__sub">Compare maintenance, releases and documentation for 2–4 repositories.</p>{% endif %}
     </header>
+{% endblock %}
+
+{% block content %}
+    {% set comparing = compare_rows | length > 1 %}
+    {% set editing = not comparing or compare_missing %}
     <div class="repository-compare__toolbar">
         {% if comparing %}
         <details class="repository-compare__editor"{% if editing %} open{% endif %}>
             <summary>Edit repositories</summary>
         {% endif %}
-            <form class="repository-compare__form" method="get" action="{{ route_url('catalog-compare') }}" data-catalog-quick-filter data-compare-form>
+            <button type="button" class="button primary server-open" data-server-open>{{ "Edit comparison" if comparing else "Compare repositories" }}</button>
+            <form data-server-form="Compare repositories" class="repository-compare__form" method="get" action="{{ route_url('catalog-compare') }}" data-catalog-quick-filter data-compare-form>
                 <div class="repository-compare__fields" data-no-script>
                     <label for="compare-repos">Repositories</label>
                     <input id="compare-repos" name="repos" value="{{ compare_repositories }}"

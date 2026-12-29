@@ -1,0 +1,98 @@
+{# The Server design's frame: libraries as servers, the name of the one you're in, and your own corner under the channels.
+   Every other design hides it, and then the browser doesn't fetch the pictures. `navigation/server-frame.ts` keeps it up to date. #}
+{% macro server(id, name, avatar, current=false, guest=false) %}
+<li{% if guest %} data-server-guest{% elif id %} data-server-popular{% endif %}><a class="server-rail__item" href="{{ library_url(id) }}" aria-label="{{ name }}" title="{{ name }}"{% if current %} aria-current="true"{% endif %}>{% if avatar %}<img src="{{ avatar | card_avatar }}" alt="" width="48" height="48" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span aria-hidden="true">{{ name[:2] }}</span>{% endif %}</a></li>
+{% endmacro %}
+<div class="server-frame" data-server-frame>
+    <nav class="server-rail" aria-label="Libraries">
+        <ul>
+            <li><a class="server-rail__item server-rail__home" href="{{ route_url('catalog-home') }}" aria-label="Shelf" title="Shelf"{% if not selected %} aria-current="true"{% endif %}><img data-logo src="{{ static_url('/favicon.svg') }}" alt="" width="48" height="48"></a></li>
+            {% if selected and selected.id not in server_libraries | map(attribute='id') | list %}{{ server(selected.id, selected.name, selected.avatar, true, true) }}{% endif %}
+            {% for row in server_libraries %}
+            {{ server(row.id, row.name, row.avatar, selected and selected.id == row.id) }}
+            {% endfor %}
+            <li><a class="server-rail__item server-rail__tool" href="{{ page }}/suggest" aria-label="Suggest a library" title="Suggest a library"><span data-icon="plus" aria-hidden="true"></span></a></li>
+            <li><a class="server-rail__item server-rail__tool" href="{{ route_url('catalog-home') }}?browse=1" aria-label="Browse all libraries" title="Browse all libraries"><span data-icon="compass" aria-hidden="true"></span></a></li>
+        </ul>
+    </nav>
+    {% set place = selected.name if selected else 'Settings' if nav_section == 'settings' else 'Admin' if nav_section == 'admin' else 'Shelf' %}
+    <p class="server-bar" data-server-name aria-hidden="true">{{ place }}</p>
+    <button type="button" class="server-name" popovertarget="server-links"><span data-server-name>{{ place }}</span><span data-icon="chevron-down" aria-hidden="true"></span></button>
+    <div class="server-links" id="server-links" popover>
+        <a href="{{ page }}/about">About Shelf</a>
+        <a href="{{ page }}/suggest">Suggest a library</a>
+        <a href="{{ page }}/contact">Contact &amp; feedback</a>
+        {% if site_reviews_enabled %}<a href="{{ page }}/review">Review Shelf</a>{% endif %}
+        <a href="{{ page }}/settings/features">What's new</a>
+        {% if preview_mode != 'trial' %}
+        <hr>
+        <button type="button" data-experiment-report="anytime">Give feedback</button>
+        <button type="button" data-experiment-report="mismatch">Doesn’t match Discord?</button>
+        <button type="button" data-experiment-leave>Switch back</button>
+        {% endif %}
+        <hr>
+        <a href="https://github.com/soheab-com/shelf" rel="noopener">Source code<span data-icon="arrow-up-right" aria-hidden="true"></span></a>
+    </div>
+    <div class="server-top"><button type="button" data-server-list aria-label="Servers and channels" aria-expanded="false"><span data-icon="arrow-left" aria-hidden="true"></span></button><span class="server-top__kind" data-server-kind aria-hidden="true"></span><strong data-server-channel>{{ place }}</strong><button type="button" class="server-top__members" data-members-toggle aria-label="Member list" title="Member list" aria-expanded="false"><span data-icon="users" aria-hidden="true"></span></button></div>
+    {% set me = {'name': 'Alex Morgan', 'username': 'alexm', 'provider': 'discord', 'subject': '', 'avatar': ''} if account_demo else viewer %}
+    {% macro face() %}<span class="server-you__face" aria-hidden="true">{% if me.avatar %}<img src="{{ me.avatar }}" alt="" width="80" height="80" loading="lazy" referrerpolicy="no-referrer">{% else %}{{ (me.name or me.username)[:1] | upper }}{% endif %}</span>{% endmacro %}
+    <div class="server-you" data-server-you>
+        {% if me %}
+        <button type="button" class="server-you__me" popovertarget="server-profile" aria-label="{{ me.name or me.username }}, your profile">{{ face() }}<span><strong>{{ me.name or me.username }}</strong><small>{{ me.username }}</small></span></button>
+        <div class="server-profile" id="server-profile" popover role="dialog" aria-label="Your profile">
+            {{ face() }}
+            <div class="server-profile__card">
+                <strong class="server-profile__name">{{ me.name or me.username }}</strong>
+                <span>{{ me.username }}</span>
+                {% if me.provider == 'discord' and me.subject and me.subject.isdecimal() %}
+                <dl><dt>Member Since</dt><dd><span data-icon="discord" aria-hidden="true"></span>{{ me.subject | discord_joined }}</dd></dl>
+                {% endif %}
+                <a href="{{ route_url('settings-account') }}"><span data-icon="user" aria-hidden="true"></span>Account</a>
+                {% if favorites_enabled %}<a href="{{ page }}/favorites"><span data-icon="star" aria-hidden="true"></span>Favorites</a>{% endif %}
+            </div>
+        </div>
+        {% else %}
+        <a class="server-you__me" href="{{ route_url('settings-account') }}"><span class="server-you__face" data-icon="discord" aria-hidden="true"></span><span><strong>Sign in</strong><small>With Discord or GitHub</small></span></a>
+        {% endif %}
+        <a class="server-you__tool" href="{{ route_url('settings-look') }}" aria-label="Settings" title="Settings"><span data-icon="settings" aria-hidden="true"></span></a>
+    </div>
+    {% from "components/server-members.html.jinja2" import group, shelf_bots with context %}
+    {# A library's members are asked for when the list is there; Shelf's own server has its app, and you. #}
+    <aside class="server-members" data-server-members aria-label="Members"{% if selected %} data-src="{{ library_url(selected.id) }}/members"{% endif %}>
+        <header><button type="button" data-members-close aria-label="Back to the channel"><span data-icon="arrow-left" aria-hidden="true"></span></button><strong>Members</strong></header>
+        <div data-members-list>
+        {% if not selected %}
+        {% if me %}{{ group('Online', [me | as_member]) }}{% endif %}
+        {{ group('Shelf Bots', shelf_bots.values() | list, 'blurple') }}
+        {% endif %}
+        </div>
+    </aside>
+    <div class="server-profile server-person" id="server-person" popover role="dialog" aria-labelledby="server-person-name">
+        <span class="server-you__face" data-part="face" aria-hidden="true"></span>
+        <div class="server-profile__card">
+            <strong class="server-profile__name" id="server-person-name"><span data-part="name"></span><span class="server-tag" data-part="app">App</span></strong>
+            <span data-part="handle"></span>
+            <p data-part="about"></p>
+            <ul class="server-person__urls" data-part="links" aria-label="Links"></ul>
+            <ul class="server-person__roles" data-part="roles" aria-label="Roles"></ul>
+            <dl data-part="facts"></dl>
+            <section data-part="libraries"><h3></h3><ul></ul></section>
+            <section data-part="commits"><h3>Recent commits</h3><ul class="commit-list"></ul><p role="status"></p></section>
+            <div class="server-person__links"><a class="button" data-part="profile" rel="noopener"></a><a class="button" data-part="history" rel="noopener">All commits</a></div>
+        </div>
+    </div>
+    <div class="server-menu" id="server-menu" popover>
+        <p>More about this library</p>
+        <a data-menu="health">Health details</a>
+        <a data-menu="activity">Activity</a>
+        <a data-menu="packages">Packages</a>
+        <hr>
+        <a data-menu="github" rel="noopener">GitHub<span data-icon="arrow-up-right" aria-hidden="true"></span></a>
+    </div>
+    {# The chat bar on pages that have no search of their own. #}
+    <form class="server-composer" role="search" action="{{ route_url('catalog-home') }}" method="get">
+        <input type="hidden" name="browse" value="1">
+        <b>/search</b>
+        <label class="server-composer__option"><span>query</span><input id="server-search" name="q" type="search" placeholder="Search repositories" autocomplete="off"></label>
+    </form>
+</div>

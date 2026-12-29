@@ -8,6 +8,7 @@ from shelf.web.controllers.admin import AdminController
 from shelf.web.controllers.catalog import CatalogController
 from shelf.web.controllers.common import library_url, route_url
 from shelf.web.controllers.contact import ContactController
+from shelf.web.controllers.experiment import ExperimentController
 from shelf.web.controllers.favorites import FavoritesController
 from shelf.web.controllers.features import FeaturesController
 from shelf.web.controllers.library import LibraryController
@@ -34,6 +35,7 @@ CONTROLLERS = [
     NewsController,
     ReviewsController,
     PreviewController,
+    ExperimentController,
     SuggestController,
     AboutController,
     ContactController,

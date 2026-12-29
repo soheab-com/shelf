@@ -3,6 +3,8 @@ import { presentSheet, sheets } from '../components/snap-sheet.js';
 import { onPage } from '../core/page.js';
 
 const sidebar = matchMedia('(min-width: 1100px)');
+/** In the Discord server design a form is always a modal. */
+const modal = (): boolean => sheets.matches || document.documentElement.dataset.style === 'server';
 
 /** Whether the visitor opened or closed the panel. Until then the stylesheet shows it as a sidebar only. */
 let expanded: boolean | undefined;
@@ -43,7 +45,7 @@ onPage(signal => {
   const syncFields = linkFields(form, signal);
   let closeSheet: (() => void) | undefined;
 
-  const isOpen = (): boolean => Boolean(closeSheet) || (!sheets.matches && (expanded ?? sidebar.matches));
+  const isOpen = (): boolean => Boolean(closeSheet) || (!modal() && (expanded ?? sidebar.matches));
   function update(): void {
     if (expanded === undefined) delete panel!.dataset.open;
     else panel!.dataset.open = String(expanded);
@@ -62,11 +64,11 @@ onPage(signal => {
       form!.reset();
       syncFields();
       update();
-    });
+    }, { initial: document.documentElement.dataset.style === 'server' ? 'full' : 'medium' });
     update();
   }
   const toggle = (): void => {
-    if (sheets.matches) openSheet();
+    if (modal()) openSheet();
     else expand(!isOpen());
   };
 
@@ -109,7 +111,7 @@ onPage(signal => {
   const form = sort?.querySelector('form');
   if (!sort || !form) return;
   sort.querySelector('summary')!.addEventListener('click', event => {
-    if (!sheets.matches) return;
+    if (!modal()) return;
     event.preventDefault();
     const look = document.querySelector<HTMLElement>('.catalog-view-controls');
     const places = [form, look].filter(part => part !== null).map(part => ({ part, place: document.createComment('in a sheet') }));
@@ -118,7 +120,7 @@ onPage(signal => {
     panel.className = 'sort-sheet';
     panel.append(...places.map(({ part }) => part));
     document.body.append(panel);
-    const close = presentSheet(panel, look ? 'Sort and view' : 'Sort results', signal, () => {
+    const close = presentSheet(panel, look && document.documentElement.dataset.style !== 'server' ? 'Sort and view' : 'Sort results', signal, () => {
       for (const { part, place } of places) place.replaceWith(part);
       panel.remove();
       form.reset();

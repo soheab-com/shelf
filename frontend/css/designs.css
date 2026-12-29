@@ -34,8 +34,8 @@
 }
 
 /* The colours, corners and shadows of Discord's own design system, Mana. The names in brackets are Mana's. */
-:root:root[data-style="discord"]:where(:not([data-palette])),
-.style-preview[data-preview-style="discord"] {
+:root:root:is([data-style="discord"], [data-style="server"]):where(:not([data-palette])),
+.style-preview:is([data-preview-style="discord"], [data-preview-style="server"]) {
     --background: light-dark(#fbfbfb, #1a1a1e);     /* background-base-lower */
     --surface: light-dark(#ffffff, #242429);        /* card-background-default */
     --text: light-dark(#2e2e34, #efeff1);           /* text-default */
@@ -399,7 +399,7 @@
     & main .library-card .language-tile { border-radius: 4px; }
     & main :is(.repo, .news-version) { font-family: ui-monospace, monospace; }
 }
-:root:root[data-style=discord] {
+:root:root:is([data-style=discord], [data-style=server]) {
     --design-font: "gg sans", "Figtree", var(--font-system);
     --default-ink: #fff;
     /* Mana lays one see-through grey over any surface: 12% for a button, 16% under the pointer, more when selected. */
@@ -490,7 +490,7 @@
     /* A library is shown like a server in Discover: its banner, its icon over the edge, then name and numbers. */
     & main :is(.news-row,.library-card) .language-tile { border-radius: 28%; }
     & main .card-meta { border-top-color: transparent; }
-    &:not([data-card-banner-placement],[data-catalog-result-view]) :is(main.catalog-home,.card-preview) .library-card {
+    &[data-style=discord]:not([data-card-banner-placement],[data-catalog-result-view]) :is(main.catalog-home,.card-preview) .library-card {
         display: flex; flex-direction: column; padding: 0 1rem .75rem; overflow: clip;
         & > .banner-frame {
             order: -1; align-self: stretch; width: auto; max-width: none; height: 7.5rem; margin: 0 -1rem; padding: 0; border: 0; border-radius: 0; background: var(--art-plate, var(--lowest));
@@ -510,7 +510,7 @@
     & main .switch:not(:checked) { background: light-dark(#97979f8c, #97979f59); }
     & dialog:is(.snap-sheet, .side-panel)[open] { --sheet-radius: 24px; }
 }
-:root:root[data-style=discord][style*="--on-accent"] {
+:root:root:is([data-style=discord], [data-style=server])[style*="--on-accent"] {
     --c-accent-text: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .74) min(c, .15) h));
 }
 :root:root[data-style=nord] {
@@ -1151,7 +1151,8 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 /* Style-specific appearance controls. */
 :root:root main.settings-workspace .settings-card [data-theme-option] { display: none; }
 :root:root[data-style=glass] main.settings-workspace .settings-card [data-theme-option=glass],
-:root:root[data-style=material] main.settings-workspace .settings-card [data-theme-option=material] { display: flex; }
+:root:root[data-style=material] main.settings-workspace .settings-card [data-theme-option=material],
+:root:root[data-style=server] main.settings-workspace .settings-card [data-theme-option=server] { display: flex; }
 
 /* Material color roles and live theme controls. */
 .material-options { display: none; }
@@ -1183,7 +1184,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 :root:root main.settings-workspace .glass-density input[type=range] { width:min(100%,20rem); height:44px; margin:0; padding:0; accent-color:var(--accent); cursor:pointer; }
 #glass-percent { font-variant-numeric:tabular-nums; }
 @media (min-width:900px) {
-    :root:root[data-style=discord] { --design-radius:12px; }
+    :root:root:is([data-style=discord], [data-style=server]) { --design-radius:12px; }
     :root:root[data-style=discord][data-navbar-position=left] {
         --catalog-navbar-rail:clamp(10rem,16vw,14rem);
         & .catalog-floating-navigation { padding: .5rem; justify-content:start; inset-block:0; inset-inline-start:0; background:var(--lowest); border-inline-end:1px solid var(--border); }
@@ -1822,7 +1823,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 }
 :root[data-style=glass] .book-row { --paper: light-dark(#ffffff9e, #ffffff2b); --ink: light-dark(#14203a, #fff); }
 :root[data-style=glass] .book-row .book:is([data-side=cover], [data-side=page], [data-side=edge]) { box-shadow: inset 0 0 0 1px light-dark(#ffffffb8, #ffffff4d); --board: color-mix(in srgb, var(--tone, var(--c-accent)) 55%, transparent); }
-:root[data-style=discord] {
+:root:is([data-style=discord], [data-style=server]) {
     & .book {
         --dye: oklch(from var(--tone, var(--c-accent)) .52 max(c, .17) h); --title: #fff;
         border-radius: 8px 8px 0 0;
@@ -1992,3 +1993,86 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 @media (prefers-reduced-transparency: reduce) {
     :root:root[data-style=glass][data-catalog-glass-holographic] { --glass-density: 100%; }
 }
+
+/* ---- Server: the Discord design's colors and controls in the frame of the app. Libraries are servers in the rail, tabs are
+   channels, a list of libraries is a forum and Releases an announcement channel. Only what Discord has itself belongs here. ---- */
+.server-frame, .navbar-me { display: none; }
+.style-preview[data-preview-style=server] {
+    padding-inline-start: 34%;
+    &, [data-style-gradient] & { background: linear-gradient(90deg, light-dark(#e3e3e6, #121214) 28%, #0000 0), var(--background); }
+}
+
+.server-top { display: none; }
+
+/* ---- Discord's own themes, for both Discord designs: Ash and Onyx, and the gradients that Nitro has. Names, angles, stops and how much
+   of a gradient shows through (a fifth on dark, two fifths on light) are the app's. ---- */
+[data-discord-theme=default] { --fade: linear-gradient(135deg, #fbfbfb 50%, #1a1a1e 50%); }
+[data-discord-theme=ash] { --fade: linear-gradient(#323339 0 0); }
+[data-discord-theme=onyx] { --fade: linear-gradient(#000 0 0); }
+[data-discord-theme=mint-apple] { --fade: linear-gradient(180deg, #56b69f 6.15%, #63bc61 48.7%, #9eca67 93.07%); --cast: #5cb981; }
+[data-discord-theme=citrus-sherbert] { --fade: linear-gradient(180deg, #f3b336 31.1%, #ee8558 67.09%); --cast: #f3b336; }
+[data-discord-theme=retro-raincloud] { --fade: linear-gradient(148.71deg, #3a7ca1 5.64%, #7f7eb9 26.38%, #7f7eb9 49.92%, #3a7ca1 73.12%); --cast: #7f7eb9; }
+[data-discord-theme=hanami] { --fade: linear-gradient(38.08deg, #efaab3 3.56%, #efd696 35.49%, #a6daa2 68.78%); --cast: #cfd89b; }
+[data-discord-theme=sunrise] { --fade: linear-gradient(154.19deg, #9f4175 8.62%, #c49064 48.07%, #a6953d 76.04%); --cast: #c29061; }
+[data-discord-theme=cotton-candy] { --fade: linear-gradient(180.14deg, #f4abb8 8.5%, #b1c2fc 94.28%); --cast: #d4b6d9; }
+[data-discord-theme=lofi-vibes] { --fade: linear-gradient(179.52deg, #a4c0f7 7.08%, #a9e4e8 34.94%, #b0e2b8 65.12%, #cfdfa2 96.23%); --cast: #a8daec; }
+[data-discord-theme=desert-khaki] { --fade: linear-gradient(38.99deg, #e7dbd0 12.92%, #dfd0b2 32.92%, #e0d6a3 52.11%); --cast: #e0d5a5; }
+[data-discord-theme=sunset] { --fade: linear-gradient(141.68deg, #48288c 27.57%, #db7f4b 71.25%); --cast: #613781; }
+[data-discord-theme=chroma-glow] { --fade: linear-gradient(128.92deg, #0eb5bf 3.94%, #4c0ce0 26.1%, #a308a7 39.82%, #9a53ff 56.89%, #218be0 76.45%); --cast: #2d61cf; }
+[data-discord-theme=forest] { --fade: linear-gradient(162.27deg, #142215 11.2%, #2d4d39 29.93%, #454c32 48.64%, #5a7c58 67.85%, #a98e4b 83.54%); --cast: #464f35; }
+[data-discord-theme=crimson-moon] { --fade: linear-gradient(64.92deg, #950909 16.17%, #000000 72%); --cast: #700707; }
+[data-discord-theme=midnight-blurple] { --fade: linear-gradient(48.17deg, #5348ca 11.21%, #140730 61.92%); --cast: #4338a3; }
+[data-discord-theme=mars] { --fade: linear-gradient(170.82deg, #895240 14.61%, #8f4343 74.62%); --cast: #8d4942; }
+[data-discord-theme=dusk] { --fade: linear-gradient(180deg, #665069 12.84%, #91a3d1 85.99%); --cast: #7c7a9e; }
+[data-discord-theme=under-the-sea] { --fade: linear-gradient(179.14deg, #647962 1.91%, #588575 48.99%, #6a8482 96.35%); --cast: #588575; }
+[data-discord-theme=retro-storm] { --fade: linear-gradient(148.71deg, #3a7ca1 5.64%, #58579a 26.38%, #58579a 49.92%, #3a7ca1 73.12%); --cast: #4a699d; }
+[data-discord-theme=neon-nights] { --fade: linear-gradient(180deg, #01a89e 0%, #7d60ba 50%, #b43898 100%); --cast: #7d60ba; }
+[data-discord-theme=strawberry-lemonade] { --fade: linear-gradient(161.03deg, #af1a6c 18.79%, #c26b20 49.76%, #e7a525 80.72%); --cast: #b73d4c; }
+[data-discord-theme=aurora] { --fade: linear-gradient(239.16deg, #062053 10.39%, #191fbb 26.87%, #13929a 48.31%, #218573 64.98%, #051a81 92.5%); --cast: #1745b0; }
+[data-discord-theme=sepia] { --fade: linear-gradient(69.98deg, #857664 14.14%, #5b4421 60.35%); --cast: #644f30; }
+[data-discord-theme=blurple-twilight] { --fade: linear-gradient(47.61deg, #2c3fe7 11.18%, #261d83 64.54%); --cast: #28269e; }
+:root:root:is([data-style=discord], [data-style=server])[data-discord-theme=ash] {
+    --background: #323339; --surface: #393a41; --lowest: #2c2d32; --popup: #3f4048; --text: #f3f3f4; --muted: #c5c6ca; --strong: #fff; --link: #76aff6; --c-accent-text: #94a8ff; --field: #00000014; --bar-ground: #393a41;
+}
+:root:root:is([data-style=discord], [data-style=server])[data-discord-theme=onyx] {
+    --background: #000; --surface: #0a0a0c; --lowest: #000; --popup: #17181b; --text: #d4d5d8; --muted: #96979e; --strong: #dcdcdf; --link: #4d96ee; --c-accent-text: #8ca0fd; --border: #97979f33; --edge: #97979f29; --input-edge: #97979f3d; --bar-ground: #0a0a0c;
+}
+:root:root:is([data-style=discord], [data-style=server])[data-discord-theme]:not([data-discord-theme=ash], [data-discord-theme=onyx]) {
+    --bar-ground: var(--surface);
+    --background: light-dark(color-mix(in srgb, var(--cast) 40%, #fbfbfb), color-mix(in srgb, var(--cast) 20%, #1a1a1e));
+    --surface: light-dark(color-mix(in srgb, var(--cast) 22%, #fff), color-mix(in srgb, var(--cast) 20%, #242429));
+    --lowest: light-dark(color-mix(in srgb, var(--cast) 40%, #f3f3f4), color-mix(in srgb, var(--cast) 20%, #121214));
+    --popup: light-dark(color-mix(in srgb, var(--cast) 15%, #fff), color-mix(in srgb, var(--cast) 20%, #28282d));
+    --muted: light-dark(#3f4047, #c5c6ca); --link: light-dark(#00458a, #8fc0fa); --c-accent-text: light-dark(#2e3c88, #a9bbff);
+    --style-backdrop: linear-gradient(light-dark(#fbfbfb99, #1a1a1ecc) 0 0), var(--fade);
+    & body::before { content: ""; position: fixed; z-index: -1; inset: 0; height: auto; background: var(--style-backdrop); }
+    & body { background: none; }
+    & main, & .site-footer { background: none; }
+}
+.discord-themes { display: none; }
+:root:root:is([data-style=discord], [data-style=server]) {
+    & .discord-themes { display: grid; gap: .75rem; padding-block: .85rem; }
+    &[data-discord-theme] .settings-group[aria-labelledby=settings-appearance] { display: none; }
+    & .discord-themes__row { display: flex; flex-wrap: wrap; gap: 8px; }
+    & .discord-themes__row + .discord-themes__row { padding-block-start: .75rem; border-block-start: 1px solid var(--border); }
+    & .discord-themes label { position: relative; width: 48px; height: 48px; border: 1px solid var(--border); border-radius: var(--round-control); background: var(--fade); cursor: pointer; }
+    & .discord-themes input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+    & .discord-themes label:has(:checked) { outline: 2px solid var(--accent); outline-offset: 1px; }
+    & .discord-themes label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 3px; }
+}
+
+/* ---- The channel's content is what an app can post: one message with containers, sections, fields, buttons, selects and modals.
+   Sizes are Discord's: 600px wide, 16px inside, 8px between and round the corners, a 4px accent, an 85px thumbnail. ---- */
+.server-msg, .server-composer, .card-actions { display: none; }
+
+/* ---- The components of December 2026: a Collapsible, an Overflow Menu and the sizes of a thumbnail (above). ---- */
+.server-menu, .server-links { display: none; }
+
+/* ---- One message, the same on every page: a date, who posted it and when, a heading, a line of text, and components 8px apart.
+   A heading is markdown's # (1.5rem) or ### (1rem), small print is -#, and what an app can't draw isn't here: no pills, no panels
+   in a container, no fields outside a modal, no columns. ---- */
+.server-day, .server-open, .server-select, .server-links { display: none; }
+/* The button that opens a form in a pop-up exists only in this design. */
+:root:root:root:root:not([data-style=server]) .server-open { display: none; }
+/* ---- Members, and the profile that a name opens. ---- */
+.server-members, .server-person:not(:popover-open), .server-top__members { display: none; }

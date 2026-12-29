@@ -12,9 +12,12 @@ const switches = (prefix: string, names: string, fallback: 'on' | 'off'): [strin
 
 export const ROOT_CHOICES = new Map<string, RootChoice>([
   ['discord-libraries-mode', ['theme', 'device', 'light', 'dark']],
-  ['catalog-style', ['style', 'default', 'material', 'glass', 'discord', 'burgundy',
+  ['catalog-style', ['style', 'default', 'material', 'glass', 'discord', 'server', 'burgundy',
     // Settings no longer offers these, but whoever chose one keeps it.
     'classic', 'matte', 'nord', 'solarized', 'rose-pine', 'midnight']],
+  ['catalog-discord-theme', ['discord-theme', 'default', 'ash', 'onyx', 'mint-apple', 'citrus-sherbert', 'retro-raincloud', 'hanami', 'sunrise', 'cotton-candy', 'lofi-vibes', 'desert-khaki', 'sunset', 'chroma-glow', 'forest', 'crimson-moon', 'midnight-blurple', 'mars', 'dusk', 'under-the-sea', 'retro-storm', 'neon-nights', 'strawberry-lemonade', 'aurora', 'sepia', 'blurple-twilight']],
+  ['catalog-server-recent', ['server-recent', 'on', 'off']],
+  ['catalog-server-members', ['server-members', 'on', 'off']],
   ['catalog-font', ['catalog-font', 'default', 'dm-sans', 'saira', 'inter', 'manrope', 'nunito', 'plus-jakarta-sans',
     'atkinson-hyperlegible-next', 'system', 'serif']],
   ['catalog-font-size', ['catalog-font-size', 'default', 'tiny', 'extra-small', 'small', 'large', 'extra-large']],

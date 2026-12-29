@@ -28,8 +28,9 @@ class OAuthController(Controller):
                     (settings.label, oauth.login_path(provider, next_path=next_path))
                     for provider, settings in oauth.PROVIDERS.items() if oauth.credentials(provider)
                 ],
-                "legacy_discord_url": (feedback.legacy_sign_in_url(next_path)
-                                       if feedback.PRODUCTION and not oauth.credentials("discord") else ""),
+                "legacy_discord_url": ("" if oauth.credentials("discord")
+                                       else feedback.legacy_sign_in_url(next_path) if feedback.PRODUCTION
+                                       else f"{feedback.ROOT}/login?library=0&kind={feedback.ACCOUNT}" if feedback.enabled() else ""),
                 "auth_failed": request.query_params.get("failed") == "1",
             },
         )

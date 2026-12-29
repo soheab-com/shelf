@@ -33,9 +33,11 @@ const ICONS = {
   'chevron-right': 'regular/caret-right',
   'circle-dot': 'regular/circle',
   clock: 'regular/clock',
+  compass: 'regular/compass',
   code: 'regular/code',
   copy: 'regular/copy',
   'external-link': 'regular/arrow-square-out',
+  eye: 'regular/eye',
   gauge: 'regular/gauge',
   'git-branch': 'regular/git-branch',
   'git-commit': 'regular/git-commit',
@@ -150,6 +152,7 @@ const MARKS = new Set(['arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'a
 const PAGES = new Set(['home', 'house', 'layout-grid', 'library', 'blocks', 'git-fork', 'code', 'newspaper', 'layers', 'star', 'settings', 'shield', 'tag',
   'heart-pulse', 'book-open', 'package', 'palette', 'users']);
 
+const solid = (name, file) => inWeight(file, LINES.has(name) ? 'bold' : name === 'star' ? 'regular' : 'fill');
 const DESIGNS = {
   default: (name, file) => phosphor(file),
   material: async (name, file) => {
@@ -158,7 +161,8 @@ const DESIGNS = {
     return PAGES.has(name) ? line.replace('</svg>', `${paths(await inWeight(file, 'fill')).replaceAll('<path', '<path class="when-current"')}</svg>`) : line;
   },
   glass: (name, file) => file.startsWith('fill/') ? phosphor(file) : inWeight(file, 'light'),
-  discord: (name, file) => inWeight(file, LINES.has(name) ? 'bold' : name === 'star' ? 'regular' : 'fill'),
+  discord: solid,
+  server: solid,
   burgundy: async (name, file) => file.startsWith('fill/') || MARKS.has(name) ? phosphor(file)
     : (await inWeight(file, 'duotone')).replace(/ opacity="0?\.2"/g, ' class="soft"'),
 };

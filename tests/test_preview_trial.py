@@ -42,5 +42,5 @@ async def test_the_trial_can_be_left_and_answered_from_every_page(monkeypatch, p
 async def test_without_a_trial_nothing_of_it_is_there(monkeypatch):
     monkeypatch.setenv("SHELF_PREVIEW", "")
     html = await page("/?browse=1")
-    assert "data-preview-leave" not in html and "data-moment" not in html
+    assert "data-preview-leave" not in html and "data-preview-trial" not in html
     assert "data-review-prompt" in html

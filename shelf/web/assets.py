@@ -19,14 +19,15 @@ from shelf.paths import STATIC
 from shelf.web.pages import SITE
 
 # How each design draws the icons and the logo. The page itself has the default ones.
-ICON_SETS = {style: f"/js/icons-{style}.js" for style in ("default", "material", "glass", "discord", "burgundy")}
+ICON_SETS = {style: f"/js/icons-{style}.js" for style in ("default", "material", "glass", "discord", "server", "burgundy")}
 FILES = (
-    "/css/base.css", "/css/designs.css", "/css/ui.css", "/css/site-review.css", "/css/catalog.css", "/css/library.css",
+    "/css/base.css", "/css/designs.css", "/css/server.css", "/css/ui.css", "/css/site-review.css", "/css/catalog.css", "/css/library.css",
     "/css/library-cards.css", "/css/settings.css",
     "/css/news.css", "/css/features.css", "/css/about.css", "/css/tour.css", "/css/scenes.css", "/css/admin.css",
     "/js/main.js", "/js/glass-navbar.js", *ICON_SETS.values(), "/favicon.svg", "/shelf-banner.png",
     "/shelf-banner.webp", "/shelf-banner.svg", "/shelf-logo.png",
     "/whats-new/film.mp4", "/whats-new/film.webp",
+    *(f"/experiment/server-{size}.{kind}" for size in ("wide", "phone") for kind in ("mp4", "webp")),
     *(f"/whats-new/{page}-{side}.webp" for page in ("home", "library", "health") for side in ("before", "after")),
 )
 FONTS = (

@@ -25,9 +25,10 @@ function addStylesheet(href: string, before: Element | null, attributes: Record<
 }
 
 /** For something that is added to the page later, such as the What's new tour. */
-export async function loadStylesheet(href: string): Promise<void> {
-  const present = [...document.head.querySelectorAll('link[rel="stylesheet"]')].some(link => hrefOf(link) === href);
-  if (!present) await loading.get(addStylesheet(href, sharedStyles()));
+export async function loadStylesheet(href: string, before: Element | null = sharedStyles()): Promise<void> {
+  const present = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].find(link => hrefOf(link) === href);
+  // One that is on its way is waited for too.
+  await loading.get(present ?? addStylesheet(href, before));
 }
 
 /** `loaded` settles when the styles are there. `apply` switches to them, together with the page. */

@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from shelf import config
-from shelf.web import feedback, maintainers, oauth
+from shelf.web import feedback, maintainers, members, oauth
 from shelf.models import Catalog, SupportServer
 
 from litestar import Controller, Request, Response, get
@@ -196,6 +196,16 @@ async def resolve_support_server(row: dict[str, Any]) -> SupportServer | None:
     )
 
 
+def commit_window(row: dict[str, Any]) -> tuple[datetime, datetime] | None:
+    """The year that people's commit counts are about."""
+    if window := row.get("people_commit_window"):
+        return datetime.fromisoformat(window["since"]), datetime.fromisoformat(window["until"])
+    if checked := (row.get("pulse") or {}).get("checked") or row.get("checked"):
+        end = datetime.fromisoformat(checked).astimezone(UTC)
+        return end - timedelta(days=365), end
+    return None
+
+
 class LibraryController(Controller):
     """Library pages live at /library/<owner>/<repo>[/<tab>[/<feature>]]. /library/<id> is an alias
     that redirects there, as do wrong letter case and names from before a rename or transfer.
@@ -334,6 +344,32 @@ class LibraryController(Controller):
                 "selected": selected,
                 "support_server": server,
                 "community_url": library_url(request.app, library_id, "community"),
+            },
+        )
+
+    @get("/{owner:str}/{repo:str}/members", name="library-members")
+    async def members(self, request: Request, owner: FromPath[str], repo: FromPath[str]) -> Template:
+        """The member list of the Discord server design, asked for once it is shown."""
+        catalog, rows = await assessed_catalog()
+        library_id, _ = await _library_for(catalog, rows, owner, repo)
+        if library_id in catalog.excluded and not is_owner(request):
+            raise NotFoundException()
+        selected = next(row for row in rows if row["id"] == library_id)
+        excluded = set(catalog.excluded)
+        features, initialized = await tracking.features_for(selected["repository"])
+        tabs = ["health", "community", "issues", "packages", "addons", "forks",
+                *(["features"] if features or not initialized else []), *(["reviews"] if await feedback.reviews_enabled(request) else [])]
+        return Template(
+            "components/server-member-groups.html.jinja2",
+            headers=HEADERS,
+            context={
+                "repository": selected["repository"],
+                "branch": (selected.get("people_commit_window") or {}).get("branch") or selected.get("default_branch"),
+                "window": commit_window(selected),
+                "groups": members.groups(
+                    selected, [row for row in rows if row["id"] not in excluded], lambda id: library_url(request.app, id)),
+                "apps": members.library_bots(selected, tabs),
+                "bots": members.bots(selected),
             },
         )
 
@@ -549,16 +585,7 @@ class LibraryController(Controller):
 
         full_window = selected.get("people_commit_window")
         pulse_checked = (selected.get("pulse") or {}).get("checked")
-        people_checked = pulse_checked or selected.get("checked")
-        people_commit_window = None
-        if tab == "overview" and full_window:
-            people_commit_window = (
-                datetime.fromisoformat(full_window["since"]),
-                datetime.fromisoformat(full_window["until"]),
-            )
-        elif tab == "overview" and people_checked:
-            end = datetime.fromisoformat(people_checked).astimezone(UTC)
-            people_commit_window = (end - timedelta(days=365), end)
+        people_commit_window = commit_window(selected) if tab == "overview" else None
 
         headers = HEADERS
 

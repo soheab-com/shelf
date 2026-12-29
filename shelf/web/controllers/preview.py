@@ -41,10 +41,11 @@ def require_preview(_: ASGIConnection, __: BaseRouteHandler) -> None:
         raise NotFoundException()
 
 
-async def keep(moment: str, answer: str, message: str) -> None:
+async def keep(moment: str, answer: str, message: str) -> int:
     async with database.suggestions_transaction() as conn:
-        await conn.execute(
-            "INSERT INTO preview_feedback (moment, answer, message) VALUES (?, ?, ?)", (moment, answer, message))
+        row = await conn.fetchone(
+            "INSERT INTO preview_feedback (moment, answer, message) VALUES (?, ?, ?) RETURNING id", (moment, answer, message))
+    return row[0]
 
 
 async def record(event: str) -> None:

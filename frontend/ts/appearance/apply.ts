@@ -12,6 +12,8 @@ export type NavbarEdge = (typeof EDGES)[number];
 const ACCENTS = ['#5865f2', '#3ba55d', '#eb459e', '#ed4245', '#00a8fc', '#9b84ff'];
 const PALETTES = ['iris', 'lagoon', 'berry', 'citrus', 'ocean', 'forest', 'crimson', 'amber', 'slate', 'custom'];
 const CUSTOM = '#6045ba';
+/** Discord's themes that are light. The others are dark, whatever the color mode is. */
+const LIGHT_THEMES = 'mint-apple citrus-sherbert retro-raincloud hanami sunrise cotton-candy lofi-vibes desert-khaki'.split(' ');
 const TINT = 45;
 
 /** The defaults of the choices that aren't a plain attribute. */
@@ -70,6 +72,8 @@ export function tintOf(read: ReadChoice): number {
 }
 
 export function navbarPositionOf(read: ReadChoice): NavbarEdge {
+  // Discord has one layout: a phone shows its lists or a channel, and no bar under it.
+  if (root.dataset.style === 'server') return 'left';
   const position = EDGES.find(edge => edge === read('catalog-navbar-position'));
   if (position) return position;
   const { style } = root.dataset;
@@ -87,6 +91,10 @@ export function applyAppearance(read: ReadChoice): void {
   for (const [key, [attribute, , ...others]] of ROOT_CHOICES) {
     setAttribute(attribute, others.find(value => value === read(key)));
   }
+  const { style, discordTheme } = root.dataset;
+  if (discordTheme && (style === 'discord' || style === 'server')) setAttribute('theme', LIGHT_THEMES.includes(discordTheme) ? 'light' : 'dark');
+  // A message has one shape. What was chosen for the cards of other designs stays saved.
+  if (style === 'server') for (const name of ['catalog-result-view', 'catalog-grid-columns', 'card-banner-placement', 'catalog-section-navbar-bottom']) setAttribute(name, undefined);
   applyNavbarPosition(read);
   setAttribute('motion', wantsMotionToAdapt(read) && slowDevice() ? 'off' : undefined);
 

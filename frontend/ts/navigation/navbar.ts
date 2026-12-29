@@ -111,7 +111,8 @@ onChoicesChanged(keys => {
   if (['catalog-style', 'catalog-font', 'catalog-font-size', 'catalog-navbar-position'].some(key => keys.has(key))) refresh();
   // Only a reset changes these outside the page that edits them.
   if (source && [...keys].some(key => /^catalog-navbar-(order|placement)-/.test(key))) setItems(source.cloneNode(true) as HTMLElement);
-  if (keys.has(REMEMBER_TABS) && source) {
+  // The design decides whether a tab can lead back to a library.
+  if ((keys.has(REMEMBER_TABS) || keys.has('catalog-style')) && source) {
     if (choiceValue(REMEMBER_TABS) === 'off') forgetPlaces();
     setItems(source.cloneNode(true) as HTMLElement);
   }

@@ -5,7 +5,7 @@ import logging
 import re
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from litestar import Litestar, Request, Response, Router, get
 from litestar.response import Redirect
@@ -18,7 +18,7 @@ from shelf.db.database import database
 from shelf.paths import PROJECT
 from shelf.refresh.scan import is_dev_mode
 from shelf.refresh.scheduler import scheduler
-from shelf.web import assets, edge, error_alerts, feedback, icons, licenses, not_found, pages, visits
+from shelf.web import assets, edge, error_alerts, feedback, icons, licenses, members, not_found, pages, visits
 from shelf.web.controllers import CONTROLLERS
 from shelf.web.controllers.common import assessed_catalog, card_avatar
 
@@ -54,6 +54,18 @@ def configure_templates(engine: JinjaTemplateEngine) -> None:
     engine.engine.globals["icon_sets"] = assets.icon_sets
     engine.engine.globals["catalog_styles"] = visits.THEMES
     engine.engine.filters["card_avatar"] = card_avatar
+    # The first 42 bits of a Discord ID are when it was made, in milliseconds since 2015.
+    attribute = engine.engine.getitem  # a preview shows a made-up account, as a dictionary
+    engine.engine.filters["discord_joined"] = joined = lambda subject: (
+        datetime.fromtimestamp(((int(subject) >> 22) + 1_420_070_400_000) / 1000, UTC).strftime("%b %-d, %Y")
+    )
+    # Who is signed in, as the member list and the profile want it.
+    engine.engine.filters["as_member"] = lambda me: {
+        "name": attribute(me, "name") or attribute(me, "username"), "handle": attribute(me, "username"), "avatar": attribute(me, "avatar") or "",
+        "since": joined(subject) if attribute(me, "provider") == "discord" and (subject := attribute(me, "subject") or "").isdecimal() else "",
+        "roles": [], "facts": [],
+    }
+    engine.engine.filters["library_bot"] = members.library_bot
     engine.engine.filters["license_meaning"] = licenses.meaning
     engine.engine.filters["as_datetime"] = datetime.fromisoformat
     # Monorepo tags read "package@1.2.0"; the library's own name already says which package it is.

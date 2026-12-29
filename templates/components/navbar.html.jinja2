@@ -57,7 +57,7 @@
         {% endif %}
 
         <div role="group" data-navbar-section data-navbar-key="site-settings" data-navbar-row="2" aria-label="Settings">
-            <a href="{{ page }}/settings/look" data-catalog-destination="settings" data-navbar-overflow="never"{% if on_settings %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings"></span><span data-navbar-label>Settings</span></a>
+            <a href="{{ page }}/settings/look" data-catalog-destination="settings" data-navbar-overflow="never"{% if on_settings %} aria-current="page"{% endif %}><span data-navbar-icon data-icon="settings">{% if viewer and viewer.avatar %}<img class="navbar-me" src="{{ viewer.avatar }}" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer">{% endif %}</span><span data-navbar-label>Settings</span></a>
         </div>
     </nav>
 </div>

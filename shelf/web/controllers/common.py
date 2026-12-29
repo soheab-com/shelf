@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from heapq import nlargest
 from random import choice, sample
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -24,7 +25,7 @@ from litestar.handlers import BaseRouteHandler
 from litestar.response import Redirect
 
 from shelf import config
-from shelf.web import feedback, maintainers, preview
+from shelf.web import experiment, feedback, maintainers, oauth, preview
 from shelf.catalog import health as health_checks
 from shelf.catalog import understanding
 from shelf.catalog.detection import (
@@ -324,6 +325,24 @@ async def share_head(request: Request, selected: dict[str, Any] | None) -> Marku
     return share_meta.tags(*found) if found else Markup("")
 
 
+async def viewer(request: Request) -> oauth.Identity | None:
+    """Who is signed in, with Shelf's own sign-in or through soheab.com."""
+    if identity := await oauth.current_identity(request):
+        return identity
+    account, _ = await feedback.page_identity(request)
+    return oauth.Identity("discord", *account) if account else None
+
+
+def popular_libraries(catalog: Any, limit: int = 12) -> list[Any]:
+    """The most starred libraries that are still maintained: the servers in the Server design's rail."""
+    excluded = set(catalog.excluded)
+    year_ago = (datetime.now(UTC) - timedelta(days=365)).isoformat()
+    return nlargest(limit, (
+        library for library in catalog.libraries.values()
+        if not (library.fork or library.parents or library.archived or library.id in excluded) and (library.pushed or "") > year_ago
+    ), key=lambda library: library.stars)
+
+
 def repository_kind(fork: bool, parents: list[str]) -> str:
     if fork:
         return "fork"
@@ -373,6 +392,8 @@ async def base_context(
     return {
         "preferences": await preferences.context(request, include_recent=settings == "account"),
         "navbar_counts": navbar_counts,
+        "viewer": await viewer(request),
+        "server_libraries": popular_libraries(nav_catalog),
         "share_head": await share_head(request, selected),
         "admin_counts": admin_counts,
         "page": app.route_reverse("catalog-home").rstrip("/"),
@@ -407,6 +428,7 @@ async def base_context(
         "preview_mode": preview.mode(),
         "ai_search": understanding.available(),
         "preview_moments": preview.MOMENTS,
+        "experiment_moments": experiment.MOMENTS,
         "feature_updates": updates,
         "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),
         "latest_slides": [slide for slide in latest["slides"] if not slide.get("more")],

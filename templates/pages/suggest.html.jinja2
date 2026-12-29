@@ -34,7 +34,8 @@
             </div>
         </section>
         {% else %}
-        <section class="settings-card suggest-main">
+        <button type="button" class="button primary server-open" data-server-open>Suggest a library</button>
+        <section class="settings-card suggest-main" data-server-form="Suggest a library">
             {% if suggestion_error %}<p class="suggest-error" role="alert">{{ suggestion_error }}</p>{% endif %}
             <form method="post" action="{{ page }}/suggest" class="editor-form suggest-form">
                 <input type="hidden" name="kind" value="addition">
