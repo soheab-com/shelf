@@ -13,6 +13,10 @@
 # Scrapers send every request from another address and say they followed a link on Shelf. A browser that did has a
 # cookie from the page before, so @no_cookie_click only finds scrapers. The page they get sends a browser on without
 # a Referer, which doesn't match any more, so nobody is locked out.
+#
+# Others keep the cookie and open every page directly. A browser posted /here from its first page and got the
+# catalog-opened cookie for it, so @never_opened is a returning visitor without that. They get the same page, which posts
+# /here itself: a browser sees it once at most. Whoever turned view counting off never posts /here and is let through.
 
 (shelf_client) {
 	header_up X-Real-IP {http.request.header.CF-Connecting-IP}
@@ -90,6 +94,17 @@
 }
 
 # The scrapers' page.
+(shelf_check) {
+	header Cache-Control no-store
+	header Content-Type "text/html; charset=utf-8"
+	header Referrer-Policy no-referrer
+	respond <<HTML
+		<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Shelf</title>
+		<p>One moment. <a id="on" href="/">Continue to Shelf</a></p>
+		<script>const on = location.pathname + location.search; document.getElementById('on').href = on; const go = () => location.replace(on); fetch('/here', { method: 'POST', keepalive: true, signal: AbortSignal.timeout?.(2000) }).then(go, go)</script></html>
+		HTML 403
+}
+
 (shelf_scrapers) {
 	@no_cookie_click {
 		method GET
@@ -99,14 +114,19 @@
 		header_regexp own_page Referer ^https?://shelf\.soheab\.com/
 	}
 	handle @no_cookie_click {
-		header Cache-Control no-store
-		header Content-Type "text/html; charset=utf-8"
-		header Referrer-Policy no-referrer
-		respond <<HTML
-			<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Shelf</title>
-			<p>One moment. <a id="on" href="/">Continue to Shelf</a></p>
-			<script>const on = location.pathname + location.search; document.getElementById('on').href = on; location.replace(on)</script></html>
-			HTML 403
+		import shelf_check
+	}
+
+	@never_opened {
+		method GET
+		header Sec-Fetch-Mode navigate
+		header Sec-Fetch-Site none
+		header !Referer
+		header_regexp visited Cookie (?:^|;\s*)catalog-visited=
+		not header_regexp opened Cookie (?:^|;\s*)(?:catalog-opened=|catalog-health-views=off|shelf-owner=1)
+	}
+	handle @never_opened {
+		import shelf_check
 	}
 }
 
@@ -125,6 +145,8 @@
 
 	# Every page says it is open, which only a browser does. Visits without it count as bots.
 	handle /here {
+		@opened method POST
+		header @opened +Set-Cookie "catalog-opened=1; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Lax"
 		respond 204
 	}
 	import shelf_scrapers
