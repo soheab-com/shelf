@@ -34,9 +34,9 @@
 
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem 0; border-top: 1px solid var(--border); }
 
-.setting-row > label { display: grid; gap: .15rem; font-size: 1rem; font-weight: 400; }
+.setting-row > :is(label, div:has(> strong)) { display: grid; gap: .15rem; font-size: 1rem; font-weight: 400; }
 
-.setting-row > label span { font-size: var(--size-meta); color: var(--muted); }
+.setting-row > :is(label, div:has(> strong)) span { font-size: var(--size-meta); color: var(--muted); }
 
 .setting-row select { width: auto; min-width: min(100%, 10rem); max-width: 100%; }
 

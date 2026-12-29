@@ -1,8 +1,9 @@
 /** The Discord server design: the rail, the names and your corner stay in the page while the channel beside them changes. */
+import { notify } from '../components/message.js';
 import { placeBeside } from '../components/place.js';
 import { presentSheet } from '../components/snap-sheet.js';
 import { onPage } from '../core/page.js';
-import { sameRepository } from '../pages/compare-selection.js';
+import { sameRepository, selected, toggleSelection } from '../pages/compare-selection.js';
 import { updateMembers } from './server-members.js';
 import { viewed, type Viewed } from '../pages/viewed.js';
 
@@ -50,6 +51,8 @@ function markCurrent(path: string | undefined): void {
   for (const item of rail!.querySelectorAll<HTMLAnchorElement>(ITEM)) {
     if (item.pathname.toLowerCase() === path?.toLowerCase() && !item.search) item.setAttribute('aria-current', 'true');
     else item.removeAttribute('aria-current');
+    // For the line beside it: Safari doesn't always notice a change inside `:has()`.
+    item.closest('li')!.toggleAttribute('data-here', item.hasAttribute('aria-current'));
   }
 }
 
@@ -160,21 +163,50 @@ onPage(() => {
 });
 
 // One Overflow Menu for every library in a list.
-document.addEventListener('click', event => {
-  const menu = document.getElementById('server-menu');
-  const button = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-card-menu]') : null;
-  if (!menu || (!button && !menu.contains(event.target as Node))) return;
-  if (!button) {
-    if ((event.target as Element).closest('a')) menu.hidePopover();
-    return;
-  }
-  const home = button.closest('.library-card')!.querySelector<HTMLAnchorElement>('.card-title')!.href;
-  const pages: Record<string, string> = { health: '/health', activity: '/issues', packages: '/packages' };
+let menuOf: { repository: string; name: string; home: string; favorite: HTMLButtonElement | null } | undefined;
+
+function openMenu(menu: HTMLElement, button: HTMLElement): void {
+  const card = button.closest('.library-card')!, title = card.querySelector<HTMLAnchorElement>('.card-title')!;
+  const repository = button.dataset.repository!;
+  menuOf = { repository, name: title.textContent!, home: title.href, favorite: card.querySelector<HTMLButtonElement>('.favorite-toggle') };
   for (const link of menu.querySelectorAll<HTMLAnchorElement>('a')) {
-    const page = pages[link.dataset.menu!];
-    link.href = page ? home + page : `https://github.com/${button.dataset.repository}`;
+    link.href = link.dataset.menu === 'github' ? `https://github.com/${repository}` : `${title.href}/${link.dataset.menu}`;
   }
+  const item = (name: string): HTMLElement => menu.querySelector<HTMLElement>(`[data-menu-do=${name}]`)!;
+  item('compare').firstElementChild!.textContent = selected().some(repo => sameRepository(repo, repository)) ? 'Remove from comparison' : 'Add to comparison';
+  item('favorite').hidden = !menuOf.favorite;
+  item('favorite').firstElementChild!.textContent = menuOf.favorite?.value === 'remove' ? 'Remove from favorites' : 'Add to favorites';
+  item('share').hidden = !navigator.share;
   menu.showPopover();
   placeBeside(menu, button);
+}
+
+async function choose(action: string): Promise<void> {
+  if (!menuOf) return;
+  const { repository, name, home, favorite } = menuOf;
+  if (action === 'compare') {
+    const message = toggleSelection(repository);
+    const { href } = document.querySelector<HTMLAnchorElement>('[data-compare-pending]')!;
+    notify(message, selected().length ? { href, text: 'Open Compare' } : undefined);
+  } else if (action === 'favorite') favorite?.click();
+  // Closing the phone's own share menu again rejects this.
+  else if (action === 'share') await navigator.share({ title: name, url: home }).catch(() => {});
+  else {
+    try {
+      await navigator.clipboard.writeText(home);
+      notify('Link copied.');
+    } catch { notify('Your browser didn’t let Shelf copy the link.'); }
+  }
+}
+
+document.addEventListener('click', event => {
+  const menu = document.getElementById('server-menu');
+  if (!menu || !(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLElement>('[data-card-menu]');
+  if (button) openMenu(menu, button);
+  const item = menu.contains(event.target) ? event.target.closest<HTMLElement>('a, button') : null;
+  if (!item) return;
+  menu.hidePopover();
+  if (item.dataset.menuDo) void choose(item.dataset.menuDo);
 });
 addEventListener('scroll', () => document.querySelector<HTMLElement>('#server-menu:popover-open')?.hidePopover(), { passive: true });

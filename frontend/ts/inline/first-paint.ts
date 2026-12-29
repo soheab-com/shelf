@@ -4,8 +4,18 @@
  */
 import { applyAppearance } from '../appearance/apply.js';
 import { drawDesign, redraw } from '../appearance/drawings.js';
+import { ROOT_CHOICES } from '../appearance/root-choices.js';
+
+// A shared link can bring a design: ?theme=server. `linked-style.ts` saves it once the page is there.
+const address = new URL(location.href), wanted = address.searchParams.get('theme')?.toLowerCase();
+if (wanted) {
+  if (ROOT_CHOICES.get('catalog-style')!.slice(1).includes(wanted)) window.shelfLinkedStyle = wanted;
+  address.searchParams.delete('theme');
+  history.replaceState(history.state, '', address);
+}
 
 window.shelfChoice = key => {
+  if (key === 'catalog-style' && window.shelfLinkedStyle) return window.shelfLinkedStyle;
   const account = window.shelfPreferences;
   if (account?.values && account.keys.includes(key)) return account.values[key] ?? null;
   try { return localStorage.getItem(key); } catch { return null; }

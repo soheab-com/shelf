@@ -453,7 +453,8 @@ class CatalogController(Controller):
             )
 
         scoped_rows = [row for row in rows if matches_filters(row)]
-        if not request.query_params:
+        # `?theme=` only picks the design (frontend/ts/appearance/linked-style.ts).
+        if set(request.query_params) <= {"theme"}:
             # Use the same candidate set as the default Overview, before ranking or preview limits.
             home_repositories = [
                 {

@@ -26,6 +26,8 @@ interface Window {
   shelfPreferences?: ShelfPreferences | null;
   /** Reads a saved setting, from the account or this browser. Set by `first-paint.ts`. */
   shelfChoice: (key: string) => string | null;
+  /** The design from a shared link, until it is saved. Set by `first-paint.ts`. */
+  shelfLinkedStyle?: string;
   /** Where each design's icons are. Set by the base template. */
   shelfIconSets?: Record<string, string>;
   /** The sets that are loaded. */

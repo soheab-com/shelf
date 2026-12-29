@@ -22,6 +22,7 @@ CHOICES = {
     "catalog-server-recent": "on off",
     "catalog-server-members": "on off",
     "catalog-style-gradient": "on off",
+    "catalog-flat": "on off",
     "catalog-font": "dm-sans inter manrope nunito plus-jakarta-sans atkinson-hyperlegible-next saira system serif",
     "catalog-font-size": "tiny extra-small small large extra-large",
     "catalog-corners": "square sharp round extra",

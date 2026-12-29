@@ -1,12 +1,12 @@
 {# The Server design's frame: libraries as servers, the name of the one you're in, and your own corner under the channels.
    Every other design hides it, and then the browser doesn't fetch the pictures. `navigation/server-frame.ts` keeps it up to date. #}
 {% macro server(id, name, avatar, current=false, guest=false) %}
-<li{% if guest %} data-server-guest{% elif id %} data-server-popular{% endif %}><a class="server-rail__item" href="{{ library_url(id) }}" aria-label="{{ name }}" title="{{ name }}"{% if current %} aria-current="true"{% endif %}>{% if avatar %}<img src="{{ avatar | card_avatar }}" alt="" width="48" height="48" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span aria-hidden="true">{{ name[:2] }}</span>{% endif %}</a></li>
+<li{% if guest %} data-server-guest{% elif id %} data-server-popular{% endif %}{% if current %} data-here{% endif %}><a class="server-rail__item" href="{{ library_url(id) }}" aria-label="{{ name }}" title="{{ name }}"{% if current %} aria-current="true"{% endif %}>{% if avatar %}<img src="{{ avatar | card_avatar }}" alt="" width="48" height="48" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span aria-hidden="true">{{ name[:2] }}</span>{% endif %}</a></li>
 {% endmacro %}
 <div class="server-frame" data-server-frame>
     <nav class="server-rail" aria-label="Libraries">
         <ul>
-            <li><a class="server-rail__item server-rail__home" href="{{ route_url('catalog-home') }}" aria-label="Shelf" title="Shelf"{% if not selected %} aria-current="true"{% endif %}><img data-logo src="{{ static_url('/favicon.svg') }}" alt="" width="48" height="48"></a></li>
+            <li{% if not selected %} data-here{% endif %}><a class="server-rail__item server-rail__home" href="{{ route_url('catalog-home') }}" aria-label="Shelf" title="Shelf"{% if not selected %} aria-current="true"{% endif %}><img data-logo src="{{ static_url('/favicon.svg') }}" alt="" width="48" height="48"></a></li>
             {% if selected and selected.id not in server_libraries | map(attribute='id') | list %}{{ server(selected.id, selected.name, selected.avatar, true, true) }}{% endif %}
             {% for row in server_libraries %}
             {{ server(row.id, row.name, row.avatar, selected and selected.id == row.id) }}
@@ -82,11 +82,18 @@
         </div>
     </div>
     <div class="server-menu" id="server-menu" popover>
-        <p>More about this library</p>
-        <a data-menu="health">Health details</a>
-        <a data-menu="activity">Activity</a>
-        <a data-menu="packages">Packages</a>
+        <button type="button" data-menu-do="compare"><span>Add to comparison</span><span data-icon="layers" aria-hidden="true"></span></button>
+        <button type="button" data-menu-do="favorite" hidden><span>Add to favorites</span><span data-icon="star" aria-hidden="true"></span></button>
         <hr>
+        <a data-menu="health">Health details<span data-icon="heart-pulse" aria-hidden="true"></span></a>
+        <a data-menu="features">Discord features<span data-icon="blocks" aria-hidden="true"></span></a>
+        <a data-menu="issues">Activity<span data-icon="git-commit" aria-hidden="true"></span></a>
+        <a data-menu="packages">Packages<span data-icon="package" aria-hidden="true"></span></a>
+        <a data-menu="addons">Add-ons<span data-icon="blocks" aria-hidden="true"></span></a>
+        <a data-menu="forks">Forks<span data-icon="git-fork" aria-hidden="true"></span></a>
+        <hr>
+        <button type="button" data-menu-do="copy"><span>Copy Link</span><span data-icon="copy" aria-hidden="true"></span></button>
+        <button type="button" data-menu-do="share" hidden><span>Share</span><span data-icon="share" aria-hidden="true"></span></button>
         <a data-menu="github" rel="noopener">GitHub<span data-icon="arrow-up-right" aria-hidden="true"></span></a>
     </div>
     {# The chat bar on pages that have no search of their own. #}

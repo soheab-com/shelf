@@ -64,7 +64,7 @@ function show(element: HTMLElement, nudge = false): void {
 /** Points something out right after it happened. Says whether it could. */
 export function pointOut(element: HTMLElement, text: string): boolean {
   if (document.hidden || document.documentElement.hasAttribute('data-hints') || !element.checkVisibility()
-    || document.querySelector('dialog[open], :popover-open')) return false;
+    || document.querySelector('dialog[open], :popover-open, .experiment-card:not([hidden]), html[data-server-lists], html[data-members-open]')) return false;
   const before = element.dataset.tip;
   element.dataset.tip = text;
   show(element, true);
@@ -123,7 +123,7 @@ onPage(signal => {
       clearTimeout(waiting.get(target));
       if (!isIntersecting) continue;
       waiting.set(target, window.setTimeout(() => {
-        if (document.hidden || owner || document.querySelector('dialog[open], :popover-open, .site-review-invite:not([hidden])')) return;
+        if (document.hidden || owner || document.querySelector('dialog[open], :popover-open, .site-review-invite:not([hidden]), .experiment-card:not([hidden]), html[data-server-lists], html[data-members-open]')) return;
         const element = target as HTMLElement;
         observer.disconnect();
         waiting.forEach(clearTimeout);

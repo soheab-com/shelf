@@ -1,4 +1,5 @@
 /** The Discord server design as an experiment: an invitation to try it, questions while it's in use, and the way back. */
+import { linked } from '../appearance/linked-style.js';
 import { stylesOf } from '../appearance/server-styles.js';
 import { notify } from '../components/message.js';
 import { openDialog } from '../components/snap-sheet.js';
@@ -258,7 +259,11 @@ if (corner && window.top === window.self) {
   document.addEventListener('shelf:style-chosen', () => setTimeout(() => follow('settings')));
 
   onPage(signal => {
-    follow(syncsPreferences() ? 'account' : 'settings');
+    if (linked?.style === STYLE && !load().on) {
+      const { before } = linked;
+      update(state => { state.before = before; });
+      follow('link');
+    } else follow(syncsPreferences() ? 'account' : 'settings');
     if (document.body.dataset.place === 'admin') return;
     if (load().on) {
       let another = false;

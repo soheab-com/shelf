@@ -2071,7 +2071,7 @@ html:has(dialog:is(.snap-sheet, .side-panel)[open]) { overflow: hidden; overscro
 /* ---- One message, the same on every page: a date, who posted it and when, a heading, a line of text, and components 8px apart.
    A heading is markdown's # (1.5rem) or ### (1rem), small print is -#, and what an app can't draw isn't here: no pills, no panels
    in a container, no fields outside a modal, no columns. ---- */
-.server-day, .server-open, .server-select, .server-links { display: none; }
+.server-day, .server-open, .server-select, .server-links, .server-recent { display: none; }
 /* The button that opens a form in a pop-up exists only in this design. */
 :root:root:root:root:not([data-style=server]) .server-open { display: none; }
 /* ---- Members, and the profile that a name opens. ---- */

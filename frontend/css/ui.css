@@ -1288,3 +1288,8 @@
 .experiment-note { font-size: var(--size-meta); }
 .experiment-note:empty { display: none; }
 @media print { .experiment-card { display: none; } }
+
+/* The build puts var(--flat, …) around every blurred shadow (frontend/build.mjs). */
+:root[data-flat=on] { --flat: 0 0 #0000; }
+/* The lens of the Glass bar gets its own from a script. */
+:root[data-flat=on] .lg-navbar__lens { box-shadow: none !important; }

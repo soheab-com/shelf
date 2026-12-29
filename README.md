@@ -26,6 +26,11 @@ show. A What's new tour covers each release.
 The admin area handles refresh scheduling, discovery, suggestions, visitor stats,
 sign-in setup and site-wide switches.
 
+### Linking to a design
+
+Add `theme` to any address to open it in one of the designs: `default`, `material`, `glass`, `discord`, `server` or
+`burgundy`, as in `https://shelf.soheab.com/?theme=server`. The visitor keeps that design until they choose another.
+
 ## Run locally
 
 Shelf needs Python 3.15 and Node 22.

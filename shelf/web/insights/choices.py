@@ -15,7 +15,7 @@ from shelf.web.visits import THEMES
 
 NAMES = {
     "discord-libraries-mode": "Color mode", "discord-libraries-accent": "Accent color", "catalog-style": "Design", "catalog-material": "Material palette", "catalog-discord-theme": "Discord theme", "catalog-server-recent": "Recent libraries in the server list", "catalog-server-members": "Member list",
-    "catalog-custom": "Own Material color", "catalog-glass": "Glass tint", "catalog-font": "Font", "catalog-font-size": "Text size", "catalog-start-tab": "Opening tab",
+    "catalog-custom": "Own Material color", "catalog-flat": "Flat look", "catalog-glass": "Glass tint", "catalog-font": "Font", "catalog-font-size": "Text size", "catalog-start-tab": "Opening tab",
     "catalog-remember-tabs": "Return to where you were", "catalog-remember-scroll": "Remember scroll position", "catalog-one-search": "One box to search and describe",
     "catalog-search-bar": "Search bar outside Home", "catalog-section-navbar-bottom": "Section tabs at the bottom", "catalog-home-books": "Books on Home",
     "catalog-news-teaser": "Recent releases on Home", AI: "Let AI read descriptions", "catalog-hints": "Point out features", "catalog-motion": "All animations", "catalog-result-view": "Layout of lists",
@@ -23,7 +23,7 @@ NAMES = {
 }
 SECTIONS = (
     ("Search", re.compile(r"search|-ai$")),
-    ("Look", re.compile(r"mode|accent|style|material|custom|glass|font|corners|borders|shadow")), ("Animations", re.compile(r"motion")),
+    ("Look", re.compile(r"mode|accent|style|flat|material|custom|glass|font|corners|borders|shadow")), ("Animations", re.compile(r"motion")),
     ("Navigation", re.compile(r"navbar|tab|bar$|scroll")), ("Cards and lists", re.compile(r"card|result|grid|banner")), ("Health", re.compile(r"health")),
     ("Everything else", re.compile("")),
 )

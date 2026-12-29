@@ -39,7 +39,7 @@ export const ROOT_CHOICES = new Map<string, RootChoice>([
   ['catalog-motion', ['motion-all', 'on', 'off']],
   ...switches('', 'motion-pages motion-shared motion-sheets motion-highlights motion-press motion-books motion-design home-books', 'on'),
   ...switches('', 'color-accents navbar-sticky', 'on'),
-  ...switches('', 'style-gradient card-compact', 'off'),
+  ...switches('', 'style-gradient card-compact flat', 'off'),
   ...switches('', 'card-avatar card-banner card-repository card-description card-language card-language-icon '
     + 'card-relationship card-archived card-stars card-forks card-activity card-favorites', 'on'),
   ...switches('', 'health-icon health-score health-notice health-card health-tab health-stats health-history health-outlook '

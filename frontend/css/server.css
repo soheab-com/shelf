@@ -34,8 +34,8 @@
         & li:first-child { padding-block-end: 9px; border: 0; &::after { content: ""; position: absolute; inset-block-end: 0; width: 32px; height: 1px; background: var(--border); } }
         /* The pill: a dot isn't shown, half its height under the pointer, all of it where you are. */
         & li::before { content: ""; position: absolute; inset-inline-start: 0; inset-block-start: 20px; width: 4px; height: 40px; translate: 0 -50%; scale: 1 0; border-radius: 0 4px 4px 0; background: var(--strong); }
-        & li:has([aria-current])::before { scale: 1 1; }
-        @media (hover: hover) { & li:has(a:hover:not([aria-current]))::before { scale: 1 .5; } }
+        & li[data-here]::before { scale: 1 1; }
+        @media (hover: hover) { & li:not([data-here]):hover::before { scale: 1 .5; } }
         @media (prefers-reduced-motion: no-preference) { :root:not([data-motion=off], [data-motion-all=off], [data-motion-highlights=off]) & li::before { transition: scale .3s var(--spring); } }
     }
     & .server-rail__item {
@@ -408,7 +408,7 @@
     & p { margin: 0; padding: 8px; color: var(--muted); font-weight: 500; }
     & a { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 32px; padding: 0 8px; border-radius: var(--round-small); color: var(--strong); font-weight: 500; text-decoration: none; & [data-icon] { display: grid; width: 1rem; color: var(--muted); } }
     & hr { width: calc(100% - 16px); height: 1px; margin: 8px; border: 0; background: var(--border); }
-    & button { min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--round-small); background: none; box-shadow: none; color: var(--strong); font: inherit; font-weight: 500; justify-content: start; text-align: start; }
+    & button { min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--round-small); background: none; box-shadow: none; color: var(--strong); font: inherit; font-weight: 500; justify-content: space-between; gap: 1.5rem; text-align: start; & [data-icon] { display: grid; width: 1rem; color: var(--muted); } }
     & :is(a, button):focus-visible { outline: 2px solid var(--link); }
     @media (hover: hover) { & :is(a, button):hover { background: var(--wash-hover); } }
 }
@@ -777,3 +777,11 @@
 /* A channel is narrow whatever the window is, so each feature is a message of its own. */
 :root:root:root[data-style=server] main .gf-cards { grid-template-columns: minmax(0, 1fr); }
 :root:root:root:root[data-style=server] main .appearance-preview .language-badge { width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: .8125rem; &::before, &::after { content: none; } }
+
+/* What you opened last of this list: a title and one row of link buttons. */
+:root:root:root[data-style=server] main .server-recent:not([hidden]) {
+    display: grid; gap: 8px; margin: 0 0 1rem;
+    & h2 { margin: 0; color: var(--strong); font-size: 1rem; font-weight: 700; line-height: 1.375; }
+    & div { display: flex; flex-wrap: wrap; gap: 8px; }
+    & img { width: 20px; height: 20px; border-radius: var(--round-small); object-fit: cover; }
+}

@@ -33,7 +33,7 @@ MOMENTS: dict[str, tuple[str, dict[str, str]]] = {
     MISMATCH: ("What doesn’t match Discord?", {}),
 }
 EVENTS = ("shown", "joined", "returned", "declined", "left")
-SOURCES = {"invitation": "the invitation", "settings": "Settings", "account": "their synced settings"}
+SOURCES = {"invitation": "the invitation", "settings": "Settings", "link": "a shared link", "account": "their synced settings"}
 FEATURES = {
     "members": "member list", "profiles": "profiles", "themes": "Discord themes", "search": "chat bar", "menu": "library menu", "phone": "phone",
 }

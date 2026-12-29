@@ -105,6 +105,13 @@
         </div>
         {% endif %}
     </div>
+    {# The Server design: what you opened of this list. The browser fills it, because only it knows (`navigation/server-recent.ts`). #}
+    {% if result_start <= 1 and not excluded and not (filters.q or filters.intent or filters.parent or filters.upstream) %}
+    <section class="server-recent" data-server-recents="{{ 'language' if group else 'fork' if filters.fork == 'fork' else filters.kind if filters.kind in ('wrapper', 'addon') else '' }}" data-language="{{ group or '' }}" aria-labelledby="server-recent-title" hidden>
+        <h2 id="server-recent-title">Recently visited</h2>
+        <div></div>
+    </section>
+    {% endif %}
     {% for label, entries in grouped.items() %}
     <section class="listing-group" aria-label="{{ group_label(label) }}">
         <div class="group-heading">

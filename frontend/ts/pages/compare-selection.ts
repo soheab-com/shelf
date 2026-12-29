@@ -69,20 +69,24 @@ addEventListener('storage', event => {
   showSelection();
 });
 
+/** Adds a repository, or takes it out again. Returns what happened, to tell the visitor. */
+export function toggleSelection(repository: string): string {
+  const others = selection.filter(repo => !sameRepository(repo, repository));
+  if (others.length < selection.length) {
+    saveSelection(others);
+    return `Removed ${repository} from comparison.`;
+  }
+  if (selection.length === LIMIT) return 'Four repositories selected. Open Compare to remove one.';
+  saveSelection([...selection, repository]);
+  return `Added ${repository} to comparison.`;
+}
+
 document.addEventListener('click', event => {
   if (event.defaultPrevented || !plainClick(event) || !(event.target instanceof Element)) return;
   const repository = event.target.closest<HTMLElement>('[data-compare-repository]')?.dataset.compareRepository;
   if (!repository) return;
   event.preventDefault();
-  const others = selection.filter(repo => !sameRepository(repo, repository));
-  if (others.length < selection.length) {
-    saveSelection(others);
-    announce(`Removed ${repository} from comparison.`);
-  } else if (selection.length === LIMIT) {
-    announce('Four repositories selected. Open Compare to remove one.');
-    document.querySelector<HTMLAnchorElement>('[data-compare-pending]')!.focus();
-  } else {
-    saveSelection([...selection, repository]);
-    announce(`Added ${repository} to comparison.`);
-  }
+  const before = selection;
+  announce(toggleSelection(repository));
+  if (selection === before) document.querySelector<HTMLAnchorElement>('[data-compare-pending]')!.focus();
 });

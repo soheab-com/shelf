@@ -1,6 +1,8 @@
 /** Everything Shelf does after the page is drawn. Features register themselves in `core/page.ts`. */
 import './core/pointer-focus.js';
+import './components/dismiss.js';
 import './appearance/holographic.js';
+import './appearance/linked-style.js';
 import './components/controls.js';
 import './components/describe-box.js';
 import './components/dialogs.js';
@@ -57,6 +59,7 @@ import { restoreAfterReload } from './navigation/scroll.js';
 import { watchScan } from './navigation/visit.js';
 // Last, so every feature sees a click before it becomes a visit.
 import './navigation/links.js';
+import './navigation/server-recent.js';
 
 onContent(renderRelativeTimes);
 onPage(configureSync);
