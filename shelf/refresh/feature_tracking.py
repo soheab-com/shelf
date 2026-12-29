@@ -293,6 +293,8 @@ class LibraryTrackingCache:
                 "SELECT 1 FROM scan_state WHERE key = 'feature_tracking_initialized'"
             )
             previous = dict(cached)
+            if previous and not indexed:
+                raise ValueError("The tracker listed no libraries, although it did before")
             detected_at = datetime.now(UTC).isoformat()
             events = []
             initial_import = not previous and initialized is None
