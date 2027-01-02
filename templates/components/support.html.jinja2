@@ -1,0 +1,110 @@
+{# Asks whether people use Shelf (reviews/support.ts): a line on the page, then one question at a time in a dialog. It stays until an answer is sent, and closing it lasts until a reload. #}
+{# In a new tab, so an answer that isn't finished stays. #}
+{% macro link(href, text) %}<a href="{{ href }}" target="_blank" rel="noopener">{{ text }}</a>{% endmacro %}
+{% macro chip(key, label) %}<button type="button" class="button" data-support-reason="{{ key }}" aria-pressed="false">{{ label }}</button>{% endmacro %}
+{% set health, compare, features = route_url('catalog-about-tab', tab='health'), route_url('catalog-compare'), page ~ '/features' %}
+<aside class="support-note" data-support data-needs-script aria-labelledby="support-question">
+    <strong id="support-question">Do you use Shelf?</strong>
+    <button type="button" class="support-note__about" popovertarget="support-about" data-peek aria-label="What is this even about?">What’s this?</button>
+    <div class="peek" id="support-about" popover role="dialog" aria-label="What Shelf is about" data-sheet-title="What’s this about?">
+        <span class="peek__summary">Shelf helps you pick a library for your Discord bot or app.</span>
+        <span class="peek__line">See which ones are healthy, what they support, and compare them.</span>
+        <a class="peek__more" href="{{ route_url('catalog-about') }}#about-highlights">More about Shelf<span data-icon="chevron-right" aria-hidden="true"></span></a>
+        {% if nav_section != 'support' %}<a class="peek__more" href="{{ route_url('catalog-support') }}">See the numbers<span data-icon="chevron-right" aria-hidden="true"></span></a>{% endif %}
+    </div>
+    <div class="support-note__answers" role="group" aria-labelledby="support-question">
+        {% for key, (label, reply, more) in support_answers.items() %}<button type="button" class="button{% if loop.first %} primary{% endif %}" data-support-answer="{{ key }}" data-reply="{{ reply }}" data-more="{{ more }}">{{ label }}</button>{% endfor %}
+    </div>
+    <button type="button" class="support-note__close" data-support-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
+</aside>
+<dialog class="feature-dialog question support-dialog" data-support-dialog aria-label="Do you use Shelf?">
+    <form>
+        <div class="support-dialog__bar">
+            <button type="button" data-support-back aria-label="Back"><span data-icon="arrow-left" aria-hidden="true"></span></button>
+            <div class="support-dialog__dots" role="group" aria-label="Questions" data-support-dots></div>
+            <button type="button" data-dialog-close aria-label="Close"><span data-icon="x" aria-hidden="true"></span></button>
+        </div>
+        <div class="support-dialog__steps" data-sheet-scroll>
+            <section data-step="again" data-one hidden>
+                <h2 tabindex="-1">Will you use it again?</h2>
+                <div class="support-dialog__three">{% for key, label in support_again.items() %}{{ chip(key, label) }}{% endfor %}</div>
+            </section>
+            <section data-step="often" data-one hidden>
+                <h2 tabindex="-1">How often do you come by?</h2>
+                <div class="support-dialog__chips">{% for key, label in support_often.items() %}{{ chip(key, label) }}{% endfor %}</div>
+                <input type="text" maxlength="150" autocomplete="off" data-label="Comes by" aria-label="What brings you here?" placeholder="What brings you here?">
+            </section>
+            <section data-step="recommend" data-one hidden>
+                <div><h2 tabindex="-1">Would you recommend Shelf?</h2><p>0 is not at all, 10 is for sure.</p></div>
+                <div class="support-dialog__scores">{% for key, label in support_scores.items() %}{{ chip(key, label) }}{% endfor %}</div>
+                <input type="text" maxlength="200" autocomplete="off" data-label="Recommends" aria-label="Why that number?" placeholder="Why that number?">
+            </section>
+            <section data-step="reasons" hidden>
+                <h2 tabindex="-1">What puts you off?</h2>
+                <div class="support-dialog__chips">{% for key, label in support_reasons.items() %}{{ chip(key, label) }}{% endfor %}</div>
+            </section>
+            <section data-step="made" hidden>
+                <div><h2 tabindex="-1">What gives it away?</h2><p data-because></p></div>
+                <div class="support-dialog__chips">{% for key, label in support_made.items() %}{{ chip(key, label) }}{% endfor %}</div>
+                <input type="text" maxlength="150" autocomplete="off" data-label="Gives it away" aria-label="Which part exactly?" placeholder="Which part exactly?">
+            </section>
+            <section data-step="matters" hidden>
+                <div><h2 tabindex="-1">Why does that matter to you?</h2><p data-because></p></div>
+                <div class="support-dialog__chips">{% for key, label in support_matters.items() %}{{ chip(key, label) }}{% endfor %}</div>
+                <input type="text" maxlength="200" autocomplete="off" data-label="Why it matters" aria-label="In your own words" placeholder="In your own words">
+            </section>
+            <section data-step="where" hidden>
+                <div><h2 tabindex="-1">Where does it go wrong?</h2><p data-because></p></div>
+                <div class="support-dialog__chips">{% for key, label in support_where.items() %}{{ chip(key, label) }}{% endfor %}</div>
+                <input type="text" maxlength="150" autocomplete="off" data-label="Goes wrong" aria-label="What happens there?" placeholder="What happens there?">
+            </section>
+            <section data-step="trust" hidden>
+                <div><h2 tabindex="-1">What looks wrong?</h2><p data-because></p></div>
+                <textarea rows="3" maxlength="300" data-label="Looks wrong" aria-label="What looks wrong" placeholder="Which library, and what about it?"></textarea>
+                <p>Or {{ link(page ~ '/suggest', 'suggest a correction') }}.</p>
+            </section>
+            <section data-step="missing" hidden>
+                <div><h2 tabindex="-1">Which libraries?</h2><p data-because></p></div>
+                <textarea rows="3" maxlength="300" data-label="Missing" aria-label="Missing libraries" placeholder="Their GitHub links"></textarea>
+                <p>Or {{ link(page ~ '/suggest', 'suggest one') }} to get it on Shelf.</p>
+            </section>
+            <section data-step="much" hidden>
+                <div><h2 tabindex="-1">What’s too much?</h2><p data-because></p></div>
+                <div class="support-dialog__chips">{% for key, label in support_too_much.items() %}{{ chip(key, label) }}{% endfor %}</div>
+                <input type="text" maxlength="150" autocomplete="off" data-label="Take out first" aria-label="What would you take out first?" placeholder="What would you take out first?">
+            </section>
+            <section data-step="sites" hidden>
+                <div><h2 tabindex="-1">Which do you prefer?</h2><p data-because></p></div>
+                {# Checked in January 2027. #}
+                {% set about = {
+                    'site-discord': ('https://docs.discord.com/developers/developer-tools/community-resources', link('https://github.com/discord/discord-api-docs/pull/7873#issuecomment-3352976113', 'Not being updated') ~ ' · ' ~ link('https://github.com/discord/discord-api-docs/discussions/4456', '1,000+ bots only')),
+                    'site-advaith': ('https://libs.advaith.io', 'Good for features, ' ~ link('https://github.com/advaith1/libs/blob/main/libs.ts', 'filled in by hand')),
+                    'site-aitsys': (tracking_source.url ~ '/features', 'Powers ' ~ link(features, 'Shelf’s features') ~ ', no ' ~ link(health, 'health')),
+                    'site-unofficial': ('https://discordapi.com/unofficial/comparison.html', 'Last updated in April 2021'),
+                    'site-apacheli': ('https://github.com/apacheli/discord-api-libs', 'Marks archived ones, no ' ~ link(compare, 'comparing')),
+                    'site-awesome': ('https://github.com/japandotorg/awesome-discord', link('https://github.com/japandotorg/awesome-discord/commits', 'Last changed in July 2023')),
+                } %}
+                <ul class="support-dialog__sites">
+                    {% for key, label in support_sites.items() %}{% set url, note = about.get(key, ('', '')) %}
+                    <li>
+                        <button type="button" data-support-reason="{{ key }}" aria-pressed="false"{% if note %} aria-describedby="{{ key }}"{% endif %}><span data-icon="check" aria-hidden="true"></span>{{ label }}</button>
+                        {% if note %}<span id="{{ key }}">{{ note | safe }}</span>
+                        <a href="{{ url }}" target="_blank" rel="noopener" aria-label="Open {{ label }}"><span data-icon="external-link" aria-hidden="true"></span></a>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                <input type="text" maxlength="150" autocomplete="off" data-label="Other site" aria-label="What does it do better?" placeholder="What does it do better?">
+                <p>Shelf has {{ link(health, 'health') }}, {{ link(page ~ '/news', 'releases') }}, {{ link(compare, 'comparing') }} and {{ link(features, 'features') }} powered by {{ link(tracking_source.url ~ '/features', 'AITSYS’s tracker') }}.</p>
+            </section>
+            <section data-step="words" hidden>
+                <h2 tabindex="-1" data-support-more></h2>
+                <textarea rows="3" maxlength="350" data-label="" aria-label="Your message" placeholder="Optional"></textarea>
+            </section>
+            <section class="support-dialog__thanks" data-step="thanks" hidden>
+                <h2 tabindex="-1">Thanks, that helps!</h2>
+                {% if nav_section != 'support' %}<a class="button" href="{{ route_url('catalog-support') }}">See the numbers</a>{% endif %}
+            </section>
+        </div>
+        <button type="submit" class="button primary" data-support-next>Next</button>
+    </form>
+</dialog>

@@ -22,6 +22,7 @@ from shelf.web.controllers.preview import PreviewController
 from shelf.web.controllers.reviews import ReviewsController
 from shelf.web.controllers.settings import SettingsController
 from shelf.web.controllers.suggest import SuggestController
+from shelf.web.controllers.support import SupportController
 
 from shelf.web.controllers.refresh_request import RefreshRequestController
 from shelf.web.controllers.share import ShareController
@@ -36,6 +37,7 @@ CONTROLLERS = [
     ReviewsController,
     PreviewController,
     ExperimentController,
+    SupportController,
     SuggestController,
     AboutController,
     ContactController,

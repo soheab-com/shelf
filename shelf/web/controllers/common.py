@@ -25,7 +25,7 @@ from litestar.handlers import BaseRouteHandler
 from litestar.response import Redirect
 
 from shelf import config
-from shelf.web import experiment, feedback, maintainers, oauth, preview
+from shelf.web import experiment, feedback, maintainers, oauth, preview, support
 from shelf.catalog import health as health_checks
 from shelf.catalog import understanding
 from shelf.catalog.detection import (
@@ -378,7 +378,8 @@ async def base_context(
         )
     reviews_enabled = await feedback.reviews_enabled(request)
     switches = await feedback.switches(request)
-    updates = feature_updates(reviews_enabled, switches["favorites_enabled"], bool(await maintainers.offered(request)), understanding.available())
+    for_maintainers = await maintainers.offered(request)
+    updates = feature_updates(reviews_enabled, switches["favorites_enabled"], bool(for_maintainers), understanding.available())
     latest = updates[0]
     admin_counts = {}
     if admin:
@@ -429,6 +430,19 @@ async def base_context(
         "ai_search": understanding.available(),
         "preview_moments": preview.MOMENTS,
         "experiment_moments": experiment.MOMENTS,
+        "maintainers_edit": for_maintainers.edit,
+        "support": await support.until(),
+        "support_round": await support.current_round(),
+        "support_answers": support.ANSWERS,
+        "support_reasons": support.REASONS,
+        "support_sites": support.SITES,
+        "support_again": support.AGAIN,
+        "support_often": support.OFTEN,
+        "support_scores": support.SCORES,
+        "support_too_much": support.TOO_MUCH,
+        "support_made": support.MADE,
+        "support_matters": support.MATTERS,
+        "support_where": support.WHERE,
         "feature_updates": updates,
         "feature_weeks": feature_weeks(datetime.now(UTC).date(), updates),
         "latest_slides": [slide for slide in latest["slides"] if not slide.get("more")],

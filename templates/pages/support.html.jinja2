@@ -1,0 +1,43 @@
+{% extends "base.html.jinja2" %}
+
+{% block title %}Shelf in numbers{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{{ static_url('/css/settings.css') }}" data-page-style>
+    <link rel="stylesheet" href="{{ static_url('/css/about.css') }}" data-page-style>
+{% endblock %}
+
+{% block header %}
+    <header class="site-header settings-header"><div><h1 class="site-header__title">Shelf in numbers</h1></div></header>
+{% endblock %}
+
+{% block content %}
+    {% set total = answers.values() | sum %}
+    <div class="settings-stack about support-page">
+        <section class="settings-card about-chart" aria-labelledby="support-people">
+            <h2 id="support-people">People per day</h2>
+            {% if days %}
+            {% set most = days | map(attribute=1) | max or 1 %}
+            <p>About <strong>{{ average }}</strong> a day since {{ since.day }} {{ since.strftime('%B %Y') }}.</p>
+            <ul class="about-bars">
+                {% for day, count in days | reverse %}<li><span><time datetime="{{ day.isoformat() }}">{{ day.day }} {{ day.strftime('%B') }}</time></span><span class="about-bar" style="--w: {{ (count / most * 100) | round(1) }}%"></span><b>{{ count }}</b></li>{% endfor %}
+            </ul>
+            {% else %}<p>The first whole day isn’t over yet.</p>{% endif %}
+            <p class="about-note">An estimate. Bots that Shelf recognizes are left out, and so is anyone who turned off view counting. Days are in UTC.</p>
+        </section>
+        <section class="settings-card about-chart" aria-labelledby="support-answers">
+            <h2 id="support-answers">Do you use Shelf?</h2>
+            {% if total %}
+            <ul class="about-bars">
+                {% for key, count in answers.items() %}<li><span>{{ support_answers[key][0] }}</span><span class="about-bar" style="--w: {{ (count / total * 100) | round(1) }}%"></span><b>{{ count }}</b></li>{% endfor %}
+            </ul>
+            {% else %}<p>No answers yet.{% if support %} Yours could be the first.{% endif %}</p>{% endif %}
+            <p class="about-note">Only the first answer is shown here, not what people add to it.</p>
+        </section>
+        {% include "components/highlights.html.jinja2" %}
+        <section class="settings-card" aria-labelledby="support-libraries">
+            <h2 id="support-libraries">On Shelf</h2>
+            <p><strong>{{ '{:,}'.format(libraries) }}</strong> libraries, add-ons and forks. <a href="{{ route_url('catalog-about') }}">More about what’s on Shelf</a></p>
+        </section>
+    </div>
+{% endblock %}

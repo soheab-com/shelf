@@ -10,6 +10,7 @@
             {{ parts.toggle(flip, 'favorites_enabled', favorites_enabled, 'Favorites', 'Stars on cards and the Favorites page. Saved favorites stay stored when this is off.') }}
             {% if catalog_views_enabled %}{{ parts.toggle(flip, 'reviews_enabled', feedback_preview, 'Library reviews', 'Let people rate libraries, post and vote.') }}{% endif %}
             {{ parts.toggle(flip, 'site_reviews_enabled', site_reviews_enabled, 'Reviews of Shelf', 'The popup and page that ask how the site works. Earlier ones stay in the Inbox.') }}
+            {{ parts.toggle(flip, 'support_question', support, 'Ask who uses Shelf', ('Until ' ~ support.day ~ ' ' ~ support.strftime('%B') ~ '. ' if support else 'For 30 days. ') ~ 'A line on Home, lists and libraries. The review pop-up and the invitation to the Discord server design stay away meanwhile.') }}
         </div>
     </section>
     <section class="settings-group" id="maintainer-switches">

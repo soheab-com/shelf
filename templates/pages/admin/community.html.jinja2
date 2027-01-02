@@ -33,6 +33,35 @@
     </dl>
     <div class="settings-card">{{ parts.chart(data.chart, shown[filters['show']][1], shown[filters['show']][0] ~ ' per ' ~ period.unit, before=data.before) }}</div>
 </section>
+{% if support or all_given %}
+<section class="settings-group" id="support-answers">
+    <h2 class="settings-group__title">Do you use Shelf?</h2>
+    {% set chosen = given.values() | sum %}
+    <nav class="admin-period" aria-label="Answers">
+        {% for key, label in (('sent', 'Sent'), ('unsent', 'Not sent')) %}<a class="button" href="{{ filters.address(answers=key) }}#support-answers"{% if filters['answers'] == key %} aria-current="page"{% endif %}>{{ label }} <span class="tab-count">{{ chosen if filters['answers'] == key else all_given - chosen }}</span></a>{% endfor %}
+    </nav>
+    <dl class="settings-card admin-stats">
+        {% for key, count in given.items() %}{{ parts.stat(support_answers[key][0], '{:,}'.format(count)) }}{% endfor %}
+    </dl>
+    <p class="settings-footnote">Answers from any time, whatever the period. {% if support %}Asked until {{ support.day }} {{ support.strftime('%B') }}. {% endif %}<a href="{{ route_url('admin-tools') }}">Turn it {{ 'off' if support else 'on' }}</a> · <a href="{{ route_url('catalog-support') }}">What everyone sees</a></p>
+    <div class="settings-card"><form method="post" action="{{ route_url('manage-support-reset') }}" class="setting-row" data-ask="Delete all answers and ask everyone again?" data-ask-answer="Reset" data-ask-note="This can’t be undone.">
+        <p><strong>Start over</strong><span>Deletes every answer and asks everyone again.</span></p>
+        <button>Reset</button>
+    </form></div>
+</section>
+{% if reasons or again or often or scores %}<div class="admin-columns">
+    {{ parts.top_list('Will they use it again?', again) }}
+    {{ parts.top_list('How often they come by', often) }}
+    {{ parts.top_list('Would they recommend it, 0 to 10', scores, open=11, note=(score ~ ' on average') if scores else '') }}
+    {{ parts.top_list('Why it isn’t for them', reasons, open=14) }}
+    {{ parts.top_list('What gives it away', made, open=8) }}
+    {{ parts.top_list('Why that matters to them', matters, open=8) }}
+    {{ parts.top_list('Where it goes wrong', where, open=9) }}
+    {{ parts.top_list('What’s too much', too_much, open=9) }}
+    {{ parts.top_list('Sites they prefer', sites) }}
+</div>{% endif %}
+{{ feedback({'messages': written}) }}
+{% endif %}
 {% if trial %}
 <section class="settings-group">
     <h2 class="settings-group__title">New Shelf trial</h2>

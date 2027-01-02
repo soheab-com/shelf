@@ -252,7 +252,7 @@ export function presentSheet(
 }
 
 /** Opens a dialog from the markup: in the middle of a wide screen, as a sheet on a small one. */
-export function openDialog(dialog: HTMLDialogElement): void {
+export function openDialog(dialog: HTMLDialogElement, { initial }: { initial?: 'full' | 'medium' } = {}): void {
   if (dialog.open) return;
   const signal = pageSignal();
   const surface = dialog.firstElementChild;
@@ -269,5 +269,5 @@ export function openDialog(dialog: HTMLDialogElement): void {
     surface.classList.remove('sheet-surface');
   }, { once: true });
   dialog.showModal();
-  animateSheet(dialog, grip, surface.querySelector<HTMLElement>('[data-sheet-scroll]') ?? surface, signal);
+  animateSheet(dialog, grip, surface.querySelector<HTMLElement>('[data-sheet-scroll]') ?? surface, signal, { initial });
 }

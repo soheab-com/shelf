@@ -278,7 +278,7 @@ if (corner && window.top === window.self) {
     }
     update(state => { state.seen++; });
     // Settings shows the design itself.
-    if (onDesignPage() || !invites(load(), today())) return;
+    if (!invitation || onDesignPage() || !invites(load(), today())) return;
     whenFree(() => {
       if (!invites(load(), today())) return;
       invite();

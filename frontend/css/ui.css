@@ -1293,3 +1293,103 @@
 :root[data-flat=on] { --flat: 0 0 #0000; }
 /* The lens of the Glass bar gets its own from a script. */
 :root[data-flat=on] .lg-navbar__lens { box-shadow: none !important; }
+
+/* The question whether people use Shelf (components/support.html.jinja2): a line on the page, and a dialog with the rest. */
+.support-note { display: flex; align-items: center; gap: .5rem 1rem; margin-block-end: 1.25rem; padding: .85rem .75rem .85rem 1.35rem; border: 1px solid var(--c-separator); border-radius: var(--radius-inner, .8rem); background: var(--c-accent-soft); color: var(--c-text); font-size: var(--size-summary); }
+:root[data-support-done] .support-note { display: none; }
+.support-note > strong, .support-note__about { white-space: nowrap; }
+.support-note > strong { font-size: 1.4rem; line-height: 1.2; letter-spacing: -.02em; }
+.support-note__answers { display: flex; gap: .4rem; margin-inline-start: auto; }
+:root:root:root main .support-note .button { min-height: 52px; margin: 0; padding-inline: 1.3rem; font-size: var(--size-body); }
+:root:root:root main .support-note :is(.support-note__about, .support-note__close) { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font: inherit; color: var(--c-secondary); }
+:root:root:root main .support-note .support-note__about { text-decoration: underline; text-underline-offset: .2em; }
+:root:root:root main .support-note .support-note__close { flex: none; width: 44px; min-width: 44px; }
+.support-note .peek__more { display: flex; min-height: 40px; }
+@media (max-width: 720px) {
+    .support-note { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; gap: .5rem .75rem; padding: .7rem .85rem 1rem 1rem; }
+    .support-note__about { justify-self: start; }
+    .support-note__close { grid-area: 1 / 3; }
+    .support-note > strong { min-height: 44px; align-content: center; }
+    .support-note__answers { flex-wrap: wrap; grid-area: 2 / 1 / auto / -1; min-width: 0; margin: 0; }
+    .support-note > strong { font-size: clamp(1.15rem, 5.6vw, 1.4rem); }
+    :root[data-style=server] .support-note > strong { font-size: 1.1rem; }
+    :root[data-style=server] .support-note { gap: .4rem; padding-inline: .75rem .4rem; }
+    :root:root:root main .support-note .button { flex: 1 1 auto; min-width: 0; min-height: 56px; padding-inline: .5rem; font-size: var(--size-summary); white-space: nowrap; }
+}
+/* A message there is narrower than a page. */
+@media (min-width: 721px) {
+    :root[data-style=server] .support-note { gap: .4rem; padding-inline: .75rem .4rem; }
+    :root[data-style=server] .support-note > strong { font-size: 1.15rem; }
+    :root:root:root:root[data-style=server] main .support-note .button { min-height: 44px; padding-inline: .7rem; font-size: var(--size-summary); }
+    :root[data-style=server] .support-note__answers { gap: .25rem; }
+    :root:root:root:root[data-style=server] main .support-note .support-note__close { width: 32px; min-width: 32px; }
+}
+@media (max-width: 380px) {
+    .support-note { padding-inline: .75rem .6rem; }
+    .support-note__answers { gap: .3rem; }
+    :root:root:root:root main .support-note .button { padding-inline: .3rem; font-size: var(--size-meta); letter-spacing: -.01em; }
+    :root:root:root:root[data-style=server] main .support-note .button { padding-inline: .1rem; letter-spacing: -.03em; }
+    :root:root:root:root:root main .support-note .support-note__answers { flex-wrap: nowrap; }
+}
+@media print { .support-note { display: none; } }
+
+.support-dialog { --pad: 1.15rem; width: min(42rem, calc(100% - 2rem)); }
+.support-dialog > form { display: flex; flex-direction: column; gap: .75rem; max-height: calc(100dvh - 3rem); padding: .75rem 1.15rem 1.15rem; }
+.support-dialog__bar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; flex: none; margin-inline: -.6rem; }
+:root:root:root .support-dialog .support-dialog__bar > button { width: 44px; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--c-secondary); }
+.snap-sheet .support-dialog__bar { margin-block-start: -1.4rem; }
+:root[data-style=server] .snap-sheet .support-dialog__bar { margin-block-start: 0; }
+.support-dialog__dots { display: flex; justify-content: center; min-width: 0; }
+:root:root:root .support-dialog .support-dialog__dots button { flex: 0 1 2.15rem; min-width: 0; height: 44px; min-height: 0; padding: 0 .17rem; border: 0; background: none; box-shadow: none; }
+.support-dialog__dots button::before { display: block; width: 100%; height: .3rem; content: ""; border-radius: 1rem; background: var(--c-separator); }
+.support-dialog__dots button[data-on]::before { background: var(--c-accent-fill); }
+/* The padding keeps the ring of a focused field from being cut off. */
+.support-dialog__steps { flex: 0 1 auto; min-height: 0; position: relative; margin: -.25rem calc(-1 * var(--pad)); padding: .25rem var(--pad); overflow: hidden auto; overscroll-behavior: contain; }
+.support-dialog .support-dialog__beside { position: absolute; inset: 0 var(--pad) auto; padding-block-start: .25rem; }
+.support-dialog section { display: grid; gap: .75rem; }
+.support-dialog section[hidden] { display: none; }
+.support-dialog p { font-size: var(--size-meta); }
+:root:root:root:root:root .support-dialog h2 { margin-block-end: .25rem; outline: none; font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.1rem) !important; line-height: 1.15; letter-spacing: -.025em; text-wrap: balance; }
+:root:root:root:root .support-dialog :is(input, textarea) { min-height: 50px; margin: 0; padding: .75rem 1.1rem; resize: none; }
+/* A box of several lines with the round ends of a button cuts into its text. */
+:root:root:root:root .support-dialog textarea { border-radius: min(var(--radius-inner, .8rem), 1.1rem); }
+.support-dialog a:not(.button) { color: var(--c-accent-text); }
+.support-dialog__chips { display: flex; flex-wrap: wrap; gap: .45rem; }
+:root:root:root .support-dialog .support-dialog__chips .button { min-height: 44px; margin: 0; padding-inline: .85rem; font-size: var(--size-summary); }
+.support-dialog__scores { display: grid; grid-template-columns: repeat(6, 1fr); gap: .45rem; }
+:root:root:root .support-dialog .support-dialog__scores .button { min-width: 0; min-height: 48px; margin: 0; padding: 0; justify-content: center; font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) { .support-dialog__scores { grid-template-columns: repeat(11, 1fr); } }
+.support-dialog__three { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.support-dialog__three .button, .support-dialog [data-support-next] { min-height: 48px; margin: 0; }
+.support-dialog [data-support-next] { flex: none; width: 100%; justify-content: center; }
+.support-dialog__thanks { padding-block-end: .25rem; text-align: center; }
+:root .support-dialog .support-dialog__sites { display: grid; max-width: none; margin: 0; padding: 0; list-style: none; }
+.support-dialog__sites li { position: relative; display: grid; grid-template-columns: 1fr 44px; align-items: center; min-height: 56px; margin: 0; padding-block: .3rem; }
+.support-dialog__sites li + li { border-block-start: 1px solid var(--c-separator); }
+/* The whole row picks it, and the links lie on top. */
+:root:root:root .support-dialog .support-dialog__sites button { display: flex; gap: .6rem; grid-column: 1; align-items: center; justify-content: start; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--c-text); font-weight: 650; text-align: start; }
+.support-dialog__sites button::after { position: absolute; inset: 0; content: ""; }
+:root:root:root:root:root .support-dialog__sites button > [data-icon] { display: grid; flex: none; box-sizing: border-box; place-items: center; width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--c-secondary); border-radius: 50%; color: transparent; }
+:root:root .support-dialog__sites button > [data-icon] svg { width: .75rem; height: .75rem; }
+:root:root:root:root:root .support-dialog__sites button[aria-pressed="true"] > [data-icon] { border-color: transparent; background: var(--c-accent-fill); color: var(--c-on-accent); }
+:root:root:root .support-dialog .support-dialog__sites button[aria-pressed="true"] { color: var(--c-accent-text); }
+.support-dialog__sites li > span { grid-column: 1; margin-inline-start: 1.85rem; color: var(--c-secondary); font-size: var(--size-meta); }
+.support-dialog__sites a { position: relative; z-index: 1; }
+.support-dialog__sites li > a { display: grid; grid-area: 1 / 2 / span 2; place-items: center; height: 44px; }
+.support-dialog__sites li > a [data-icon] { display: grid; width: 1.1rem; }
+@media (min-width: 900px) {
+    .support-dialog { --pad: 2rem; }
+    .support-dialog > form { gap: 1.1rem; padding: 1rem var(--pad) var(--pad); }
+    .support-dialog__bar { margin-inline: -1rem; }
+    .support-dialog section { gap: 1.1rem; }
+    .support-dialog p { font-size: var(--size-summary); }
+    .support-dialog__sites li { grid-template-columns: 1fr 32px; }
+    .support-dialog__chips { gap: .6rem; }
+    :root:root:root .support-dialog .support-dialog__chips .button { min-height: 48px; padding-inline: 1.1rem; font-size: var(--size-body); }
+    :root .support-dialog .support-dialog__sites { grid-template-columns: 1fr 1fr; column-gap: 1.5rem; }
+    .support-dialog__sites li:nth-child(2) { border: 0; }
+    .support-dialog__sites li { min-height: 64px; }
+    .support-dialog__three .button, .support-dialog [data-support-next] { min-height: 54px; font-size: var(--size-body); }
+}
+/* Every design has its own buttons, also under the pointer. */
+:root .support-dialog .button[aria-pressed="true"] { background: var(--c-accent-fill) !important; color: var(--c-on-accent) !important; border-color: transparent !important; }

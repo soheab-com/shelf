@@ -24,7 +24,7 @@ from shelf.ops.shrink import shrink as shrink_database
 from shelf.refresh import refresher, user_requests
 from shelf.refresh.http import HTTPError, HTTPStatusError
 from shelf.refresh.scan import is_dev_mode, run_scan
-from shelf.web import assessment, maintainers
+from shelf.web import assessment, maintainers, support
 from shelf.web.controllers.common import (
     DISCOVER_INTERVALS,
     EDITABLE,
@@ -41,6 +41,7 @@ from shelf.web.controllers.common import (
 # The address carries one of these keys, never a text.
 DONE = {
     "saved": "Saved.",
+    "support-reset": "The answers are deleted, and everyone is asked again.",
     "ai-key": "The key works and is saved. Descriptions are read by AI from now on.",
     "ai-off": "The key is removed. Descriptions are ranked by their words again.",
     "paused": "Scheduled runs are paused.",
@@ -174,11 +175,18 @@ class ManageController(Controller):
     async def switch(self, request: Request, data: Annotated[SwitchForm, Form]) -> Redirect:
         if data.key == "reviews_enabled":
             await database.set_reviews_enabled(data.on == "on")
+        elif data.key == "support_question":
+            await support.switch(data.on == "on")
         elif data.key in database.SITE_SWITCHES:
             await database.set_site_switch(data.key, data.on == "on")
         else:
             raise ValidationException("Unknown switch.")
         return answer(request.app, "", "admin-tools", done="saved")
+
+    @post("/support-reset", name="manage-support-reset", status_code=303)
+    async def support_reset(self, request: Request) -> Redirect:
+        await support.reset()
+        return answer(request.app, "", "admin-community", done="support-reset")
 
     @post("/ai-key", name="manage-ai-key", status_code=303, request_max_body_size=4096)
     async def ai_key(self, request: Request) -> Redirect:

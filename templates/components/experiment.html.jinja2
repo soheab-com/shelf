@@ -43,6 +43,7 @@
     {% endcall %}
     {% endfor %}
 </div>
+{% if not support %}
 <dialog class="feature-dialog question experiment-invitation" data-experiment-invitation aria-labelledby="experiment-invitation-title">
     <div>
         <div class="experiment-film">
@@ -59,6 +60,7 @@
         </div>
     </div>
 </dialog>
+{% endif %}
 {% for key, title, hint in [
     ('anytime', experiment_moments['anytime'][0], 'What works, what doesn’t, what you miss.'),
     ('mismatch', experiment_moments['mismatch'][0], 'Tell what looks or works differently. A screenshot helps, of Shelf or of how Discord does it.'),

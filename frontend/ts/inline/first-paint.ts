@@ -24,6 +24,8 @@ window.shelfChoice = key => {
 const { dataset } = document.documentElement;
 if (navigator.connection?.saveData) dataset.saveData = '';
 applyAppearance(window.shelfChoice);
+// Before the page is drawn, or it would jump when the question leaves (reviews/support.ts).
+try { if (localStorage.getItem('shelf-support-done') === dataset.supportRound) dataset.supportDone = ''; } catch { /* It is asked again. */ }
 window.shelfDraw = drawDesign;
 window.shelfRedraw = redraw;
 drawDesign();

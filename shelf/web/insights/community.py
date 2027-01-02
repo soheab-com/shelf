@@ -24,7 +24,7 @@ SHOWN = {
     "requests": ("Refresh requests", "requests"),
     "site": ("Reviews of Shelf", "reviews"),
 }
-FIELDS = {"show": ""}
+FIELDS = {"show": "", "answers": ""}
 SIZES = (("1", 1, 1), ("2–4", 2, 4), ("5–9", 5, 9), ("10–24", 10, 24), ("25 or more", 25, 10**9))
 REPORTS = {"health": "Health report", "feedback": "Site feedback", "": "New repository"}
 DECISIONS = {"pending": "Waiting", "auto": "Approved by the rules", "approved": "Approved", "denied": "Denied", "rejected": "Turned down"}

@@ -1,0 +1,20 @@
+{# What Shelf has beyond a list of links, each with a way to try it. On About and the numbers page. #}
+<section class="settings-card highlights" id="about-highlights" aria-labelledby="highlights-title">
+    <h2 id="highlights-title">More than a list of links</h2>
+    <ul>
+        {% for icon, title, text, href in [
+            ('heart-pulse', 'Health scores', 'Is it still looked after, and why.', route_url('catalog-about-tab', tab='health')),
+            ('discord', 'Discord features', 'Who supports the newest additions.', page ~ '/features'),
+            ('layers', 'Compare', 'Up to four side by side.', route_url('catalog-compare')),
+            ('search', 'Search by description', 'Say what you want to build.', route_url('catalog-about-tab', tab='search')),
+            ('activity', 'Releases and activity', 'New versions and breaking changes.', page ~ '/news'),
+            ('git-fork', 'Add-ons and forks', 'What extends or carries on a library.', route_url('catalog-home') ~ '?kind=addon'),
+            ('palette', 'Make it yours', 'Liquid Glass, Material or a Discord server, with your colors, fonts, cards and menu.', page ~ '/settings/look'),
+            ('pencil', 'Maintained by maintainers', 'Sign in with GitHub and edit your library.', page ~ '/settings/account') if maintainers_edit
+            else ('pencil', 'Open to corrections', 'Anyone can suggest a change.', page ~ '/suggest'),
+        ] %}
+        <li><a href="{{ href }}"><span data-icon="{{ icon }}" aria-hidden="true"></span><span><strong>{{ title }}</strong><span>{{ text }}</span></span></a></li>
+        {% endfor %}
+    </ul>
+    <p class="about-note">Discord features are powered by <a href="{{ tracking_source.url }}/features" rel="noopener">{{ tracking_source.name }}</a> by {{ tracking_source.credit }}.</p>
+</section>

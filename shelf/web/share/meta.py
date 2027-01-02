@@ -25,6 +25,7 @@ PAGES: tuple[tuple[str, str, str], ...] = (
     ("/news", "Releases · Shelf", "The newest releases from Discord libraries, add-ons and forks."),
     ("/about", "About Shelf", "How Shelf finds, reads and updates Discord libraries."),
     ("/suggest", "Suggest a library · Shelf", "Know a Discord library Shelf is missing? Suggest it."),
+    ("/support", "Do you use Shelf?", "One tap helps decide what’s next for Shelf. See how many people use it."),
     ("/review", "Review Shelf", "Tell us what would make Shelf better for you."),
 )
 

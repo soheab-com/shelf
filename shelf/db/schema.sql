@@ -434,6 +434,17 @@ CREATE TABLE IF NOT EXISTS feedback_pictures (
 );
 CREATE INDEX IF NOT EXISTS feedback_pictures_feedback ON feedback_pictures (feedback_id);
 
+-- Whether people use Shelf (shelf/web/support.py). The key is made up for one answer and says nothing about who gave it.
+CREATE TABLE IF NOT EXISTS support_answers (
+    id INTEGER PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    answer TEXT NOT NULL,
+    reasons TEXT NOT NULL DEFAULT '', -- keys of REASONS, with commas
+    message TEXT NOT NULL DEFAULT '' CHECK (length(message) <= 2000),
+    sent INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 -- @section reviews
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,

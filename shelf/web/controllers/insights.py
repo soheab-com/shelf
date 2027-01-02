@@ -21,7 +21,7 @@ from litestar.response import File, Response, Template
 
 from shelf.catalog.store import snapshot
 from shelf.db.database import database
-from shelf.web import browse, visits
+from shelf.web import browse, support, visits
 from shelf.web.controllers.admin import admin_page
 from shelf.web.controllers.common import FIELD_NAMES, HEADERS, require_owner
 from shelf.web.insights import choices, community, comparisons, experiment, github, libraries, searches, storage, trial, visitors
@@ -119,10 +119,17 @@ class InsightsController(Controller):
 
     @get("/community", name="admin-community")
     async def community(self, request: Request) -> Template:
-        filters = Filters(request.query_params, community.FIELDS, {"show": "saved"}, {"show": community.SHOWN})
+        filters = Filters(request.query_params, community.FIELDS, {"show": "saved", "answers": "sent"}, {"show": community.SHOWN, "answers": ("sent", "unsent")})
+        sent = filters["answers"] == "sent"
+        scores = sorted(await support.picked(support.SCORES, sent), key=lambda item: -int(item.name))
         return await insights_page(
             request, "community", filters, data=await community.report(filters, FIELD_NAMES), shown=community.SHOWN,
-            trial=await trial.report(filters.period), experiment=await experiment.report(filters.period))
+            trial=await trial.report(filters.period), experiment=await experiment.report(filters.period),
+            given=await support.answers(sent), all_given=sum((await support.answers()).values()), written=await support.messages() if sent else [],
+            reasons=await support.picked(support.REASONS, sent), sites=await support.picked(support.SITES, sent),
+            made=await support.picked(support.MADE, sent), matters=await support.picked(support.MATTERS, sent), where=await support.picked(support.WHERE, sent),
+            too_much=await support.picked(support.TOO_MUCH, sent), again=await support.picked(support.AGAIN, sent), often=await support.picked(support.OFTEN, sent), scores=scores,
+            score=round(sum(int(item.name) * item.count for item in scores) / sum(item.count for item in scores), 1) if scores else None)
 
     @get("/searches", name="admin-searches")
     async def searches(self, request: Request) -> Template:

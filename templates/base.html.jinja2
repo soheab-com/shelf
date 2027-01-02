@@ -1,6 +1,6 @@
 {% set on_trial = preview_mode == 'trial' -%}
 <!doctype html>
-<html lang="en" data-build="{{ build_id() }}" data-server-styles="{{ static_url('/css/server.css') }}" data-glass-navbar="{{ static_url('/js/glass-navbar.js') }}" data-next-styles="{{ static_url('/css/library.css') }} {{ static_url('/css/library-cards.css') }} {{ static_url('/css/catalog.css') }}"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
+<html lang="en" data-build="{{ build_id() }}"{% if support %} data-support-round="{{ support_round }}"{% endif %} data-server-styles="{{ static_url('/css/server.css') }}" data-glass-navbar="{{ static_url('/js/glass-navbar.js') }}" data-next-styles="{{ static_url('/css/library.css') }} {{ static_url('/css/library-cards.css') }} {{ static_url('/css/catalog.css') }}"{% if request.headers.get("save-data", "") | lower == "on" %} data-save-data{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -78,6 +78,7 @@
         {% endfor %}
     </nav>
     {% endif %}
+    {% if support and (nav_section in ('home', 'catalog', 'support') or selected) %}{% include "components/support.html.jinja2" %}{% endif %}
     {% block notices %}
     {% if suggestion_error %}<p class="status" role="alert">{{ suggestion_error }}</p>{% endif %}
     {% if submitted %}<p class="status" role="status">{{ 'Thanks, your health report was sent to the Shelf owner.' if detail_tab == 'health' else 'Suggestion sent for review.' }}</p>{% endif %}
@@ -91,7 +92,7 @@
     {% if on_trial and nav_section == 'settings' and settings != 'features' %}{% include "components/version-switch.html.jinja2" %}{% endif %}
     {% block content %}{% endblock %}
     {% if on_trial and nav_section not in ('home', 'catalog') and settings != 'features' %}{% include "components/tour-source.html.jinja2" %}{% endif %}
-    {% if site_reviews_enabled and preview_mode != 'trial' %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
+    {% if site_reviews_enabled and preview_mode != 'trial' and not support %}{% include "components/review-invitation.html.jinja2" %}{% endif %}
     {% if nav_section == 'settings' %}
     {% if settings != 'features' %}{% include "components/reset-settings.html.jinja2" %}{% endif %}
     </div>

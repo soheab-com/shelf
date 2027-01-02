@@ -138,3 +138,12 @@ main :is(.surface, .info-group, .settings-card, .activity-section) {
 /* A fold in the middle of a text, named in words instead of code. */
 .about-pattern--words { margin-block: .9rem; border-bottom: 1px solid var(--border); }
 .about .about-pattern--words summary strong { font: inherit; font-weight: 650; }
+
+/* What Shelf has beyond a list (components/highlights.html.jinja2). */
+.about > .highlights { grid-column: 1 / -1; scroll-margin-top: 8rem; }
+:root main .about .highlights > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: .4rem 1rem; max-width: none; margin: 0; padding: 0; list-style: none; }
+.highlights li a { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); gap: .75rem; height: 100%; padding: .6rem .5rem; border-radius: var(--radius-inner, .8rem); color: inherit; text-decoration: none; }
+.highlights [data-icon] { display: grid; width: 1.3rem; height: 1.5em; place-items: center; color: var(--c-accent-text); }
+.highlights strong, .highlights strong + span { display: block; }
+.highlights strong + span { color: var(--c-secondary); font-size: var(--size-summary); }
+@media (hover: hover) { .highlights li a:hover { background: var(--c-accent-soft); } }

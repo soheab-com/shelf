@@ -59,6 +59,7 @@
                 {% endfor %}
             </ul>
         </section>
+        {% include "components/highlights.html.jinja2" %}
         <section class="settings-card" id="about-limits">
             <h2>Limits</h2>
             <ul>
@@ -322,6 +323,7 @@
             <p>You can separately save your current comparison and your ten most recently viewed public repositories. Both are off by default. The Compare page also shows your recent comparisons and the libraries you viewed last. Those two lists stay in this browser until you clear them there, and are never saved to your account. In Account settings you can clear either list or turn it off to delete it. Your data download includes both saved lists.</p>
             <p>When you apply a different visual style, Shelf adds one to the daily total for that theme. These totals contain no account or visitor identifiers.</p>
             {% if preview_mode != 'trial' %}<p>The Discord server design is an experiment. Your browser remembers when you started using it, on how many days, how many pages you opened in it and which of its parts you used. When you start, use it on another day, say no to it or stop, Shelf’s owner gets a message with those numbers, the Discord theme you picked and your country, browser and device type. Answers to its questions arrive with the same details. The owner gets these messages on Discord. Shelf stores only the answers and how often each of these things happened, without who it was. Pictures you add are drawn again first, which removes hidden details such as the place where a photo was taken. Shelf deletes its copy after 90 days; the one in the message stays until the owner deletes it. If you turned off view counting, nothing is sent but the answers you give yourself.</p>{% endif %}
+            {% if support %}<p>When you answer whether you use Shelf, Shelf stores your answer and what you add to it, without your IP address or account. Its owner gets it in a message on Discord, with your country, browser and device type. <a href="{{ route_url('catalog-support') }}">Shelf in numbers</a> shows how often each answer was given, not what people added. Your browser remembers what you picked, and that you sent your answer.</p>{% endif %}
             <p>When you open a person on a library's page, your browser asks GitHub for their recent commits, so GitHub can see that request.</p>
             <p>If you turn off view counting in <a href="{{ page }}/settings/health">Settings → Health</a>, Shelf leaves this browser out of all of these counts.</p>
             {% if preview_mode %}<p>Shelf has a current and a new version. On your first visit one of the two is picked at random, and a cookie remembers which one for 90 days. You can switch in <a href="{{ page }}/settings">Settings</a>. Shelf counts per version how many visitors open libraries, search, come back or switch, as daily totals without who it was.</p>{% endif %}
